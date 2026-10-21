@@ -115,7 +115,14 @@ Verified for both pets (dev playground, mobile viewport):
 - [x] Choose the initial camera-follow behavior. *(Confirmed 2026-10-21: vertical-only smooth follow with the pet in the lower part of the screen, no sideways scrolling. Tuning values are in `CAMERA` in `src/game/systems/CameraController.ts`: pet ~62% down, dead zone 10%.)*
 - [x] Add the five backgrounds in the required order. *(`BackgroundController`; Starting → Lower → Mid → Higher → Peak.)*
 - [x] Implement background parallax where appropriate. *(Vertical drift: each tier sinks slowly as the pet climbs; images drawn 12% larger than cover to allow it.)*
-- [x] Implement gradual tier transitions. *(Each tier holds for half of its share of the climb, then crossfades into the next with an eased blend.)*
+- [x] Implement gradual tier transitions.
+  - *Revised 2026-10-21 per owner decision: tiers follow the pet's world-space level progress with the configurable ranges 0 / 15 / 35 / 55 / 80%.*
+  - *Blends start 6% before each boundary; 3% hysteresis; eased.*
+- [x] Verify the owner's tier-progression rules in the game (tall climb room):
+  - *Tiers are fully shown within their ranges and blend over 6% before each boundary.*
+  - *A jump in place left progress unchanged. Stepping down one or two platforms near the 15% boundary kept the Lower tier (hysteresis); a four-platform drop followed down.*
+  - *Changing the screen size from 1559 to 1280 px tall didn't change progress.*
+  - *Real climb: 26/26 hops, with a largest visible change of 1.7% per frame.*
 - [x] Keep background art separate from collision and gameplay objects. *(Screen-fixed images, no physics bodies.)*
 - [x] Verify the peak background contains only clouds and decorative vines, without trees or ground. *(Milestone 0 audit, by eye; ASSET_INVENTORY.md.)*
 
@@ -376,4 +383,5 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | `tricks` animation purpose | Open |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |
 | Sprite-sheet frame rates | Open |
-| Background thresholds and parallax speed | Open; temporary: equal shares of the climb, hold 50% then crossfade, gentle vertical drift |
+| Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
+| Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

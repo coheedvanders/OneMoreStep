@@ -382,11 +382,24 @@ Background rules:
 - Reuse each tier across multiple sections rather than creating a unique image for every screen.
 - Transition thresholds, scroll speeds, and blend duration are implementation tuning values.
 
-Prototype (Milestone 4, 2026-10-21; **temporary defaults, not decisions**):
-- The five tiers share the climb equally, by how far the camera has risen.
-- Each tier is shown alone for the first half of its share, then crossfades smoothly into the next.
-- Parallax: each tier drifts slowly downward as the pet climbs.
+Tier progression (**Confirmed**, 2026-10-21):
+- Tiers follow the pet's vertical world-space progress through the level (normalised level progress), never screen coordinates.
+- Initial distribution (tuning values, configurable): Starting Tree 0–15%, Lower Canopy 15–35%, High Canopy 35–55%, Cloudline 55–80%, Vinebound Peak 80–100%. The order never changes.
+- Blending toward the next tier begins before its boundary, so changes are gradual.
+- Parallax and visual continuity are kept through transitions.
+- No rapid switching when the pet moves up and down near a boundary (hysteresis).
+- Progression should feel rewarding, with Cloudline and Vinebound Peak increasingly special.
+- Backgrounds stay decorative and never affect collision or physics.
+- A level with no fixed endpoint would need a consistent height-based progression instead of 0–100% (not needed yet: current levels have a top).
+
+Implementation (Milestone 4; values in `BACKGROUND` in `src/game/systems/BackgroundController.ts` are tuning):
+- Progress = height of the platform the pet last stood on, from the spawn height (0%) to the highest platform (100%). Jumps in place therefore never move it.
+- Blending into the next tier starts 6% of the level before its boundary and completes at the boundary.
+- Hysteresis: progress only drops once the pet is more than 3% of the level below what is shown. That's about two platforms in the tall test room, so stepping back near a boundary doesn't flip tiers; a real fall does.
+- The shown progress eases toward the pet's (3 per second), so each landing blends in.
+- Parallax: each tier drifts slowly downward across the part of the climb where it is visible.
 - The backgrounds are fixed to the screen and covered to its shape; the landscape art crops at the sides in portrait.
+- "Increasingly special": the given distribution gives Cloudline and Peak the longest stretches (25% and 20%). No extra visual effects were added. Any such effect (e.g. lighting or sparkle) would be a new feature needing approval.
 
 ## 9. Art Direction
 

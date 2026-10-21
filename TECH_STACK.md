@@ -112,7 +112,9 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - Bounds are one screen wide, centred on the world, so it never scrolls sideways.
   - When the world is shorter than the screen, the bounds pin the world's floor to the screen's bottom edge, so one-screen rooms stay fixed as before.
 - Backgrounds (temporary values, `BACKGROUND` in `BackgroundController.ts`):
-  - Progress is 0 → 1 from the camera's lowest to highest scroll. Each tier holds for 50% of its share, then crossfades (smoothstep).
+  - Progress is 0 → 1 = height of the platform the pet last stood on, between the spawn height and the highest platform. Only rooms with `backgroundProgress: true` (the tall climb) use it; the rest show Starting.
+  - `tierStarts` [0, 0.15, 0.35, 0.55, 0.8]; the next tier blends in over `blendBefore` (0.06) ending at its boundary (smoothstep).
+  - `follow(target, dt)` applies hysteresis (`dropTolerance` 0.03: only drops once the pet is that far below what's shown), then eases at `easePerSecond` (3).
   - Parallax: drift across 12% extra image size.
   - All five 2752 × 1536 images are loaded (~17 MB of GPU memory each, ~85 MB in total). The approved downscaling build step would cut this; not implemented yet.
 - Platform prototypes (`platformConfig.ts`):

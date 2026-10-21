@@ -44,6 +44,7 @@ export class PlaygroundScene extends Phaser.Scene {
   private roomIndex = initialRoom();
   private worldHeight = LOGICAL_HEIGHT;
   private backgrounds!: BackgroundController;
+  private level?: { bottomY: number; topY: number; standingY: number };
   private cameraController!: CameraController;
   private pet!: Pet;
   private touch!: TouchControls;
@@ -130,6 +131,13 @@ export class PlaygroundScene extends Phaser.Scene {
     const t0 = performance.now();
     const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
     this.pet = new Pet(this, room.spawnX, room.spawnY ?? floorY, getSelectedPet());
+
+    // Level progress for the background tiers: from the spawn height (0) up to the
+    // highest platform (1).
+    const spawnY = room.spawnY ?? floorY;
+    const topY = Math.min(...room.ledges.map((l) => l.topY), spawnY);
+    this.level = room.backgroundProgress && topY < spawnY ? { bottomY: spawnY, topY, standingY: spawnY } : undefined;
+    this.backgrounds.reset(0);
     for (const pet of pets) this.pet.setPet(pet); // build every needed atlas up front
     this.pet.setPet(getSelectedPet());
     if (import.meta.env.DEV) console.info(`Pet atlases ready in ${Math.round(performance.now() - t0)} ms`);
@@ -206,10 +214,14 @@ export class PlaygroundScene extends Phaser.Scene {
     this.pet.syncVisual();
     for (const mover of this.movers) mover.syncArt();
 
-    // Background tiers follow how far the camera has climbed: 0 at the bottom of the
-    // world, 1 at the top. Rooms no taller than the screen stay at 0 (Starting).
-    const lowestScroll = this.worldHeight - this.scale.height;
-    this.backgrounds.setProgress(lowestScroll > 0 ? 1 - this.cameras.main.scrollY / lowestScroll : 0);
+    // Background tiers follow the pet's vertical world-space progress through the
+    // level, never screen coordinates. Only the height it last stood at counts, so a
+    // jump in place doesn't nudge the background.
+    if (this.level) {
+      if (this.pet.grounded) this.level.standingY = this.pet.body.bottom;
+      const { bottomY, topY, standingY } = this.level;
+      this.backgrounds.follow((bottomY - standingY) / (bottomY - topY), dt);
+    }
 
     if (this.readout) {
       const b = this.pet.body;
@@ -218,7 +230,7 @@ export class PlaygroundScene extends Phaser.Scene {
       this.readout.setText(
         `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}\n` +
-          `bg: ${tiers}`,
+          `bg: ${tiers}  (${Math.round(this.backgrounds.shownProgress * 100)}%)`,
       );
     }
   }

@@ -23,6 +23,9 @@ export interface RoomLayout {
   spawnX: number;
   // Feet height at spawn; defaults to the floor.
   spawnY?: number;
+  // Background tiers follow the pet's progress up this room (spawn = 0%, highest
+  // platform = 100%). Off: the room shows the Starting tier only.
+  backgroundProgress?: boolean;
   ledges: PlatformPlacement[];
   walls: WallPlacement[];
   mushrooms: MushroomPlacement[];
@@ -154,6 +157,7 @@ export const ROOMS: RoomLayout[] = [
     // all five background tiers (Starting → Lower → Mid → Higher → Peak).
     name: 'Tall climb',
     worldHeight: TALL_HEIGHT,
+    backgroundProgress: true,
     spawnX: 85,
     spawnY: TALL_HEIGHT - FLOOR_FROM_BOTTOM - 130,
     ledges: tallClimb(),
