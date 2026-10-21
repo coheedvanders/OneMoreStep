@@ -77,10 +77,32 @@ Baseline versions of the first five items were needed to test Milestone 2 animat
 - [x] Implement grounded-state detection.
 - [x] Load `platform-standard.png`.
 - [x] Implement collision aligned with the visible walkable top. *(Measured y 647 of the source; separate collision rectangle, not the image bounds.)*
-- [ ] Decide whether standard platforms are solid from below or can be jumped through from underneath (currently solid; a ledge lower than the body height blocks walking under it).
-- [ ] Create a small test route with short gaps.
-- [ ] Tune initial movement values through repeated playtests. *(First round, 2026-10-21: owner found movement slow; run 260 → 400 px/s, jump 820 → 1040 px/s, gravity 2000 → 2600 px/s², and airborne momentum kept when no direction is held. More playtesting needed.)*
-- [ ] Evaluate optional coyote time and jump buffering only after basic movement works.
+- [x] Decide whether standard platforms are solid from below or can be jumped through from underneath. *(Decided 2026-10-21: one-way, jump-through; GAME_DESIGN §7.1.)*
+- [x] Implement one-way standard platforms. *(Only the top face collides. Verified: jumping up through a platform lands on it; an airborne pet passes through a platform's side; walking under platforms never bumps; standing on one holds at a constant height.)*
+- [x] Create a small test route with short gaps. *(Dev playground room 5 "Little Gap route":*
+  - *10 platforms climbing a zig-zag (right, left, right), 75 px up per hop, with 50–100 px gaps.*
+  - *Completed 6/6 runs (3 per pet) with scripted player-like input, every hop landing on its intended platform, about 8 s to the goal.)*
+
+Validation of the one-way decision (2026-10-21, room 5):
+- **Chaining jumps:** the route runs as one continuous chain of hops.
+- **Landings:** with one-way platforms the pet lands on any platform its feet rise above. A first layout with rows 150 px apart made normal hops skip whole rows (too easy). Fixed by layout (GAME_DESIGN §6 rule), not by making platforms solid.
+- **Recovering from mistakes:** walking off a platform lands on the previous one in the route, so a slip costs one step. From the floor, the pet can jump straight up through the first platform.
+- **Motivation and fun:** need human playtests.
+- [ ] Tune initial movement values through repeated playtests.
+  - *First round (2026-10-21): the owner found movement slow; run 260 → 400 px/s, jump 820 → 1040 px/s, gravity 2000 → 2600 px/s².*
+  - *Air braking: normal jumps slow down when no direction is held (needed for precise short hops); launches keep momentum.*
+  - *A dev tuning panel (Tune button, dev builds) now allows live tuning. Waiting on owner playtests.*
+- [x] Evaluate optional coyote time and jump buffering only after basic movement works.
+  - *Implemented as two separate switches in `JUMP_ASSIST`, both in the tuning panel. Coyote time is ON (owner, 2026-10-21); the jump buffer is OFF.*
+  - *Verified with assist on: a jump 63 ms after walking off an edge works (fails with assist off); a jump pressed 82 ms before landing fires on landing (lost with assist off). Presses outside the 100 ms / 120 ms windows are ignored either way, and there is no double jump.*
+  - *Recommendation for the buffer: turn it on too. Awaiting owner approval.*
+
+Verified for both pets (dev playground, mobile viewport):
+- Standing still 3 s gives 180 frames at an identical height, grounded and idle.
+- Five jumps in place all peak at 199 px.
+- A 4 px foothold on an edge lands; missing by 2 px falls.
+- Jumping into a platform corner from below never ends inside a platform and never teleports.
+- Wall bounce, mushroom, and riding still work after the movement changes.
 
 **Acceptance criteria**
 - The pet can walk, jump, fall, and land reliably.
@@ -308,6 +330,11 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Splash shows ~2.5 s or until a tap, then fades to the home screen (2026-10-21) | Confirmed |
 | Home screen shows the title and `TAP TO START`; title in the top cloud band of the empty interface space (2026-10-21) | Confirmed |
 | Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed |
+| Standard platforms are one-way: pass through from below, land from above, no side blocking (2026-10-21) | Confirmed |
+| Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed |
+| Wall-bounce surface stays solid; jump-through applies to platforms only (2026-10-21) | Confirmed |
+| Bouncy mushrooms only appear on top of standard or moving platforms, scaled down to the host (2026-10-21) | Confirmed; temporary scale = half the host width |
+| Small coyote-time grace period is on (2026-10-21; 100 ms, duration is tuning) | Confirmed |
 | Midair sheets serve both jumping and falling: rise / apex / fall chosen from vertical velocity and grounded state; landing returns to idle/walk; bouncy launches stay in midair (2026-10-21) | Confirmed |
 | Overlapping sprite frames are handled with explicit frame metadata and frame extraction, not by editing art (2026-10-21) | Confirmed |
 | Pet standing height ≈ 12% of viewport height (range 10–15%), aspect preserved, both pets comparable; one shared logical collision size (2026-10-21) | Confirmed |
@@ -324,10 +351,10 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Initial default pet for first-time players | Open — do not assume |
 | Camera behavior and logical resolution | Open |
 | Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
-| Standard platforms solid from below vs. jump-through | Open (currently solid) |
 | Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
 | Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary defaults in `WALL_BOUNCE` |
-| Airborne momentum with no direction held | Open; temporary: momentum kept |
+| Airborne momentum with no direction held | Open; temporary: normal jumps brake (`airBrake`), launches keep momentum |
+| Jump buffering | Recommended (evaluated, works); OFF until approved |
 | Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |
 | Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |

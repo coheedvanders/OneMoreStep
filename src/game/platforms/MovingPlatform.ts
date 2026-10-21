@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assets';
-import { MOVER } from '../config/platformConfig';
+import { makeOneWay, MOVER, ONE_WAY } from '../config/platformConfig';
 import type { GroundSupport, Pet } from '../entities/Pet';
 import { restsOn } from './contact';
 
@@ -58,6 +58,7 @@ export class MovingPlatform {
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
     this.body.setFriction(0, 0);
+    if (ONE_WAY.moving) makeOneWay(this.body);
 
     this.start = p.axis === 'x' ? p.centerX : p.topY;
     this.end = this.start + p.range;
@@ -67,6 +68,11 @@ export class MovingPlatform {
 
   get top(): number {
     return this.body.top;
+  }
+
+  // Current walkable surface (moves with the platform).
+  get surface(): { left: number; right: number; top: number } {
+    return { left: this.body.left, right: this.body.right, top: this.body.top };
   }
 
   // Call after the physics step: turn around (with a pause) at the path ends.

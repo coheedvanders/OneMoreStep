@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assets';
+import { makeOneWay } from '../config/platformConfig';
 
 // Measured from platform-standard.png (ASSET_INVENTORY.md, Platforms): visible box,
 // flat walkable top, and the solid surface's horizontal extent, in source pixels.
@@ -36,15 +37,18 @@ export function addStandardPlatformArt(scene: Phaser.Scene, p: PlatformPlacement
 }
 
 // A static collision rectangle whose top edge is the walkable surface.
+// oneWay (see ONE_WAY): only the top face collides.
 export function addSurfaceBody(
   scene: Phaser.Scene,
   left: number,
   right: number,
   topY: number,
   depth: number,
+  oneWay = false,
 ): Phaser.GameObjects.Zone {
   const zone = scene.add.zone((left + right) / 2, topY + depth / 2, right - left, depth);
   scene.physics.add.existing(zone, true);
+  if (oneWay) makeOneWay(zone.body as Phaser.Physics.Arcade.StaticBody);
   return zone;
 }
 

@@ -16,6 +16,8 @@ export const GROUND_TOP = 1010;
 export interface RoomLayout {
   name: string;
   spawnX: number;
+  // Feet height at spawn; defaults to the floor.
+  spawnY?: number;
   ledges: PlatformPlacement[];
   walls: WallPlacement[];
   mushrooms: MushroomPlacement[];
@@ -39,11 +41,21 @@ export const ROOMS: RoomLayout[] = [
   {
     ...empty,
     name: 'Bouncy mushroom',
-    spawnX: 470,
-    // Cap top ≈ 138 above the floor; a bounce peaks ≈ 430 above the cap.
-    mushrooms: [{ centerX: 250, baseY: GROUND_TOP, capWidth: 150 }],
-    // Only reachable with a mushroom bounce (steer right while in the air).
-    ledges: [{ centerX: 540, topY: 570, surfaceWidth: 200 }],
+    spawnX: 360,
+    // Mushrooms sit on top of a standard platform (left) and a moving platform
+    // (right), each sized to half its host's width. A bounce rises ≈ 390 px above
+    // the cap and lands on the high ledge above it (one-way, so the pet passes up
+    // through it and lands on top).
+    ledges: [
+      { centerX: 200, topY: 860, surfaceWidth: 200 }, // mushroom host
+      { centerX: 200, topY: 420, surfaceWidth: 200 }, // above the left mushroom
+      { centerX: 560, topY: 400, surfaceWidth: 240 }, // above the moving mushroom's path
+    ],
+    movers: [{ centerX: 480, topY: 840, surfaceWidth: 200, axis: 'x', range: 160 }],
+    mushrooms: [
+      { on: { kind: 'ledge', index: 0 } },
+      { on: { kind: 'mover', index: 0 } },
+    ],
   },
   {
     ...empty,
@@ -66,5 +78,36 @@ export const ROOMS: RoomLayout[] = [
       { centerX: 600, topY: 840, surfaceWidth: 160, axis: 'y', range: -320 },
     ],
     ledges: [{ centerX: 390, topY: 420, surfaceWidth: 180 }],
+  },
+  {
+    ...empty,
+    // Milestone 3 test route, "The Little Gap" (GAME_DESIGN.md §6): walk a little,
+    // jump a short gap (50–100 px), land, continue, climbing 75 px per hop in a
+    // zig-zag (right, left, right). Starts bottom-left; the goal is top-right. The
+    // floor is only a safety net (fall recovery is Open).
+    //
+    // Layout rule for one-way platforms: a jump carries the feet ~199 px above the
+    // takeoff, and the pet lands on any platform its feet rise above. So no platform
+    // may sit within that height above a hop's path, or the hop lands there instead
+    // (skipping part of the route). Here every platform stacked over another is 150
+    // px higher, which keeps the feet ~25 px below it at the top of the arc.
+    name: 'Little Gap route',
+    spawnX: 85,
+    spawnY: 880,
+    ledges: [
+      // Heading right
+      { centerX: 85, topY: 880, surfaceWidth: 130 },
+      { centerX: 295, topY: 805, surfaceWidth: 130 },
+      { centerX: 505, topY: 730, surfaceWidth: 130 },
+      { centerX: 670, topY: 655, surfaceWidth: 100 },
+      // Heading left
+      { centerX: 460, topY: 580, surfaceWidth: 120 },
+      { centerX: 260, topY: 505, surfaceWidth: 120 },
+      { centerX: 80, topY: 430, surfaceWidth: 120 },
+      // Heading right, to the goal
+      { centerX: 265, topY: 355, surfaceWidth: 130 },
+      { centerX: 475, topY: 280, surfaceWidth: 130 },
+      { centerX: 660, topY: 205, surfaceWidth: 120 }, // goal
+    ],
   },
 ];

@@ -23,26 +23,30 @@ const ART = {
 } as const;
 const ANIM_KEY = 'mushroom-bounce';
 
+// Bouncy mushrooms only appear on top of standard or moving platforms (Confirmed,
+// 2026-10-21); the room data names the host instead of a free position.
 export interface MushroomPlacement {
-  centerX: number;
-  // World y the stem stands on.
-  baseY: number;
-  // Displayed width of the resting cap.
-  capWidth: number;
+  on: { kind: 'ledge' | 'mover'; index: number };
+  // Position along the host's walkable surface: 0 = left end, 1 = right end.
+  at?: number;
 }
 
 // Bouncy mushroom: a valid top landing launches the pet straight up, once per
 // landing, and plays the squash-and-rebound frames. The animation never applies
-// the impulse.
+// the impulse. Solid (not jump-through). Sized and placed by its host; setBase()
+// moves it along with a moving host.
 export class BouncyMushroom {
   readonly zone: Phaser.GameObjects.Zone;
   private readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly top: number;
-  private readonly left: number;
-  private readonly right: number;
+  private readonly body: Phaser.Physics.Arcade.StaticBody;
+  private readonly height: number; // base to collision top
+  private readonly halfWidth: number;
+  private top = 0;
+  private left = 0;
+  private right = 0;
   private cooldownUntil = 0;
 
-  constructor(scene: Phaser.Scene, p: MushroomPlacement) {
+  constructor(scene: Phaser.Scene, centerX: number, baseY: number, capWidth: number) {
     const texture = scene.textures.get(TEXTURE_KEYS.platformBouncy);
     ART.frames.forEach(([x0, y0, x1, y1], i) => {
       if (!texture.has(`mushroom-${i + 1}`)) texture.add(`mushroom-${i + 1}`, 0, x0, y0, x1 - x0, y1 - y0);
@@ -57,16 +61,26 @@ export class BouncyMushroom {
     }
 
     const [x0, , x1] = ART.frames[0];
-    const scale = p.capWidth / (x1 - x0);
+    const scale = capWidth / (x1 - x0);
     // Every frame stands on the same line, so a bottom-centre origin keeps the stem still.
-    this.sprite = scene.add.sprite(p.centerX, p.baseY, texture.key, 'mushroom-1').setOrigin(0.5, 1).setScale(scale).setDepth(2);
+    this.sprite = scene.add.sprite(centerX, baseY, texture.key, 'mushroom-1').setOrigin(0.5, 1).setScale(scale).setDepth(2);
 
-    this.top = p.baseY - (ART.base - ART.collisionTop) * scale;
-    const half = (p.capWidth * ART.bodyWidthOfCap) / 2;
-    this.left = p.centerX - half;
-    this.right = p.centerX + half;
-    this.zone = scene.add.zone(p.centerX, (this.top + p.baseY) / 2, this.right - this.left, p.baseY - this.top);
+    this.height = (ART.base - ART.collisionTop) * scale;
+    this.halfWidth = (capWidth * ART.bodyWidthOfCap) / 2;
+    this.zone = scene.add.zone(centerX, baseY - this.height / 2, this.halfWidth * 2, this.height);
     scene.physics.add.existing(this.zone, true);
+    this.body = this.zone.body as Phaser.Physics.Arcade.StaticBody;
+    this.setBase(centerX, baseY);
+  }
+
+  // Stand the mushroom at (centerX, baseY); called every frame on a moving host.
+  setBase(centerX: number, baseY: number): void {
+    this.sprite.setPosition(centerX, baseY);
+    this.top = baseY - this.height;
+    this.left = centerX - this.halfWidth;
+    this.right = centerX + this.halfWidth;
+    this.zone.setPosition(centerX, baseY - this.height / 2);
+    this.body.updateFromGameObject();
   }
 
   // Call after the physics step, before pet.move.

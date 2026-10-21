@@ -129,6 +129,12 @@ The core movement system includes:
 
 Recommended feel improvements such as jump buffering and coyote time may be prototyped and evaluated, but are not yet mandatory requirements. Movement values—including run speed, jump velocity, gravity, air control, and wall-bounce strength—must be tuned through playtesting rather than guessed as final values.
 
+Milestone 3 status (2026-10-21):
+- Coyote time is **on** (the owner asked for a small grace period; 100 ms, duration is tuning).
+- Jump buffering (120 ms) is prototyped and verified to work, but stays off until approved.
+- Air braking (temporary): in a normal jump, letting go of the direction slows the pet so short hops can land precisely. Wall-bounce and mushroom launches keep their momentum.
+- Movement values are tunable live in the dev build's tuning panel for playtesting.
+
 ## 6. Core Level Pattern — The Little Gap
 
 The primary level pattern is a sequence of short horizontal traversals connected by jumps. Platforms gradually rise through the world, producing a compact side-scrolling adventure that winds upward around a giant magical tree.
@@ -140,6 +146,7 @@ Level layout principles:
 - Avoid requiring precise jumps before the controls are tuned.
 - Use background changes to communicate climbing progress without relying on background artwork for collision.
 - Special platforms must be visually distinguishable from standard platforms.
+- Because standard, moving, and temporary platforms are one-way (§7), a jump lands on any of them the pet's feet rise above. Keep platforms out of the space one jump height above a hop's path, unless landing there is intended. Otherwise hops skip ahead and the climb becomes easier than designed. (Found while building the Milestone 3 test route.)
 
 The exact camera-follow behavior, level dimensions, checkpoint strategy, win condition, and fall-recovery rules remain open decisions.
 
@@ -162,6 +169,22 @@ Behavior:
 - Static by default.
 - Supports landing, standing, walking, and jumping.
 - Use a simple, reliable collision surface aligned with the visible top. Do not assume the entire transparent image rectangle should be solid.
+
+Collision (**Confirmed**, 2026-10-21): one-way, jump-through.
+- From below: the pet passes through while jumping upward.
+- From above: the pet lands on the platform and can stand on it.
+- From the sides: standard platforms do not block horizontal movement.
+
+Rationale: challenge should come from platform placement, jump distance, timing, and special platforms, not from unexpectedly hitting the underside of a platform. Jumps should feel responsive, and mistakes should be fair and recoverable.
+
+Validate this through play: can players chain jumps naturally, understand landings, recover from mistakes, and stay motivated to keep climbing? If the game feels too easy, adjust platform spacing, jump reachability, and special-platform placement before considering making standard platforms solid from below.
+
+Platform roles stay distinct:
+- Standard: predictable, reliable landing surface.
+- Bouncy: launches the pet higher for exciting vertical progress.
+- Moving: adds timing and positioning challenges.
+- Temporary: light urgency without being excessively punishing.
+- Wall-bounce: a special vertical movement mechanic; not a walkable platform.
 
 ### 7.2 Bouncy mushroom platform
 
@@ -194,6 +217,11 @@ Behavior:
 - Keep collision and bounce timing in game logic; animation alone must not determine the physics.
 - Tune bounce strength and animation timing through playtesting.
 
+Placement and collision (**Confirmed**, 2026-10-21):
+- Bouncy mushrooms only appear on top of standard or moving platforms, never on their own. On a moving platform, the mushroom moves with it.
+- A mushroom is scaled down to suit its host platform. Temporary: cap width = half the host's walkable width.
+- The mushroom is the one platform type that is **not** jump-through. It is solid, so walking into it on its host blocks the pet, and jumping up from directly beneath its host stops at the mushroom. Reach it by hopping onto it from beside it.
+
 Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
 - A valid top landing launches the pet straight up at once, at about 2.3× a normal jump's height. No horizontal impulse is added.
 - Frames 1 → 6 play once at the moment of launch.
@@ -215,6 +243,8 @@ Behavior:
 - The platform should carry or reliably support a standing pet without causing slipping, jitter, or accidental detachment.
 - Path range, speed, pause duration, and movement direction are level configuration values.
 - Reuse the same art for static and moving instances where appropriate.
+
+Collision (**Confirmed**, 2026-10-21): one-way, jump-through, like standard platforms (§7.1).
 
 Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
 - Horizontal or vertical back-and-forth paths at 120 px/s, pausing 0.5 s at each end.
@@ -256,6 +286,8 @@ Behavior:
 - Timer values, shake duration, collision-disable timing, and any respawn behavior must be configurable and tested.
 - The visual animation is separate from the collision/timer state machine.
 
+Collision (**Confirmed**, 2026-10-21): one-way, jump-through, like standard platforms (§7.1). Jumping up through a leaf and landing on it starts its timer like any other landing.
+
 Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
 - Landing starts the timer, which keeps running if the pet leaves.
 - Timeline: bend (frame 2) 0.25 s → warning shake alternating frames 3 and 4 for 0.75 s → collapse (frame 5, then 6) → gone.
@@ -288,6 +320,8 @@ Input behaviour (**Confirmed**, 2026-10-21):
 - When the airborne pet touches the wall, it first holds onto it.
 - It then slides down gradually.
 - Pressing JUMP while holding or sliding bounces it off the wall.
+
+Collision (**Confirmed**, 2026-10-21): solid. Jump-through applies to platforms only, and the wall is a vertical surface, not a platform. Its bounce face must stay solid for the pet to grab it, and its top already isn't walkable.
 
 Prototype details (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
 - The bounce face is the art's straight vertical edge; the art is mirrored so that edge faces the play area. The irregular back edge and the top are not bounce or walk surfaces.
@@ -510,7 +544,6 @@ Gameplay and technical:
 - Win condition and level completion flow.
 - Fall recovery, respawn, and checkpoint behavior.
 - Movement and jump tuning values.
-- Whether standard platforms are solid from below or can be jumped through from underneath.
 - Wall-bounce input, direction, cooldown, and momentum rules.
 - Bouncy-platform impulse and whether it adds horizontal force.
 - Temporary-leaf timer, warning duration, collision-disable moment, and respawn policy.

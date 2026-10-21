@@ -75,14 +75,15 @@ src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / ap
 src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
-src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles
+src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles (one-way option)
 src/game/platforms/WallBounceSurface.ts # wall art mirrored to its bounce face + core collision body (top not walkable)
-src/game/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing
+src/game/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing; mounted on a host platform
 src/game/platforms/TemporaryLeaf.ts     # leaf state machine (available → bending → shaking → collapsing → gone)
 src/game/platforms/MovingPlatform.ts    # immovable body on a back-and-forth path; supportFor() lets the pet ride it
 src/game/platforms/contact.ts           # shared "is the pet resting on this top?" check
 src/game/config/platformConfig.ts       # MUSHROOM / LEAF / MOVER values (TEMPORARY)
-src/game/scenes/playgroundRooms.ts      # dev test rooms, one per platform type
+src/game/scenes/playgroundRooms.ts      # dev test rooms: one per platform type + the Little Gap route
+src/game/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and JUMP_ASSIST (Tune button)
 src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
@@ -93,10 +94,10 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet.
-- `?room=1`–`4` opens a playground test room.
+- `?room=1`–`5` opens a playground test room (5 is the Milestone 3 Little Gap route).
 - `?dev` shows the dev buttons in a production build.
 
-On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
+On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
@@ -110,8 +111,17 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Riding: each frame after the physics step, a mover under the pet supplies a `GroundSupport`. The pet then counts as grounded, matches the mover's vertical speed, sits exactly on its top, and walks relative to it. Arcade's own friction carry is switched off. Upward motion more than 300 px/s faster than the mover counts as jumping off; this threshold absorbs the one-frame lag at a turnaround.
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
 - Pet tuning (all in `petConfig.ts`), raised after first owner playtest:
-  - Gravity 2600 px/s², run 400 px/s, air acceleration 2600 px/s², jump 1040 px/s (peak ≈ 186 px measured), max fall 1400 px/s.
-  - In the air, the pet steers toward a held direction; with none held it keeps its momentum.
+  - Gravity 2600 px/s², run 400 px/s, air acceleration 2600 px/s², air brake 2600 px/s², jump 1040 px/s (peak 199 px measured in open space), max fall 1400 px/s.
+  - In the air, the pet steers toward a held direction. With none held, a normal jump slows by `airBrake`; a launch (wall bounce, mushroom) keeps its momentum until landing.
+  - `MOVEMENT` is mutable (the tuning panel writes to it) and read every frame; defaults live in `MOVEMENT_DEFAULTS`.
+  - Jump assists (`JUMP_ASSIST`): coyote time ON, 100 ms after leaving the ground without jumping; jump buffer OFF, 120 ms before landing when enabled; one jump per grounding.
+- One-way platforms (`ONE_WAY` in `platformConfig.ts`: standard, moving, temporary):
+  - `makeOneWay()` keeps only the body's top face (`checkCollision.down/left/right = false`), for both static and moving bodies.
+  - Arcade only separates when the feet cross the top within one frame's movement, so a pet already partway through is never snapped up.
+  - Mushroom and wall bodies stay solid. The test rooms' floor also stays solid; it is only a safety net.
+- Mushrooms are mounted on a host: the room data gives `{ on: { kind: 'ledge' | 'mover', index }, at }`.
+  - The scene places each mushroom on the host's surface with cap width `MUSHROOM.capOfHostSurface` (0.5) × host width.
+  - On a moving host, `setBase()` repositions it every frame after the mover updates (`StaticBody.updateFromGameObject()` refreshes Arcade's static index).
   - Shared body 72 × 116; apex band |vy| < 160 px/s.
   - Frame rates 6 / 14–16 / 14 fps (idle / walk / rise).
 - Wall bounce (`WALL_BOUNCE`), confirmed behaviour hold → slide → JUMP:
@@ -119,7 +129,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - It then slides, accelerating at 600 px/s² up to 220 px/s.
   - JUMP launches it away at 420 px/s and up at 980 px/s (≈ 177 px extra rise measured), with a 180 ms horizontal input lock and 250 ms cooldown.
   - Contact tolerance 3 px; no second grab of the same wall before landing.
-- Playground layout: every ledge's underside clears the standing pet body (the scene warns in dev if one doesn't), and the area in front of the wall is open so a bounce can land on ledge 1.
+- Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
 
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.

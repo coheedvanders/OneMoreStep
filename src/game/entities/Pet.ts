@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MOVEMENT, PET_BODY } from '../config/petConfig';
+import { JUMP_ASSIST, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import type { MoveIntent } from '../systems/InputController';
@@ -24,6 +24,12 @@ export class Pet {
   private animState: PetAnimState | null = null;
   private horizontalLockUntil = 0;
   private support: GroundSupport | null = null;
+  // Jump assist bookkeeping (coyote time and jump buffer, see JUMP_ASSIST).
+  private lastGroundedAt = -Infinity;
+  private jumpQueuedAt = -Infinity;
+  private jumpedSinceGrounded = false;
+  // True from a launch (wall bounce, mushroom) until the pet lands.
+  private launched = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -72,25 +78,41 @@ export class Pet {
   move(intent: MoveIntent, dt: number): void {
     const body = this.body;
     const support = this.support;
-    const locked = this.scene.time.now < this.horizontalLockUntil;
+    const now = this.scene.time.now;
+    const locked = now < this.horizontalLockUntil;
+    body.setMaxVelocity(100000, MOVEMENT.maxFallSpeed);
+    if (this.grounded) this.launched = false;
     if (!locked) {
       const target = intent.move * MOVEMENT.runSpeed;
       if (this.grounded) {
         // On a moving platform, walk relative to it.
         body.setVelocityX(target + (support?.vx ?? 0));
-      } else if (intent.move !== 0) {
-        // In the air, steer toward the held direction; with no direction held,
-        // momentum is kept (TEMPORARY: lets jumps and wall bounces carry).
-        const step = MOVEMENT.airAcceleration * dt;
+      } else if (intent.move !== 0 || !this.launched) {
+        // In the air, steer toward the held direction. With none held, a normal jump
+        // slows by airBrake; a launch keeps its momentum so it carries.
+        const step = (intent.move !== 0 ? MOVEMENT.airAcceleration : MOVEMENT.airBrake) * dt;
         const vx = body.velocity.x;
         body.setVelocityX(vx < target ? Math.min(vx + step, target) : Math.max(vx - step, target));
       }
       if (intent.move !== 0) this.facing = intent.move;
     }
-    if (intent.jumpPressed && this.grounded) {
+    const grounded = this.grounded;
+    if (grounded) {
+      this.lastGroundedAt = now;
+      this.jumpedSinceGrounded = false;
+    }
+    if (intent.jumpPressed) this.jumpQueuedAt = now;
+    const wantsJump = intent.jumpPressed || (JUMP_ASSIST.buffer && now - this.jumpQueuedAt <= JUMP_ASSIST.bufferMs);
+    const canJump =
+      grounded ||
+      (JUMP_ASSIST.coyote && !this.jumpedSinceGrounded && now - this.lastGroundedAt <= JUMP_ASSIST.coyoteMs);
+
+    if (wantsJump && canJump) {
       // Jumping off a rising platform keeps its upward speed.
       body.setVelocityY(-MOVEMENT.jumpVelocity + Math.min(0, support?.vy ?? 0));
       this.support = null;
+      this.jumpedSinceGrounded = true;
+      this.jumpQueuedAt = -Infinity;
     } else if (support) {
       // Ride the platform: match its vertical speed and sit exactly on its top, so a
       // descending platform can't leave the pet briefly falling (and flickering).
@@ -104,6 +126,7 @@ export class Pet {
   bounceUp(vy: number): void {
     this.body.setVelocityY(-vy);
     this.support = null;
+    this.launched = true;
   }
 
   // Launch the pet (wall bounce) and keep the horizontal push from being
@@ -112,6 +135,7 @@ export class Pet {
     this.body.setVelocity(vx, vy);
     if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
     this.horizontalLockUntil = this.scene.time.now + lockMs;
+    this.launched = true;
   }
 
   // Place the sprite on the body's feet and pick the animation from physics state.

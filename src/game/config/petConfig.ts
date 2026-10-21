@@ -26,14 +26,41 @@ export const PET_BODY = {
 } as const;
 
 // Raised 2026-10-21 after owner feedback that movement felt slow (was run 260,
-// gravity 2000, jump 820). Still untuned.
-export const MOVEMENT = {
-  gravity: 2600, // px/s²
-  runSpeed: 400, // px/s
-  airAcceleration: 2600, // px/s² toward the input direction while airborne
-  jumpVelocity: 1040, // px/s upward; peak height ≈ v² / 2g ≈ 208 px
-  maxFallSpeed: 1400, // px/s
-} as const;
+// gravity 2000, jump 820). Still untuned. Mutable so the dev tuning panel can
+// change values live; the game reads them every frame.
+export interface MovementTuning {
+  gravity: number; // px/s²
+  runSpeed: number; // px/s
+  airAcceleration: number; // px/s² toward the input direction while airborne
+  // px/s² of slowing when no direction is held during a normal jump (0 = keep
+  // momentum). Launches (wall bounce, mushroom) always keep their momentum.
+  airBrake: number;
+  jumpVelocity: number; // px/s upward; peak height ≈ v² / 2g
+  maxFallSpeed: number; // px/s
+}
+
+export const MOVEMENT_DEFAULTS: Readonly<MovementTuning> = Object.freeze({
+  gravity: 2600,
+  runSpeed: 400,
+  airAcceleration: 2600,
+  airBrake: 2600,
+  jumpVelocity: 1040, // peak ≈ 208 px in theory, ≈ 199 px measured
+  maxFallSpeed: 1400,
+});
+
+export const MOVEMENT: MovementTuning = { ...MOVEMENT_DEFAULTS };
+
+// Jump assists (GAME_DESIGN.md §5).
+// - Coyote time: a jump still works for a moment after walking off an edge.
+//   ON: the owner asked for a small grace period (2026-10-21); duration is tuning.
+// - Jump buffer: a jump pressed just before landing happens on landing.
+//   OFF: evaluated and working, but not approved.
+export const JUMP_ASSIST = {
+  coyote: true,
+  coyoteMs: 100,
+  buffer: false,
+  bufferMs: 120,
+};
 
 // Wall bounce (GAME_DESIGN.md §7.5). Confirmed behaviour: on contact the airborne
 // pet holds onto the wall, then slides down gradually; pressing JUMP bounces it off.

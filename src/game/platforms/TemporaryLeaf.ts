@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assets';
-import { LEAF } from '../config/platformConfig';
+import { LEAF, makeOneWay, ONE_WAY } from '../config/platformConfig';
 import type { Pet } from '../entities/Pet';
 import { restsOn } from './contact';
 
@@ -72,6 +72,7 @@ export class TemporaryLeaf {
     this.zone = scene.add.zone((this.left + this.right) / 2, this.top + ART.collisionDepth / 2, this.right - this.left, ART.collisionDepth);
     scene.physics.add.existing(this.zone, true);
     this.body = this.zone.body as Phaser.Physics.Arcade.StaticBody;
+    if (ONE_WAY.temporary) makeOneWay(this.body);
   }
 
   // Call after the physics step, before pet.move.

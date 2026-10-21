@@ -3,7 +3,8 @@ import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { DEV_FLAGS } from '../config/devFlags';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
-import { MOVEMENT, PET_BODY } from '../config/petConfig';
+import { MOVEMENT } from '../config/petConfig';
+import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
@@ -19,6 +20,7 @@ import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
 import { InputController } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import { TouchControls } from '../ui/TouchControls';
+import { mountTuningPanel } from '../ui/TuningPanel';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
 import { GROUND_TOP, ROOMS } from './playgroundRooms';
@@ -43,7 +45,7 @@ export class PlaygroundScene extends Phaser.Scene {
   private touch!: TouchControls;
   private controls!: InputController;
   private wallBounce!: WallBounce;
-  private mushrooms: BouncyMushroom[] = [];
+  private mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private leaves: TemporaryLeaf[] = [];
   private movers: MovingPlatform[] = [];
   private devButtons: Phaser.GameObjects.Text[] = [];
@@ -83,9 +85,11 @@ export class PlaygroundScene extends Phaser.Scene {
     const room = ROOMS[this.roomIndex];
     this.background = this.add.image(0, 0, TEXTURE_KEYS.backgroundStarting).setScrollFactor(0).setDepth(-10);
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    this.physics.world.gravity.y = MOVEMENT.gravity; // may have been changed in the tuning panel
     const solids: Phaser.GameObjects.Zone[] = [];
 
-    // Floor: three platforms side by side, one continuous collision surface.
+    // Floor: three platforms side by side, one continuous collision surface. It
+    // stays solid: it is only the test rooms' safety net.
     const floorWidth = LOGICAL_WIDTH / 3 + 20;
     for (let i = 0; i < 3; i++) {
       addStandardPlatformArt(this, { centerX: (i + 0.5) * (LOGICAL_WIDTH / 3), topY: GROUND_TOP, surfaceWidth: floorWidth });
@@ -96,22 +100,30 @@ export class PlaygroundScene extends Phaser.Scene {
       addStandardPlatformArt(this, ledge);
       const half = ledge.surfaceWidth / 2;
       const depth = standardPlatformDepth(ledge.surfaceWidth);
-      solids.push(addSurfaceBody(this, ledge.centerX - half, ledge.centerX + half, ledge.topY, depth));
-      const headroom = GROUND_TOP - (ledge.topY + depth);
-      if (import.meta.env.DEV && headroom > 0 && headroom < PET_BODY.height) {
-        console.warn(`Ledge at y ${ledge.topY} leaves ${Math.round(headroom)} px under it; the pet body needs ${PET_BODY.height}`);
-      }
+      solids.push(addSurfaceBody(this, ledge.centerX - half, ledge.centerX + half, ledge.topY, depth, ONE_WAY.standard));
     }
 
     const walls = room.walls.map((w) => new WallBounceSurface(this, w));
     this.wallBounce = new WallBounce(walls);
-    this.mushrooms = room.mushrooms.map((m) => new BouncyMushroom(this, m));
     this.leaves = room.leaves.map((l) => new TemporaryLeaf(this, l));
     this.movers = room.movers.map((m) => new MovingPlatform(this, m));
 
+    // Mushrooms stand on a host platform, sized from its surface width.
+    this.mushrooms = room.mushrooms.map((m) => {
+      const at = m.at ?? 0.5;
+      const mover = m.on.kind === 'mover' ? this.movers[m.on.index] : undefined;
+      const ledge = room.ledges[m.on.index];
+      const surface = mover
+        ? mover.surface
+        : { left: ledge.centerX - ledge.surfaceWidth / 2, right: ledge.centerX + ledge.surfaceWidth / 2, top: ledge.topY };
+      const width = surface.right - surface.left;
+      const mushroom = new BouncyMushroom(this, surface.left + at * width, surface.top, width * MUSHROOM.capOfHostSurface);
+      return { mushroom, mover, at };
+    });
+
     const t0 = performance.now();
     const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
-    this.pet = new Pet(this, room.spawnX, GROUND_TOP, getSelectedPet());
+    this.pet = new Pet(this, room.spawnX, room.spawnY ?? GROUND_TOP, getSelectedPet());
     for (const pet of pets) this.pet.setPet(pet); // build every needed atlas up front
     this.pet.setPet(getSelectedPet());
     if (import.meta.env.DEV) console.info(`Pet atlases ready in ${Math.round(performance.now() - t0)} ms`);
@@ -126,7 +138,7 @@ export class PlaygroundScene extends Phaser.Scene {
     this.physics.add.collider(this.pet.collider, [
       ...solids,
       ...walls.map((w) => w.zone),
-      ...this.mushrooms.map((m) => m.zone),
+      ...this.mushrooms.map((m) => m.mushroom.zone),
       ...this.leaves.map((l) => l.zone),
       ...this.movers.map((m) => m.zone),
     ]);
@@ -143,6 +155,7 @@ export class PlaygroundScene extends Phaser.Scene {
       this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
       this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
       this.updateDevButtons();
+      mountTuningPanel(this);
     }
     if (DEV_FLAGS.showReadout) {
       this.readout = this.add
@@ -171,7 +184,14 @@ export class PlaygroundScene extends Phaser.Scene {
     let support: GroundSupport | null = null;
     for (const mover of this.movers) support ??= mover.supportFor(this.pet);
     this.pet.setSupport(support);
-    for (const mushroom of this.mushrooms) mushroom.update(this.pet, now);
+    for (const { mushroom, mover, at } of this.mushrooms) {
+      if (mover) {
+        // Ride along with a moving host.
+        const s = mover.surface;
+        mushroom.setBase(s.left + at * (s.right - s.left), s.top);
+      }
+      mushroom.update(this.pet, now);
+    }
     for (const leaf of this.leaves) leaf.update(this.pet, now);
     this.wallBounce.update(this.pet, intent, now, dt);
 

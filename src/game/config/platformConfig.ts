@@ -1,3 +1,22 @@
+import type Phaser from 'phaser';
+
+// One-way, jump-through collision (Confirmed by the owner, 2026-10-21): jump up
+// through from below, land on top, never blocked from the sides. Applies to every
+// platform type except the bouncy mushroom, which stays solid. The wall-bounce
+// surface also stays solid (Confirmed): jump-through applies to platforms only.
+export const ONE_WAY = {
+  standard: true,
+  moving: true,
+  temporary: true,
+} as const;
+
+// Keep only a body's top face, making it a one-way platform.
+export function makeOneWay(body: Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody): void {
+  body.checkCollision.down = false;
+  body.checkCollision.left = false;
+  body.checkCollision.right = false;
+}
+
 // Special-platform behaviour (GAME_DESIGN.md §7). Built early as prototypes at the
 // owner's request (2026-10-21). Bounce strength, leaf timings, collision-disable
 // moment, and moving-platform paths are Open; every value here is TEMPORARY.
@@ -9,6 +28,10 @@ export const MUSHROOM = {
   launchVelocity: 1500,
   frameRate: 24, // squash-and-rebound animation, frames 1 → 6 once
   cooldownMs: 200,
+  // Mushrooms only appear on top of standard or moving platforms (Confirmed,
+  // 2026-10-21) and are sized from their host: resting cap width as a fraction of
+  // the host's walkable surface width.
+  capOfHostSurface: 0.5,
 } as const;
 
 export const LEAF = {
