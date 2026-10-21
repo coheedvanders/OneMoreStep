@@ -1,0 +1,23 @@
+{
+  "name": "one-more-step",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP: a mobile-first 2D vertical platform-climbing game",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

@@ -1,475 +1,394 @@
-# ONE MORE STEP --- Technical Stack and Architecture
+# ONE MORE STEP — Technical Stack and Architecture
 
 ## 1. Purpose
 
-This document defines the proposed technical foundation for **ONE MORE
-STEP**, a mobile-first 2D side-scrolling climbing platformer.
+This document describes the implementation approach for ONE MORE STEP, a mobile-first 2D side-view platformer.
 
-It complements `GAME_DESIGN.md`, which is the source of truth for
-gameplay, characters, platforms, background tiers, and visual direction.
+**Engine (Confirmed, 2026-10-21):** Phaser 3 + TypeScript + Vite. Do not switch or mix engines without a new decision. (Phaser 4 is now the `latest` tag on npm; Phaser 3 is pinned deliberately.)
 
-The technical approach should prioritize: - Responsive and reliable 2D
-platforming. - A fast development loop for a solo developer. - Reuse of
-the existing art assets. - Browser-based development and testing. -
-Mobile touch controls and responsive rendering. - A practical path
-toward Android and iOS distribution. - Minimal dependencies and
-operational complexity.
+## 2. Engine Recommendation
 
-## 2. Recommended Technology
+### Confirmed: Phaser 3 + TypeScript + Vite
 
-### Approved working direction
+Why it fits:
+- Phaser is designed for 2D games and provides game scenes, input, cameras, animation, asset loading, and arcade-style physics.
+- TypeScript helps keep movement, input, platform behavior, and level data maintainable.
+- Vite provides a fast local development server and build pipeline.
+- The web build can be tested in desktop browsers and mobile browsers.
+- A PWA can be evaluated for installation; Capacitor can later be considered for Android/iOS packaging if native distribution is needed.
 
-  -----------------------------------------------------------------------
-  Area                                Recommendation
-  ----------------------------------- -----------------------------------
-  Game framework                      Phaser 3
+Vue may be used for surrounding menus or account/settings UI if justified, but should not be used to implement platformer physics and collision from scratch. Keep the gameplay loop inside Phaser.
 
-  Language                            TypeScript
+### Alternative: Godot
 
-  Build tool                          Vite
+Godot is worth reconsidering if the project needs a more integrated game-editor workflow, scene authoring, physics configuration, and engine-native exports. Switching engines after development begins has a cost. Do not mix Phaser and Godot architectures in one implementation.
 
-  Package manager                     npm, unless the repository already
-                                      uses another package manager
+## 3. Proposed Toolchain
 
-  Initial target                      Modern desktop and mobile browsers
+For the Phaser route:
+- Phaser 3
+- TypeScript
+- Vite
+- npm for dependency management and scripts
+- Git for version control
+- Browser developer tools for runtime inspection
+- Optional Capacitor later for mobile packaging
+- Optional PWA plugin/configuration when offline installation requirements are clear
 
-  Installable web delivery            PWA, after the playable prototype
-                                      is stable
+Do not install global packages or system-level tools unnecessarily. Prefer project-local dependencies. Inspect existing `package.json`, lockfile, source files, and installed tooling before changing anything.
 
-  Potential mobile packaging          Capacitor, evaluated after browser
-                                      gameplay is reliable
+### Current run/build state (verified 2026-10-21, Milestone 1)
 
-  Version control                     Git
+Pinned versions (exact, in `package.json` and `package-lock.json`): `phaser` 3.90.0 (last Phaser 3 release), `vite` 8.3.4, `typescript` 7.0.2. Requires Node.js `^20.19.0 || >=22.12.0`; verified with Node.js v22.13.1 and npm 10.9.2.
 
-  Testing                             Unit tests for pure logic and
-                                      focused gameplay/manual testing
-  -----------------------------------------------------------------------
+| Command | What it does |
+|---|---|
+| `npm install` | Install the pinned project-local dependencies. |
+| `npm run dev` | Vite dev server at `http://localhost:5173`, serving art directly from `assets/`. Add `-- --host` to reach it from a phone on the same network. |
+| `npm run typecheck` | `tsc --noEmit` over `src/`. |
+| `npm run build` | Typecheck, then a production build into `dist/` (git-ignored) with fingerprinted asset copies. |
+| `npm run preview` | Serve the production build at `http://localhost:4173`. |
 
-**Decision status:** This is the recommended starting stack. Inspect the
-existing repository before introducing or replacing tools. If the
-repository already contains a working implementation, preserve it unless
-there is a concrete reason to migrate.
+Project layout:
 
-### Why Phaser 3
-
-Phaser is designed for 2D games and provides a game loop, scene
-management, input handling, rendering, sprite animation, cameras, and
-collision/physics integrations. It is a better fit for platforming than
-implementing a game loop and collision system directly in Vue.
-
-Use Phaser for the actual game world and gameplay. Do not use Vue as the
-game engine.
-
-Vue may be introduced later for non-game interfaces such as a settings
-page or a larger surrounding application, but it is not required for the
-initial playable prototype.
-
-### Physics recommendation
-
-Start with Phaser's Arcade Physics for basic platformer movement and
-collision. It is generally suitable for axis-aligned 2D platforming and
-is simpler than a full rigid-body simulation.
-
-Keep physics-specific code behind a small, well-defined gameplay layer
-so that movement tuning does not become scattered across scenes and UI
-code.
-
-Do not add another physics engine unless a concrete gameplay requirement
-cannot be handled reliably by the chosen Phaser setup.
-
-## 3. Architecture Principles
-
-1.  **Gameplay first:** Make walking, jumping, landing, and falling feel
-    good before adding content.
-2.  **Separate responsibilities:** Input, movement, collision,
-    animation, camera, backgrounds, and level construction should not be
-    tightly coupled.
-3.  **Data-driven tuning:** Put movement and platform values in
-    configuration rather than scattering magic numbers through the code.
-4.  **Reuse behaviors:** Standard, moving, temporary, and bouncy
-    platforms should share common platform concepts while applying
-    different behaviors.
-5.  **Assets are not collision geometry:** Artwork provides appearance;
-    explicit physics bodies and collision rules define gameplay.
-6.  **Small-screen readability:** Characters, platform edges, and
-    hazards must remain clear on mobile screens.
-7.  **No premature backend:** The initial game does not require
-    accounts, a server, or cloud services unless a later feature creates
-    a real need.
-8.  **Preserve approved art:** Load and inspect existing files before
-    creating substitutes or regenerating assets.
-9.  **Avoid unnecessary abstractions:** Use clear modules and reusable
-    classes, but do not build a generic game engine inside the game.
-10. **Test real behavior:** A successful build does not prove that
-    jumping, touch controls, or collisions feel correct.
-
-## 4. Suggested Project Structure
-
-Adapt this structure to the existing repository rather than blindly
-recreating it.
-
-``` text
-OneMoreStep/
-├── assets/
-│   ├── pets/
-│   │   ├── boba/
-│   │   │   ├── boba-idle.png
-│   │   │   ├── boba-midair.png
-│   │   │   ├── boba-tricks.png
-│   │   │   └── boba-walk.png
-│   │   └── choco/
-│   │       ├── choco-idle.png
-│   │       ├── choco-midair.png
-│   │       ├── choco-tricks.png
-│   │       └── choco-walk.png
-│   └── world/
-│       └── the-sprout-trail/
-│           ├── background-starting.jpg
-│           ├── background-lower.jpg
-│           ├── background-mid.jpg
-│           ├── background-higher.jpg
-│           └── background-peak.jpg
-├── src/
-│   ├── main.ts
-│   ├── game/
-│   │   ├── config/
-│   │   │   ├── gameConfig.ts
-│   │   │   └── movementConfig.ts
-│   │   ├── scenes/
-│   │   │   ├── BootScene.ts
-│   │   │   ├── PreloadScene.ts
-│   │   │   ├── MainMenuScene.ts
-│   │   │   └── GameScene.ts
-│   │   ├── entities/
-│   │   │   ├── Player.ts
-│   │   │   └── platforms/
-│   │   │       ├── StandardPlatform.ts
-│   │   │       ├── BouncyPlatform.ts
-│   │   │       ├── MovingPlatform.ts
-│   │   │       └── TemporaryPlatform.ts
-│   │   ├── systems/
-│   │   │   ├── InputController.ts
-│   │   │   ├── CameraController.ts
-│   │   │   ├── BackgroundController.ts
-│   │   │   └── LevelController.ts
-│   │   └── data/
-│   │       ├── characterDefinitions.ts
-│   │       ├── platformDefinitions.ts
-│   │       └── levelDefinitions.ts
-│   ├── ui/
-│   │   └── TouchControls.ts
-│   └── styles/
-│       └── main.css
-├── public/
-│   └── icons/                 # Add when PWA setup is implemented
-├── tests/
-├── GAME_DESIGN.md
-├── TECH_STACK.md
-├── DEVELOPMENT_PLAN.md
-├── package.json
-├── tsconfig.json
-└── vite.config.ts
+```text
+index.html                  # page shell, #game mount point
+vite.config.ts              # base './', publicDir disabled (art comes from assets/)
+tsconfig.json               # strict TypeScript over src/
+src/main.ts                 # creates the Phaser.Game
+src/styles/main.css         # full-viewport canvas, no browser touch gestures
+src/game/assets.ts          # the only place asset URLs are defined
+src/game/config/gameConfig.ts  # logical resolution (TEMPORARY default)
+src/game/scenes/TestScene.ts   # Milestone 1 smoke test (one background + one sprite)
+tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
-This is a suggested structure, not a requirement to create every file
-immediately. Add modules when the implementation needs them. If the
-current repository differs, document the existing structure and make
-incremental changes.
+Temporary development defaults (not decisions; revisit when the camera is prototyped):
+- Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.FIT` and centred. Taller phones show bands above and below the canvas.
+- `TestScene` scales the background to cover the portrait view (landscape art crops at the sides) and shows `platform-standard.png` with no collision.
 
-## 5. Game Lifecycle and Scenes
+Notes:
+- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB), even though `TestScene` loads only two.
+- The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
-Use Phaser scenes to separate lifecycle responsibilities.
+## 4. Asset Paths
 
-### BootScene
+Preserve the current asset paths:
 
--   Configure essential runtime settings.
--   Avoid loading the full asset set here.
+```text
+assets/
+├── pets/
+│   ├── boba/
+│   │   ├── boba-idle.png
+│   │   ├── boba-midair.png
+│   │   ├── boba-tricks.png
+│   │   └── boba-walk.png
+│   └── choco/
+│       ├── choco-idle.png
+│       ├── choco-midair.png
+│       ├── choco-tricks.png
+│       └── choco-walk.png
+├── welcome/
+│   ├── welcome-home.jpg
+│   └── welcome-splash.jpg
+└── world/
+    └── the-sprout-trail/
+        ├── background/
+        │   ├── background-higher.jpg
+        │   ├── background-lower.jpg
+        │   ├── background-mid.jpg
+        │   ├── background-peak.jpg
+        │   └── background-starting.jpg
+        └── platform/
+            ├── platform-bouncy.png
+            ├── platform-moving.png
+            ├── platform-standard.png
+            ├── platform-temporary.png
+            └── platform-wallbounce.png
+```
 
-### PreloadScene
+The game build must be configured to serve these assets reliably. If the repository uses a different public-asset convention, inspect it and choose a consistent solution without duplicating or silently relocating files.
 
--   Load the character and background assets.
--   Register sprite animations after inspecting each sprite sheet.
--   Handle asset loading failures visibly during development.
+Asset serving (**Confirmed**, 2026-10-21):
+- Vite serves the art directly from `assets/`; no copies are kept in the repository. Game code references each file through one asset manifest that imports its URL, so a missing or renamed file fails the build instead of failing silently at runtime. Production builds emit hashed copies into `dist/` (build output, git-ignored).
+- An approved build step may generate downscaled or repacked derivatives of the art into a separate, generated output folder, never into `assets/`. Not implemented yet; add it when texture size or the `boba-walk` frame overlap requires it (see `ASSET_INVENTORY.md`).
 
-### MainMenuScene
+## 5. Asset Inspection Requirements
 
--   Provide a simple entry point and character selection between Boba
-    and Choco.
--   Keep the initial menu minimal.
--   If menu work delays core gameplay, use a temporary development entry
-    point first.
+Before implementing animation or collision, inspect all PNG/JPG files and record:
+- Actual width and height.
+- Alpha transparency for PNG files.
+- Whether each image is a single sprite or a sprite sheet.
+- Frame count, rows, columns, and per-frame dimensions if it is a sheet.
+- Frame order and any spacing/margins.
+- Visible-art bounds relative to the image canvas.
+- Whether the artwork includes padding or shadows.
 
-### GameScene
+**Never assume the six-frame bouncy and temporary platform sheets are laid out horizontally or use equal-width frames until the actual files have been inspected.** The design intent is six frames for each, but the file layout must be verified. Do not slice single-image artwork into six frames simply because six are expected.
 
--   Create the playable level.
--   Spawn the selected character.
--   Create platform and wall collision objects.
--   Update player, camera, and background behavior.
--   Coordinate gameplay systems without owning every detail itself.
+Create an asset inventory document or code-level constants after inspection. Keep filenames and paths aligned with the actual repository.
 
-Do not put all gameplay logic in one oversized scene file.
+**Status:** inspection done in Milestone 0. Results are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md); re-run with `python tools/asset_audit.py`.
 
-## 6. Player and Movement Architecture
+## 6. Suggested Source Organization
 
-The player implementation should coordinate: - Current movement state. -
-Horizontal velocity. - Grounded/airborne state. - Jump input. -
-Animation state. - Collision body configuration. - Selected character
-appearance.
+Adapt this to the repository after inspection; do not overwrite an existing structure just to match this example.
 
-Use a small state model where it clarifies behavior, such as: - `idle` -
-`walking` - `rising` - `falling` - `wall-bouncing`
+```text
+src/
+├── main.ts
+├── game/
+│   ├── config/
+│   │   └── gameConfig.ts
+│   ├── scenes/
+│   │   ├── BootScene.ts
+│   │   ├── PreloadScene.ts
+│   │   ├── SplashScene.ts
+│   │   ├── HomeScene.ts
+│   │   ├── PetSelectScene.ts    # placement in the flow is an open design decision
+│   │   └── SproutTrailScene.ts
+│   ├── state/
+│   │   └── petSelectionStore.ts # selected-pet value + local persistence
+│   ├── entities/
+│   │   └── Pet.ts
+│   ├── platforms/
+│   │   ├── StandardPlatform.ts
+│   │   ├── BouncyPlatform.ts
+│   │   ├── TemporaryPlatform.ts
+│   │   ├── MovingPlatform.ts
+│   │   └── WallBounceSurface.ts
+│   ├── systems/
+│   │   ├── InputController.ts
+│   │   ├── CameraController.ts
+│   │   └── BackgroundController.ts
+│   ├── levels/
+│   │   └── sproutTrailLevel.ts
+│   └── types/
+│       └── gameTypes.ts
+└── styles/
+    └── main.css
+```
 
-Avoid allowing animation state to become the source of truth for
-physics. Physics determines the actual movement state; animation
-reflects it.
+Use this as a guide, not a mandatory folder structure. Keep the first implementation small; do not create abstractions that do not yet solve a real problem.
 
-### Configurable movement parameters
+The earlier generic `MenuScene` has been replaced in this example by the screens that are actually confirmed (splash, home) plus a pet-selection scene whose position in the flow is still open. Do not add a `MenuScene` until a menu design is approved. If pet selection ends up inside a menu, it can become part of that scene or an overlay without changing the store.
 
-Define a centralized configuration for values such as: - Horizontal
-speed. - Ground acceleration and deceleration, if used. - Gravity. -
-Jump velocity. - Air-control strength. - Maximum fall speed. -
-Wall-bounce horizontal impulse. - Wall-bounce vertical impulse. -
-Optional jump-buffer duration. - Optional coyote-time duration.
+## 7. Runtime Responsibilities
 
-Start with simple behavior. Add acceleration, jump buffering, or coyote
-time only when playtesting indicates they improve control.
+### Game scene
+- Own the game world, physics world, collision groups, level objects, and camera.
+- Create platforms from level data or explicit scene configuration.
+- Keep background layers behind interactive objects.
 
-## 7. Input Architecture
+### Pet entity
+- Own movement state and visual animation state.
+- Distinguish grounded, rising, falling, walking, and any approved special states.
+- Use the same movement physics for Boba and Choco.
+- Expose tunable movement values through configuration rather than scattering magic numbers.
 
-Create an input controller that translates touch or keyboard input into
-a small set of game actions: - Move left. - Move right. - Jump.
+### Input controller
+- Normalize touch and keyboard input into a shared movement intent.
+- Support simultaneous horizontal direction and jump.
+- Handle pointer cancellation and release robustly so movement never remains stuck.
+- Avoid coupling physics behavior directly to UI button components.
 
-### Mobile input requirements
-
--   Direction controls should support press-and-hold movement.
--   The jump button should trigger a jump only when the current state
-    allows it.
--   Simultaneous directional and jump input must work.
--   Release and cancellation events must clear held input reliably.
--   Inputs must not remain stuck after the browser loses focus or a
-    touch is interrupted.
--   Use responsive positioning and account for device safe areas where
-    relevant.
-
-Keyboard support is recommended for development and desktop testing. It
-should feed the same input actions as the touch controls instead of
-implementing separate movement logic.
-
-## 8. Collision and Platform Architecture
-
-Keep physics bodies and collision behavior separate from sprite artwork.
-
-### Standard platform
-
--   Static physics body.
--   Supports landing from above.
--   Allows the player to walk and jump from the surface.
-
-### Bouncy platform
-
--   Detects a valid player landing or contact according to the chosen
-    rule.
--   Applies a stronger launch impulse.
--   Prevents accidental repeated launches from persistent overlap.
-
-### Moving platform
-
--   Moves along a configured horizontal or vertical path.
--   Provides a stable surface.
--   Correctly carries or maintains support for a player standing on it.
--   Uses explicit movement limits and speed settings.
-
-### Temporary platform
-
--   Starts a timer when the player lands.
--   Changes visual state before disappearing if needed for clarity.
--   Disables its collision body when it disappears.
--   Defines whether and when it returns as a configurable behavior.
-
-### Wall-bounce surface
-
--   Uses a distinct collision object or category.
--   Is not treated as a normal walkable platform.
--   Applies a controlled impulse away from the contacted wall.
--   Avoids repeated bounce activation while contact persists.
-
-Use simple collision shapes that match gameplay needs. Do not attempt to
-trace every decorative pixel of the art.
-
-## 9. Backgrounds and Camera
-
-The five background assets are environmental art, not collision
-surfaces.
-
-  Tier       Asset
-  ---------- ---------------------------------------------------------
-  Starting   `assets/world/the-sprout-trail/background-starting.jpg`
-  Lower      `assets/world/the-sprout-trail/background-lower.jpg`
-  Mid        `assets/world/the-sprout-trail/background-mid.jpg`
-  Higher     `assets/world/the-sprout-trail/background-higher.jpg`
-  Peak       `assets/world/the-sprout-trail/background-peak.jpg`
+### Platform behaviors
+- Keep platform visuals, collision, and behavior distinct.
+- Standard platforms provide ordinary landing surfaces.
+- Bouncy platforms trigger a configurable launch impulse on valid landing.
+- Temporary platforms manage a timer and state transitions independently of sprite animation.
+- Moving platforms follow configured paths and support a standing pet reliably.
+- Wall-bounce surfaces are vertical collision surfaces and should not accidentally act like ordinary walkable platforms.
 
 ### Background controller
+- Display the five background tiers in the defined order.
+- Implement parallax and gradual transitions based on vertical progress.
+- Never use decorative background pixels as collision geometry.
 
--   Chooses a tier using level progression or a configured vertical
-    threshold.
--   Transitions between tiers without abrupt visual jumps where
-    practical.
--   Supports parallax layers or offsets if the art and level layout
-    benefit from them.
--   Keeps background art behind gameplay objects.
--   Never creates collision bodies from background pixels.
+### Opening screens (splash and home)
+- Splash and home are separate scenes (or equivalent separate screen units) so that the transition between them, which is still an open design decision, can be changed in one place.
+- The splash scene renders only `welcome-splash.jpg`; it adds no pets, buttons, menus, or gameplay UI.
+- The home scene renders `welcome-home.jpg` and draws the `ONE MORE STEP` title and start prompt as application UI (e.g., Phaser text/bitmap text or a DOM overlay; choose one after the engine is confirmed). Never bake text into the image or composite it into a new image file.
+- Keep UI copy (title, start prompt) in configuration so final wording can change without code changes.
+- The start interaction's destination (gameplay, pet selection, or a menu) is configured in one place, because it depends on the open pet-selection placement decision.
 
-### Camera controller
+### Pet selection state and persistence
+- Hold the selected pet (`'boba' | 'choco'`) in one small module that every screen reads; do not duplicate it in scene state.
+- Persist it locally (e.g., `localStorage` under a single namespaced key, with a version field if the stored shape may grow). No backend is involved.
+- On read, validate the stored value against the known pet IDs. Treat missing, invalid, or inaccessible storage (private mode, blocked storage, thrown exceptions) as "no previous selection" without crashing.
+- The initial default for a first-time player is an open design decision. Keep it as a single configuration value; any value used during development is temporary and must be documented as such.
+- Whenever the selection interface opens, initialize it from the stored value.
+- If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
--   Keeps the player visible during upward progression.
--   Avoids unnecessary camera jitter.
--   Does not reveal unintended empty space when following the player.
--   Uses explicit world bounds and camera bounds where appropriate.
+## 8. Physics and Collision
 
-The exact camera model---vertical follow, bounded scrolling, or a
-combination---must be determined during the prototype. Do not lock the
-game into an endless-climber model without confirming the intended level
-structure.
+Use Phaser's supported 2D physics approach suitable for a simple platformer. If Arcade Physics is selected, verify its behavior for the chosen collision and moving-platform needs; do not assume it handles every platformer interaction automatically.
 
-## 10. Sprite and Asset Pipeline
+Requirements:
+- Configure gravity, world bounds, collision categories/groups, and body sizes explicitly.
+- Align the pet's collision body to the visible character, not necessarily the full transparent sprite canvas.
+- Keep platform collision tops aligned with the visible walkable surfaces.
+- Avoid treating the entire transparent canvas of an image as solid.
+- Use overlap/collision callbacks for special landing effects, with guards against repeated triggers.
+- Make all major movement and platform timing values configurable.
+- Test edge cases: landing on platform edges, brushing a wall, leaving a platform, simultaneous direction+jump input, and rapid repeated collisions.
 
-Before implementing animation: 1. Inspect each PNG's dimensions and
-alpha channel. 2. Determine whether each image is a sprite sheet, a
-single frame, or a composed animation strip. 3. Determine frame count,
-layout, spacing, and ordering from the actual file. 4. Register
-animations from measured data rather than guessed row/column counts. 5.
-Test frame alignment and character scale in the game. 6. Verify that
-animation playback does not affect collision dimensions unexpectedly.
+Potential jump-buffer and coyote-time enhancements may be prototyped after the basic jump feels good. They are not mandatory until explicitly approved.
 
-Use the existing names as the asset keys where practical. Centralize
-paths and animation definitions so that renaming an asset does not
-require editing many files.
+## 9. Bouncy Platform Implementation
 
-The `tricks` sprite sheets are available, but their gameplay role is not
-finalized. Do not automatically play them during ordinary movement.
+Asset: `assets/world/the-sprout-trail/platform/platform-bouncy.png`
 
-Platform art files have not yet been listed in the documented asset
-inventory. Use temporary, clearly identified development placeholders if
-necessary, and replace them when the approved platform assets are
-available.
+Expected design intent: six frames showing rest → compression → deeper compression → maximum squash → rebound → restored pose.
 
-## 11. Rendering and Mobile Performance
+Implementation guidance:
+1. Inspect the image and confirm the actual sprite-sheet layout.
+2. Register the verified frames as an animation.
+3. Detect a valid top landing rather than any arbitrary overlap.
+4. Trigger the animation and apply the stronger upward launch impulse.
+5. Prevent retriggering during the same contact.
+6. Restore the resting visual state after the animation.
+7. Keep bounce strength, animation frame rate, and any optional horizontal impulse configurable.
+8. Ensure the collision surface stays predictable while the visual sprite deforms.
 
--   Prefer predictable rendering and a stable frame rate.
--   Avoid allocating large numbers of temporary objects every frame.
--   Reuse platform and background objects where appropriate.
--   Keep sprite dimensions and texture usage reasonable for target
-    devices.
--   Test on a real mobile device, not only desktop browser emulation.
--   Ensure the game canvas resizes correctly without distorting
-    character proportions.
--   Keep the visible play area and controls usable in portrait or
-    landscape according to the final orientation decision.
+The animation should not be responsible for applying multiple physics impulses unless that timing is an explicit, tested design decision. Prefer one controlled bounce event per valid landing.
 
-**Orientation is not finalized.** Test the gameplay composition before
-deciding whether portrait or landscape is the primary layout. The
-background artwork is 16:9, but that alone does not settle the device
-orientation.
+## 10. Temporary Leaf Implementation
 
-## 12. PWA and Mobile Packaging
+Asset: `assets/world/the-sprout-trail/platform/platform-temporary.png`
 
-### Initial browser build
+Expected design intent: six frames showing a stable leaf, initial bend, warning shake, intense shake, collapse, and disappearing pose.
 
--   Serve the game through Vite.
--   Verify loading, resizing, input, and performance in current desktop
-    and mobile browsers.
--   Ensure asset paths work correctly in the production build.
+Use a separate state machine for gameplay behavior. Suggested states:
 
-### PWA phase
+- `AVAILABLE`: leaf can support the pet.
+- `BENDING`: landing has triggered the timer and initial deformation.
+- `WARNING_SHAKE`: visibly warns the player that the platform is about to collapse.
+- `COLLAPSING`: plays the collapse animation.
+- `GONE`: platform no longer renders and cannot collide.
 
-After the core game is stable: - Add a web app manifest and appropriate
-icons. - Configure service-worker caching deliberately. - Test offline
-startup and asset updates. - Avoid caching stale game builds
-indefinitely.
+If respawn is approved later, add explicit respawn states rather than assuming it.
 
-### Optional Capacitor phase
+Implementation requirements:
+- Start the timer on landing, not on scene creation.
+- Use configurable timing values for bend, warning shake, collapse, and collision disable.
+- Provide a clear warning period that is readable on a phone.
+- Disable collision at the intended point in the collapse sequence; avoid invisible platforms that still support the player.
+- Avoid a pet being stranded by disabling collision while it is still standing without a deliberate design for that transition.
+- Ensure animation state and platform state cannot become inconsistent.
+- Verify the actual sprite frame layout before registration.
+- Decide whether the platform disappears permanently or respawns before implementing either behavior.
 
-Evaluate Capacitor only after browser gameplay is reliable and mobile
-packaging provides meaningful value.
+## 11. Moving Platforms
 
-Before adopting it, test: - Canvas rendering and touch responsiveness. -
-Full-screen behavior and safe areas. - Audio behavior if audio is
-added. - Build and release workflow for Android and iOS. -
-Platform-specific requirements that affect distribution.
+Asset: `assets/world/the-sprout-trail/platform/platform-moving.png`
 
-Do not add native wrappers, native plugins, or store-specific
-integrations during the first movement prototype unless they are needed
-to test a critical requirement.
+- Movement must be implemented in game logic.
+- Support configurable horizontal or vertical paths.
+- Configure path limits, speed, direction, and optional pauses.
+- Test that the pet can stand on and move with the platform without jitter or slipping.
+- Reuse the same artwork for stationary and moving instances when appropriate.
 
-## 13. Testing Strategy
+## 12. Pet Animation
 
-### Pure logic tests
+Each pet has `idle`, `walk`, `midair`, and `tricks` assets. Their measured layouts are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 
-Test independent logic such as: - Background-tier selection from a
-vertical position. - Platform timing and reset rules. - Level
-configuration validation. - Input-state transitions where they can be
-isolated.
+Animation selection should reflect actual gameplay state:
+- Idle when not moving and grounded.
+- Walk when moving horizontally and grounded.
+- Midair while jumping or falling, subject to the available frames.
+- Tricks only when a defined gameplay or presentation use is approved.
 
-### Gameplay tests
+Avoid rapid animation flicker when the pet switches between grounded and airborne states. Use stable state transitions and tune animation speed based on the real frame layout.
 
-Manually verify: - The player can walk and stop reliably. - A jump can
-clear the intended small gaps. - Landing does not cause unintended
-sliding or falling through surfaces. - Air control behaves
-consistently. - Wall bounce moves the player in the correct direction. -
-Moving platforms can be boarded and exited. - Temporary platforms
-disable collision at the intended time. - Backgrounds transition without
-covering or colliding with the player. - Touch controls remain
-responsive during simultaneous input. - Falling and recovery follow the
-documented rules.
+## 13. Responsive Canvas and Touch Input
 
-### Build checks
+- Design for portrait mobile first (**Confirmed**, 2026-10-21), even though the world backgrounds are landscape; how backgrounds map to the portrait view is decided with the camera.
+- Keep the game canvas responsive to viewport changes and device pixel ratio.
+- Preserve aspect ratio or use a deliberate scaling strategy so important gameplay remains visible.
+- Keep touch controls reachable and large enough for reliable use.
+- Ensure the controls do not cover the next landing surface or pet.
+- Support simultaneous movement and jump inputs.
+- Test touch release, pointer cancellation, rapid taps, and switching between buttons.
+- Provide keyboard controls for desktop development if practical.
 
--   TypeScript type checking.
--   Production build.
--   Browser console review.
--   Asset loading checks.
--   Mobile device smoke test.
+The exact logical game resolution and scaling mode should be selected after the camera and level layout are prototyped.
 
-## 14. Dependencies and Scope Control
+Full-screen opening artwork (`welcome-splash.jpg`, `welcome-home.jpg`):
+- Scale to cover the viewport while preserving aspect ratio; never stretch. Accept edge cropping on unusual aspect ratios, but check that the climbing route stays visible.
+- Position the home-screen title and start prompt relative to the image's empty interface space (measured during the asset audit; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md)) and inside device safe areas, so they do not cover the tree's platform route.
+- Test on several portrait aspect ratios (e.g., tall modern phones and older 16:9 devices).
 
-Start with the minimum dependencies required by Phaser, TypeScript, and
-Vite.
+## 14. Performance and Reliability
 
-Do not add: - A backend or database without a product requirement. -
-Authentication or accounts. - Analytics SDKs before deciding what needs
-to be measured. - A state-management library for gameplay state unless
-the application genuinely needs one. - Vue solely because it is the
-preferred stack for other apps. - A second physics engine without a
-demonstrated need.
+- Load assets once through the scene/preload system.
+- Avoid unnecessary per-frame object creation.
+- Reuse platform and background instances where appropriate.
+- Keep parallax layers and decorative elements lightweight.
+- Clean up timers, listeners, and scene-owned objects when a scene shuts down.
+- Test on a representative mobile browser early rather than waiting until the end.
+- Avoid adding backend services: this MVP does not currently require accounts, networking, or cloud persistence.
 
-Review the existing `package.json` and lockfile before installing or
-upgrading dependencies.
+## 15. PWA and Native Packaging
 
-## 15. Implementation Rules for Claude
+First target a working browser build. Add PWA behavior when the core gameplay and asset loading are stable. Consider Capacitor only when there is a clear need for app-store distribution or native APIs.
 
-When working in this repository:
+Before packaging:
+- Verify asset paths in the production build.
+- Verify portrait/landscape handling and safe areas.
+- Test touch behavior on actual mobile devices.
+- Check performance, loading time, and memory use.
+- Confirm offline requirements and caching behavior.
+- Avoid assuming browser and packaged-app behavior are identical.
 
-1.  Read `GAME_DESIGN.md`, `TECH_STACK.md`, and `DEVELOPMENT_PLAN.md`
-    before implementation.
-2.  Inspect the actual repository and assets before changing files.
-3.  Report the current state and any important mismatch with the
-    documents.
-4.  Do not overwrite existing working code merely to match the suggested
-    folder tree.
-5.  Implement in small, testable milestones.
-6.  Do not silently change the engine, physics model, language, or build
-    tooling.
-7.  Keep tunable gameplay parameters centralized.
-8.  Separate background visuals from collision and level geometry.
-9.  Use placeholder graphics only when necessary and clearly identify
-    them.
-10. Run the available checks after each meaningful change.
-11. Record design assumptions and unresolved decisions in documentation.
-12. Ask questions only when an ambiguity materially blocks
-    implementation; otherwise use a reversible, documented prototype
-    default.
+## 16. Testing Strategy
 
-The technical goal is a maintainable, web-first 2D game with responsive
-platforming and a credible path to mobile packaging, not a complex
-general-purpose game framework.
+Minimum tests/manual checks:
+- Project installs, runs locally, and builds successfully.
+- All assets load without missing-file errors.
+- Boba and Choco can be selected and use equivalent physics.
+- Idle, walking, and midair animations switch correctly.
+- Pet can walk, jump, land, and fall predictably.
+- Standard platforms have reliable collision.
+- Bouncy platforms trigger exactly one controlled bounce per valid landing.
+- Temporary leaves bend, warn, collapse, and stop colliding at the correct time.
+- Moving platforms carry the pet reliably.
+- Wall-bounce surfaces produce the intended response without repeated accidental triggers.
+- Background tiers transition in the correct order.
+- Touch controls handle simultaneous input and cancellation.
+- The game remains readable and responsive on mobile.
+- Splash and home backgrounds scale without distortion; the title and start prompt are application-rendered, readable, and inside safe areas.
+- The start interaction leads to the approved next screen.
+- The selected pet is restored after a reload and pre-selected when the selection interface opens.
+- Missing, invalid, or unavailable storage falls back safely (unit-test the pet-selection store's read/validate logic).
+
+## 17. Technical Decisions to Record
+
+Record these in the repository documentation once agreed:
+- Final engine and physics system.
+- Logical canvas size, orientation, and scaling strategy.
+- Movement values and jump rules.
+- Wall-bounce behavior and tuning.
+- Bouncy-platform impulse and timing.
+- Temporary-leaf timer, warning duration, collision timing, and respawn policy.
+- Moving-platform path configuration.
+- Sprite-sheet frame layouts and animation rates.
+- Background transition thresholds and parallax rates.
+- Browser support and packaging plan.
+- Splash-to-home transition and timing.
+- Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
+- Pet-selection placement in the scene flow and the initial default pet.
+- Local storage key and format for the selected pet.
+
+## 18. Claude Code Instructions
+
+1. Read `GAME_DESIGN.md`, `TECH_STACK.md`, and `DEVELOPMENT_PLAN.md`.
+2. Inspect the existing repository and tooling before modifying anything.
+3. Inspect the actual assets; do not infer frame dimensions from filenames or the design brief.
+4. Report the current project structure and any blockers before replacing or restructuring existing code.
+5. If the engine has not been selected, present the Phaser 3 recommendation and its trade-offs before scaffolding.
+6. Preserve existing art assets and filenames.
+7. Implement the smallest playable loop first.
+8. Keep collision and gameplay state separate from decorative sprite animation.
+9. Build and test after each milestone.
+10. Do not silently add unapproved mechanics or change the chosen technology.

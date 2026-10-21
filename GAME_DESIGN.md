@@ -1,419 +1,374 @@
-# ONE MORE STEP — Game Design Document
+# ONE MORE STEP — Game Design
 
 ## 1. Game Overview
 
-**Game name:** ONE MORE STEP  
-**World 1:** The Sprout Trail  
-**Genre:** Casual 2D side-scrolling platformer with vertical progression  
-**Target platform:** Mobile devices, with cross-platform support as a goal  
-**Visual style:** Cute, premium toy-like 3D-rendered characters and environments presented in a 2D side view.
+**Working title:** ONE MORE STEP  
+**Genre:** Casual 2D platformer with side-to-side traversal and upward progression  
+**World 1:** The Sprout Trail
 
-### Core Concept
+ONE MORE STEP is a friendly, compact platforming adventure in which the player guides a small pet across short gaps and platforms while gradually climbing through a magical forest toward the clouds. The core traversal pattern is **Pattern A — The Little Gap**: walk a short distance, jump across a gap, land safely, and continue along a route that gradually rises.
 
-ONE MORE STEP is a cute, approachable platform game where players control an animal character, walk across small platforms, jump over gaps, bounce off walls, and gradually climb toward higher areas of a magical world.
+The game should feel approachable and readable on a mobile screen. The challenge should come from timing, platform spacing, special surfaces, and route planning—not visually confusing scenery.
 
-The core gameplay should be easy to understand but engaging enough to encourage players to try one more jump and reach one more platform.
+### Decision status labels
 
-The game should emphasize:
-- Responsive movement and jumping.
-- Short horizontal traversal sections combined with upward progression.
-- Precise but approachable platforming.
-- Charming characters and colorful environments.
-- Gradually increasing difficulty.
-- A satisfying sense of climbing higher through the world.
+This document uses these labels where status matters:
+- **Confirmed:** explicitly agreed requirement.
+- **Recommended:** proposed solution awaiting approval.
+- **Open:** unresolved decision. Do not implement a guess; use a reversible default only when a milestone is blocked, and document it.
+- **Implemented:** verified in the codebase. Nothing in this document is marked implemented yet.
 
-The game should prioritize fun movement and level design over unnecessary features.
+## 2. Core Experience
 
-## 2. Playable Characters
+- Walk short horizontal distances between platforms.
+- Jump over gaps and land on the next ledge.
+- Progress through a route that climbs upward while also moving horizontally.
+- Use designated wall-bounce surfaces to redirect upward or across gaps.
+- Bounce higher or farther from mushroom platforms.
+- Cross temporary leaf platforms before their warning shake and collapse.
+- Encounter moving platforms whose movement is controlled by game logic.
+- Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
-The player can choose between two playable pets: Choco and Boba.
+## 3. Playable Pets
 
-Both characters should use the same gameplay physics and abilities. Their differences are primarily visual and animation-related unless a future design decision explicitly introduces character-specific abilities.
+Two playable pets are in scope. They share the same gameplay physics, abilities, collision behavior, and level access. Differences are visual and animation-only unless explicitly decided in a later design revision.
 
-### 2.1 Choco
-
-**Character:** Dachshund
-
-Visual characteristics:
-- Chocolate-brown body.
+### Choco
+- A chocolate-brown dachshund.
 - Tan muzzle, eyebrows, chest, and paws.
-- Long body and short legs.
-- Floppy ears.
-- Cute, rounded proportions.
+- Long body, short legs, and floppy ears.
 
-Assets:
-- `assets/pets/choco/choco-idle.png`
-- `assets/pets/choco/choco-walk.png`
-- `assets/pets/choco/choco-midair.png`
-- `assets/pets/choco/choco-tricks.png`
-
-### 2.2 Boba
-
-**Character:** Bunny
-
-Visual characteristics:
-- Cream-colored body.
+### Boba
+- A cream-colored bunny.
 - Pink inner ears.
-- Cute, rounded proportions.
-- Friendly, soft appearance.
+- Rounded, friendly proportions.
 
-Assets:
-- `assets/pets/boba/boba-idle.png`
-- `assets/pets/boba/boba-walk.png`
-- `assets/pets/boba/boba-midair.png`
-- `assets/pets/boba/boba-tricks.png`
-
-### 2.3 Character Animation States
-
-The available sprite assets represent four animation categories:
-
-| Asset | Intended use |
-|---|---|
-| `*-idle.png` | Character standing still |
-| `*-walk.png` | Character walking or moving along a platform |
-| `*-midair.png` | Character jumping, falling, or airborne |
-| `*-tricks.png` | Character performing tricks or special visual animations |
-
-Inspect each sprite sheet before implementation to determine its frame layout, dimensions, transparency, and animation sequence. Do not assume the number of rows or columns.
-
-Animation transitions should respond to the character's actual movement state. For example, walking should stop when the character is stationary, and the airborne animation should be used while jumping or falling.
-
-Use the existing character artwork as the visual source of truth. Do not redraw, recolor, or replace the characters unnecessarily.
-
-## 3. Gameplay Controls
-
-The initial interface uses three prominent controls.
+### Pet assets
 
 ```text
-┌──────────────────────────────────────────┐
-│                                          │
-│              GAMEPLAY                    │
-│                                          │
-│                                          │
-│    [  <  ] [  >  ]             [ JUMP ]  │
-└──────────────────────────────────────────┘
+assets/pets/
+├── boba/
+│   ├── boba-idle.png
+│   ├── boba-midair.png
+│   ├── boba-tricks.png
+│   └── boba-walk.png
+└── choco/
+    ├── choco-idle.png
+    ├── choco-midair.png
+    ├── choco-tricks.png
+    └── choco-walk.png
 ```
 
-This is a conceptual layout, not a finalized UI design.
+Important implementation rules:
+- Inspect each image before using it. Determine whether it is a sprite sheet, its frame dimensions, layout, transparency, and intended frame order.
+- Do not assume a particular number of rows or columns.
+- Use idle when stationary, walk when moving along a surface, and midair when airborne, according to the actual artwork.
+- The purpose and activation conditions of the `tricks` assets remain undecided. Do not invent gameplay effects for them.
+- Flip or orient artwork only as appropriate to its actual layout and the game’s side-view movement.
 
-### 3.1 Left Control `<`
+### Pet selection and persistence
 
-- Moves the character to the left.
-- Supports continuous movement while held.
-- Stops horizontal movement input when released.
+**Confirmed:**
+- The player chooses between Boba and Choco.
+- Pet selection must be available somewhere in the menu or start flow.
+- The choice is purely visual; it does not change physics, abilities, collision, or level access.
+- The game remembers the player's previously selected pet.
+- Whenever the pet-selection interface opens again, the previously selected pet is already selected by default.
 
-### 3.2 Right Control `>`
+**Open:**
+- Exact placement of pet selection (inside the menu or directly in the start flow). See §10.
+- Which pet is the initial default for a player who has never made a selection. Do not assume Boba or Choco.
 
-- Moves the character to the right.
-- Supports continuous movement while held.
-- Stops horizontal movement input when released.
+## 4. Controls
 
-### 3.3 Jump Control `[ JUMP ]`
+Mobile touch controls:
+- Left (`<`) and right (`>`) directional controls in the lower-left area.
+- Jump control (`JUMP`) in the lower-right area.
+- Support holding a direction while jumping.
+- Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
-- Initiates a jump when the character is grounded and jumping is allowed.
-- Supports airborne movement control when the player steers left or right.
-- Must respond consistently to player input.
+Keyboard input may be supported for desktop development and testing. The exact keys can be selected during implementation; use a conventional, documented mapping and keep input handling centralized.
 
-The jump button should be visually separate from the directional controls.
+Controls should be large enough for mobile use without obscuring the pet or the next landing area.
 
-### 3.4 Input Requirements
+## 5. Movement and Traversal
 
-- Support simultaneous directional and jump input.
-- Ensure controls work with touchscreens.
-- Prevent stuck movement when a touch ends or is cancelled.
-- Keep controls comfortably sized and separated for mobile use.
-- Avoid placing controls over important gameplay elements.
-- Keep gameplay logic independent of the visual control components.
+The core movement system includes:
+- Horizontal movement.
+- Jump initiation.
+- Gravity and falling.
+- Air control.
+- Platform landing and grounded-state detection.
+- Collision with level boundaries and designated walls.
+- Recovery after falling, with the final recovery behavior still to be decided.
+- Wall bounce on designated wall-bounce surfaces.
+- Special platform behaviors described below.
 
-Keyboard controls may be added during development for convenient desktop testing.
+Recommended feel improvements such as jump buffering and coyote time may be prototyped and evaluated, but are not yet mandatory requirements. Movement values—including run speed, jump velocity, gravity, air control, and wall-bounce strength—must be tuned through playtesting rather than guessed as final values.
 
-## 4. Core Movement Mechanics
+## 6. Core Level Pattern — The Little Gap
 
-### 4.1 Horizontal Movement
+The primary level pattern is a sequence of short horizontal traversals connected by jumps. Platforms gradually rise through the world, producing a compact side-scrolling adventure that winds upward around a giant magical tree.
 
-The character moves horizontally along platforms in response to directional input.
+Level layout principles:
+- Keep the next landing surface visually readable.
+- Use gaps that are possible to clear with the current movement capabilities.
+- Introduce one new traversal challenge at a time.
+- Avoid requiring precise jumps before the controls are tuned.
+- Use background changes to communicate climbing progress without relying on background artwork for collision.
+- Special platforms must be visually distinguishable from standard platforms.
 
-Movement should feel responsive and predictable. Acceleration, deceleration, maximum speed, and air-control strength should be configurable rather than hardcoded throughout the game.
+The exact camera-follow behavior, level dimensions, checkpoint strategy, win condition, and fall-recovery rules remain open decisions.
 
-### 4.2 Jumping
+## 7. Platform Types
 
-The character can jump from a valid supporting surface to reach another platform.
+All platform images are visual assets. Collision geometry, motion, timers, and gameplay effects must be implemented separately in game logic. Do not derive collision from background artwork.
 
-Jump behavior should be tuned to support the game's short-gap platforming design.
+### 7.1 Standard platform
 
-The following parameters should be configurable:
-- Jump impulse or jump velocity.
-- Gravity.
-- Maximum horizontal movement speed.
-- Air-control strength.
-- Optional jump buffering and coyote time, if testing shows they improve responsiveness.
+**Asset:** `assets/world/the-sprout-trail/platform/platform-standard.png`
 
-Jump buffering and coyote time are candidates for testing, not mandatory features until approved.
+Purpose: Primary walkable, standable, and jump-off surface.
 
-### 4.3 Air Control
-
-The player can steer left or right while airborne.
-
-Air control should allow players to correct their trajectory without making jumps feel weightless or excessively easy.
-
-### 4.4 Falling
-
-When a character leaves a platform without reaching another supporting surface, gravity pulls the character downward.
-
-The game must eventually define what happens when the character falls below the playable area, including whether the character respawns at a checkpoint or restarts a section. The exact failure and recovery rules remain to be decided.
-
-### 4.5 Wall Bounce
-
-Certain vertical surfaces, such as large tree trunks and roots, can be used to bounce the character away from a wall.
-
-The wall-bounce mechanic should:
-- Recognize contact with designated wall-bounce surfaces.
-- Apply a controlled impulse away from the wall.
-- Allow the player to redirect the character toward another platform.
-- Work consistently with airborne movement.
-- Avoid triggering repeatedly while the character remains in contact with the same surface.
-
-Wall-bounce surfaces are special collision objects, not ordinary walkable platforms.
-
-The exact wall-bounce input, cooldown, and momentum rules should be established during prototyping.
-
-## 5. Level Design Philosophy
-
-### Pattern A — The Little Gap
-
-The primary level-design pattern consists of short horizontal sections separated by small gaps.
-
-A typical sequence is:
-
-1. The character stands on a platform.
-2. The player walks toward the edge.
-3. The player jumps across a gap.
-4. The character lands on the next platform.
-5. The next section continues horizontally or rises to a higher elevation.
-
-The game should not consist exclusively of jumping straight upward on a plain screen.
-
-Instead, the player traverses compact side-scrolling sections while the overall route gradually climbs.
-
-### Level Design Principles
-
-- Keep early gaps short and forgiving.
-- Introduce one new challenge at a time.
-- Make landing surfaces visually distinguishable from the background.
-- Ensure jumps are physically achievable with the intended movement settings.
-- Use wall bounces and special platforms to introduce variety.
-- Increase difficulty gradually through spacing, elevation, and timing.
-- Avoid visual clutter that makes collision boundaries difficult to read.
-- Design for small mobile screens first.
-
-## 6. Platform and Collision Types
-
-World 1 uses five primary gameplay surface types. The tree trunk/root wall is a special wall-bounce surface rather than a walkable platform.
-
-### 6.1 Standard Grass-and-Soil Platform
-
-**Purpose:** Primary walking, standing, and landing surface.
-
-Visual design:
-- Mint-green grass on a flat top.
-- Rounded cocoa-brown soil underneath.
-- Soft, toy-like shapes.
-- Clear horizontal top edge.
+Visual identity:
+- Mint-green grass top.
+- Cocoa-brown rounded soil underneath.
+- Clear, stable upper surface.
 
 Behavior:
-- Supports the character when landed upon from above.
-- Allows walking and jumping.
-- Acts as the baseline surface for level construction.
+- Static by default.
+- Supports landing, standing, walking, and jumping.
+- Use a simple, reliable collision surface aligned with the visible top. Do not assume the entire transparent image rectangle should be solid.
 
-Asset status: The final asset filename and location are not yet documented.
+### 7.2 Bouncy mushroom platform
 
-### 6.2 Bouncy Mushroom
+**Asset:** `assets/world/the-sprout-trail/platform/platform-bouncy.png`
 
-**Purpose:** Launch the character higher or farther than a normal jump.
+Purpose: Launch the pet higher and/or farther than a standard jump.
 
-Visual design:
-- Broad coral-pink mushroom cap.
-- Cream-colored stem.
-- Rounded, friendly appearance.
+Visual identity:
+- Broad, rounded coral-pink mushroom cap.
+- Warm cream-colored stem.
+- Soft pastel highlights and subtle peach shading beneath the cap.
+- Toy-like 3D finish consistent with World 1.
 
-Behavior:
-- Detects the character landing on the designated bounce area.
-- Applies a stronger launch impulse than the standard jump.
-- Provides a readable visual response when activated.
-
-The launch strength and whether the mushroom can be triggered repeatedly should be configurable.
-
-Asset status: The final asset filename and location are not yet documented.
-
-### 6.3 Moving Platform
-
-**Purpose:** Introduce timing and movement challenges.
-
-Visual design:
-- Compact grass-and-soil platform.
-- Matches the standard platform's visual style.
+Animation concept:
+- The asset is intended to have six frames showing a springy squash-and-stretch sequence:
+  1. Resting at normal height.
+  2. Initial compression.
+  3. Deep compression.
+  4. Maximum squash.
+  5. Rebound.
+  6. Return to the resting shape.
+- Inspect the actual PNG. Do not assume the sprite sheet is arranged in a horizontal row or divided into equal cells until verified.
+- Frame 6 should visually return to the resting pose so the animation can settle back into idle.
 
 Behavior:
-- Moves horizontally or vertically along a defined path.
-- Provides a valid landing surface while moving.
-- Carries or correctly supports a character standing on it.
-- Uses configurable speed, travel distance, and movement range.
+- Detect a valid landing on the mushroom.
+- Trigger the bounce effect and play the compression/rebound animation.
+- Apply a stronger upward impulse than a normal jump. Any additional horizontal impulse should be an explicit, tunable design decision.
+- Prevent repeated bounce triggers while the pet remains in contact with the platform.
+- Keep collision and bounce timing in game logic; animation alone must not determine the physics.
+- Tune bounce strength and animation timing through playtesting.
 
-The same artwork may be reused for stationary and moving variants. Movement should be implemented in game logic rather than baked into the image.
+### 7.3 Moving platform
 
-Asset status: The final asset filename and location are not yet documented.
+**Asset:** `assets/world/the-sprout-trail/platform/platform-moving.png`
 
-### 6.4 Temporary Leaf Platform
+Purpose: Provide a moving traversal surface.
 
-**Purpose:** Introduce urgency and encourage continuous movement.
-
-Visual design:
-- Broad mint-green leaf.
-- Flat, readable upper surface.
-- Rounded edges and soft shading.
+Visual identity:
+- Compact grass-and-soil ledge consistent with the standard platform.
 
 Behavior:
-- Supports the character temporarily.
-- Begins a configurable disappearance timer after landing.
-- Disappears after the timer expires.
-- Must communicate its temporary state clearly enough for the player to react.
+- Movement is controlled by game logic, not baked into the image.
+- Support a configurable horizontal or vertical movement path.
+- The platform should carry or reliably support a standing pet without causing slipping, jitter, or accidental detachment.
+- Path range, speed, pause duration, and movement direction are level configuration values.
+- Reuse the same art for static and moving instances where appropriate.
 
-The exact timer and whether the leaf returns after a delay remain to be decided.
+### 7.4 Temporary leaf platform
 
-Asset status: The final asset filename and location are not yet documented.
+**Asset:** `assets/world/the-sprout-trail/platform/platform-temporary.png`
 
-### 6.5 Tree Trunk / Root Wall
+Purpose: A temporary support surface that gives the player a short window to move or jump away before it collapses.
 
-**Purpose:** Provide surfaces for wall bouncing.
+Visual identity:
+- Broad, elongated mint-green leaf.
+- Soft pastel-green highlights and a subtle central vein.
+- Rounded edges and a friendly, natural silhouette.
+- The resting pose must provide a broad, nearly horizontal landing surface.
 
-Visual design:
-- Vertical cocoa-brown tree trunk or root.
-- Soft, rounded bark details.
-- Small moss accents.
-- Clear silhouette and collision boundary.
+Animation concept:
+- The intended sprite sheet has six sequential frames:
+  1. **Resting:** leaf is flat and stable.
+  2. **Initial bend:** leaf dips slightly after landing.
+  3. **Warning shake:** leaf begins wobbling to one side.
+  4. **Intense shake:** leaf wobbles in the opposite direction and signals imminent collapse.
+  5. **Collapse:** leaf bends downward and folds inward.
+  6. **Disappearing:** leaf folds down to a small final pose before vanishing.
+- Inspect the actual PNG and verify the frame count, layout, dimensions, alpha channel, and frame order before configuring animation.
+- If the actual generated artwork does not include six frames or does not match this sequence, document the discrepancy and adapt deliberately rather than silently assuming.
 
 Behavior:
-- Does not function as an ordinary horizontal walking platform.
-- Supports the wall-bounce mechanic.
-- Can be positioned to help the player reach higher routes.
+- The leaf is stable until the pet lands on it.
+- Landing starts a configurable temporary-platform timer.
+- The leaf bends first, then provides a clear visual warning through shaking before collapse.
+- The warning must be long enough to read and react to on a mobile screen.
+- After the warning, play the collapse/disappearance animation and disable the platform collision at the appropriate point.
+- Once gone, the leaf cannot support the pet.
+- Whether it respawns, and how long respawn takes, remains undecided. Do not add respawning unless specified.
+- Timer values, shake duration, collision-disable timing, and any respawn behavior must be configurable and tested.
+- The visual animation is separate from the collision/timer state machine.
 
-The visual artwork and collision geometry must remain separate so that the bounce boundary can be tuned independently.
+Recommended conceptual states:
+`AVAILABLE → TRIGGERED/BENDING → WARNING_SHAKE → COLLAPSING → GONE`
+A future respawn feature, if approved, may add `GONE → RESPAWNING → AVAILABLE`.
 
-Asset status: The final asset filename and location are not yet documented.
+### 7.5 Wall-bounce surface
 
-### Platform Implementation Principle
+**Asset:** `assets/world/the-sprout-trail/platform/platform-wallbounce.png`
 
-Keep visual assets separate from their gameplay behavior.
+Purpose: A designated vertical surface the pet can bounce off to redirect movement and continue climbing.
 
-A platform's appearance should not dictate whether it is stationary, moving, temporary, or bouncy. Define these behaviors through reusable game objects and configuration.
+Visual identity:
+- Tree trunk/root wall with cocoa-brown bark and moss.
+- Clear vertical collision boundary.
+- Visually consistent with the Sprout Trail environment.
 
-For the initial prototype, implement only the standard platform, basic walls, movement, jumping, and landing. Add special platform behaviors after the core movement feels reliable.
+Behavior:
+- It is a wall-bounce surface, not a normal walkable platform.
+- Detect contact from a valid side and apply the configured bounce response.
+- Direction, input requirements, cooldown, momentum, and bounce strength remain to be finalized.
+- Keep the collision boundary separate from the decorative image bounds where needed.
+- Prevent unintended repeated bounces from a single continuous contact.
 
-## 7. World 1 — The Sprout Trail
+## 8. World 1 — The Sprout Trail
 
-The first world is a cute, pastel forest environment that gradually transitions from the base of a giant tree to a cloud-filled peak.
+World 1 is a cute pastel forest that rises around a giant magical tree and gradually transitions into a cloud-filled peak.
 
-The player experiences a sense of altitude as the environment changes during upward progression.
+### Background asset structure
 
-### Background Tiers
+```text
+assets/world/the-sprout-trail/background/
+├── background-starting.jpg
+├── background-lower.jpg
+├── background-mid.jpg
+├── background-higher.jpg
+└── background-peak.jpg
+```
 
-#### Tier 1: Starting — The Starting Tree
+### Background tiers — use this exact progression
 
-Asset: `assets/world/the-sprout-trail/background-starting.jpg`
+1. **Starting — The Starting Tree**  
+   `background-starting.jpg`  
+   Base of the giant magical tree, visible roots, distant rounded trees, hills, blue sky, and clouds.
 
-Environment:
-- Base of a giant magical tree.
-- Tree roots and distant rounded trees.
-- Green hills and blue sky.
-- Soft clouds.
+2. **Lower — The Lower Canopy**  
+   `background-lower.jpg`  
+   Elevated view through lower branches, rounded treetops, and more visible sky.
 
-Purpose: Establish the starting environment and introduce the basic controls and platforming.
+3. **Mid — The High Canopy**  
+   `background-mid.jpg`  
+   Above most treetops, with a broad sea of rounded green treetops far below, distant hills, and open sky.
 
-#### Tier 2: Lower — The Lower Canopy
+4. **Higher — The Cloudline**  
+   `background-higher.jpg`  
+   Clouds dominate while the forest fades away.
 
-Asset: `assets/world/the-sprout-trail/background-lower.jpg`
+5. **Peak — The Vinebound Peak**  
+   `background-peak.jpg`  
+   Fluffy clouds and long twisting green vines crawling through/across the clouds, with small rounded leaves, powder-blue sky, and warm soft light. **No trees, tree trunks, branches, forest, hills, or ground.** Vines are decorative background elements only, not interactive platforms.
 
-Environment:
-- Elevated forest view.
-- Rounded treetops and distant branches.
-- More visible sky and clouds.
+Background rules:
+- Blend or transition between tiers gradually as the player climbs.
+- Use parallax scrolling where appropriate.
+- Keep gameplay platforms and collision geometry separate from backgrounds.
+- Background art must not be treated as a collision map.
+- Reuse each tier across multiple sections rather than creating a unique image for every screen.
+- Transition thresholds, scroll speeds, and blend duration are implementation tuning values.
 
-Purpose: Make the player feel that they are climbing above ground level.
+## 9. Art Direction
 
-#### Tier 3: Mid — The High Canopy
+- Premium toy-like 3D-rendered/chibi look.
+- Rounded shapes, smooth materials, soft ambient occlusion, and gentle warm lighting.
+- Pastel mint, green, cream, powder blue, and coral pink.
+- Strictly readable side-view gameplay composition.
+- Strong contrast between interactive surfaces and background decoration.
+- Keep the center and lower-middle gameplay area uncluttered in backgrounds.
+- Avoid adding unapproved objects, characters, UI, or collectible art.
 
-Asset: `assets/world/the-sprout-trail/background-mid.jpg`
+## 10. Opening Experience, Menu, and Pet Selection
 
-Environment:
-- Broad areas of rounded treetops far below.
-- Distant hills.
-- A more expansive sky.
+The opening experience has three distinct concepts. Keep them separate in design and implementation: the **welcome splash**, the **home screen**, and the **menu / pet selection**.
 
-Purpose: Reinforce the feeling of significant upward progress.
+### 10.1 Welcome splash
 
-#### Tier 4: Higher — The Cloudline
+**Asset:** `assets/welcome/welcome-splash.jpg` (inspected; dimensions, composition, and a discrepancy with §13 are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md))
 
-Asset: `assets/world/the-sprout-trail/background-higher.jpg`
+Purpose (**Confirmed**): Establish the game's identity and make the vertical-climbing concept immediately understandable. The splash introduces the game; it is not the place where the player starts playing.
 
-Environment:
-- Large, fluffy cloud formations.
-- Powder-blue sky and soft atmospheric lighting.
-- The forest is no longer a prominent environmental element.
+Visual content (**Confirmed**):
+- A gigantic enchanted tree extending toward a distant summit.
+- A clear sequence of grassy platforms and branches climbing upward into the clouds.
+- Visible gaps that suggest jumping between platforms.
+- Clouds and atmospheric depth reinforcing the height of the world.
+- Premium toy-like 3D style, rounded forms, soft lighting, cohesive pastel palette.
 
-Purpose: Transition from the forest environment toward the clouds.
+Content restrictions (**Confirmed**): The splash artwork contains **no pets, characters, buttons, menus, or gameplay UI**.
 
-#### Tier 5: Peak — The Vinebound Peak
+Baked-in title logo (**Confirmed**, 2026-10-21): the existing splash artwork includes an `ONE MORE STEP` title logo. It is accepted as-is; the art is not replaced.
 
-Asset: `assets/world/the-sprout-trail/background-peak.jpg`
+**Open:**
+- How long the splash is shown and whether the player can tap to skip it.
+- The transition behavior from splash to home screen (e.g., cut, fade, or other).
+- Whether the application overlays anything on the splash. Nothing is approved to be overlaid yet. (The title is already part of the splash artwork.)
 
-Environment:
-- Fluffy white and powder-blue clouds.
-- Long, twisting green vines crawling through and across cloud formations.
-- Occasional small, rounded leaves.
-- Soft sunlight and a dreamy atmosphere.
+### 10.2 Home screen
 
-**Strict visual requirement:** This tier contains clouds and decorative vines only. It must not introduce trees, tree trunks, branches, forest, hills, or ground.
+**Asset:** `assets/welcome/welcome-home.jpg` (inspected; dimensions and empty interface space are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md))
 
-The vines are background scenery only. They are not climbable, bouncy, or interactive gameplay objects unless a future feature explicitly introduces separate foreground vine assets.
+Purpose (**Confirmed**): The entry point after the splash, where the player starts the game.
 
-### Background Behavior
+Visual content (**Confirmed**):
+- A similar magical environment to the splash, with a giant tree and an unmistakable upward route of platforms.
+- Charming pastel forest, rounded branches, floating grassy platforms, soft clouds.
+- Inviting, polished composition that leaves enough empty space for interface elements.
 
-- Select the background tier based on the character's progression through the level.
-- Transition between tiers gradually where practical.
-- Use parallax scrolling to create depth.
-- Keep background scenery visually separate from platforms and collision geometry.
-- Do not treat background artwork as a source of collision.
-- Ensure the character remains visible against every tier.
-- Reuse backgrounds across multiple level sections rather than creating a new background for every screen.
+Content restrictions (**Confirmed**): The home-screen background contains **absolutely no text**. No title, logo, buttons, characters, or other UI are baked into the image.
 
-The exact altitude thresholds, transition duration, and parallax speeds should be configurable and tuned during implementation.
+Application-rendered elements (**Confirmed**):
+- The game title `ONE MORE STEP` is rendered by the application on top of the background.
+- A start prompt such as `TAP TO START` is rendered by the application on top of the background.
 
-## 8. Art Direction
+**Open:**
+- Exact start-prompt wording (`TAP TO START` is the working example, not final copy).
+- Title and prompt typography, placement, and any animation.
+- Whether the start interaction is a tap anywhere on screen or a specific button.
+- What the start interaction leads to (directly into gameplay, into pet selection, or into a menu). This depends on §10.3.
 
-The game uses a consistent, premium toy-like visual style.
+### 10.3 Menu and pet selection
 
-### Visual Principles
+**Confirmed:**
+- Pet selection must exist somewhere in the menu or start flow.
+- The selection behavior described in §3 (*Pet selection and persistence*) applies wherever pet selection is placed.
 
-- Cute, rounded character proportions.
-- Smooth materials and soft lighting.
-- Pastel mint, green, cream, powder blue, coral pink, and cocoa brown.
-- Clear silhouettes.
-- Gentle shadows and ambient occlusion.
-- Readable gameplay surfaces.
-- Minimal unnecessary visual clutter.
+**Open:**
+- The complete menu structure. No menu screens, settings, shop, or other menu features are approved.
+- Whether pet selection lives inside a menu or directly in the start flow.
+- The initial default pet for a first-time player.
 
-The character assets, platforms, and backgrounds should feel like parts of the same world.
+Do not invent a menu structure or add unapproved menu features. Keep navigation modular so the eventual placement decision does not require reworking the splash, home screen, or gameplay scene.
 
-### Asset Handling
+### 10.4 Screen-flow summary
 
-- Preserve the original image assets.
-- Inspect dimensions, transparency, and sprite-sheet layout before use.
-- Avoid stretching characters or distorting their proportions.
-- Use transparent backgrounds for standalone gameplay sprites where applicable.
-- Keep collision geometry independent of the artwork.
-- Avoid regenerating or replacing approved artwork without a specific reason.
+```text
+Welcome splash ──(transition: Open)──> Home screen ──(start interaction)──> [pet selection placement: Open] ──> Gameplay (The Sprout Trail)
+```
 
-## 9. Current Asset Inventory
+Only the order *splash → home screen → gameplay* and the existence of pet selection somewhere in this flow are confirmed.
+
+## 11. Current Asset Inventory
 
 ```text
 assets/
@@ -428,104 +383,85 @@ assets/
 │       ├── choco-midair.png
 │       ├── choco-tricks.png
 │       └── choco-walk.png
+├── welcome/
+│   ├── welcome-home.jpg
+│   └── welcome-splash.jpg
 └── world/
     └── the-sprout-trail/
-        ├── background-higher.jpg
-        ├── background-lower.jpg
-        ├── background-mid.jpg
-        ├── background-peak.jpg
-        └── background-starting.jpg
+        ├── background/
+        │   ├── background-higher.jpg
+        │   ├── background-lower.jpg
+        │   ├── background-mid.jpg
+        │   ├── background-peak.jpg
+        │   └── background-starting.jpg
+        └── platform/
+            ├── platform-bouncy.png
+            ├── platform-moving.png
+            ├── platform-standard.png
+            ├── platform-temporary.png
+            └── platform-wallbounce.png
 ```
 
-This inventory reflects the currently documented assets. Do not assume that platform images already exist in the repository.
+Treat the paths and filenames above as the current asset inventory (20 files; confirmed complete 2026-10-21). Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission. Measured dimensions, frame layouts, walkable tops, the welcome images' aspect ratio and empty interface space, the §10 content checks, and all mismatches with this document are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 
-## 10. MVP Scope and Development Order
+## 12. MVP Scope and Implementation Order
 
-Build a playable prototype before expanding the content.
+1. Inspect repository and every asset's dimensions, transparency, frame layout, and visual bounds.
+2. Implement the core scene, pet selection, input handling, horizontal movement, gravity, jumping, and standard-platform landing. (Early pet selection may be a minimal development mechanism until its final placement is decided.)
+3. Implement a clear camera and the short-gap traversal pattern.
+4. Add the five background tiers and parallax/transition behavior.
+5. Implement wall bounce.
+6. Implement the bouncy mushroom's landing trigger, bounce impulse, and squash/rebound animation.
+7. Implement temporary-leaf timing, warning shake, collapse, disappearance, and collision-state changes.
+8. Add moving platforms.
+9. Tune controls, movement, animation timing, level difficulty, and mobile readability.
+10. Build the opening experience: welcome splash, home screen with application-rendered title and start prompt, the approved pet-selection placement, and persistence of the selected pet.
 
-### Phase 1 — Core Movement
+Do not build every special mechanic before basic movement feels reliable. The opening experience may be started earlier if useful, but its transition, start-flow, and pet-selection placement decisions (§10) must be confirmed before final implementation.
 
-- Display one selectable character.
-- Load and animate the character's idle, walk, and airborne states.
-- Implement left and right movement.
-- Implement jumping, gravity, and air control.
-- Implement standard platforms and landing detection.
-- Add the mobile directional and jump controls.
-- Add basic camera behavior suitable for a climbing platformer.
+## 13. Out of Scope Unless Later Approved
 
-### Phase 2 — Climbing and Recovery
-
-- Construct short platform sequences with small gaps.
-- Establish the intended upward progression.
-- Implement the initial fall and recovery behavior.
-- Tune movement and jumping until basic traversal feels reliable.
-
-### Phase 3 — World Presentation
-
-- Integrate all five background tiers.
-- Implement parallax scrolling.
-- Add gradual background transitions.
-- Ensure backgrounds do not interfere with gameplay readability.
-
-### Phase 4 — Special Mechanics
-
-- Implement wall bouncing.
-- Add bouncy mushrooms.
-- Add moving platforms.
-- Add temporary leaf platforms.
-- Test combinations of mechanics for fairness and readability.
-
-### Phase 5 — Character and Mobile Polish
-
-- Add both Choco and Boba as selectable characters.
-- Verify animation consistency.
-- Tune mobile control placement and touch behavior.
-- Test different screen sizes and aspect ratios.
-- Optimize asset loading and runtime performance.
-
-## 11. Explicitly Out of Scope for the Initial Prototype
-
-Unless explicitly approved later, do not add:
-- Collectible or reward platforms.
-- Currency, inventories, or upgrade systems.
-- Character-specific abilities.
-- Multiplayer.
-- Online accounts or leaderboards.
-- Monetization systems.
-- Additional worlds beyond the initial design.
+- Collectibles and reward platforms.
+- Currency, upgrades, or progression economies.
+- Multiplayer or online features.
+- Additional worlds beyond The Sprout Trail.
 - Interactive cloud vines.
-- Unrequested AI features or backend services.
+- Unspecified abilities for the `tricks` animations.
+- Temporary-leaf respawn behavior.
+- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exception, **Confirmed:** locally remembering the selected pet is required; see §3.)
+- Menu screens or features beyond pet selection (settings, shop, credits, etc.) until a menu design is approved.
+- Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
 
-## 12. Decisions Still to Be Finalized
+## 14. Decisions Still Open
 
-Do not silently invent permanent design decisions for the following:
+Opening experience and navigation:
+- Welcome-splash duration, skip behavior, and transition to the home screen.
+- Home-screen start interaction: exact prompt wording, tap target (anywhere vs. button), and destination.
+- Title and start-prompt typography, placement, and animation.
+- Complete menu structure.
+- Placement of pet selection (menu vs. start flow).
+- Initial default pet for a first-time player.
 
-- Exact game engine and project architecture.
-- Level completion and victory conditions.
-- Checkpoints, falling, and respawn rules.
-- Camera follow and vertical-scrolling behavior.
-- Whether the player can move downward freely or only progress upward through the route.
-- Jump tuning, wall-bounce input, and cooldown rules.
-- Moving-platform paths and temporary-platform timers.
-- Background transition thresholds.
-- Final platform asset filenames and dimensions.
-- Whether the `tricks` animations are used in gameplay, celebrations, or another context.
+Gameplay and technical:
+- Project architecture beyond the confirmed engine (Phaser 3 + TypeScript + Vite; see `TECH_STACK.md`).
+- Camera-follow and level dimensions.
+- Win condition and level completion flow.
+- Fall recovery, respawn, and checkpoint behavior.
+- Movement and jump tuning values.
+- Wall-bounce input, direction, cooldown, and momentum rules.
+- Bouncy-platform impulse and whether it adds horizontal force.
+- Temporary-leaf timer, warning duration, collision-disable moment, and respawn policy.
+- Moving-platform paths, speed, and pause behavior.
+- Background transition thresholds and parallax speeds.
+- Frame timing for every sprite sheet. (Frame layouts are measured; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).)
+- Whether and how the `tricks` assets will be used.
 
-Use the simplest practical defaults for a prototype, document temporary assumptions, and keep tunable values configurable.
+## 15. Instructions for Development
 
-## 13. Development Instructions
-
-Before changing the codebase:
-
-1. Inspect the existing repository, package configuration, and current implementation.
-2. Inspect the available image assets and sprite-sheet dimensions.
-3. Identify which requirements are already implemented.
-4. Preserve the existing working architecture unless a change is necessary.
-5. Build and test the core movement loop before adding more features.
-6. Keep movement, physics, collision, input, camera, animation, and background management logically separated.
-7. Avoid adding dependencies without a clear benefit.
-8. Do not create missing art assets by substituting unrelated graphics without documenting the temporary placeholder.
-9. Do not implement features listed as out of scope.
-10. Document meaningful assumptions and validate important mechanics through actual gameplay testing.
-
-**Primary objective:** Deliver a small, polished, playable climbing platformer in which movement feels good before the game becomes large.
+- Read this document, `TECH_STACK.md`, and `DEVELOPMENT_PLAN.md` before coding.
+- Inspect the existing repository and assets before making changes.
+- Verify sprite sheet layouts instead of assuming them.
+- Separate visuals from physics, collision, timers, and platform state.
+- Start with a playable core loop and add special mechanics incrementally.
+- Keep tuning values configurable and document meaningful decisions.
+- Do not add features outside the agreed MVP or overwrite existing assets.

@@ -1,0 +1,179 @@
+# ONE MORE STEP — Asset Inventory (Milestone 0 audit)
+
+Audited 2026-10-21. Measurements come from `tools/asset_audit.py` (Python + Pillow). Facing direction, frame meaning, and content checks were confirmed by looking at every image. The script never writes to `assets/`. No art was changed.
+
+Re-run:
+
+```bash
+python -m pip install -r tools/requirements.txt
+python tools/asset_audit.py --json audit.json --previews audit-previews
+```
+
+Conventions used below:
+- All coordinates are source pixels from the canvas's top-left. Boxes are `[x0, y0, x1, y1)` with x1/y1 exclusive.
+- **Visible** means alpha > 16, used for bounds and frames. **Solid** means alpha > 128, used for walkable tops and wall edges.
+- **Frames** are separate blobs of visible pixels (8-connected). The script also tries splitting at fully transparent columns, which is what a strip slicer would do, and reports when that gives a different count.
+
+## Summary
+
+- **20 image files** under `assets/`: 8 pet sheets, 2 welcome images, 5 backgrounds, 5 platform images. Total 30,547,747 bytes (~29 MB).
+- Every PNG is RGBA with real transparency. Every JPG is RGB.
+- Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
+- **Every sprite sheet is one horizontal row of 6 frames, not an equal grid.** 2752 / 6 = 458.67 px is not a whole number, frame sizes and spacing vary, and no sheet's frames all fit inside equal 458.67 px cells. Frames need explicit per-frame rectangles.
+- All pet frames face **right**.
+- The five moved background files are byte-identical to the previously committed copies (same git blob hashes). Only their folder changed: `the-sprout-trail/` → `the-sprout-trail/background/`.
+
+## Pets
+
+All pet files: PNG, RGBA, 2752 × 1536, alpha used, **6 frames in 1 row**, frames not equal-sized, face right, no stray pixels.
+
+| File | Bytes | Visible bbox | Frame W range | Frame H range | Union frame (W×H) | Bottom (feet) y range | Gaps between frames (px) | Column-separable |
+|---|---|---|---|---|---|---|---|---|
+| `boba/boba-idle.png` | 1,657,656 | 113,453 → 2655,1034 | 384–394 | 537–581 | 394×581 | 1033–1034 | 49, 45, 37, 40, 39 | yes |
+| `boba/boba-walk.png` | 1,794,585 | 64,405 → 2720,1062 | 433–454 | 564–651 | 454×651 | 1054–1062 | 14, 16, 4, **−19**, **−1** | **no** |
+| `boba/boba-midair.png` | 1,509,120 | 131,378 → 2664,1082 | 362–389 | 528–636 | 389×636 | 978–1082 | 44, 42, 66, 48, 71 | yes |
+| `boba/boba-tricks.png` | 1,311,648 | 147,453 → 2632,1070 | 307–437 | 403–570 | 437×570 | 940–1070 | 77, 74, 29, 101, 65 | yes |
+| `choco/choco-idle.png` | 1,002,092 | 59,556 → 2702,949 | 405–426 | 318–353 | 426×353 | 890–949 | 47, 38, 28, 26, 25 | yes |
+| `choco/choco-walk.png` | 1,019,064 | 69,555 → 2697,927 | 388–448 | 319–347 | 448×347 | 897–927 | 31, 33, 14, 17, 24 | yes |
+| `choco/choco-midair.png` | 1,121,996 | 77,488 → 2724,938 | 395–435 | 308–447 | 435×447 | 900–938 | 41, 30, 21, 39, 33 | yes |
+| `choco/choco-tricks.png` | 1,189,057 | 86,491 → 2715,989 | 310–470 | 351–470 | 470×470 | 898–989 | 70, 107, 50, 15, 28 | yes |
+
+Negative gap = neighbouring frames overlap horizontally.
+
+### Pet frame order (visual)
+
+| Sheet | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| boba-idle | standing, ears up | ears tilt back, eyes closed (smile/blink) | ears back, eyes open | blink | eyes open, smile | standing, ears up (≈ frame 1) |
+| boba-walk | standing stance | step | step | step | leaping stride, ears flopped back | standing stance (≈ frame 1) |
+| boba-midair | stretched leap | tucked, ears back | tucked, ears back | legs tucked, ears up | reaching down (descent) | stretched leap |
+| boba-tricks | upright hop | crouched tuck | rotating, inverted sideways | upside down | upright, reaching to land | standing |
+| choco-idle | standing | standing | standing, slight shift | **small hop, feet off ground (bottom 890 vs ~949)** | standing | standing |
+| choco-walk | trot | trot | trot | trot | trot | trot |
+| choco-midair | crouch / take-off | rising, ears up | airborne | airborne, stretched | landing crouch | standing |
+| choco-tricks | upright leap | curled into ball | rotating, inverted | upside down | front paws down, rear up | standing |
+
+### Pet per-frame boxes (source px)
+
+| Sheet | F1 | F2 | F3 | F4 | F5 | F6 |
+|---|---|---|---|---|---|---|
+| boba-idle | 113,453,503,1034 | 552,496,936,1033 | 981,488,1375,1033 | 1412,493,1800,1033 | 1840,480,2229,1034 | 2268,453,2655,1034 |
+| boba-walk | 64,415,499,1062 | 513,415,951,1062 | 967,415,1400,1062 | 1404,405,1850,1056 | 1831,490,2285,1054 | 2284,415,2720,1062 |
+| boba-midair | 131,421,508,1024 | 552,475,941,1004 | 983,450,1363,978 | 1429,378,1791,1014 | 1839,480,2215,1082 | 2286,418,2664,1021 |
+| boba-tricks | 147,455,454,1019 | 531,536,893,940 | 967,567,1404,970 | 1433,533,1804,1070 | 1905,453,2218,1023 | 2283,505,2632,1049 |
+| choco-idle | 59,619,485,949 | 532,620,942,948 | 980,595,1385,948 | 1413,556,1822,890 | 1848,631,2253,949 | 2278,619,2702,949 |
+| choco-walk | 69,581,517,922 | 548,600,972,926 | 1005,555,1403,897 | 1417,587,1850,922 | 1867,608,2285,927 | 2309,569,2697,916 |
+| choco-midair | 77,587,512,925 | 553,488,953,935 | 983,501,1381,908 | 1402,536,1825,900 | 1864,630,2259,938 | 2292,591,2724,935 |
+| choco-tricks | 86,508,525,978 | 595,547,905,898 | 1012,523,1360,953 | 1410,491,1761,919 | 1776,534,2217,984 | 2245,626,2715,989 |
+
+Pet notes:
+- **Facing:** every frame of all 8 sheets faces right. Leftward movement needs a horizontal flip.
+- **Baselines:** idle and walk frames sit on a nearly constant baseline, except choco-idle frame 4 (the hop) and boba-walk frames 4–5 (≤ 8 px). Midair and tricks frames drift vertically by up to ~130 px. The art has motion baked into frame position, so frame origins must be chosen deliberately to avoid jitter.
+- **Relative size:** Boba frames are ~390 × 540–650 px. Choco frames are ~410–450 × 320–350 px. At equal scale Boba is about 1.7× taller than Choco.
+- **boba-walk overlap:** frame 4 [1404–1850) and frame 5 [1831–2285) overlap by 19 columns, and **1,809 visible pixels** sit inside both rectangles. Frames 5 and 6 share 1 column (12 px). A rectangle cut from bounding boxes would show a sliver of the neighbouring frame. No transparent column separates frames 4/5/6, so strip slicing finds only 4 frames.
+
+## Platforms
+
+All platform files: PNG, RGBA, 2752 × 1536, alpha used, no stray pixels.
+
+| File | Bytes | Kind | Frames | Visible bbox | Frame size(s) W×H | Bottom y | Gaps | Walkable top (solid) |
+|---|---|---|---|---|---|---|---|---|
+| `platform-standard.png` | 1,791,523 | single image | 1 | 174,519 → 2578,1075 | 2404×556 | 1075 | — | **y = 647, flat** (min = max = 647 across the central 60%). 128 px below bbox top. Solid surface spans x 243–2511. |
+| `platform-moving.png` | 2,116,141 | single image | 1 | 190,450 → 2576,1077 | 2386×627 | 1077 | — | **y ≈ 532–534** (grass edge). ~82 px below bbox top; small sprouts/moss rise to y 453. Surface spans x 269–2499. |
+| `platform-bouncy.png` | 1,229,255 | sprite sheet, 1 row | 6 | 72,556 → 2681,971 | 394–424 × 209–415 (not equal) | **971 for every frame** | 40, 36, 28, 36, 38 | **Domed cap.** Apex vs cap rim per frame below. |
+| `platform-temporary.png` | 713,365 | sprite sheet, 1 row | 6 | 46,619 → 2687,886 | 274–506 × 112–267 (not equal) | 848–886 | 38, 41, 48, 38, 66 | Gentle arc on the resting frame. Per frame below. |
+| `platform-wallbounce.png` | 988,118 | single image (vertical) | 1 | 1072,160 → 1576,1375 | 504×1215 | 1375 | — | Not a walkable platform. Rounded top cap at y ≈ 162–178. Edges below. |
+
+### Bouncy mushroom — frames vs design sequence
+
+| Frame | Box | W×H | Cap apex y | Cap rim y (widest row) | Matches design step |
+|---|---|---|---|---|---|
+| 1 | 72,557,474,971 | 402×414 | 559 | 646 | 1. Resting — yes |
+| 2 | 514,600,908,971 | 394×371 | 603 | 680 | 2. Initial compression — yes |
+| 3 | 944,666,1368,971 | 424×305 | 669 | 725 | 3. Deep compression — yes |
+| 4 | 1396,762,1804,971 | 408×209 | 765 | 809 | 4. Maximum squash — yes |
+| 5 | 1840,567,2240,971 | 400×404 | 570 | 655 | 5. Rebound — near-rest pose, 10 px shorter than rest (no over-stretch) |
+| 6 | 2278,556,2681,971 | 403×415 | 559 | 646 | 6. Return to rest — yes, near-identical to frame 1 (mean abs pixel difference 2.9/255) |
+
+All six frames share bottom y = 971, so a bottom-anchored origin keeps the stem still. The cap is a dome: in the resting frame the top is y 559 at the centre and drops to ~650 at 10% / 90% of the width. The flat collision line (apex, rim, or between) is a tuning choice.
+
+### Temporary leaf — frames vs design sequence
+
+| Frame | Box | W×H | Top surface (mode y; profile at 10/25/50/75/90% width) | Matches design step |
+|---|---|---|---|---|
+| 1 | 46,711,552,857 | 506×146 | 714; 768 / 724 / 714 / 734 / 738 | 1. Resting, flat and stable — yes (broad, slightly arched; stem at left end) |
+| 2 | 590,709,1038,868 | 448×159 | 762; 726 / 726 / 762 / 746 / 725 | 2. Initial bend — yes (dips in the middle) |
+| 3 | 1079,619,1503,848 | 424×229 | 674; 777 / 687 / 677 / 668 / 640 | 3. Warning shake — yes (tilted, right end up, motion lines) |
+| 4 | 1551,619,1968,886 | 417×267 | 642; 633 / 643 / 679 / 749 / 804 | 4. Intense shake — yes (tilted the opposite way, left end up, motion lines; 1 detached motion-line mark) |
+| 5 | 2006,703,2347,879 | 341×176 | 706; 749 / 710 / 728 / 774 / 770 | 5. Collapse — yes (folded) |
+| 6 | 2413,751,2687,863 | 274×112 | 754; 764 / 754 / 760 / 783 / 811 | 6. Disappearing — yes (small crumpled pose) |
+
+The frame count (6) and order match the documented sequence. Frames are not bottom-aligned (bottoms 848–886) and shrink from 506 to 274 px wide.
+
+### Wall-bounce surface
+
+| Edge | Median x | Range | Std. dev. |
+|---|---|---|---|
+| Right | 1572 | 1572–1573 | 0.2 px (straight vertical line) |
+| Left | 1141 | 1075–1202 | 36.8 px (bulging bark, moss tufts) |
+
+Only the **right** side is a clean vertical boundary as drawn. The left side is irregular, so a collision line there would need to sit inside the art.
+
+### Relative scale
+
+At source resolution a pet is ~400 px wide, a mushroom ~400 px, a leaf ~500 px, the standard platform ~2400 px, and the wall ~1215 px tall. Each asset is drawn at its own implied scale, so in-game display scale has to be set per asset.
+
+## Welcome images
+
+| File | Format | Size | Aspect | Bytes | Content check |
+|---|---|---|---|---|---|
+| `welcome/welcome-splash.jpg` | JPEG RGB | 1536×2752 | 24:43 ≈ 0.558 (≈ 9:16) | 1,993,888 | No pets, characters, buttons, menus, or gameplay UI. **Contains a baked-in `ONE MORE STEP` title logo** at roughly x 27–76%, y 19–43%. See discrepancies. |
+| `welcome/welcome-home.jpg` | JPEG RGB | 1536×2752 | 24:43 ≈ 0.558 (≈ 9:16) | 1,945,443 | No text, logo, title, characters, buttons, or UI. Corners checked at full resolution: no watermark. |
+
+### Empty interface space in `welcome-home.jpg`
+
+The tree and its platform route fill the central column, about x 2–70% and y 8–92%. There is **no large, centred empty band**. The calmest areas, confirmed by eye and by a 6 × 10 edge-detail grid, are:
+
+| Zone | Approx. region (x%, y%) | Contents |
+|---|---|---|
+| A — top cloud band | x 0–100%, y 0–8% | Soft cream clouds. The spiral tree-top starts just below, around x 27–60%, y 8–25%. |
+| B — right sky strip | x 70–100%, y 30–58% | Open blue sky, soft cloud, hazy hills. Lowest-detail cells in the image. |
+| C — lower-right meadow | x 60–82%, y 75–88% | Plain hazy meadow. Distant tree clusters at x 82–100%, y 58–75%. |
+| D — foreground grass | x 20–80%, y 88–100% | Low-detail lawn with small flowers. Bushes in both bottom corners. |
+
+Viewport fit, scaling to cover without stretching:
+- 16:9 phones (0.5625): essentially the full image is visible.
+- Tall phones around 9:19.5 (0.46): about 83% of the width is visible, roughly 8.6% cropped from each side. That cuts into zone B.
+- 3:4 tablets: about 74% of the height is visible.
+
+## World backgrounds — The Sprout Trail
+
+All five: JPEG RGB, **2752 × 1536, landscape** (43:24 ≈ 1.79).
+
+| Tier | File | Bytes | Matches design description? |
+|---|---|---|---|
+| 1 Starting | `background/background-starting.jpg` | 2,166,266 | Yes. Giant tree base with roots, distant rounded trees, hills, sky, clouds. |
+| 2 Lower | `background/background-lower.jpg` | 1,908,119 | Yes. Framing branches, rounded treetops below, more sky. |
+| 3 Mid | `background/background-mid.jpg` | 1,880,390 | Mostly. Sea of treetops below, hills, open sky. A large tree trunk and canopy also stand at the left. |
+| 4 Higher | `background/background-higher.jpg` | 1,706,991 | Yes. Clouds dominate; forest only as a small patch at the bottom. |
+| 5 Peak | `background/background-peak.jpg` | 1,503,030 | Yes. Clouds and twisting green vines with small leaves. **No trees, trunks, branches, forest, hills, or ground** (checked by eye). |
+
+Notes:
+- All five share the same sky and cloud placement near the top centre, which should help blending between tiers.
+- Foliage frames the lower corners of starting, lower and mid. The lower-middle of lower and mid is busy treetop texture, not open space.
+
+## Discrepancies and questions
+
+Mismatches are reported, not fixed. The art is unchanged.
+
+1. ~~**File count: 20, not 22.**~~ **Resolved 2026-10-21:** 20 files is the complete set.
+2. ~~**Splash has a baked-in title logo.**~~ **Resolved 2026-10-21:** the logo is accepted as-is; GAME_DESIGN §10.1 and §13 were amended.
+3. **No sheet is an equal grid.** The design said not to assume equal cells, and that is confirmed: 458.67 px cells, uneven spacing, and frames that cross cell boundaries. Animation setup needs explicit per-frame rectangles, plus per-frame origins where baselines drift.
+4. **`boba-walk.png` frames overlap horizontally.** Frames 4/5 overlap by 19 px with 1,809 visible pixels in the shared area; frames 5/6 by 1 px. Cutting rectangles straight from the source shows slivers of the neighbouring frame. Options: accept and trim, or generate a repacked derivative sheet in a build step without touching `assets/`.
+5. **Bouncy frame 5 ("rebound") is not an over-stretch.** It is a near-rest pose, 10 px shorter than rest, so frames 5 and 6 read almost the same. This is not a frame-count mismatch, but the rebound will look subtle.
+6. **choco-idle frame 4 is a hop.** The feet lift ~59 px off the baseline. In a looping idle, Choco will hop periodically. Boba's idle has no hop.
+7. **Midair sheets mix take-off, airborne and landing poses.** Most clearly choco-midair: crouch → air → landing crouch → standing. There are no separate rising and falling sets. Mapping frames to jump states (play once, loop a subset, choose by vertical velocity) needs a decision before Milestone 2.
+8. **Only one side of the wall is a clean vertical edge.** The right edge is straight; the left bulges. Which contact side(s) are valid is already Open (GAME_DESIGN §7.5). The art favours a pet approaching from the right unless it is flipped.
+9. **Pets differ greatly in source size** (Boba ~1.7× taller). Both pets share one physics and collision behaviour, so the display scale of each pet relative to that shared body needs a decision.
+10. **Backgrounds are landscape (1.79) for a portrait-first game.** Covering a 9:16 portrait screen with one background shows only ~31% of its width. How tiers map onto a portrait view (cropping, fit-width with vertical stacking, parallax layers) belongs with the Open camera and logical-resolution decision. Portrait-first was **confirmed 2026-10-21**.
+11. **Texture memory and download size.** Each 2752 × 1536 image decodes to ~16.9 MB of RGBA; all 20 ≈ 338 MB if loaded at source size, and the download is ~29 MB. Mobile builds will likely need downscaled derivatives produced by a build step into a separate output folder. **Approved 2026-10-21** (TECH_STACK.md §4); not implemented yet.
