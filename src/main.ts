@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './styles/main.css';
 import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './game/config/gameConfig';
 import { HomeScene } from './game/scenes/HomeScene';
+import { PetSelectScene } from './game/scenes/PetSelectScene';
 import { PlaygroundScene } from './game/scenes/PlaygroundScene';
 import { SplashScene } from './game/scenes/SplashScene';
 
@@ -21,5 +22,5 @@ new Phaser.Game({
   // Touch: move and jump at once, plus one spare.
   input: { activePointers: 3 },
   // The first scene listed starts automatically.
-  scene: [SplashScene, HomeScene, PlaygroundScene],
+  scene: [SplashScene, HomeScene, PetSelectScene, PlaygroundScene],
 });

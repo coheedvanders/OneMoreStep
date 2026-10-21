@@ -45,8 +45,12 @@ export class RunHud {
   // A dashed line across the world at the record height (world y), labelled BEST.
   addBestLine(worldY: number): void {
     const g = this.scene.add.graphics().setDepth(1);
-    g.lineStyle(4, 0xffffff, 0.75);
-    for (let x = 0; x < LOGICAL_WIDTH; x += 36) g.lineBetween(x, worldY, Math.min(x + 20, LOGICAL_WIDTH), worldY);
+    // White dashes on a dark outline, so the line reads on both the leafy and the
+    // pale cloud tiers.
+    for (const [width, color, alpha] of [[9, 0x3f7a5a, 0.7], [4, 0xffffff, 0.95]] as const) {
+      g.lineStyle(width, color, alpha);
+      for (let x = 0; x < LOGICAL_WIDTH; x += 36) g.lineBetween(x, worldY, Math.min(x + 20, LOGICAL_WIDTH), worldY);
+    }
     this.scene.add.text(LOGICAL_WIDTH - 12, worldY - 6, RUN.copy.bestLine, textStyle(24)).setOrigin(1, 1).setDepth(1);
   }
 

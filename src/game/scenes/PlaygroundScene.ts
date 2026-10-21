@@ -9,16 +9,15 @@ import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
-import { hasPetVisual, petSourceKey } from '../pets/petAtlas';
-import { PET_IDS, PET_NAMES, type PetId } from '../pets/petIds';
-import type { PetSheetName } from '../pets/petSheets';
+import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
+import { PET_NAMES } from '../pets/petIds';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
 import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { loadBestHeight, saveBestHeight } from '../state/bestHeightStore';
-import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
+import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
 import { BACKGROUND, BACKGROUND_TIERS, BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
@@ -34,17 +33,16 @@ import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
 // TEMPORARY development playground: test rooms (playgroundRooms.ts), one per
 // platform type, for testing pet rendering, input, movement, and every platform
 // prototype. Not the Sprout Trail level; replace it when level work starts.
-// Dev buttons/keys: pet (P), next room (N), reset room (R). Resetting is a test
-// tool only; it is not a gameplay respawn.
+// Dev buttons/keys: next room (N), reset room (R). Resetting is a test tool only;
+// it is not a gameplay respawn. The pet is chosen on the pet-selection screen (or
+// with ?pet= when opening a room directly).
 
-const SHEETS: PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab'];
-
-// The ?room= flag if valid, else the start destination's room (OPENING.home.startRoom).
+// The ?room= flag if valid, else the room pet selection's START opens (OPENING.petSelect.startRoom).
 function initialRoom(): number {
   const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= ROOMS.length;
   const n = Number(DEV_FLAGS.roomOverride);
   if (DEV_FLAGS.roomOverride !== null && valid(n)) return n - 1;
-  return valid(OPENING.home.startRoom) ? OPENING.home.startRoom - 1 : 0;
+  return valid(OPENING.petSelect.startRoom) ? OPENING.petSelect.startRoom - 1 : 0;
 }
 
 export class PlaygroundScene extends Phaser.Scene {
@@ -87,12 +85,9 @@ export class PlaygroundScene extends Phaser.Scene {
     this.load.image(TEXTURE_KEYS.platformBouncy, ASSETS.platforms.bouncy);
     this.load.image(TEXTURE_KEYS.platformTemporary, ASSETS.platforms.temporary);
     this.load.image(TEXTURE_KEYS.platformMoving, ASSETS.platforms.moving);
-    // Only the selected pet is needed in play; the dev pet toggle needs both.
-    const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
-    for (const pet of pets) {
-      if (hasPetVisual(this, pet)) continue;
-      for (const sheet of SHEETS) this.load.image(petSourceKey(pet, sheet), ASSETS.pets[pet][sheet]);
-    }
+    // Only the selected pet is needed. Usually its atlas already exists (built on
+    // the pet-selection screen); this covers opening a test room directly.
+    loadPetSources(this, [getSelectedPet()]);
   }
 
   create(): void {
@@ -137,8 +132,7 @@ export class PlaygroundScene extends Phaser.Scene {
       return { mushroom, mover, at };
     });
 
-    const t0 = performance.now();
-    const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
+    preparePetVisuals(this, [getSelectedPet()]);
     this.pet = new Pet(this, room.spawnX, room.spawnY ?? floorY, getSelectedPet());
 
     // Level progress for the background tiers: from the spawn height (0) up to the
@@ -147,16 +141,6 @@ export class PlaygroundScene extends Phaser.Scene {
     const topY = Math.min(...room.ledges.map((l) => l.topY), spawnY);
     this.level = room.backgroundProgress && topY < spawnY ? { bottomY: spawnY, topY, standingY: spawnY } : undefined;
     this.backgrounds.reset(0);
-    for (const pet of pets) this.pet.setPet(pet); // build every needed atlas up front
-    this.pet.setPet(getSelectedPet());
-    if (import.meta.env.DEV) console.info(`Pet atlases ready in ${Math.round(performance.now() - t0)} ms`);
-    // Source sheets are no longer needed once the atlases exist; free their GPU memory.
-    for (const pet of pets) {
-      for (const sheet of SHEETS) {
-        const key = petSourceKey(pet, sheet);
-        if (this.textures.exists(key)) this.textures.remove(key);
-      }
-    }
 
     this.physics.add.collider(this.pet.collider, [
       ...solids,
@@ -179,10 +163,8 @@ export class PlaygroundScene extends Phaser.Scene {
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
-      this.devButtons.push(this.addDevButton(() => this.togglePet()));
       this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
       this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
-      this.input.keyboard?.on('keydown-P', () => this.togglePet());
       this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
       this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
       this.updateDevButtons();
@@ -312,20 +294,12 @@ export class PlaygroundScene extends Phaser.Scene {
       .on(Phaser.Input.Events.POINTER_DOWN, onPress);
   }
 
-  private togglePet(): void {
-    const next: PetId = this.pet.petId === 'boba' ? 'choco' : 'boba';
-    setSelectedPet(next);
-    this.pet.setPet(next);
-    this.updateDevButtons();
-  }
-
   private goToRoom(index: number): void {
     this.scene.restart({ room: ((index % ROOMS.length) + ROOMS.length) % ROOMS.length });
   }
 
   private updateDevButtons(): void {
-    const [pet, room, reset] = this.devButtons;
-    pet?.setText(`DEV  pet: ${PET_NAMES[this.pet.petId]}  ⇄`);
+    const [room, reset] = this.devButtons;
     room?.setText(`DEV  room ${this.roomIndex + 1}/${ROOMS.length}: ${ROOMS[this.roomIndex].name}  ⇄`);
     reset?.setText('DEV  reset room  ↺');
   }

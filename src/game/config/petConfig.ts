@@ -1,7 +1,12 @@
 import type { PetId } from '../pets/petIds';
 
-// Pet sizing, physics, and animation thresholds. All values are TEMPORARY tuning
-// defaults until playtesting (GAME_DESIGN.md §5); none is a final design value.
+// The pet a first-time player starts with, pre-selected on the pet-selection
+// screen; after that the game keeps the player's own choice (Confirmed, owner,
+// 2026-10-22; GAME_DESIGN.md §3).
+export const DEFAULT_PET: PetId = 'choco';
+
+// Pet sizing, physics, and animation thresholds. All values below are TEMPORARY
+// tuning defaults until playtesting (GAME_DESIGN.md §5); none is a final design value.
 
 export const PET_SIZE = {
   // Standing height as a fraction of the logical viewport height (1280). Using the

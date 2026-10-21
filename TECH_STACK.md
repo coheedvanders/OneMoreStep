@@ -69,7 +69,8 @@ src/game/config/petConfig.ts      # pet size, shared body, movement, animation t
 src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
 src/game/ui/TouchControls.ts      # < > JUMP buttons (drawing + hit-testing)
 src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
-src/game/state/petSelectionStore.ts  # the single selected-pet value
+src/game/state/petSelectionStore.ts  # the single selected-pet value; saved on selection, restored on startup
+src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
 src/game/state/bestHeightStore.ts    # best height: versioned localStorage value, validated, safe fallback
 src/game/state/runState.ts           # one run: height, furthest tier, running / over / complete
 src/game/config/runConfig.ts         # RUN: run-loop timings, tier names, copy (TEMPORARY values)
@@ -95,23 +96,24 @@ src/game/systems/CameraController.ts    # camera: vertical smooth follow (Confir
 src/game/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
+src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
 src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start destination
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
-- `?pet=boba` or `?pet=choco` picks the pet.
+- `?pet=boba` or `?pet=choco` picks the pet for this session without saving it (for opening a test room directly).
 - `?room=1`–`9` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top, 9 the Milestone 9 sample route through every platform type).
 - `?dev` shows the dev buttons in a production build.
 
-On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
+On the dev server the dev buttons are always shown: next room (N) and reset room (R). The dev pet toggle was retired on 2026-10-22, when the pet-selection screen replaced it. The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
-- The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`, room 9: the run on the sample route.
-  - The room comes from `OPENING.home.startRoom` (temporary, 2026-10-22). A valid `?room=` flag overrides it.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `PlaygroundScene`, room 9: the run on the sample route.
+  - The room comes from `OPENING.petSelect.startRoom` (temporary, 2026-10-22). A valid `?room=` flag overrides it.
 - `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
   - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
@@ -160,8 +162,8 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 22 files, every build checks that they exist and copies all of them into `dist/` (~32 MB). In play, the game loads the two welcome images, the backgrounds and platforms a room uses, and the selected pet's four sheets (idle, walk, midair, wallgrab).
-- Pet atlases are built at runtime when the playground starts: about 0.4 s for both pets on a desktop dev machine (production builds only the selected pet). Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab frames: Boba atlas 1920 × 1744, Choco 1984 × 1555).
+- Because `src/game/assets.ts` references all 22 files, every build checks that they exist and copies all of them into `dist/` (~32 MB). In play, the game loads the two welcome images, the backgrounds and platforms a room uses, and both pets' four sheets (idle, walk, midair, wallgrab), because the pet-selection screen shows both pets.
+- Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab frames: Boba atlas 1920 × 1744, Choco 1984 × 1555).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
 ## 4. Asset Paths
@@ -311,7 +313,7 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Hold the selected pet (`'boba' | 'choco'`) in one small module that every screen reads; do not duplicate it in scene state.
 - Persist it locally (e.g., `localStorage` under a single namespaced key, with a version field if the stored shape may grow). No backend is involved.
 - On read, validate the stored value against the known pet IDs. Treat missing, invalid, or inaccessible storage (private mode, blocked storage, thrown exceptions) as "no previous selection" without crashing.
-- The initial default for a first-time player is an open design decision. Keep it as a single configuration value; any value used during development is temporary and must be documented as such.
+- The initial default for a first-time player is Choco (Confirmed 2026-10-22). It is a single configuration value, `DEFAULT_PET` in `petConfig.ts`.
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
@@ -502,8 +504,8 @@ Record these in the repository documentation once agreed:
 - Browser support and packaging plan.
 - Splash-to-home transition and timing.
 - Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
-- Pet-selection placement in the scene flow and the initial default pet.
-- Local storage key and format for the selected pet.
+- Pet-selection placement in the scene flow and the initial default pet. *(Recorded 2026-10-22: its own scene between home and the run; default Choco.)*
+- Local storage key and format for the selected pet. *(Recorded 2026-10-22: `one-more-step:selected-pet`, value `{"v":1,"pet":"boba"|"choco"}`.)*
 - Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Still to record at implementation: the best-height storage key and format, the fall-out margin, and how height is measured.
 
 ## 18. Claude Code Instructions

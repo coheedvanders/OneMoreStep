@@ -65,7 +65,7 @@ Completion:
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 
 Implementation (Milestone 9b, 2026-10-22; the **temporary** defaults are not decisions):
-- Run mode is switched on per room. The dev playground's room 9 "Sample route" uses it. The home screen's `TAP TO START` opens this run (owner, 2026-10-22; **temporary** start destination, since the final one is Open).
+- Run mode is switched on per room. The dev playground's room 9 "Sample route" uses it. From the home screen, `TAP TO START` leads to pet selection, and its START opens this run. Opening the run there is **temporary** until the real level exists (owner, 2026-10-22).
 - Height counts the highest platform stood on, so a jump or a missed launch doesn't count. It is shown in whole metres at 100 px = 1 m (temporary).
 - The fall-out line is the screen's bottom edge, with no downward camera allowance (temporary). A short drop onto a platform still on screen doesn't end the run.
 - Game over appears about 0.35 s after the fall; taps are ignored for 0.3 s after it appears, so a jump tap can't skip it (temporary).
@@ -151,12 +151,13 @@ Frame assignments per sheet are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTO
 - The player chooses between Boba and Choco.
 - Pet selection must be available somewhere in the menu or start flow.
 - The choice is purely visual; it does not change physics, abilities, collision, or level access.
-- The game remembers the player's previously selected pet.
+- The game remembers the player's previously selected pet. (Implemented 2026-10-22: the choice is saved locally and restored on the next visit. Only the dev pet toggle can change it until the selection interface exists.)
 - Whenever the pet-selection interface opens again, the previously selected pet is already selected by default.
 
 **Open:**
-- Exact placement of pet selection (inside the menu or directly in the start flow). See §10.
-- Which pet is the initial default for a player who has never made a selection. Do not assume Boba or Choco.
+- ~~Which pet is the initial default for a player who has never made a selection.~~ **Confirmed** (2026-10-22): Choco. After that, the game keeps whatever the player last picked.
+
+**Confirmed** (2026-10-22): pet selection is its own screen between the home screen and the run (§10.3).
 
 ## 4. Controls
 
@@ -529,12 +530,12 @@ Application-rendered elements (**Confirmed**):
 Confirmed (2026-10-21):
 - The home screen shows the title and the start prompt `TAP TO START`.
 - The title sits in the image's empty interface space, away from the tree that fills the middle of the image. The top cloud band is used (the right-hand sky strip was the alternative).
-- Tapping anywhere starts. Until gameplay exists, the tap leads to the development test scene. Temporary (owner, 2026-10-22): it opens the run on the sample route (playground room 9), until the real level and the pet-selection placement exist.
+- Tapping anywhere starts and leads to the pet-selection screen (Confirmed 2026-10-22; §10.3).
 
 **Open:**
 - Title and prompt typography and any animation. (Temporary: a bold rounded system font with an outline, no animation.)
 - Exact start-prompt placement. (Temporary: centred near the bottom, over the foreground grass.)
-- What the start interaction finally leads to (directly into gameplay, into pet selection, or into a menu). This depends on §10.3.
+- ~~What the start interaction finally leads to.~~ Decided 2026-10-22: the pet-selection screen.
 
 ### 10.3 Menu and pet selection
 
@@ -544,15 +545,24 @@ Confirmed (2026-10-21):
 
 **Open:**
 - The complete menu structure. No menu screens, settings, shop, or other menu features are approved.
-- Whether pet selection lives inside a menu or directly in the start flow.
-- The initial default pet for a first-time player.
+- ~~Whether pet selection lives inside a menu or directly in the start flow.~~ **Confirmed** 2026-10-22: its own screen in the start flow, between the home screen and the run.
+
+Pet-selection screen (implemented 2026-10-22; wording, look, and background are **temporary**):
+- Shows Boba and Choco side by side, each playing its idle animation, with its name.
+- Tapping a pet selects it, saves it at once, outlines and enlarges its card, and dims the other.
+- START (temporary wording) then opens the run.
+- The previously chosen pet is already selected when the screen opens.
+- A first-time player sees Choco selected (Confirmed default), so START is ready at once. Pressing START saves the pet shown, so a player who keeps Choco is remembered too.
+- The background is `welcome-home.jpg` under a soft green shade; no new art was made.
+- A retry after game over goes straight back into the run without this screen (§2).
+- ~~The initial default pet for a first-time player.~~ **Confirmed** 2026-10-22: Choco (§3).
 
 Do not invent a menu structure or add unapproved menu features. Keep navigation modular so the eventual placement decision does not require reworking the splash, home screen, or gameplay scene.
 
 ### 10.4 Screen-flow summary
 
 ```text
-Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> [pet selection placement: Open] ──> Gameplay (The Sprout Trail)
+Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> Gameplay (The Sprout Trail)
 
 Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base)
 Gameplay ──(reach the Vinebound Peak)──> World 1 complete [screen and what follows: Open]
@@ -631,11 +641,9 @@ Do not build every special mechanic before basic movement feels reliable. The op
 ## 14. Decisions Still Open
 
 Opening experience and navigation:
-- Home-screen start destination (depends on pet-selection placement).
+- Pet-selection screen wording, look, and transitions (temporary for now).
 - Title and start-prompt typography and animation, and exact prompt placement.
 - Complete menu structure.
-- Placement of pet selection (menu vs. start flow).
-- Initial default pet for a first-time player.
 
 Gameplay and technical:
 - Project architecture beyond the confirmed engine (Phaser 3 + TypeScript + Vite; see `TECH_STACK.md`).

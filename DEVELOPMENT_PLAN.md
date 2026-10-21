@@ -238,7 +238,10 @@ Started early as a prototype at the owner's request (2026-10-21), in the dev pla
 - [x] Introduce special mechanics progressively. *(One new platform type per section, each followed by standard hops: standard → mushroom → leaves → horizontal mover → vertical mover → wall gap → trunk shaft → goal. Background tiers run Starting → Peak over the climb.)*
 - [ ] Tune platform spacing, bounce strength, wall-bounce behavior, and temporary-leaf warning time.
 - [x] Decide fall recovery, checkpoints, and completion behavior before implementing them. *(Confirmed 2026-10-21, GAME_DESIGN §2 Core loop: falling off the bottom of the screen ends the run, there are no checkpoints within a run, and reaching the Vinebound Peak completes World 1. Implementation is Milestone 9b.)*
-- [ ] Check that backgrounds and platform art maintain consistent visual hierarchy.
+- [x] Check that backgrounds and platform art maintain consistent visual hierarchy. *(2026-10-22, room 9, mobile viewport, no debug overlays; screenshots at 0%, 30%, 45%, 74% and 96% of the climb.*
+  - *Platforms (dark soil under a mint top), trunks and the mushroom read clearly on all five tiers.*
+  - *Weakest spot: mint leaves over the High Canopy's green treetops. Still readable, because the background is hazy and the leaves have darker edges; worth a look in phone playtests.*
+  - *The white BEST line nearly vanished on the pale cloud tiers, so it now has a dark outline (`RunHud.addBestLine`).)*
 
 **Acceptance criteria**
 - The route is completable and communicates the intended climbing progression.
@@ -286,16 +289,25 @@ Parts that do **not** depend on open decisions can be built first (10a); the res
 - [x] Add a home screen that displays `welcome-home.jpg` full-screen. *(`HomeScene`.)*
 - [x] Render the `ONE MORE STEP` title and the start prompt as application UI above the home background, placed in the image's empty interface space. Keep the copy in one configurable place. *(`src/game/config/openingConfig.ts`; typography temporary.)*
 - [x] Keep each screen independent so the splash → home transition and the start destination can be changed without rework. *(Separate scenes; timing, fade and destination live in `openingConfig.ts`.)*
-- [ ] Implement selected-pet persistence in local storage behind a small storage module: read on startup, write on selection, ignore missing/invalid/unavailable storage without crashing.
-- [ ] Ensure any pet-selection interface opens with the stored pet already selected.
+- [x] Implement selected-pet persistence in local storage behind a small storage module: read on startup, write on selection, ignore missing/invalid/unavailable storage without crashing. *(2026-10-22: `petSelectionStorage.ts` (key `one-more-step:selected-pet`, value `{"v":1,"pet":"boba"|"choco"}`), used by `petSelectionStore.ts`.*
+  - *Startup order: the `?pet=` dev flag (not saved), then the saved choice, then the first-time default (Choco, Confirmed 2026-10-22; Boba was a temporary dev default until then).*
+  - *`npm test`: 5 tests covering round trips, missing values, 11 invalid values, and throwing storage.*
+  - *In the game: choosing Choco with the dev toggle saved it and a reload restored Choco. `?pet=boba` left the saved choice alone, and an invalid saved pet fell back to the default with the run starting normally.)*
+- [x] Ensure any pet-selection interface opens with the stored pet already selected. *(Verified 2026-10-22: after choosing Choco and reloading, the selection screen opened with Choco selected and START ready. The same held for Boba on a 360 × 640 viewport.)*
 - [x] Verify both background images scale to portrait mobile viewports without distortion, and that the title and prompt stay readable and inside safe areas. *(Checked in emulated 375×812, 360×640 and 3:4 viewports. Safe-area insets are applied in code but not yet tested on a real notched phone; see Milestone 11.)*
 
 ### 10b — Requires confirmed design decisions
 - [x] Implement the approved splash duration, skip behavior, and transition to the home screen. *(~2.5 s or tap, then 400 ms fade; a tap during the fade can't also start the game.)*
-- [ ] Implement the approved start interaction (wording, tap target, destination). *(Wording `TAP TO START` and tap-anywhere done; the destination is temporary: since 2026-10-22, the run on the sample route (playground room 9), until the real level and pet-selection placement exist.)*
-- [ ] Implement the player-facing pet-selection interface in its approved placement (menu or start flow).
-- [ ] Apply the approved initial default pet for first-time players. Until it is decided, use a clearly documented temporary development value and do not present it as a design decision.
-- [ ] Replace the Milestone 2 development-only pet toggle with the real selection flow.
+- [x] Implement the approved start interaction (wording, tap target, destination). *(`TAP TO START`, tap anywhere, leading to the pet-selection screen (Confirmed 2026-10-22). Pet selection's START opens the run on the sample route, which is temporary until the real level exists.)*
+- [x] Implement the player-facing pet-selection interface in its approved placement. *(`PetSelectScene`, its own screen between home and the run, Confirmed 2026-10-22. Verified in a 375 × 812 viewport:*
+  - *Superseded the same day by the confirmed default: a first-time player now sees Choco selected with START ready.*
+  - *Tapping Choco selected it and saved it at once; START then appeared.*
+  - *START opened the run as Choco, reusing the atlases built on the selection screen.*
+  - *Switching to Boba and starting played as Boba.)*
+- [x] Apply the approved initial default pet for first-time players. *(Choco, Confirmed 2026-10-22: `DEFAULT_PET` in `petConfig.ts`.*
+  - *Verified with empty storage: the selection screen opened with Choco selected and START ready, and START played Choco and saved it.*
+  - *With Boba saved, the screen opened with Boba selected.)*
+- [x] Replace the Milestone 2 development-only pet toggle with the real selection flow. *(Removed the dev pet button and P key, 2026-10-22. The `?pet=` URL flag stays for opening a test room directly.)*
 
 **Acceptance criteria**
 - The splash shows only its artwork: no pets, characters, buttons, menus, or gameplay UI are added by the application.
@@ -390,12 +402,13 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 
 | Decision | Status |
 |---|---|
-| Start interaction final destination (gameplay, pet selection, or menu) | Open; temporary: the run on the sample route (playground room 9) |
+| Start interaction destination: the pet-selection screen (2026-10-22) | Confirmed |
 | Title and start-prompt typography and animation | Open; temporary: bold rounded system font, outline, no animation |
 | Exact start-prompt placement | Open; temporary: bottom centre over foreground grass |
 | Complete menu structure | Open — do not invent |
-| Pet-selection placement (menu vs. start flow) | Open |
-| Initial default pet for first-time players | Open — do not assume |
+| Pet-selection placement: its own screen between the home screen and the run (2026-10-22) | Confirmed |
+| Pet-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR PET`, two cards, `START`, home background under a shade (`OPENING.petSelect`) |
+| Initial default pet for first-time players: Choco; after that, the player's last pick (2026-10-22) | Confirmed |
 | Logical resolution and scaling | Open; temporary: 720 × 1280 with EXPAND |
 | Camera framing values (pet position, smoothing, dead zone) | Tuning; temporary: pet ~62% down, lerp 0.12, dead zone 10% |
 | Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
@@ -412,7 +425,7 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
 | Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it) |
 | Run-loop details: camera downward allowance, what counts as height and its unit, game-over/banner/completion screen design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, height = highest platform stood on at 100 px = 1 m, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`) |
-| Home `TAP TO START` opens the run (playground room 9) for now (2026-10-22) | Temporary (owner); `OPENING.home.startRoom`. The final destination stays Open |
+| Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Temporary (owner); `OPENING.petSelect.startRoom` |
 | Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
 | Fall recovery and checkpoints | Confirmed: a fall ends the run; no checkpoints within a run |
 | Level completion behavior | Confirmed: reaching the Vinebound Peak completes World 1 (completion screen Open) |

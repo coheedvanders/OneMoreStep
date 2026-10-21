@@ -1,6 +1,7 @@
 export const SCENE_KEYS = {
   splash: 'SplashScene',
   home: 'HomeScene',
+  petSelect: 'PetSelectScene',
   playground: 'PlaygroundScene',
 } as const;
 

@@ -1,19 +1,24 @@
 import { DEV_FLAGS } from '../config/devFlags';
-import { isPetId, type PetId } from '../pets/petIds';
+import { DEFAULT_PET } from '../config/petConfig';
+import { isPetId, PET_IDS, type PetId } from '../pets/petIds';
+import { loadSelectedPet, saveSelectedPet } from './petSelectionStorage';
 
 // Single source of truth for the selected pet. Every scene reads it from here.
-// Local persistence and the player-facing selection UI arrive in Milestone 10.
+// The choice is remembered locally (petSelectionStorage.ts) and restored on the
+// next visit; a first-time player gets DEFAULT_PET (Confirmed: Choco).
 
-// TEMPORARY development default. The initial default pet for first-time players is
-// an Open decision (GAME_DESIGN.md §3); this is not that decision.
-const DEV_DEFAULT_PET: PetId = 'boba';
+// The player's choice: the ?pet= dev flag (this session only, not saved), else the
+// saved choice. Null means a first-time player who hasn't chosen yet.
+let chosen: PetId | null = isPetId(DEV_FLAGS.petOverride) ? DEV_FLAGS.petOverride : loadSelectedPet(PET_IDS);
 
-let selected: PetId = isPetId(DEV_FLAGS.petOverride) ? DEV_FLAGS.petOverride : DEV_DEFAULT_PET;
-
+// The pet to play and to pre-select: the player's choice, else the default.
 export function getSelectedPet(): PetId {
-  return selected;
+  return chosen ?? DEFAULT_PET;
 }
 
+// Select a pet and remember it. If storage is unavailable, the choice still holds
+// for this session.
 export function setSelectedPet(pet: PetId): void {
-  selected = pet;
+  chosen = pet;
+  saveSelectedPet(pet);
 }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ASSETS } from '../assets';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
 import { PET_BODY, PET_SIZE } from '../config/petConfig';
 import { allFrameRefs, frameName, PET_ANIMATIONS, type FrameRef } from './petAnimations';
@@ -50,6 +51,29 @@ export function getPetVisual(scene: Phaser.Scene, pet: PetId): PetVisual {
 
 export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
   return built.has(pet) && scene.textures.exists(petAtlasKey(pet));
+}
+
+// Source sheets the atlas is cut from. Tricks is not used (its purpose is Open).
+export const PET_SOURCE_SHEETS: readonly PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab'];
+
+// Queue the source sheets of every pet whose atlas isn't built yet (call in preload).
+export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
+  for (const pet of pets) {
+    if (hasPetVisual(scene, pet)) continue;
+    for (const sheet of PET_SOURCE_SHEETS) scene.load.image(petSourceKey(pet, sheet), ASSETS.pets[pet][sheet]);
+  }
+}
+
+// Build each pet's atlas (once per game; atlases live in the shared texture
+// manager, so other scenes reuse them), then free the source sheets' GPU memory.
+export function preparePetVisuals(scene: Phaser.Scene, pets: readonly PetId[]): void {
+  for (const pet of pets) {
+    getPetVisual(scene, pet);
+    for (const sheet of PET_SOURCE_SHEETS) {
+      const key = petSourceKey(pet, sheet);
+      if (scene.textures.exists(key)) scene.textures.remove(key);
+    }
+  }
 }
 
 function median(values: number[]): number {
