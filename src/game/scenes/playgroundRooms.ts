@@ -4,17 +4,22 @@ import type { PlatformPlacement } from '../platforms/StandardPlatform';
 import type { LeafPlacement } from '../platforms/TemporaryLeaf';
 import type { WallPlacement } from '../platforms/WallBounceSurface';
 
-// TEMPORARY development test rooms, one per platform type, each a fixed 720 × 1280
-// world with a full-width floor. Not level design; replace when level work starts.
+// TEMPORARY development test rooms, each a 720 px wide world with a full-width
+// floor (720 × 1280 unless worldHeight says otherwise). Not level design; replace
+// when level work starts.
 //
-// Layout rules used here: anything hanging over walkable floor leaves more than the
-// pet body height (116 px) beneath it; each step up is within a normal jump
-// (~186 px measured); nothing sits directly above a launch path.
+// Layout rules used here: each step up is within a normal jump (~199 px measured),
+// and, because platforms are one-way, no platform sits within one jump height above
+// a hop's path unless landing there is intended (GAME_DESIGN.md §6).
 
 export const GROUND_TOP = 1010;
+// The floor sits this far above the bottom of every room's world.
+export const FLOOR_FROM_BOTTOM = 1280 - GROUND_TOP;
 
 export interface RoomLayout {
   name: string;
+  // World height; defaults to one logical screen (1280).
+  worldHeight?: number;
   spawnX: number;
   // Feet height at spawn; defaults to the floor.
   spawnY?: number;
@@ -26,6 +31,39 @@ export interface RoomLayout {
 }
 
 const empty = { ledges: [], walls: [], mushrooms: [], leaves: [], movers: [] };
+
+// The Little Gap zig-zag from room 5, repeated up a tall world: 75 px up per hop,
+// first heading right, then alternating three platforms left / three right. Same
+// lane positions as the validated room 5, so stacked platforms are ≥ 150 px apart.
+const TALL_HEIGHT = 1280 * 5;
+function tallClimb(): PlatformPlacement[] {
+  const firstRun = [
+    { centerX: 85, surfaceWidth: 130 },
+    { centerX: 295, surfaceWidth: 130 },
+    { centerX: 505, surfaceWidth: 130 },
+    { centerX: 670, surfaceWidth: 100 },
+  ];
+  const left = [
+    { centerX: 460, surfaceWidth: 120 },
+    { centerX: 260, surfaceWidth: 120 },
+    { centerX: 80, surfaceWidth: 120 },
+  ];
+  const right = [
+    { centerX: 265, surfaceWidth: 130 },
+    { centerX: 475, surfaceWidth: 130 },
+    { centerX: 660, surfaceWidth: 120 },
+  ];
+  const lanes = [...firstRun];
+  while (lanes.length < 200) lanes.push(...left, ...right);
+  const ledges: PlatformPlacement[] = [];
+  let topY = TALL_HEIGHT - FLOOR_FROM_BOTTOM - 130;
+  for (const lane of lanes) {
+    if (topY < 200) break;
+    ledges.push({ ...lane, topY });
+    topY -= 75;
+  }
+  return ledges;
+}
 
 export const ROOMS: RoomLayout[] = [
   {
@@ -109,5 +147,15 @@ export const ROOMS: RoomLayout[] = [
       { centerX: 475, topY: 280, surfaceWidth: 130 },
       { centerX: 660, topY: 205, surfaceWidth: 120 }, // goal
     ],
+  },
+  {
+    ...empty,
+    // Milestone 4 test: a climb five screens tall, to exercise the camera follow and
+    // all five background tiers (Starting → Lower → Mid → Higher → Peak).
+    name: 'Tall climb',
+    worldHeight: TALL_HEIGHT,
+    spawnX: 85,
+    spawnY: TALL_HEIGHT - FLOOR_FROM_BOTTOM - 130,
+    ledges: tallClimb(),
   },
 ];

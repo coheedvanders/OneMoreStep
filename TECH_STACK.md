@@ -85,6 +85,8 @@ src/game/config/platformConfig.ts       # MUSHROOM / LEAF / MOVER values (TEMPOR
 src/game/scenes/playgroundRooms.ts      # dev test rooms: one per platform type + the Little Gap route
 src/game/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and JUMP_ASSIST (Tune button)
 src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
+src/game/systems/CameraController.ts    # camera: vertical smooth follow (Confirmed), bounds per world/screen size
+src/game/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start destination
@@ -94,7 +96,7 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet.
-- `?room=1`–`5` opens a playground test room (5 is the Milestone 3 Little Gap route).
+- `?room=1`–`6` opens a playground test room (5 is the Milestone 3 Little Gap route; 6 is the Milestone 4 tall climb).
 - `?dev` shows the dev buttons in a production build.
 
 On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
@@ -103,7 +105,16 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
-- `PlaygroundScene` builds one of four test rooms (standard + wall, mushroom, leaf, moving platforms), each a fixed 720 × 1280 world whose bottom edge sits on the screen's bottom edge; extra screen height shows more sky. The camera does not follow the pet yet (camera behaviour is Open).
+- `PlaygroundScene` builds one of six test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, and the tall climb.
+  - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
+- Camera (behaviour Confirmed, values temporary; `CAMERA` in `CameraController.ts`): vertical-only follow.
+  - The pet sits 62% down the screen, with lerp 0.12 and a dead zone of 10% of the screen height.
+  - Bounds are one screen wide, centred on the world, so it never scrolls sideways.
+  - When the world is shorter than the screen, the bounds pin the world's floor to the screen's bottom edge, so one-screen rooms stay fixed as before.
+- Backgrounds (temporary values, `BACKGROUND` in `BackgroundController.ts`):
+  - Progress is 0 → 1 from the camera's lowest to highest scroll. Each tier holds for 50% of its share, then crossfades (smoothstep).
+  - Parallax: drift across 12% extra image size.
+  - All five 2752 × 1536 images are loaded (~17 MB of GPU memory each, ~85 MB in total). The approved downscaling build step would cut this; not implemented yet.
 - Platform prototypes (`platformConfig.ts`):
   - Mushroom: launch 1500 px/s (measured 389 px above the cap), 24 fps animation, 200 ms cooldown.
   - Leaf: bend 250 ms, shake 750 ms (110 ms per frame), collapse 2 × 150 ms; collision off at collapse start.

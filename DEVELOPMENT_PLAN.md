@@ -112,12 +112,21 @@ Verified for both pets (dev playground, mobile viewport):
 
 ## Milestone 4 — Camera and Background Progression
 
-- [ ] Choose the initial camera-follow behavior.
-- [ ] Add the five backgrounds in the required order.
-- [ ] Implement background parallax where appropriate.
-- [ ] Implement gradual tier transitions.
-- [ ] Keep background art separate from collision and gameplay objects.
-- [ ] Verify the peak background contains only clouds and decorative vines, without trees or ground.
+- [x] Choose the initial camera-follow behavior. *(Confirmed 2026-10-21: vertical-only smooth follow with the pet in the lower part of the screen, no sideways scrolling. Tuning values are in `CAMERA` in `src/game/systems/CameraController.ts`: pet ~62% down, dead zone 10%.)*
+- [x] Add the five backgrounds in the required order. *(`BackgroundController`; Starting → Lower → Mid → Higher → Peak.)*
+- [x] Implement background parallax where appropriate. *(Vertical drift: each tier sinks slowly as the pet climbs; images drawn 12% larger than cover to allow it.)*
+- [x] Implement gradual tier transitions. *(Each tier holds for half of its share of the climb, then crossfades into the next with an eased blend.)*
+- [x] Keep background art separate from collision and gameplay objects. *(Screen-fixed images, no physics bodies.)*
+- [x] Verify the peak background contains only clouds and decorative vines, without trees or ground. *(Milestone 0 audit, by eye; ASSET_INVENTORY.md.)*
+
+Verified in dev playground room 6 "Tall climb" (a world 6400 px tall, 78 platforms, mobile viewport):
+- **Full climb (Boba):** 77/77 hops landed on target. The next platform was on screen before every jump.
+- **Choco:** 24 hops mid-climb with no misses, next platform visible 24/24.
+- **Framing:** with the camera free to move, the pet stayed 56–68% down the screen (target 62%).
+- **Backgrounds:** tiers appeared in order: starting → starting+lower → lower → lower+mid → mid → mid+higher → higher → higher+peak → peak.
+- **Smoothness:** the largest visible change was 0.6% per 2.4 px of camera travel, so there are no hard cuts.
+- **Performance:** 60 fps in the dev pane.
+- **Short rooms (one screen tall):** the camera stays fixed with the floor at the bottom, showing the Starting background.
 
 **Acceptance criteria**
 - The camera keeps the pet and next landing area readable.
@@ -333,6 +342,7 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Standard platforms are one-way: pass through from below, land from above, no side blocking (2026-10-21) | Confirmed |
 | Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed |
 | Wall-bounce surface stays solid; jump-through applies to platforms only (2026-10-21) | Confirmed |
+| Camera: vertical smooth follow, pet in the lower part of the screen, no sideways scrolling (2026-10-21) | Confirmed |
 | Bouncy mushrooms only appear on top of standard or moving platforms, scaled down to the host (2026-10-21) | Confirmed; temporary scale = half the host width |
 | Small coyote-time grace period is on (2026-10-21; 100 ms, duration is tuning) | Confirmed |
 | Midair sheets serve both jumping and falling: rise / apex / fall chosen from vertical velocity and grounded state; landing returns to idle/walk; bouncy launches stay in midair (2026-10-21) | Confirmed |
@@ -349,7 +359,8 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Complete menu structure | Open — do not invent |
 | Pet-selection placement (menu vs. start flow) | Open |
 | Initial default pet for first-time players | Open — do not assume |
-| Camera behavior and logical resolution | Open |
+| Logical resolution and scaling | Open; temporary: 720 × 1280 with EXPAND |
+| Camera framing values (pet position, smoothing, dead zone) | Tuning; temporary: pet ~62% down, lerp 0.12, dead zone 10% |
 | Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
 | Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
 | Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary defaults in `WALL_BOUNCE` |
@@ -365,4 +376,4 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | `tricks` animation purpose | Open |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |
 | Sprite-sheet frame rates | Open |
-| Background thresholds and parallax speed | Open |
+| Background thresholds and parallax speed | Open; temporary: equal shares of the climb, hold 50% then crossfade, gentle vertical drift |

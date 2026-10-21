@@ -150,6 +150,9 @@ Level layout principles:
 
 The exact camera-follow behavior, level dimensions, checkpoint strategy, win condition, and fall-recovery rules remain open decisions.
 
+Camera (**Confirmed**, 2026-10-21): vertical smooth follow, with the pet in the lower part of the screen so the platforms above stay visible, and no sideways scrolling.
+- Tuning values (temporary): the pet sits about 62% of the way down the screen; a small dead zone keeps little hops from moving the view.
+
 ## 7. Platform Types
 
 All platform images are visual assets. Collision geometry, motion, timers, and gameplay effects must be implemented separately in game logic. Do not derive collision from background artwork.
@@ -378,6 +381,12 @@ Background rules:
 - Background art must not be treated as a collision map.
 - Reuse each tier across multiple sections rather than creating a unique image for every screen.
 - Transition thresholds, scroll speeds, and blend duration are implementation tuning values.
+
+Prototype (Milestone 4, 2026-10-21; **temporary defaults, not decisions**):
+- The five tiers share the climb equally, by how far the camera has risen.
+- Each tier is shown alone for the first half of its share, then crossfades smoothly into the next.
+- Parallax: each tier drifts slowly downward as the pet climbs.
+- The backgrounds are fixed to the screen and covered to its shape; the landscape art crops at the sides in portrait.
 
 ## 9. Art Direction
 

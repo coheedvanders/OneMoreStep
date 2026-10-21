@@ -17,13 +17,15 @@ import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '.
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
+import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
+import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
-import { coverImage, fitCamera } from '../ui/coverImage';
+import { fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
-import { GROUND_TOP, ROOMS } from './playgroundRooms';
+import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
 
 // TEMPORARY development playground: test rooms (playgroundRooms.ts), one per
 // platform type, for testing pet rendering, input, movement, and every platform
@@ -40,7 +42,9 @@ function initialRoom(): number {
 
 export class PlaygroundScene extends Phaser.Scene {
   private roomIndex = initialRoom();
-  private background!: Phaser.GameObjects.Image;
+  private worldHeight = LOGICAL_HEIGHT;
+  private backgrounds!: BackgroundController;
+  private cameraController!: CameraController;
   private pet!: Pet;
   private touch!: TouchControls;
   private controls!: InputController;
@@ -67,7 +71,7 @@ export class PlaygroundScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
-    this.load.image(TEXTURE_KEYS.backgroundStarting, ASSETS.backgrounds.starting);
+    loadBackgrounds(this);
     this.load.image(TEXTURE_KEYS.platformStandard, ASSETS.platforms.standard);
     this.load.image(TEXTURE_KEYS.platformWallbounce, ASSETS.platforms.wallbounce);
     this.load.image(TEXTURE_KEYS.platformBouncy, ASSETS.platforms.bouncy);
@@ -83,8 +87,10 @@ export class PlaygroundScene extends Phaser.Scene {
 
   create(): void {
     const room = ROOMS[this.roomIndex];
-    this.background = this.add.image(0, 0, TEXTURE_KEYS.backgroundStarting).setScrollFactor(0).setDepth(-10);
-    this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    this.worldHeight = room.worldHeight ?? LOGICAL_HEIGHT;
+    const floorY = this.worldHeight - FLOOR_FROM_BOTTOM;
+    this.backgrounds = new BackgroundController(this);
+    this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, this.worldHeight);
     this.physics.world.gravity.y = MOVEMENT.gravity; // may have been changed in the tuning panel
     const solids: Phaser.GameObjects.Zone[] = [];
 
@@ -92,9 +98,9 @@ export class PlaygroundScene extends Phaser.Scene {
     // stays solid: it is only the test rooms' safety net.
     const floorWidth = LOGICAL_WIDTH / 3 + 20;
     for (let i = 0; i < 3; i++) {
-      addStandardPlatformArt(this, { centerX: (i + 0.5) * (LOGICAL_WIDTH / 3), topY: GROUND_TOP, surfaceWidth: floorWidth });
+      addStandardPlatformArt(this, { centerX: (i + 0.5) * (LOGICAL_WIDTH / 3), topY: floorY, surfaceWidth: floorWidth });
     }
-    solids.push(addSurfaceBody(this, 0, LOGICAL_WIDTH, GROUND_TOP, standardPlatformDepth(floorWidth)));
+    solids.push(addSurfaceBody(this, 0, LOGICAL_WIDTH, floorY, standardPlatformDepth(floorWidth)));
 
     for (const ledge of room.ledges) {
       addStandardPlatformArt(this, ledge);
@@ -123,7 +129,7 @@ export class PlaygroundScene extends Phaser.Scene {
 
     const t0 = performance.now();
     const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
-    this.pet = new Pet(this, room.spawnX, room.spawnY ?? GROUND_TOP, getSelectedPet());
+    this.pet = new Pet(this, room.spawnX, room.spawnY ?? floorY, getSelectedPet());
     for (const pet of pets) this.pet.setPet(pet); // build every needed atlas up front
     this.pet.setPet(getSelectedPet());
     if (import.meta.env.DEV) console.info(`Pet atlases ready in ${Math.round(performance.now() - t0)} ms`);
@@ -143,6 +149,7 @@ export class PlaygroundScene extends Phaser.Scene {
       ...this.movers.map((m) => m.zone),
     ]);
 
+    this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight);
     this.touch = new TouchControls(this);
     this.controls = new InputController(this, this.touch);
 
@@ -199,12 +206,19 @@ export class PlaygroundScene extends Phaser.Scene {
     this.pet.syncVisual();
     for (const mover of this.movers) mover.syncArt();
 
+    // Background tiers follow how far the camera has climbed: 0 at the bottom of the
+    // world, 1 at the top. Rooms no taller than the screen stay at 0 (Starting).
+    const lowestScroll = this.worldHeight - this.scale.height;
+    this.backgrounds.setProgress(lowestScroll > 0 ? 1 - this.cameras.main.scrollY / lowestScroll : 0);
+
     if (this.readout) {
       const b = this.pet.body;
       const notes = [this.wallBounce.clinging && 'on wall', support && 'riding'].filter(Boolean).join(', ');
+      const tiers = this.backgrounds.visibleTiers.map((v) => `${v.tier} ${v.alpha.toFixed(2)}`).join(' + ');
       this.readout.setText(
         `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
-          `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}`,
+          `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}\n` +
+          `bg: ${tiers}`,
       );
     }
   }
@@ -246,10 +260,8 @@ export class PlaygroundScene extends Phaser.Scene {
   private layout(): void {
     const { width, height } = this.scale;
     fitCamera(this);
-    // The world keeps its bottom edge on the screen's bottom edge and is centred
-    // horizontally; extra screen space (tall phones, tablets) shows more sky.
-    this.cameras.main.setScroll(-(width - LOGICAL_WIDTH) / 2, -(height - LOGICAL_HEIGHT));
-    coverImage(this.background, width, height);
+    this.cameraController.layout(width, height);
+    this.backgrounds.layout(width, height);
 
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);

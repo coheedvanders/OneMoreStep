@@ -53,7 +53,6 @@ export const ASSETS = {
 export const TEXTURE_KEYS = {
   welcomeSplash: 'welcome-splash',
   welcomeHome: 'welcome-home',
-  backgroundStarting: 'background-starting',
   platformStandard: 'platform-standard',
   platformWallbounce: 'platform-wallbounce',
   platformBouncy: 'platform-bouncy',
