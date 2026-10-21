@@ -13,9 +13,10 @@ export const OPENING = {
     title: 'ONE MORE STEP',
     startPrompt: 'TAP TO START',
     fadeInMs: 400, // TEMPORARY tuning value
-    // Confirmed: tap anywhere. TEMPORARY destination until gameplay exists; the
-    // final destination depends on the Open pet-selection placement (§10.3).
-    startDestination: SCENE_KEYS.test as SceneKey,
+    // Confirmed: tap anywhere. TEMPORARY destination (the development playground)
+    // until the Sprout Trail level exists; the final destination depends on the
+    // Open pet-selection placement (§10.3).
+    startDestination: SCENE_KEYS.playground as SceneKey,
     // Where text sits, as fractions of welcome-home.jpg (see ASSET_INVENTORY.md,
     // "Empty interface space"). Title: top cloud band (Confirmed). Prompt: foreground
     // grass (TEMPORARY).

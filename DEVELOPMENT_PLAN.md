@@ -47,14 +47,20 @@ Engine: Phaser 3 + TypeScript + Vite (**Confirmed** 2026-10-21).
 
 ## Milestone 2 — Pet Rendering and Input
 
-- [ ] Add a minimal, development-only way to choose Boba or Choco (e.g., a config value or debug toggle). The player-facing selection UI and its placement belong to Milestone 10; do not build a final menu here.
-- [ ] Route the active pet through a single source of truth (one selected-pet value) so the later selection UI and persistence can plug in without changing the gameplay scene.
-- [ ] Load the selected pet's real assets.
-- [ ] Verify idle, walk, and midair asset layouts.
-- [ ] Add centralized keyboard input for desktop testing.
-- [ ] Add mobile left, right, and jump controls.
-- [ ] Support holding direction and jump together.
-- [ ] Handle pointer release/cancellation to prevent stuck movement.
+- [x] Add a minimal, development-only way to choose Boba or Choco (e.g., a config value or debug toggle). The player-facing selection UI and its placement belong to Milestone 10; do not build a final menu here. *(`?pet=boba|choco` URL flag; on the dev server also a "DEV pet" toggle and the P key. Temporary dev default: Boba, not a decision.)*
+- [x] Route the active pet through a single source of truth (one selected-pet value) so the later selection UI and persistence can plug in without changing the gameplay scene. *(`src/game/state/petSelectionStore.ts`.)*
+- [x] Load the selected pet's real assets. *(Production loads only the selected pet's idle/walk/midair sheets.)*
+- [x] Verify idle, walk, and midair asset layouts. *(Frames inspected per sheet; explicit rectangles in `src/game/pets/petSheets.ts`; frame choices in `petAnimations.ts`.)*
+- [x] Add centralized keyboard input for desktop testing. *(`InputController`: Left/Right or A/D, Space/Up/W.)*
+- [x] Add mobile left, right, and jump controls.
+- [x] Support holding direction and jump together. *(Verified with simultaneous injected touches: vx stays −260 through the jump.)*
+- [x] Handle pointer release/cancellation to prevent stuck movement. *(Verified: release away from a button, sliding off a button, `touchcancel`, and page blur with a finger still down all stop movement.)*
+
+Animation and sizing (decisions recorded 2026-10-21; verified in the running game, dev playground, both pets):
+- [x] Idle/walk on the ground, rise/apex/fall in the air, chosen only from the body's grounded state and vertical velocity. Jump switches to rise on the same frame; landing returns to idle/walk; walking off a ledge goes apex → fall without a rise.
+- [x] Boba's overlapping walk frames are cut from explicit rectangles with neighbour pixels removed; no cropping or bleed; all frames share one foot anchor.
+- [x] Both pets at comparable, readable sizes (Boba 13.2%, Choco 10.8% of the 1280 logical height; tuning range 10–15%).
+- [x] Animation never changes physics: both pets use the same 72 × 116 body and reach the same 161 px jump peak.
 
 **Acceptance criteria**
 - Both pets can be displayed.
@@ -64,11 +70,14 @@ Engine: Phaser 3 + TypeScript + Vite (**Confirmed** 2026-10-21).
 
 ## Milestone 3 — Core Movement and Standard Platform
 
-- [ ] Implement gravity and horizontal movement.
-- [ ] Implement jump initiation and air control.
-- [ ] Implement grounded-state detection.
-- [ ] Load `platform-standard.png`.
-- [ ] Implement collision aligned with the visible walkable top.
+Baseline versions of the first five items were needed to test Milestone 2 animations and are verified in the dev playground. Their values are untuned temporary defaults (`src/game/config/petConfig.ts`).
+
+- [x] Implement gravity and horizontal movement.
+- [x] Implement jump initiation and air control.
+- [x] Implement grounded-state detection.
+- [x] Load `platform-standard.png`.
+- [x] Implement collision aligned with the visible walkable top. *(Measured y 647 of the source; separate collision rectangle, not the image bounds.)*
+- [ ] Decide whether standard platforms are solid from below or can be jumped through from underneath (currently solid; a ledge lower than the body height blocks walking under it).
 - [ ] Create a small test route with short gaps.
 - [ ] Tune initial movement values through repeated playtests.
 - [ ] Evaluate optional coyote time and jump buffering only after basic movement works.
@@ -290,6 +299,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Splash shows ~2.5 s or until a tap, then fades to the home screen (2026-10-21) | Confirmed |
 | Home screen shows the title and `TAP TO START`; title in the top cloud band of the empty interface space (2026-10-21) | Confirmed |
 | Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed |
+| Midair sheets serve both jumping and falling: rise / apex / fall chosen from vertical velocity and grounded state; landing returns to idle/walk; bouncy launches stay in midair (2026-10-21) | Confirmed |
+| Overlapping sprite frames are handled with explicit frame metadata and frame extraction, not by editing art (2026-10-21) | Confirmed |
+| Pet standing height ≈ 12% of viewport height (range 10–15%), aspect preserved, both pets comparable; one shared logical collision size (2026-10-21) | Confirmed |
 
 ### Open and recommended decisions
 
@@ -302,7 +314,8 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Pet-selection placement (menu vs. start flow) | Open |
 | Initial default pet for first-time players | Open — do not assume |
 | Camera behavior and logical resolution | Open |
-| Movement, gravity, and jump values | Tune in playtesting |
+| Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
+| Standard platforms solid from below vs. jump-through | Open (currently solid) |
 | Wall-bounce input, direction, and cooldown | Open |
 | Mushroom bounce strength and horizontal impulse | Open |
 | Temporary-leaf timer and warning duration | Open |

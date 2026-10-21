@@ -1,0 +1,265 @@
+import Phaser from 'phaser';
+import { LOGICAL_HEIGHT } from '../config/gameConfig';
+import { PET_SIZE } from '../config/petConfig';
+import { allFrameRefs, frameName, PET_ANIMATIONS, type FrameRef } from './petAnimations';
+import type { PetId } from './petIds';
+import { PET_SHEETS, type PetSheetName, type Rect } from './petSheets';
+
+// Builds one downscaled atlas per pet from its source sheets, at runtime, without
+// touching assets/:
+// 1. Cut each used frame from its explicit source rectangle.
+// 2. Remove pixels that intrude from a neighbouring frame (any blob other than the
+//    frame's main one that touches the rectangle edge), so overlapping frames are
+//    neither cropped nor bleed into each other.
+// 3. Place every frame in an equal cell on a shared foot anchor, so all frames
+//    share one origin and swapping frames never shifts the pet.
+
+export interface PetVisual {
+  textureKey: string;
+  originX: number;
+  originY: number;
+  // Sprite scale that turns atlas pixels into on-screen game pixels.
+  spriteScale: number;
+}
+
+const VISIBLE_ALPHA = 16;
+const CUT_PADDING = 3; // keep soft edge pixels just outside the measured box
+
+const built = new Map<PetId, PetVisual>();
+
+export function petSourceKey(pet: PetId, sheet: PetSheetName): string {
+  return `${pet}-${sheet}-sheet`;
+}
+
+export function petAtlasKey(pet: PetId): string {
+  return `${pet}-atlas`;
+}
+
+export function petAnimKey(pet: PetId, state: string): string {
+  return `${pet}-${state}`;
+}
+
+export function getPetVisual(scene: Phaser.Scene, pet: PetId): PetVisual {
+  const existing = built.get(pet);
+  if (existing && scene.textures.exists(existing.textureKey)) return existing;
+  const visual = buildAtlas(scene, pet);
+  createAnimations(scene, pet, visual.textureKey);
+  built.set(pet, visual);
+  return visual;
+}
+
+export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
+  return built.has(pet) && scene.textures.exists(petAtlasKey(pet));
+}
+
+function median(values: number[]): number {
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function buildAtlas(scene: Phaser.Scene, pet: PetId): PetVisual {
+  const sheets = PET_SHEETS[pet];
+  const refs = allFrameRefs(PET_ANIMATIONS[pet]);
+
+  // Standing height = median idle frame height; drives the pet's on-screen size.
+  const standingHeight = median(sheets.idle.frames.map((r) => r[3] - r[1]));
+  const displayScale = (PET_SIZE.standingHeightOfViewport * LOGICAL_HEIGHT * PET_SIZE.perPet[pet]) / standingHeight;
+
+  // Foot anchor of each frame, in source pixels.
+  const groundLine = (sheet: PetSheetName) => Math.max(...sheets[sheet].frames.map((r) => r[3]));
+  const anchorOf = (ref: FrameRef) => {
+    const spec = sheets[ref.sheet];
+    const [x0, y0, x1, y1] = spec.frames[ref.frame - 1];
+    const ax = (x0 + x1) / 2;
+    const ay = spec.anchor === 'ground' ? groundLine(ref.sheet) : (y0 + y1) / 2 + standingHeight / 2;
+    return { ax, ay };
+  };
+
+  // Cell extents around the anchor, symmetric horizontally so flipX mirrors in place.
+  let halfW = 0;
+  let up = 0;
+  let down = 0;
+  for (const ref of refs) {
+    const [x0, y0, x1, y1] = sheets[ref.sheet].frames[ref.frame - 1];
+    const { ax, ay } = anchorOf(ref);
+    halfW = Math.max(halfW, ax - x0, x1 - ax);
+    up = Math.max(up, ay - y0);
+    down = Math.max(down, y1 - ay);
+  }
+  halfW += CUT_PADDING;
+  up += CUT_PADDING;
+  down += CUT_PADDING;
+
+  // Pick the atlas scale and grid, shrinking until it fits the size cap.
+  let atlasScale = Math.min(1, displayScale * PET_SIZE.atlasOversample);
+  let cellW = 0;
+  let cellH = 0;
+  let cols = 0;
+  let rows = 0;
+  for (;;) {
+    cellW = Math.ceil(2 * halfW * atlasScale);
+    cellH = Math.ceil((up + down) * atlasScale);
+    cols = Math.max(1, Math.min(refs.length, Math.floor(PET_SIZE.maxAtlasSize / cellW)));
+    rows = Math.ceil(refs.length / cols);
+    if (rows * cellH <= PET_SIZE.maxAtlasSize) break;
+    atlasScale *= 0.9;
+  }
+
+  const key = petAtlasKey(pet);
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const atlas = scene.textures.createCanvas(key, cols * cellW, rows * cellH);
+  if (!atlas) throw new Error(`Could not create canvas texture ${key}`);
+  const ctx = atlas.getContext();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  refs.forEach((ref, i) => {
+    const source = scene.textures.get(petSourceKey(pet, ref.sheet)).getSourceImage() as HTMLImageElement;
+    const rect = sheets[ref.sheet].frames[ref.frame - 1];
+    const cut = cutFrame(source, rect, overlapsNeighbour(sheets[ref.sheet].frames, ref.frame - 1));
+    const { ax, ay } = anchorOf(ref);
+    const cellX = (i % cols) * cellW;
+    const cellY = Math.floor(i / cols) * cellH;
+    // Source point (ax, ay) lands at (halfW, up) inside the cell.
+    const dx = cellX + (halfW - (ax - cut.sx)) * atlasScale;
+    const dy = cellY + (up - (ay - cut.sy)) * atlasScale;
+    ctx.drawImage(cut.canvas, dx, dy, cut.canvas.width * atlasScale, cut.canvas.height * atlasScale);
+    atlas.add(frameName(ref), 0, cellX, cellY, cellW, cellH);
+  });
+  atlas.refresh();
+
+  return {
+    textureKey: key,
+    originX: 0.5,
+    originY: (up * atlasScale) / cellH,
+    spriteScale: displayScale / atlasScale,
+  };
+}
+
+// Does this frame's padded cut rectangle reach into another frame's box?
+function overlapsNeighbour(frames: readonly Rect[], index: number): boolean {
+  const [x0, y0, x1, y1] = frames[index];
+  return frames.some(
+    (r, i) =>
+      i !== index &&
+      r[0] < x1 + CUT_PADDING &&
+      x0 - CUT_PADDING < r[2] &&
+      r[1] < y1 + CUT_PADDING &&
+      y0 - CUT_PADDING < r[3],
+  );
+}
+
+// Copy one frame out of a sheet. When it overlaps a neighbour, clear the pixels
+// that belong to other frames (pixel cleanup is skipped otherwise, for speed).
+function cutFrame(
+  source: HTMLImageElement,
+  rect: Rect,
+  clean: boolean,
+): { canvas: HTMLCanvasElement; sx: number; sy: number } {
+  const sx = Math.max(0, rect[0] - CUT_PADDING);
+  const sy = Math.max(0, rect[1] - CUT_PADDING);
+  const ex = Math.min(source.width, rect[2] + CUT_PADDING);
+  const ey = Math.min(source.height, rect[3] + CUT_PADDING);
+  const w = ex - sx;
+  const h = ey - sy;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: clean });
+  if (!ctx) throw new Error('2D canvas unavailable');
+  ctx.drawImage(source, sx, sy, w, h, 0, 0, w, h);
+  if (!clean) return { canvas, sx, sy };
+  const image = ctx.getImageData(0, 0, w, h);
+  isolateMainBlob(image.data, w, h);
+  ctx.putImageData(image, 0, 0);
+  return { canvas, sx, sy };
+}
+
+// Keep the largest 8-connected blob of visible pixels plus any blob that does not
+// touch the edge (detached details of this frame). Faint edge pixels survive only
+// next to a kept pixel.
+function isolateMainBlob(data: Uint8ClampedArray, w: number, h: number): void {
+  const n = w * h;
+  const labels = new Int32Array(n);
+  const stack = new Int32Array(n);
+  const sizes: number[] = [0];
+  const touchesEdge: boolean[] = [false];
+
+  for (let start = 0; start < n; start++) {
+    if (labels[start] !== 0 || data[start * 4 + 3] <= VISIBLE_ALPHA) continue;
+    const label = sizes.length;
+    let size = 0;
+    let edge = false;
+    let top = 0;
+    stack[top++] = start;
+    labels[start] = label;
+    while (top > 0) {
+      const p = stack[--top];
+      size++;
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          const q = ny * w + nx;
+          if (labels[q] === 0 && data[q * 4 + 3] > VISIBLE_ALPHA) {
+            labels[q] = label;
+            stack[top++] = q;
+          }
+        }
+      }
+    }
+    sizes.push(size);
+    touchesEdge.push(edge);
+  }
+
+  let main = 0;
+  for (let l = 1; l < sizes.length; l++) if (sizes[l] > sizes[main]) main = l;
+  const keep = sizes.map((_, l) => l === main || (l > 0 && !touchesEdge[l]));
+
+  const kept = (p: number) => labels[p] !== 0 && keep[labels[p]];
+  for (let p = 0; p < n; p++) {
+    const a = p * 4 + 3;
+    if (data[a] === 0) continue;
+    if (labels[p] !== 0) {
+      if (!keep[labels[p]]) data[a] = 0;
+      continue;
+    }
+    // Faint pixel: keep only beside a kept visible pixel.
+    const x = p % w;
+    const y = (p - x) / w;
+    let near = false;
+    for (let dy = -1; dy <= 1 && !near; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        if (nx >= 0 && nx < w && kept(ny * w + nx)) {
+          near = true;
+          break;
+        }
+      }
+    }
+    if (!near) data[a] = 0;
+  }
+}
+
+function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string): void {
+  const set = PET_ANIMATIONS[pet];
+  const frames = (refs: readonly FrameRef[]) => refs.map((r) => ({ key: textureKey, frame: frameName(r) }));
+  const define = (state: string, refs: readonly FrameRef[], fps: number, repeat: number) => {
+    const key = petAnimKey(pet, state);
+    if (scene.anims.exists(key)) scene.anims.remove(key);
+    scene.anims.create({ key, frames: frames(refs), frameRate: fps, repeat });
+  };
+  define('idle', set.idle.frames, set.idle.fps, -1);
+  define('walk', set.walk.frames, set.walk.fps, -1);
+  define('rise', set.rise.frames, set.rise.fps, 0);
+  define('apex', [set.apex], 1, 0);
+  define('fall', [set.fall], 1, 0);
+}

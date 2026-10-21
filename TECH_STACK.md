@@ -37,7 +37,7 @@ For the Phaser route:
 
 Do not install global packages or system-level tools unnecessarily. Prefer project-local dependencies. Inspect existing `package.json`, lockfile, source files, and installed tooling before changing anything.
 
-### Current run/build state (verified 2026-10-21, Milestone 1)
+### Current run/build state (verified 2026-10-21, Milestone 2)
 
 Pinned versions (exact, in `package.json` and `package-lock.json`): `phaser` 3.90.0 (last Phaser 3 release), `vite` 8.3.4, `typescript` 7.0.2. Requires Node.js `^20.19.0 || >=22.12.0`; verified with Node.js v22.13.1 and npm 10.9.2.
 
@@ -64,23 +64,40 @@ src/game/config/sceneKeys.ts      # scene key constants
 src/game/config/openingConfig.ts  # splash timing, home copy, text anchors, typography
 src/game/ui/coverImage.ts   # cover-scale full-screen art, map image fractions to screen, fit camera
 src/game/ui/safeArea.ts     # device safe-area insets in game pixels
+src/game/config/petConfig.ts      # pet size, shared body, movement, animation thresholds (TEMPORARY values)
+src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
+src/game/ui/TouchControls.ts      # < > JUMP buttons (drawing + hit-testing)
+src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
+src/game/state/petSelectionStore.ts  # the single selected-pet value
+src/game/pets/petIds.ts           # 'boba' | 'choco'
+src/game/pets/petSheets.ts        # measured frame rectangles per pet sheet
+src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall
+src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
+src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
+src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
+src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
-src/game/scenes/TestScene.ts    # Milestone 1 smoke test; temporary start destination
+src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start destination
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
+
+Development URL switches: `?debug` shows physics bodies and a state readout; `?pet=boba` or `?pet=choco` picks the pet; `?dev` shows the pet toggle in a production build (it is always shown on the dev server, along with the P key). On the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
-- The game starts at `SplashScene` → `HomeScene` → (tap) `TestScene`.
-- `TestScene` scales the background to cover the view (landscape art crops at the sides) and shows `platform-standard.png` with no collision.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
+- `PlaygroundScene` is a fixed 720 × 1280 world (floor plus two ledges) whose bottom edge sits on the screen's bottom edge; extra screen height shows more sky. The camera does not follow the pet yet (camera behaviour is Open).
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
+- Pet tuning (all in `petConfig.ts`): gravity 2000 px/s², run 260 px/s, air acceleration 1800 px/s², jump 820 px/s (peak ≈ 161 px measured), max fall 1200 px/s; shared body 72 × 116; apex band |vy| < 160 px/s. Frame rates 6 / 10–12 / 14 fps (idle / walk / rise).
+- Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
 
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB), even though only four are loaded so far (two welcome images, one background, one platform).
+- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB). In play, the game loads the two welcome images, one background, one platform, and the selected pet's three sheets.
+- Pet atlases are built at runtime when the playground starts: about 0.4 s for both pets on a desktop dev machine (production builds only the selected pet). Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (Boba atlas 1806 × 1185, Choco 1692 × 1704).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
 ## 4. Asset Paths
@@ -312,6 +329,15 @@ Animation selection should reflect actual gameplay state:
 - Tricks only when a defined gameplay or presentation use is approved.
 
 Avoid rapid animation flicker when the pet switches between grounded and airborne states. Use stable state transitions and tune animation speed based on the real frame layout.
+
+Implementation (Milestone 2):
+- **Frames:** cut from explicit source rectangles (`petSheets.ts`), never grid-sliced. A frame that overlaps a neighbour's rectangle keeps its largest blob plus any interior blobs; blobs touching the cut edge (intrusions from the neighbour) are cleared.
+- **Alignment:** frames are packed into one canvas atlas per pet, in equal cells around a shared foot anchor, so every frame uses the same origin and swapping frames cannot shift the pet.
+  - Ground sheets (idle, walk) anchor on the sheet's lowest frame bottom, which keeps authored hops and bobs.
+  - Midair frames are centred where the standing pose's centre would be.
+  - Cells are horizontally symmetric, so `flipX` mirrors in place for leftward movement (all art faces right).
+- **Resolution:** the atlas is drawn at 2× on-screen size (capped at 2048 px per side) and the sprite is scaled by 0.5.
+- **Physics separation:** the pet's body is an invisible zone with a fixed 72 × 116 Arcade body shared by both pets. The sprite is positioned on the body's bottom-centre each frame. Animation state comes from `selectPetAnimState(grounded, vx, vy)`; a jump counts as airborne on the frame it starts.
 
 ## 13. Responsive Canvas and Touch Input
 

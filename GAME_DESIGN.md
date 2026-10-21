@@ -66,6 +66,29 @@ Important implementation rules:
 - The purpose and activation conditions of the `tricks` assets remain undecided. Do not invent gameplay effects for them.
 - Flip or orient artwork only as appropriate to its actual layout and the game’s side-view movement.
 
+### Pet animation states (**Confirmed**, 2026-10-21)
+
+- The `midair` sheets are used for both jumping and falling.
+- Take-off: switch from idle/walk to the midair animation as soon as the jump begins.
+- Ascending: play the rising part of the midair animation while the pet moves upward.
+- Apex: use the frame that best reads as floating or weightless, where one exists.
+- Descending: play the falling part while the pet moves downward.
+- Landing: return to idle or walk once the pet is grounded.
+- Bouncy-platform launches keep the pet in the midair animation.
+- Animation is chosen from the physics body's vertical velocity and grounded state, never from the animation frame, and never affects movement or collision.
+- Sprite sheets with overlapping or irregular frames use explicit frame metadata, without cropping or editing the art.
+
+Frame assignments per sheet are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) and `src/game/pets/petAnimations.ts`.
+
+### Pet on-screen size (**Confirmed**, 2026-10-21)
+
+- Starting target: standing height about 12% of the viewport height; tuning range about 10–15%.
+- Each pet keeps its original aspect ratio; neither is stretched to match the other.
+- Boba and Choco should look comparable in size even though their source images differ.
+- Idle, walk, and midair keep a consistent scale and ground position where practical.
+- Physics and collision use one consistent logical size for both pets, not derived from image dimensions; the visible feet meet the platform surface.
+- Validate in the gameplay scene: large enough to recognise on a phone, small enough to see the landing platform and next jump.
+
 ### Pet selection and persistence
 
 **Confirmed:**
@@ -453,6 +476,7 @@ Gameplay and technical:
 - Win condition and level completion flow.
 - Fall recovery, respawn, and checkpoint behavior.
 - Movement and jump tuning values.
+- Whether standard platforms are solid from below or can be jumped through from underneath.
 - Wall-bounce input, direction, cooldown, and momentum rules.
 - Bouncy-platform impulse and whether it adds horizontal force.
 - Temporary-leaf timer, warning duration, collision-disable moment, and respawn policy.

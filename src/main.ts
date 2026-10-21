@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import './styles/main.css';
 import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './game/config/gameConfig';
 import { HomeScene } from './game/scenes/HomeScene';
+import { PlaygroundScene } from './game/scenes/PlaygroundScene';
 import { SplashScene } from './game/scenes/SplashScene';
-import { TestScene } from './game/scenes/TestScene';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -18,6 +18,8 @@ new Phaser.Game({
     mode: Phaser.Scale.EXPAND,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  // Touch: move and jump at once, plus one spare.
+  input: { activePointers: 3 },
   // The first scene listed starts automatically.
-  scene: [SplashScene, HomeScene, TestScene],
+  scene: [SplashScene, HomeScene, PlaygroundScene],
 });

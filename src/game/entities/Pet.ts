@@ -1,0 +1,98 @@
+import Phaser from 'phaser';
+import { MOVEMENT, PET_BODY } from '../config/petConfig';
+import { getPetVisual, petAnimKey } from '../pets/petAtlas';
+import type { PetId } from '../pets/petIds';
+import type { MoveIntent } from '../systems/InputController';
+import { selectPetAnimState, type PetAnimState } from './petAnimState';
+
+// The player's pet. Physics lives on an invisible zone with a fixed-size body
+// (identical for Boba and Choco); the sprite only follows it. Animation reads
+// the body's state and can never change the body, its size, or its movement.
+export class Pet {
+  readonly collider: Phaser.GameObjects.Zone;
+  readonly body: Phaser.Physics.Arcade.Body;
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private pet: PetId;
+  private facing: 1 | -1 = 1;
+  private animState: PetAnimState | null = null;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    feetY: number,
+    pet: PetId,
+  ) {
+    this.pet = pet;
+    this.collider = scene.add.zone(x, feetY - PET_BODY.height / 2, PET_BODY.width, PET_BODY.height);
+    scene.physics.add.existing(this.collider);
+    this.body = this.collider.body as Phaser.Physics.Arcade.Body;
+    this.body.setSize(PET_BODY.width, PET_BODY.height);
+    this.body.setCollideWorldBounds(true);
+    this.body.setMaxVelocity(100000, MOVEMENT.maxFallSpeed);
+
+    this.sprite = scene.add.sprite(x, feetY, '__DEFAULT').setDepth(5);
+    this.applyVisual();
+  }
+
+  get petId(): PetId {
+    return this.pet;
+  }
+
+  get currentAnimState(): PetAnimState | null {
+    return this.animState;
+  }
+
+  get grounded(): boolean {
+    return this.body.blocked.down && this.body.velocity.y >= 0;
+  }
+
+  // Swap the artwork only; the body, position, and velocity stay exactly as they are.
+  setPet(pet: PetId): void {
+    if (pet === this.pet) return;
+    this.pet = pet;
+    this.applyVisual();
+  }
+
+  // Apply the player's intent to the body. Called once per frame before syncVisual.
+  move(intent: MoveIntent, dt: number): void {
+    const body = this.body;
+    const target = intent.move * MOVEMENT.runSpeed;
+    if (this.grounded) {
+      body.setVelocityX(target);
+    } else {
+      const step = MOVEMENT.airAcceleration * dt;
+      const vx = body.velocity.x;
+      body.setVelocityX(vx < target ? Math.min(vx + step, target) : Math.max(vx - step, target));
+    }
+    if (intent.jumpPressed && this.grounded) body.setVelocityY(-MOVEMENT.jumpVelocity);
+    if (intent.move !== 0) this.facing = intent.move;
+  }
+
+  // Place the sprite on the body's feet and pick the animation from physics state.
+  syncVisual(): void {
+    const body = this.body;
+    this.sprite.setPosition(body.center.x, body.bottom);
+    this.sprite.setFlipX(this.facing < 0);
+
+    // A jump sets upward velocity before the next physics step clears the floor
+    // contact, so treat clear upward motion as airborne straight away.
+    const airborne = !this.grounded || body.velocity.y < -1;
+    this.play(selectPetAnimState(!airborne, body.velocity.x, body.velocity.y));
+  }
+
+  private play(state: PetAnimState): void {
+    if (state === this.animState) return;
+    this.animState = state;
+    this.sprite.play(petAnimKey(this.pet, state));
+  }
+
+  private applyVisual(): void {
+    const visual = getPetVisual(this.scene, this.pet);
+    this.sprite.setTexture(visual.textureKey);
+    this.sprite.setOrigin(visual.originX, visual.originY);
+    this.sprite.setScale(visual.spriteScale);
+    const state = this.animState;
+    this.animState = null;
+    if (state) this.play(state);
+  }
+}
