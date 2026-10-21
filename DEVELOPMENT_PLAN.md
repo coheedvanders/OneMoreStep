@@ -151,7 +151,11 @@ Started early as a prototype at the owner's request (2026-10-21), ahead of Miles
 - [x] Implement the confirmed hold → gradual slide → JUMP-to-bounce behaviour. *(Verified for both pets: ~250 ms hold, slide capped at 220 px/s, JUMP bounces during the hold or the slide; pushing away lets go; landing lets go.)*
 - [x] Configure bounce strength and any cooldown. *(`WALL_BOUNCE` in `petConfig.ts`: hold 250 ms, slide 600 px/s² up to 220 px/s, away 420 px/s, up 980 px/s, 250 ms cooldown, 180 ms input lock; temporary values.)*
 - [x] Prevent repeated triggers from one continuous contact. *(Verified: one grab per contact; no second grab of the same wall before landing; no grab while grounded.)*
-- [ ] Test wall bounce with gaps and upward routes. *(Partly: in the playground, floor → wall → JUMP → ledge 1 works for both pets. No real gap route yet.)*
+- [x] Test wall bounce with gaps and upward routes. *(Dev playground room 7 "Wall route", two screens tall with camera follow:*
+  - *A 300 px-high ledge, too high for a normal jump, is reached by jumping at a wall, grabbing, and JUMPing off.*
+  - *A shaft between two facing trunks 220 px apart is climbed by bouncing back and forth: 5 grabs, ~176 px gained per bounce, ending on an exit ledge.*
+  - *4/4 runs (2 per pet) gave identical results. The camera kept the pet 55–74% down the screen; 60 fps.)*
+- [ ] Decide what landing on top of a wall-bounce trunk does. *(Open. Currently the top has no collision, so the pet never stands on it but falls down through the trunk art to whatever is below. Level layouts can keep trunk tops out of reach.)*
 
 **Acceptance criteria**
 - Wall bounce redirects the pet predictably.
@@ -340,7 +344,8 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Engine: Phaser 3 + TypeScript + Vite (2026-10-21) | Confirmed |
 | Portrait-first target, despite landscape world backgrounds (2026-10-21) | Confirmed |
 | Splash title logo baked into `welcome-splash.jpg` is accepted as-is (2026-10-21) | Confirmed |
-| Asset inventory of 20 files is complete (2026-10-21) | Confirmed |
+| Asset inventory of 20 files is complete (2026-10-21) | Confirmed; the owner later added the two `-wallgrab` sheets (22 files) |
+| Wallgrab sheets are shown while the pet holds a wall, mirrored for a wall on the left (2026-10-21) | Confirmed |
 | Vite serves art directly from `assets/`, no repository copies (2026-10-21) | Confirmed |
 | A build step may generate downscaled/repacked derivatives into a separate generated folder, never `assets/` (2026-10-21) | Confirmed |
 | Splash shows ~2.5 s or until a tap, then fades to the home screen (2026-10-21) | Confirmed |
@@ -370,7 +375,10 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Camera framing values (pet position, smoothing, dead zone) | Tuning; temporary: pet ~62% down, lerp 0.12, dead zone 10% |
 | Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
 | Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
-| Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary defaults in `WALL_BOUNCE` |
+| Wallgrab grab frames: 1 → 4 play from contact, then 4 holds while hanging and sliding (2026-10-21) | Confirmed |
+| Wallgrab push-off and frame rate | Open; temporary: 5 → 6 once after a bounce, 12 fps |
+| Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary: straight face only (art mirrored to face either way); values in `WALL_BOUNCE` |
+| Landing on top of a wall-bounce trunk | Open; currently falls through the trunk (top has no collision) |
 | Airborne momentum with no direction held | Open; temporary: normal jumps brake (`airBrake`), launches keep momentum |
 | Jump buffering | Recommended (evaluated, works); OFF until approved |
 | Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |

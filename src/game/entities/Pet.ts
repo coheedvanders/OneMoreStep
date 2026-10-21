@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { JUMP_ASSIST, MOVEMENT, PET_BODY } from '../config/petConfig';
+import { PET_ANIMATIONS } from '../pets/petAnimations';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import type { MoveIntent } from '../systems/InputController';
@@ -30,6 +31,10 @@ export class Pet {
   private jumpedSinceGrounded = false;
   // True from a launch (wall bounce, mushroom) until the pet lands.
   private launched = false;
+  // Wall-bounce visuals: which side the held wall is on (1 = right, -1 = left), and
+  // until when the push-off frames play after a wall jump.
+  private wallSide: 1 | -1 | null = null;
+  private wallJumpUntil = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -65,6 +70,19 @@ export class Pet {
   // Set each frame, before move(), to the moving surface under the pet (or null).
   setSupport(support: GroundSupport | null): void {
     this.support = support;
+  }
+
+  // Called by the wall-bounce system: the pet is holding a wall on this side (1 =
+  // wall to its right, -1 = to its left), or has let go (null). Visual only.
+  setWallGrab(side: 1 | -1 | null): void {
+    this.wallSide = side;
+    if (side) this.wallJumpUntil = 0;
+  }
+
+  // Called after a wall bounce: show the push-off frames once, facing the launch.
+  startWallJump(): void {
+    const { frames, fps } = PET_ANIMATIONS[this.pet].wallJump;
+    this.wallJumpUntil = this.scene.time.now + (frames.length / fps) * 1000;
   }
 
   // Swap the artwork only; the body, position, and velocity stay exactly as they are.
@@ -142,7 +160,19 @@ export class Pet {
   syncVisual(): void {
     const body = this.body;
     this.sprite.setPosition(body.center.x, body.bottom);
+
+    // Holding a wall: face the wall (the art faces right, so mirror for a wall on the
+    // left). Just bounced off one: the push-off frames, facing the launch direction.
+    if (this.wallSide) {
+      this.sprite.setFlipX(this.wallSide < 0);
+      this.play('grab');
+      return;
+    }
     this.sprite.setFlipX(this.facing < 0);
+    if (this.scene.time.now < this.wallJumpUntil) {
+      this.play('wallJump');
+      return;
+    }
 
     // Velocity relative to whatever the pet stands on, so riding a platform reads as
     // standing still. A jump sets upward velocity before the next physics step clears

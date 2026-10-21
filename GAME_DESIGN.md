@@ -51,18 +51,21 @@ assets/pets/
 │   ├── boba-idle.png
 │   ├── boba-midair.png
 │   ├── boba-tricks.png
-│   └── boba-walk.png
+│   ├── boba-walk.png
+│   └── boba-wallgrab.png
 └── choco/
     ├── choco-idle.png
     ├── choco-midair.png
     ├── choco-tricks.png
-    └── choco-walk.png
+    ├── choco-walk.png
+    └── choco-wallgrab.png
 ```
 
 Important implementation rules:
 - Inspect each image before using it. Determine whether it is a sprite sheet, its frame dimensions, layout, transparency, and intended frame order.
 - Do not assume a particular number of rows or columns.
 - Use idle when stationary, walk when moving along a surface, and midair when airborne, according to the actual artwork.
+- Use wallgrab while holding a wall-bounce surface (owner instruction, 2026-10-21). The art faces right, with the wall on the pet's right; mirror it when the wall is on the left.
 - The purpose and activation conditions of the `tricks` assets remain undecided. Do not invent gameplay effects for them.
 - Flip or orient artwork only as appropriate to its actual layout and the game’s side-view movement.
 
@@ -332,7 +335,9 @@ Prototype details (built early at the owner's request, 2026-10-21; **temporary d
 - The bounce pushes the pet away from the wall and upward, and briefly ignores horizontal input so the push carries.
 - Pushing away from the wall, or landing, lets go.
 - The pet won't grab the same wall again until it lands or touches another wall; a short cooldown follows each bounce.
-- There is no dedicated wall-hold artwork, so the pet shows its midair frames (float pose while still, falling pose once sliding faster).
+- Wall-hold artwork: the `-wallgrab` sheets (added 2026-10-21). The pet faces the wall, mirrored when the wall is on its left. Frames 1 → 4 (leap, reach, paws hit the wall, pressed flat) play from the moment of contact (owner, 2026-10-21), and 4 holds while hanging and sliding. Temporary: frames 5 → 6 (push-off, leaping) play once after a bounce, facing away from the wall; 12 fps. The front paws sit on the body's wall-side edge, so they touch the bounce face.
+- Two facing trunks form a climbable shaft. Because the pet can't re-grab the same wall before landing but can grab the other one, bouncing back and forth climbs (~176 px per bounce with trunks 220 px apart, verified in the Milestone 5 test route).
+- Landing on a trunk's top: the top has no collision, so the pet falls down through the trunk art to whatever is below (Open: may need a decision, or level layouts that keep trunk tops out of reach).
 - Values are in `src/game/config/petConfig.ts` (`WALL_BOUNCE`).
 - Keep the collision boundary separate from the decorative image bounds where needed.
 - Prevent unintended repeated bounces from a single continuous contact.
@@ -496,12 +501,14 @@ assets/
 │   │   ├── boba-idle.png
 │   │   ├── boba-midair.png
 │   │   ├── boba-tricks.png
-│   │   └── boba-walk.png
+│   │   ├── boba-walk.png
+│   │   └── boba-wallgrab.png
 │   └── choco/
 │       ├── choco-idle.png
 │       ├── choco-midair.png
 │       ├── choco-tricks.png
-│       └── choco-walk.png
+│       ├── choco-walk.png
+│       └── choco-wallgrab.png
 ├── welcome/
 │   ├── welcome-home.jpg
 │   └── welcome-splash.jpg
@@ -521,7 +528,7 @@ assets/
             └── platform-wallbounce.png
 ```
 
-Treat the paths and filenames above as the current asset inventory (20 files; confirmed complete 2026-10-21). Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission. Measured dimensions, frame layouts, walkable tops, the welcome images' aspect ratio and empty interface space, the §10 content checks, and all mismatches with this document are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
+Treat the paths and filenames above as the current asset inventory (22 files: the 20 confirmed complete on 2026-10-21 plus the two `-wallgrab` sheets the owner added the same day). Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission. Measured dimensions, frame layouts, walkable tops, the welcome images' aspect ratio and empty interface space, the §10 content checks, and all mismatches with this document are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 
 ## 12. MVP Scope and Implementation Order
 

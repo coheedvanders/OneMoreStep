@@ -33,7 +33,7 @@ import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
 // Dev buttons/keys: pet (P), next room (N), reset room (R). Resetting is a test
 // tool only; it is not a gameplay respawn.
 
-const SHEETS: PetSheetName[] = ['idle', 'walk', 'midair'];
+const SHEETS: PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab'];
 
 function initialRoom(): number {
   const n = Number(DEV_FLAGS.roomOverride);

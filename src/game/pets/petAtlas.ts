@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
-import { PET_SIZE } from '../config/petConfig';
+import { PET_BODY, PET_SIZE } from '../config/petConfig';
 import { allFrameRefs, frameName, PET_ANIMATIONS, type FrameRef } from './petAnimations';
 import type { PetId } from './petIds';
 import { PET_SHEETS, type PetSheetName, type Rect } from './petSheets';
@@ -68,10 +68,13 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId): PetVisual {
 
   // Foot anchor of each frame, in source pixels.
   const groundLine = (sheet: PetSheetName) => Math.max(...sheets[sheet].frames.map((r) => r[3]));
+  // Half the body width in source pixels: 'wall' frames put their front edge (paws on
+  // the wall, art facing right) exactly on the body's right edge.
+  const bodyHalf = PET_BODY.width / 2 / displayScale;
   const anchorOf = (ref: FrameRef) => {
     const spec = sheets[ref.sheet];
     const [x0, y0, x1, y1] = spec.frames[ref.frame - 1];
-    const ax = (x0 + x1) / 2;
+    const ax = spec.anchor === 'wall' ? x1 - bodyHalf : (x0 + x1) / 2;
     const ay = spec.anchor === 'ground' ? groundLine(ref.sheet) : (y0 + y1) / 2 + standingHeight / 2;
     return { ax, ay };
   };
@@ -262,4 +265,6 @@ function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string): 
   define('rise', set.rise.frames, set.rise.fps, 0);
   define('apex', [set.apex], 1, 0);
   define('fall', [set.fall], 1, 0);
+  define('grab', set.grab.frames, set.grab.fps, 0);
+  define('wallJump', set.wallJump.frames, set.wallJump.fps, 0);
 }

@@ -42,6 +42,7 @@ export class WallBounce {
       const dir = this.clingWall.placement.faceDir;
       this.release(pet);
       pet.launch(dir * WALL_BOUNCE.awaySpeed, -WALL_BOUNCE.upSpeed, WALL_BOUNCE.controlLockMs);
+      pet.startWallJump();
       this.cooldownUntil = now + WALL_BOUNCE.cooldownMs;
       return true;
     }
@@ -61,12 +62,15 @@ export class WallBounce {
     this.lastWall = wall;
     pet.body.setAllowGravity(false);
     pet.body.setVelocityY(0);
+    // A face pointing left (-1) means the wall is on the pet's right (+1).
+    pet.setWallGrab(wall.placement.faceDir === -1 ? 1 : -1);
   }
 
   private release(pet: Pet): void {
     if (!this.clingWall) return;
     this.clingWall = null;
     pet.body.setAllowGravity(true);
+    pet.setWallGrab(null);
   }
 
   private touchingWall(pet: Pet): WallBounceSurface | null {

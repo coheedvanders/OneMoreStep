@@ -9,7 +9,7 @@ import type { PetId } from './petIds';
 //
 // `tricks` sheets are not listed: their purpose is still Open (GAME_DESIGN.md §3).
 
-export type PetSheetName = 'idle' | 'walk' | 'midair';
+export type PetSheetName = 'idle' | 'walk' | 'midair' | 'wallgrab';
 
 export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 
@@ -17,7 +17,10 @@ export interface PetSheetSpec {
   // 'ground': frames stand on a shared floor line (the sheet's lowest frame bottom),
   //   so authored hops and bobs are kept relative to it.
   // 'air': frames are centred where the standing pose's centre would be.
-  anchor: 'ground' | 'air';
+  // 'wall': vertically like 'air'; horizontally the frame's front edge (paws on the
+  //   wall; art faces right) sits on the body's right edge, so the paws touch the
+  //   wall face. Mirrored for walls on the left.
+  anchor: 'ground' | 'air' | 'wall';
   frames: readonly Rect[];
 }
 
@@ -56,6 +59,19 @@ export const PET_SHEETS: Record<PetId, Record<PetSheetName, PetSheetSpec>> = {
         [2286, 418, 2664, 1021],
       ],
     },
+    // Added 2026-10-21: 1 leap toward wall, 2 reaching, 3 paws hit the wall,
+    // 4 pressed flat (clinging), 5 push-off, 6 leaping.
+    wallgrab: {
+      anchor: 'wall',
+      frames: [
+        [86, 539, 513, 1021],
+        [539, 506, 966, 1043],
+        [1010, 432, 1364, 1071],
+        [1460, 408, 1737, 1003],
+        [1816, 486, 2242, 1002],
+        [2274, 557, 2693, 1080],
+      ],
+    },
   },
   choco: {
     idle: {
@@ -89,6 +105,18 @@ export const PET_SHEETS: Record<PetId, Record<PetSheetName, PetSheetSpec>> = {
         [1402, 536, 1825, 900],
         [1864, 630, 2259, 938],
         [2292, 591, 2724, 935],
+      ],
+    },
+    // Added 2026-10-21; same sequence as Boba's wallgrab.
+    wallgrab: {
+      anchor: 'wall',
+      frames: [
+        [79, 584, 525, 901],
+        [588, 566, 989, 949],
+        [1042, 506, 1390, 949],
+        [1480, 498, 1729, 940],
+        [1805, 597, 2236, 949],
+        [2257, 624, 2705, 939],
       ],
     },
   },

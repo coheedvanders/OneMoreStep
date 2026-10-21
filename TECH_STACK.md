@@ -71,7 +71,7 @@ src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
 src/game/state/petSelectionStore.ts  # the single selected-pet value
 src/game/pets/petIds.ts           # 'boba' | 'choco'
 src/game/pets/petSheets.ts        # measured frame rectangles per pet sheet
-src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall
+src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump
 src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
@@ -96,7 +96,7 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet.
-- `?room=1`–`6` opens a playground test room (5 is the Milestone 3 Little Gap route; 6 is the Milestone 4 tall climb).
+- `?room=1`–`7` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route).
 - `?dev` shows the dev buttons in a production build.
 
 On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
@@ -105,7 +105,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
-- `PlaygroundScene` builds one of six test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, and the tall climb.
+- `PlaygroundScene` builds one of seven test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, and the wall route.
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
 - Camera (behaviour Confirmed, values temporary; `CAMERA` in `CameraController.ts`): vertical-only follow.
   - The pet sits 62% down the screen, with lerp 0.12 and a dead zone of 10% of the screen height.
@@ -142,14 +142,16 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - It then slides, accelerating at 600 px/s² up to 220 px/s.
   - JUMP launches it away at 420 px/s and up at 980 px/s (≈ 177 px extra rise measured), with a 180 ms horizontal input lock and 250 ms cooldown.
   - Contact tolerance 3 px; no second grab of the same wall before landing.
+  - Visuals: `WallBounce` tells the pet which side the held wall is on (`Pet.setWallGrab`), and the sprite plays `grab` (wallgrab 1 → 4 from contact, then holds 4) facing the wall. After a bounce, `Pet.startWallJump` shows `wallJump` (wallgrab 5 → 6) once, facing the launch. Both at a temporary 12 fps.
+  - Wallgrab frames use a `wall` anchor: centred vertically like midair, with the art's front (right) edge on the body's right edge, so mirrored or not, the paws meet the bounce face.
 - Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
 
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB). In play, the game loads the two welcome images, one background, one platform, and the selected pet's three sheets.
-- Pet atlases are built at runtime when the playground starts: about 0.4 s for both pets on a desktop dev machine (production builds only the selected pet). Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (Boba atlas 1806 × 1185, Choco 1692 × 1704).
+- Because `src/game/assets.ts` references all 22 files, every build checks that they exist and copies all of them into `dist/` (~32 MB). In play, the game loads the two welcome images, the backgrounds and platforms a room uses, and the selected pet's four sheets (idle, walk, midair, wallgrab).
+- Pet atlases are built at runtime when the playground starts: about 0.4 s for both pets on a desktop dev machine (production builds only the selected pet). Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab frames: Boba atlas 1920 × 1744, Choco 1984 × 1555).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
 ## 4. Asset Paths
@@ -163,12 +165,14 @@ assets/
 │   │   ├── boba-idle.png
 │   │   ├── boba-midair.png
 │   │   ├── boba-tricks.png
-│   │   └── boba-walk.png
+│   │   ├── boba-walk.png
+│   │   └── boba-wallgrab.png
 │   └── choco/
 │       ├── choco-idle.png
 │       ├── choco-midair.png
 │       ├── choco-tricks.png
-│       └── choco-walk.png
+│       ├── choco-walk.png
+│       └── choco-wallgrab.png
 ├── welcome/
 │   ├── welcome-home.jpg
 │   └── welcome-splash.jpg

@@ -6,10 +6,12 @@ import bobaIdle from '../../assets/pets/boba/boba-idle.png';
 import bobaMidair from '../../assets/pets/boba/boba-midair.png';
 import bobaTricks from '../../assets/pets/boba/boba-tricks.png';
 import bobaWalk from '../../assets/pets/boba/boba-walk.png';
+import bobaWallgrab from '../../assets/pets/boba/boba-wallgrab.png';
 import chocoIdle from '../../assets/pets/choco/choco-idle.png';
 import chocoMidair from '../../assets/pets/choco/choco-midair.png';
 import chocoTricks from '../../assets/pets/choco/choco-tricks.png';
 import chocoWalk from '../../assets/pets/choco/choco-walk.png';
+import chocoWallgrab from '../../assets/pets/choco/choco-wallgrab.png';
 import welcomeHome from '../../assets/welcome/welcome-home.jpg';
 import welcomeSplash from '../../assets/welcome/welcome-splash.jpg';
 import backgroundStarting from '../../assets/world/the-sprout-trail/background/background-starting.jpg';
@@ -25,8 +27,8 @@ import platformWallbounce from '../../assets/world/the-sprout-trail/platform/pla
 
 export const ASSETS = {
   pets: {
-    boba: { idle: bobaIdle, walk: bobaWalk, midair: bobaMidair, tricks: bobaTricks },
-    choco: { idle: chocoIdle, walk: chocoWalk, midair: chocoMidair, tricks: chocoTricks },
+    boba: { idle: bobaIdle, walk: bobaWalk, midair: bobaMidair, wallgrab: bobaWallgrab, tricks: bobaTricks },
+    choco: { idle: chocoIdle, walk: chocoWalk, midair: chocoMidair, wallgrab: chocoWallgrab, tricks: chocoTricks },
   },
   welcome: {
     splash: welcomeSplash,

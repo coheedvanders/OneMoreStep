@@ -16,7 +16,7 @@ Conventions used below:
 
 ## Summary
 
-- **20 image files** under `assets/`: 8 pet sheets, 2 welcome images, 5 backgrounds, 5 platform images. Total 30,547,747 bytes (~29 MB).
+- **22 image files** under `assets/`: 10 pet sheets, 2 welcome images, 5 backgrounds, 5 platform images. Total 33,117,251 bytes (~32 MB). (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21.)
 - Every PNG is RGBA with real transparency. Every JPG is RGB.
 - Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
 - **Every sprite sheet is one horizontal row of 6 frames, not an equal grid.** 2752 / 6 = 458.67 px is not a whole number, frame sizes and spacing vary, and no sheet's frames all fit inside equal 458.67 px cells. Frames need explicit per-frame rectangles.
@@ -32,10 +32,12 @@ All pet files: PNG, RGBA, 2752 × 1536, alpha used, **6 frames in 1 row**, frame
 | `boba/boba-idle.png` | 1,657,656 | 113,453 → 2655,1034 | 384–394 | 537–581 | 394×581 | 1033–1034 | 49, 45, 37, 40, 39 | yes |
 | `boba/boba-walk.png` | 1,794,585 | 64,405 → 2720,1062 | 433–454 | 564–651 | 454×651 | 1054–1062 | 14, 16, 4, **−19**, **−1** | **no** |
 | `boba/boba-midair.png` | 1,509,120 | 131,378 → 2664,1082 | 362–389 | 528–636 | 389×636 | 978–1082 | 44, 42, 66, 48, 71 | yes |
+| `boba/boba-wallgrab.png` | 1,496,456 | 86,408 → 2693,1080 | 277–427 | 482–639 | 427×639 | 1002–1080 | 26, 44, 96, 79, 32 | yes |
 | `boba/boba-tricks.png` | 1,311,648 | 147,453 → 2632,1070 | 307–437 | 403–570 | 437×570 | 940–1070 | 77, 74, 29, 101, 65 | yes |
 | `choco/choco-idle.png` | 1,002,092 | 59,556 → 2702,949 | 405–426 | 318–353 | 426×353 | 890–949 | 47, 38, 28, 26, 25 | yes |
 | `choco/choco-walk.png` | 1,019,064 | 69,555 → 2697,927 | 388–448 | 319–347 | 448×347 | 897–927 | 31, 33, 14, 17, 24 | yes |
 | `choco/choco-midair.png` | 1,121,996 | 77,488 → 2724,938 | 395–435 | 308–447 | 435×447 | 900–938 | 41, 30, 21, 39, 33 | yes |
+| `choco/choco-wallgrab.png` | 1,073,048 | 79,498 → 2705,949 | 249–448 | 315–443 | 448×443 | 901–949 | 63, 53, 90, 76, 21 | yes |
 | `choco/choco-tricks.png` | 1,189,057 | 86,491 → 2715,989 | 310–470 | 351–470 | 470×470 | 898–989 | 70, 107, 50, 15, 28 | yes |
 
 Negative gap = neighbouring frames overlap horizontally.
@@ -47,10 +49,12 @@ Negative gap = neighbouring frames overlap horizontally.
 | boba-idle | standing, ears up | ears tilt back, eyes closed (smile/blink) | ears back, eyes open | blink | eyes open, smile | standing, ears up (≈ frame 1) |
 | boba-walk | standing stance | step | step | step | leaping stride, ears flopped back | standing stance (≈ frame 1) |
 | boba-midair | stretched leap | tucked, ears back | tucked, ears back | legs tucked, ears up | reaching down (descent) | stretched leap |
+| boba-wallgrab | leap toward the wall | reaching | paws hit the wall | pressed flat, clinging (upright) | push-off | leaping away |
 | boba-tricks | upright hop | crouched tuck | rotating, inverted sideways | upside down | upright, reaching to land | standing |
 | choco-idle | standing | standing | standing, slight shift | **small hop, feet off ground (bottom 890 vs ~949)** | standing | standing |
 | choco-walk | trot | trot | trot | trot | trot | trot |
 | choco-midair | crouch / take-off | rising, ears up | airborne | airborne, stretched | landing crouch | standing |
+| choco-wallgrab | leap toward the wall | reaching | paws hit the wall | pressed flat, clinging (upright) | push-off | leaping away |
 | choco-tricks | upright leap | curled into ball | rotating, inverted | upside down | front paws down, rear up | standing |
 
 ### Pet per-frame boxes (source px)
@@ -60,14 +64,17 @@ Negative gap = neighbouring frames overlap horizontally.
 | boba-idle | 113,453,503,1034 | 552,496,936,1033 | 981,488,1375,1033 | 1412,493,1800,1033 | 1840,480,2229,1034 | 2268,453,2655,1034 |
 | boba-walk | 64,415,499,1062 | 513,415,951,1062 | 967,415,1400,1062 | 1404,405,1850,1056 | 1831,490,2285,1054 | 2284,415,2720,1062 |
 | boba-midair | 131,421,508,1024 | 552,475,941,1004 | 983,450,1363,978 | 1429,378,1791,1014 | 1839,480,2215,1082 | 2286,418,2664,1021 |
+| boba-wallgrab | 86,539,513,1021 | 539,506,966,1043 | 1010,432,1364,1071 | 1460,408,1737,1003 | 1816,486,2242,1002 | 2274,557,2693,1080 |
 | boba-tricks | 147,455,454,1019 | 531,536,893,940 | 967,567,1404,970 | 1433,533,1804,1070 | 1905,453,2218,1023 | 2283,505,2632,1049 |
 | choco-idle | 59,619,485,949 | 532,620,942,948 | 980,595,1385,948 | 1413,556,1822,890 | 1848,631,2253,949 | 2278,619,2702,949 |
 | choco-walk | 69,581,517,922 | 548,600,972,926 | 1005,555,1403,897 | 1417,587,1850,922 | 1867,608,2285,927 | 2309,569,2697,916 |
 | choco-midair | 77,587,512,925 | 553,488,953,935 | 983,501,1381,908 | 1402,536,1825,900 | 1864,630,2259,938 | 2292,591,2724,935 |
+| choco-wallgrab | 79,584,525,901 | 588,566,989,949 | 1042,506,1390,949 | 1480,498,1729,940 | 1805,597,2236,949 | 2257,624,2705,939 |
 | choco-tricks | 86,508,525,978 | 595,547,905,898 | 1012,523,1360,953 | 1410,491,1761,919 | 1776,534,2217,984 | 2245,626,2715,989 |
 
 Pet notes:
-- **Facing:** every frame of all 8 sheets faces right. Leftward movement needs a horizontal flip.
+- **Facing:** every frame of all 10 sheets faces right. Leftward movement needs a horizontal flip. In the wallgrab sheets the wall is on the pet's right (frames 3–4 press against it), so a wall on the left needs the flip.
+- **Wallgrab sheets** (added 2026-10-21, audited the same day): 6 separable frames each, no overlaps, no strays. Frames 3–4 have their front paws within ~3–7 source px of the frame's right edge, which is used as the wall-contact edge. The art has no wall drawn in it.
 - **Baselines:** idle and walk frames sit on a nearly constant baseline, except choco-idle frame 4 (the hop) and boba-walk frames 4–5 (≤ 8 px). Midair and tricks frames drift vertically by up to ~130 px. The art has motion baked into frame position, so frame origins must be chosen deliberately to avoid jitter.
 - **Relative size:** Boba frames are ~390 × 540–650 px. Choco frames are ~410–450 × 320–350 px. At equal scale Boba is about 1.7× taller than Choco.
 - **boba-walk overlap:** frame 4 [1404–1850) and frame 5 [1831–2285) overlap by 19 columns, and **1,809 visible pixels** sit inside both rectangles. Frames 5 and 6 share 1 column (12 px). A rectangle cut from bounding boxes would show a sliver of the neighbouring frame. No transparent column separates frames 4/5/6, so strip slicing finds only 4 frames.
@@ -166,7 +173,7 @@ Notes:
 
 Mismatches are reported, not fixed. The art is unchanged.
 
-1. ~~**File count: 20, not 22.**~~ **Resolved 2026-10-21:** 20 files is the complete set.
+1. ~~**File count: 20, not 22.**~~ **Resolved 2026-10-21:** 20 files is the complete set. **Later the same day** the owner added `boba-wallgrab.png` and `choco-wallgrab.png`, so there are now 22.
 2. ~~**Splash has a baked-in title logo.**~~ **Resolved 2026-10-21:** the logo is accepted as-is; GAME_DESIGN §10.1 and §13 were amended.
 3. **No sheet is an equal grid.** The design said not to assume equal cells, and that is confirmed: 458.67 px cells, uneven spacing, and frames that cross cell boundaries. Animation setup needs explicit per-frame rectangles, plus per-frame origins where baselines drift.
 4. **`boba-walk.png` frames overlap horizontally.** Frames 4/5 overlap by 19 px with 1,809 visible pixels in the shared area; frames 5/6 by 1 px. Cutting rectangles straight from the source shows slivers of the neighbouring frame. **Resolved 2026-10-21:** frames are cut at runtime from explicit rectangles, and blobs that intrude from a neighbour are cleared (`src/game/pets/petAtlas.ts`). Verified in the game: no cropping, no bleed.
@@ -178,4 +185,4 @@ Mismatches are reported, not fixed. The art is unchanged.
 
 Also found during Milestone 2: frame 6 is a near-copy of frame 1 (silhouette difference 1.5–4 out of 255) in boba-idle, boba-walk, boba-midair and choco-idle, so those loops play frames 1–5. choco-walk frame 6 is distinct.
 10. **Backgrounds are landscape (1.79) for a portrait-first game.** Covering a 9:16 portrait screen with one background shows only ~31% of its width. How tiers map onto a portrait view (cropping, fit-width with vertical stacking, parallax layers) belongs with the Open camera and logical-resolution decision. Portrait-first was **confirmed 2026-10-21**.
-11. **Texture memory and download size.** Each 2752 × 1536 image decodes to ~16.9 MB of RGBA; all 20 ≈ 338 MB if loaded at source size, and the download is ~29 MB. Mobile builds will likely need downscaled derivatives produced by a build step into a separate output folder. **Approved 2026-10-21** (TECH_STACK.md §4); not implemented yet.
+11. **Texture memory and download size.** Each 2752 × 1536 image decodes to ~16.9 MB of RGBA; all 22 ≈ 372 MB if loaded at source size, and the download is ~29 MB. Mobile builds will likely need downscaled derivatives produced by a build step into a separate output folder. **Approved 2026-10-21** (TECH_STACK.md §4); not implemented yet.

@@ -35,6 +35,9 @@ export interface RoomLayout {
 
 const empty = { ledges: [], walls: [], mushrooms: [], leaves: [], movers: [] };
 
+const WALL_ROUTE_HEIGHT = 1280 * 2;
+const WALL_ROUTE_FLOOR = WALL_ROUTE_HEIGHT - FLOOR_FROM_BOTTOM;
+
 // The Little Gap zig-zag from room 5, repeated up a tall world: 75 px up per hop,
 // first heading right, then alternating three platforms left / three right. Same
 // lane positions as the validated room 5, so stacked platforms are ≥ 150 px apart.
@@ -161,5 +164,27 @@ export const ROOMS: RoomLayout[] = [
     spawnX: 85,
     spawnY: TALL_HEIGHT - FLOOR_FROM_BOTTOM - 130,
     ledges: tallClimb(),
+  },
+  {
+    ...empty,
+    // Milestone 5 test: wall bounce on a real upward route, two screens tall.
+    // 1. Gap: from the start platform, jump at the right-hand wall, grab, and JUMP
+    //    off it to reach the ledge 300 px up (too high for a normal jump).
+    // 2. Shaft: two trunks facing each other 220 px apart. Grab one, JUMP to the
+    //    other, and repeat to climb; at the top, bounce left onto the exit ledge.
+    name: 'Wall route',
+    worldHeight: WALL_ROUTE_HEIGHT,
+    spawnX: 290,
+    spawnY: WALL_ROUTE_FLOOR - 140,
+    ledges: [
+      { centerX: 290, topY: WALL_ROUTE_FLOOR - 140, surfaceWidth: 180 }, // start
+      { centerX: 335, topY: WALL_ROUTE_FLOOR - 440, surfaceWidth: 150 }, // after the gap
+      { centerX: 130, topY: 1050, surfaceWidth: 200 }, // exit, above the left trunk
+    ],
+    walls: [
+      { faceX: 600, faceDir: -1, topY: 1700, bottomY: WALL_ROUTE_FLOOR }, // gap wall
+      { faceX: 250, faceDir: 1, topY: 1100, bottomY: 1800 }, // shaft, left trunk
+      { faceX: 470, faceDir: -1, topY: 950, bottomY: 1690 }, // shaft, right trunk
+    ],
   },
 ];
