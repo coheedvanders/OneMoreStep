@@ -233,11 +233,11 @@ Started early as a prototype at the owner's request (2026-10-21), in the dev pla
 
 ## Milestone 9 — Level Assembly and Game Feel
 
-- [ ] Build a short representative route using all approved platform types.
-- [ ] Ensure every gap is possible with the current movement rules.
-- [ ] Introduce special mechanics progressively.
+- [x] Build a short representative route using all approved platform types. *(Dev playground room 9 "Sample route", 2026-10-21: a world 4400 px tall, 15 ledges, 1 mushroom, 3 leaves, 2 movers, 3 trunks; ~3,700 px of climb from the floor to the goal. A dev test room, not final level design.)*
+- [x] Ensure every gap is possible with the current movement rules. *(Scripted player-like runs, keyboard input only, mobile viewport: Boba and Choco each completed the whole route, every hop landing on its intended platform. Choco's full run took 24.6 s. Mushroom launch measured 389 px above the cap, 52 px short of the ledge above it, so a launch can't skip a step.)*
+- [x] Introduce special mechanics progressively. *(One new platform type per section, each followed by standard hops: standard → mushroom → leaves → horizontal mover → vertical mover → wall gap → trunk shaft → goal. Background tiers run Starting → Peak over the climb.)*
 - [ ] Tune platform spacing, bounce strength, wall-bounce behavior, and temporary-leaf warning time.
-- [ ] Decide fall recovery, checkpoints, and completion behavior before implementing them.
+- [x] Decide fall recovery, checkpoints, and completion behavior before implementing them. *(Confirmed 2026-10-21, GAME_DESIGN §2 Core loop: falling off the bottom of the screen ends the run, there are no checkpoints within a run, and reaching the Vinebound Peak completes World 1. Implementation is Milestone 9b.)*
 - [ ] Check that backgrounds and platform art maintain consistent visual hierarchy.
 
 **Acceptance criteria**
@@ -245,6 +245,28 @@ Started early as a prototype at the owner's request (2026-10-21), in the dev pla
 - No special platform requires undocumented behavior.
 - Failure and recovery behavior is consistent with the finalized design.
 - Difficulty increases gradually rather than introducing multiple new mechanics at once.
+
+## Milestone 9b — Run Loop: Game Over, Retry, and Rewards
+
+Confirmed 2026-10-21 (GAME_DESIGN §2 Core loop). Nothing here is implemented yet.
+
+- [ ] During a run, the camera only goes up and never scrolls back down. Dev test rooms may keep the follow-both-ways camera.
+- [ ] Falling below the bottom of the screen ends the run (game over). The floor safety net is removed in run mode.
+- [ ] Run state lives in its own module, separate from scenes and sprites: this run's height, the furthest tier, and running / over / complete.
+- [ ] The game-over screen appears within 1 s and shows the height, the best height, and the furthest tier, with `TAP TO RETRY`.
+- [ ] Instant retry: one tap rebuilds the level (leaves, movers, mushrooms) and starts at the base, with no loading or extra screens.
+- [ ] A best-height line is drawn across the world at the record.
+- [ ] The first time a run reaches each tier, a banner shows the tier's name.
+- [ ] The best height is saved locally with a safe fallback: missing, invalid, or blocked storage means no record and no crash. Unit-test the read/validate logic.
+- [ ] Reaching the Vinebound Peak completes World 1. The completion screen's details are Open.
+
+**Acceptance criteria**
+- A fall off the bottom ends the run every time, and only then.
+- Getting from game over back to playing takes one tap and under about 1 s.
+- Height and best height are correct, the best survives a reload, and bad storage never crashes the game.
+- Each tier's banner shows once per run.
+- Nothing beyond the current run is lost.
+- No unapproved screens, menus, ads, or popups are added.
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -354,7 +376,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Standard platforms are one-way: pass through from below, land from above, no side blocking (2026-10-21) | Confirmed |
 | Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed |
 | Wall-bounce surface stays solid; jump-through applies to platforms only (2026-10-21) | Confirmed |
-| Camera: vertical smooth follow, pet in the lower part of the screen, no sideways scrolling (2026-10-21) | Confirmed |
+| Camera: vertical smooth follow, pet in the lower part of the screen, no sideways scrolling (2026-10-21) | Confirmed; revised the same day: during a run it only goes up |
+| Run loop: falling off the bottom of the screen ends the run; game-over screen (height, best, tier) and one-tap retry from the base; best-height line; tier banners; best height saved locally; reaching the Peak completes World 1 (2026-10-21) | Confirmed |
+| No temporary-leaf respawn during a run; every run rebuilds the level (2026-10-21) | Confirmed |
 | Bouncy mushrooms only appear on top of standard or moving platforms, scaled down to the host (2026-10-21) | Confirmed; temporary scale = half the host width |
 | Small coyote-time grace period is on (2026-10-21; 100 ms, duration is tuning) | Confirmed |
 | Midair sheets serve both jumping and falling: rise / apex / fall chosen from vertical velocity and grounded state; landing returns to idle/walk; bouncy launches stay in midair (2026-10-21) | Confirmed |
@@ -385,10 +409,11 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |
 | Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
-| Temporary-leaf respawn behavior | Open |
+| Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it) |
+| Run-loop details: camera downward allowance, what counts as height and its unit, game-over/banner/completion screen design | Open |
 | Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
-| Fall recovery and checkpoints | Open |
-| Level completion behavior | Open |
+| Fall recovery and checkpoints | Confirmed: a fall ends the run; no checkpoints within a run |
+| Level completion behavior | Confirmed: reaching the Vinebound Peak completes World 1 (completion screen Open) |
 | `tricks` animation purpose | Open |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |
 | Sprite-sheet frame rates | Open |

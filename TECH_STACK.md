@@ -96,7 +96,7 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet.
-- `?room=1`–`8` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top).
+- `?room=1`–`9` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top, 9 the Milestone 9 sample route through every platform type).
 - `?dev` shows the dev buttons in a production build.
 
 On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
@@ -105,9 +105,11 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
-- `PlaygroundScene` builds one of eight test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, and trunk sides.
+- `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
+  - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
 - Camera (behaviour Confirmed, values temporary; `CAMERA` in `CameraController.ts`): vertical-only follow.
+  - Revised 2026-10-21 with the run loop (GAME_DESIGN §2): during a run the camera only goes up. Not implemented yet (Milestone 9b). The current controller still follows both ways, which the dev test rooms may keep.
   - The pet sits 62% down the screen, with lerp 0.12 and a dead zone of 10% of the screen height.
   - Bounds are one screen wide, centred on the world, so it never scrolls sideways.
   - When the world is shorter than the screen, the bounds pin the world's floor to the screen's bottom edge, so one-screen rooms stay fixed as before.
@@ -306,6 +308,16 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
+### Run loop: game over, retry, and rewards (Confirmed 2026-10-21; GAME_DESIGN §2; not implemented yet)
+- **Run state:** a small module owns this run's height, the furthest tier, and the run status (running / over / complete). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
+- **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
+- **Game over:** an overlay (or small scene) appears within 1 s with height, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.
+- **Retry:** rebuild the gameplay scene from level data (e.g. `scene.restart`), so leaves, movers and mushrooms all start fresh. No asset reloads: textures and pet atlases stay cached, which keeps the retry under a second.
+- **Best height:** stored like the selected pet, under one namespaced `localStorage` key with a version field, validated on read. Missing, invalid or blocked storage means "no record" and never a crash. The best-height line and the game-over screen both read it from this one module.
+- **Tier banners:** shown when run state first records a new furthest tier, using the tier names from GAME_DESIGN §8. They are purely visual and never affect physics or input.
+- **Completion:** reaching the top platform's surface marks the run complete. What the completion screen shows is Open.
+- Keep tuning values (fall-out margin, banner timing, game-over delay) in configuration.
+
 ## 8. Physics and Collision
 
 Use Phaser's supported 2D physics approach suitable for a simple platformer. If Arcade Physics is selected, verify its behavior for the chosen collision and moving-platform needs; do not assume it handles every platformer interaction automatically.
@@ -456,6 +468,12 @@ Minimum tests/manual checks:
 - The start interaction leads to the approved next screen.
 - The selected pet is restored after a reload and pre-selected when the selection interface opens.
 - Missing, invalid, or unavailable storage falls back safely (unit-test the pet-selection store's read/validate logic).
+- Run loop:
+  - A fall below the screen ends the run every time, and only then.
+  - Retry takes one tap and under ~1 s, and rebuilds every platform.
+  - The best height survives a reload, and bad storage falls back safely (unit-test its read/validate logic too).
+  - Each tier banner shows once per run.
+  - Reaching the Peak completes World 1.
 
 ## 17. Technical Decisions to Record
 
@@ -474,6 +492,7 @@ Record these in the repository documentation once agreed:
 - Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
 - Pet-selection placement in the scene flow and the initial default pet.
 - Local storage key and format for the selected pet.
+- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Still to record at implementation: the best-height storage key and format, the fall-out margin, and how height is measured.
 
 ## 18. Claude Code Instructions
 

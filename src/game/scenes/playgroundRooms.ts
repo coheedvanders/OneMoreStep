@@ -38,6 +38,74 @@ const empty = { ledges: [], walls: [], mushrooms: [], leaves: [], movers: [] };
 const WALL_ROUTE_HEIGHT = 1280 * 2;
 const WALL_ROUTE_FLOOR = WALL_ROUTE_HEIGHT - FLOOR_FROM_BOTTOM;
 
+// Milestone 9 representative route (room 9). Platforms sit in three lanes and the
+// route zig-zags between them, 110 px up per hop. Two platforms in the same lane are
+// always ≥ 220 px apart, so a hop's arc (~199 px) never reaches the one above it
+// (one-way layout rule). Each special platform gets its own section, in the order
+// mushroom → leaves → moving platforms → wall bounce, with standard hops between.
+const ROUTE_HEIGHT = 4400;
+const ROUTE_FLOOR = ROUTE_HEIGHT - FLOOR_FROM_BOTTOM;
+const LANE = { L: 110, M: 360, R: 610 } as const;
+const LANE_WIDTH = 150;
+// Leaves are drawn wider than their walkable part (stem end excluded).
+const LEAF_WIDTH = 195;
+// Wall section, from room 7: start ledge, gap wall, then the two-trunk shaft.
+const ROUTE_GAP_LEDGE = ROUTE_FLOOR - 2740;
+function sampleRoute(): RoomLayout {
+  const y = (step: number, extra = 0) => ROUTE_FLOOR - 110 * step - extra;
+  const lane = (x: number, topY: number): PlatformPlacement => ({ centerX: x, topY, surfaceWidth: LANE_WIDTH });
+  const g = ROUTE_GAP_LEDGE;
+  return {
+    name: 'Sample route',
+    worldHeight: ROUTE_HEIGHT,
+    backgroundProgress: true,
+    spawnX: LANE.L,
+    ledges: [
+      // 1. Standard hops from the floor.
+      lane(LANE.M, y(1)),
+      lane(LANE.R, y(2)),
+      lane(LANE.M, y(3)),
+      lane(LANE.L, y(4)),
+      // 2. Mushroom: a wide host (index 4); hop onto the mushroom and steer right
+      //    during the launch to land on the next ledge, 3 steps up.
+      { centerX: LANE.M, topY: y(5), surfaceWidth: 280 },
+      lane(LANE.R, y(9)),
+      // Standard hops (20 px extra, clear of the launch's peak).
+      lane(LANE.M, y(10, 20)),
+      lane(LANE.L, y(11, 20)),
+      // 3. Leaves, below. Then a standard breather.
+      lane(LANE.L, y(15, 20)),
+      // 4. Moving platforms, below: a horizontal mover bridges a gap too wide to
+      //    jump, then a vertical mover lifts two steps.
+      { centerX: 630, topY: y(17, 20), surfaceWidth: LANE_WIDTH },
+      lane(LANE.L, y(21, 20)),
+      // 5. Wall bounce: start ledge, then the gap ledge reached off the gap wall,
+      //    then the shaft between two trunks, then the exit ledge and the goal.
+      { centerX: 290, topY: g + 300, surfaceWidth: 180 },
+      { centerX: 335, topY: g, surfaceWidth: 150 },
+      { centerX: 130, topY: g - 800, surfaceWidth: 200 },
+      { centerX: LANE.M, topY: g - 940, surfaceWidth: 200 }, // goal
+    ],
+    mushrooms: [{ on: { kind: 'ledge', index: 4 }, at: 0.65 }],
+    leaves: [
+      { centerX: LANE.M, topY: y(12, 20), width: LEAF_WIDTH },
+      { centerX: LANE.R, topY: y(13, 20), width: LEAF_WIDTH },
+      { centerX: LANE.M, topY: y(14, 20), width: LEAF_WIDTH },
+    ],
+    movers: [
+      { centerX: 250, topY: y(16, 20), surfaceWidth: LANE_WIDTH, axis: 'x', range: 220 },
+      { centerX: LANE.M, topY: y(18, 20), surfaceWidth: LANE_WIDTH, axis: 'y', range: -220 },
+    ],
+    walls: [
+      // The gap wall's top tucks under the right trunk, so it can't be stood on to
+      // skip the bounce.
+      { faceX: 600, faceDir: -1, topY: g - 150, bottomY: g + 500 },
+      { faceX: 250, faceDir: 1, topY: g - 750, bottomY: g - 50 },
+      { faceX: 470, faceDir: -1, topY: g - 900, bottomY: g - 160 },
+    ],
+  };
+}
+
 // The Little Gap zig-zag from room 5, repeated up a tall world: 75 px up per hop,
 // first heading right, then alternating three platforms left / three right. Same
 // lane positions as the validated room 5, so stacked platforms are ≥ 150 px apart.
@@ -202,4 +270,6 @@ export const ROOMS: RoomLayout[] = [
     ],
     walls: [{ faceX: 470, faceDir: 1, topY: GROUND_TOP - 360, bottomY: GROUND_TOP }],
   },
+  // Milestone 9: a short route using every platform type (see sampleRoute).
+  sampleRoute(),
 ];

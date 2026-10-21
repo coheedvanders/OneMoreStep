@@ -29,6 +29,48 @@ This document uses these labels where status matters:
 - Encounter moving platforms whose movement is controlled by game logic.
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
+### Core loop: runs, game over, and rewards (**Confirmed**, 2026-10-21)
+
+The owner approved this model after research into how climbing games and their developers handle failure (summary at the end of this section).
+
+The run:
+- One run is one climb of World 1, starting from the base of the tree.
+- During a run the camera only goes up (§6). Falling below the bottom of the screen ends the run: game over.
+- Platforms that scroll off the bottom are out of reach for the rest of the run, because the camera never comes back down. They don't need to vanish visibly.
+- Every run rebuilds the level, so temporary leaves never need to respawn during a run (§7.4).
+
+Game over and retry:
+- The game-over screen appears in under a second. It shows this run's height, the best height, and the furthest background tier reached (e.g. "The Cloudline").
+- One tap on `TAP TO RETRY` starts a new run from the base straight away. No loading, ads, popups, or extra screens come in between.
+- Nothing is lost beyond the current run.
+
+Rewards:
+- The main reward is beating your best height.
+- A best-height line is drawn across the world at your record, so you can see how close a run gets.
+- Reaching a new background tier during a run shows a banner with the tier's name. The tiers (§8) are the milestones.
+- The best height is saved locally, with the same safe fallback rules as the selected pet (§3). This is an approved exception to §13.
+
+Completion:
+- World 1 is a fixed climb with a top. Reaching the Vinebound Peak completes it.
+
+**Recommended** (proposed, not approved):
+- Run time as a second score for replays.
+- Starting a run from a tier already reached, as in Leap Day or The Incident. Hold this back until playtesting shows full restarts are too harsh for World 1's length.
+
+**Open** (details to settle at implementation):
+- Whether the camera needs a small downward allowance, and exactly where the fall-out line is. Temporary default: no downward scrolling; the fall-out line is the screen's bottom edge.
+- What counts as "height": the highest point reached in the run, or the highest platform stood on. Also the unit shown (e.g. metres converted from pixels).
+- Game-over screen layout, wording, and typography; tier banner look and timing.
+- What the completion screen shows, and what happens after it.
+- Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
+
+Research basis:
+- **Genre classics:** in Icy Tower and Doodle Jump, falling off the bottom ends the run, and the score is height. Players come back for "one more metre" and to beat records, helped by score markers in the world.
+- **Instant, fair retry:** design writing stresses a one-press restart and failure the player clearly caused. Losing progress, or long screens between tries, drives players away.
+- **Harsh vs soft:** a study of respawn rules found harsher deaths raise frustration and that different player types prefer different rules.
+- **Fall-all-the-way games:** these (Jump King) split players, which suits a niche rather than a cute casual game.
+- **Hybrids:** Leap Day, The Incident and Rung Runner add checkpoints or height-based starts when full restarts are too long.
+
 ## 3. Playable Pets
 
 Two playable pets are in scope. They share the same gameplay physics, abilities, collision behavior, and level access. Differences are visual and animation-only unless explicitly decided in a later design revision.
@@ -126,7 +168,7 @@ The core movement system includes:
 - Air control.
 - Platform landing and grounded-state detection.
 - Collision with level boundaries and designated walls.
-- Recovery after falling, with the final recovery behavior still to be decided.
+- What happens after a fall: falling below the bottom of the screen ends the run (Confirmed; §2 Core loop).
 - Wall bounce on designated wall-bounce surfaces.
 - Special platform behaviors described below.
 
@@ -151,9 +193,16 @@ Level layout principles:
 - Special platforms must be visually distinguishable from standard platforms.
 - Because standard, moving, and temporary platforms are one-way (§7), a jump lands on any of them the pet's feet rise above. Keep platforms out of the space one jump height above a hop's path, unless landing there is intended. Otherwise hops skip ahead and the climb becomes easier than designed. (Found while building the Milestone 3 test route.)
 
-The exact camera-follow behavior, level dimensions, checkpoint strategy, win condition, and fall-recovery rules remain open decisions.
+Milestone 9 sample route (2026-10-21, dev playground room 9; a test room, not final level design):
+- One new platform type per section, with standard hops between: mushroom, leaves, a horizontal mover across a gap too wide to jump, a vertical mover, a wall-bounce gap, then the two-trunk shaft to the goal.
+- Platforms use three lanes and climb 110 px per hop. The lanes keep two platforms in the same column at least 220 px apart, which satisfies the one-way rule above.
+- Not implemented yet: the run loop (§2 Core loop). Until it is, the room's floor catches a fall.
+- Found while building it: with leaves that don't respawn and a floor that catches falls, a fall below the leaf section left the route impossible without a room reset. This led to the run-loop decision: a fall ends the run, and each run rebuilds the level.
+
+Level dimensions remain open. Decided in §2 Core loop: the camera only rises during a run, a fall off the bottom of the screen ends the run, there are no checkpoints within a run, and reaching the Vinebound Peak completes World 1.
 
 Camera (**Confirmed**, 2026-10-21): vertical smooth follow, with the pet in the lower part of the screen so the platforms above stay visible, and no sideways scrolling.
+- Revised the same day with the run loop (§2): during a run the camera only goes up. It follows the pet upward and never scrolls back down, so falling below the bottom edge ends the run. Not implemented yet. The dev test rooms still follow the pet both ways.
 - Tuning values (temporary): the pet sits about 62% of the way down the screen; a small dead zone keeps little hops from moving the view.
 
 ## 7. Platform Types
@@ -288,8 +337,8 @@ Behavior:
 - The warning must be long enough to read and react to on a mobile screen.
 - After the warning, play the collapse/disappearance animation and disable the platform collision at the appropriate point.
 - Once gone, the leaf cannot support the pet.
-- Whether it respawns, and how long respawn takes, remains undecided. Do not add respawning unless specified.
-- Timer values, shake duration, collision-disable timing, and any respawn behavior must be configurable and tested.
+- Respawn (**Confirmed**, 2026-10-21): no respawn during a run. Every new run rebuilds the level, leaves included (§2 Core loop).
+- Timer values, shake duration, and collision-disable timing must be configurable and tested.
 - The visual animation is separate from the collision/timer state machine.
 
 Collision (**Confirmed**, 2026-10-21): one-way, jump-through, like standard platforms (§7.1). Jumping up through a leaf and landing on it starts its timer like any other landing.
@@ -298,13 +347,13 @@ Prototype (built early at the owner's request, 2026-10-21; **temporary defaults,
 - Landing starts the timer, which keeps running if the pet leaves.
 - Timeline: bend (frame 2) 0.25 s → warning shake alternating frames 3 and 4 for 0.75 s → collapse (frame 5, then 6) → gone.
 - Collision switches off when the collapse starts, about 1 s after landing.
-- No respawn. The dev playground's "reset room" restores leaves for testing only.
+- No respawn, as now confirmed. The dev playground's "reset room" restores leaves for testing only.
 - Collision stays flat while the art bends, so the pet stays level as the leaf dips slightly beneath it.
 - Values in `platformConfig.ts` (`LEAF`).
 
 Recommended conceptual states:
 `AVAILABLE → TRIGGERED/BENDING → WARNING_SHAKE → COLLAPSING → GONE`
-A future respawn feature, if approved, may add `GONE → RESPAWNING → AVAILABLE`.
+A new run builds every leaf fresh in `AVAILABLE`; there is no `GONE → AVAILABLE` transition within a run.
 
 ### 7.5 Wall-bounce surface
 
@@ -493,9 +542,12 @@ Do not invent a menu structure or add unapproved menu features. Keep navigation 
 
 ```text
 Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> [pet selection placement: Open] ──> Gameplay (The Sprout Trail)
+
+Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base)
+Gameplay ──(reach the Vinebound Peak)──> World 1 complete [screen and what follows: Open]
 ```
 
-Confirmed: the order *splash → home screen → gameplay*, the splash timing and fade, the tap-anywhere start, and the existence of pet selection somewhere in this flow.
+Confirmed: the order *splash → home screen → gameplay*, the splash timing and fade, the tap-anywhere start, and the existence of pet selection somewhere in this flow. Also confirmed: game over → one-tap retry, and completion at the Peak (§2 Core loop).
 
 ## 11. Current Asset Inventory
 
@@ -546,6 +598,7 @@ Treat the paths and filenames above as the current asset inventory (22 files: th
 7. Implement temporary-leaf timing, warning shake, collapse, disappearance, and collision-state changes.
 8. Add moving platforms.
 9. Tune controls, movement, animation timing, level difficulty, and mobile readability.
+   - Also implement the run loop (§2 Core loop): a camera that only rises, game over on falling off the screen, the game-over screen, instant retry, the best-height line, tier banners, World 1 completion, and the saved best height.
 10. Build the opening experience: welcome splash, home screen with application-rendered title and start prompt, the approved pet-selection placement, and persistence of the selected pet.
 
 Do not build every special mechanic before basic movement feels reliable. The opening experience may be started earlier if useful, but its transition, start-flow, and pet-selection placement decisions (§10) must be confirmed before final implementation.
@@ -558,8 +611,9 @@ Do not build every special mechanic before basic movement feels reliable. The op
 - Additional worlds beyond The Sprout Trail.
 - Interactive cloud vines.
 - Unspecified abilities for the `tricks` animations.
-- Temporary-leaf respawn behavior.
-- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exception, **Confirmed:** locally remembering the selected pet is required; see §3.)
+- Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
+- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3) and the best height (§2 Core loop). Starting a run from a reached tier is Recommended only.)
+- Ads, popups, or anything else between game over and the retry.
 - Menu screens or features beyond pet selection (settings, shop, credits, etc.) until a menu design is approved.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
 
@@ -574,13 +628,19 @@ Opening experience and navigation:
 
 Gameplay and technical:
 - Project architecture beyond the confirmed engine (Phaser 3 + TypeScript + Vite; see `TECH_STACK.md`).
-- Camera-follow and level dimensions.
-- Win condition and level completion flow.
-- Fall recovery, respawn, and checkpoint behavior.
+- Level dimensions (World 1's height and layout). The camera behaviour, win condition, and fall result are decided (§2 Core loop, §6).
+- Run-loop details (§2):
+  - camera downward allowance and fall-out line
+  - what counts as height, and its unit
+  - game-over screen layout and wording
+  - tier banner look
+  - completion screen and what follows it
+  - anything offered besides retry
+- Recommended, awaiting approval: run time as a second score, and starting from a reached tier.
 - Movement and jump tuning values.
 - Wall-bounce cooldown and momentum rules (input, both sides and the standable top are decided; §7.5).
 - Bouncy-platform impulse and whether it adds horizontal force.
-- Temporary-leaf timer, warning duration, collision-disable moment, and respawn policy.
+- Temporary-leaf timer, warning duration, and collision-disable moment. (Respawn is decided: none during a run.)
 - Moving-platform paths, speed, and pause behavior.
 - Background transition thresholds and parallax speeds.
 - Frame timing for every sprite sheet. (Frame layouts are measured; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).)
