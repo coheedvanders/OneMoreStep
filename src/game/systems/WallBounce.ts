@@ -1,10 +1,10 @@
 import { WALL_BOUNCE } from '../config/petConfig';
 import type { Pet } from '../entities/Pet';
-import type { WallBounceSurface } from '../platforms/WallBounceSurface';
+import type { WallBounceSurface, WallFace } from '../platforms/WallBounceSurface';
 import type { MoveIntent } from './InputController';
 
 // Wall bounce (GAME_DESIGN.md §7.5), driven by WALL_BOUNCE settings:
-// 1. When the airborne pet touches a wall's bounce face, it grabs the wall and
+// 1. When the airborne pet touches either face of a wall, it grabs the wall and
 //    hangs still for holdMs.
 // 2. It then slides down, speeding up gradually to maxSlideSpeed.
 // 3. Pressing JUMP while holding or sliding bounces it away from the wall and up.
@@ -13,6 +13,8 @@ import type { MoveIntent } from './InputController';
 // cooldown after each bounce.
 export class WallBounce {
   private clingWall: WallBounceSurface | null = null;
+  // Direction the held face points; the bounce pushes this way.
+  private clingDir: -1 | 1 = 1;
   private clingStart = 0;
   private lastWall: WallBounceSurface | null = null;
   private cooldownUntil = 0;
@@ -31,15 +33,15 @@ export class WallBounce {
       return false;
     }
 
-    const wall = this.touchingWall(pet);
-    if (this.clingWall && wall !== this.clingWall) this.release(pet);
-    if (!this.clingWall && wall && now >= this.cooldownUntil) {
-      if (!(WALL_BOUNCE.sameWallNeedsReset && wall === this.lastWall)) this.grab(pet, wall, now);
+    const contact = this.touchingFace(pet);
+    if (this.clingWall && (contact?.wall !== this.clingWall || contact.face.dir !== this.clingDir)) this.release(pet);
+    if (!this.clingWall && contact && now >= this.cooldownUntil) {
+      if (!(WALL_BOUNCE.sameWallNeedsReset && contact.wall === this.lastWall)) this.grab(pet, contact.wall, contact.face, now);
     }
     if (!this.clingWall) return false;
 
     if (intent.jumpPressed) {
-      const dir = this.clingWall.placement.faceDir;
+      const dir = this.clingDir;
       this.release(pet);
       pet.launch(dir * WALL_BOUNCE.awaySpeed, -WALL_BOUNCE.upSpeed, WALL_BOUNCE.controlLockMs);
       pet.startWallJump();
@@ -56,14 +58,15 @@ export class WallBounce {
     return false;
   }
 
-  private grab(pet: Pet, wall: WallBounceSurface, now: number): void {
+  private grab(pet: Pet, wall: WallBounceSurface, face: WallFace, now: number): void {
     this.clingWall = wall;
+    this.clingDir = face.dir;
     this.clingStart = now;
     this.lastWall = wall;
     pet.body.setAllowGravity(false);
     pet.body.setVelocityY(0);
     // A face pointing left (-1) means the wall is on the pet's right (+1).
-    pet.setWallGrab(wall.placement.faceDir === -1 ? 1 : -1);
+    pet.setWallGrab(face.dir === -1 ? 1 : -1);
   }
 
   private release(pet: Pet): void {
@@ -73,14 +76,15 @@ export class WallBounce {
     pet.setWallGrab(null);
   }
 
-  private touchingWall(pet: Pet): WallBounceSurface | null {
+  private touchingFace(pet: Pet): { wall: WallBounceSurface; face: WallFace } | null {
     const b = pet.body;
     const tol = WALL_BOUNCE.contactTolerance;
     for (const wall of this.walls) {
-      const { faceX, faceDir, topY, bottomY } = wall.placement;
-      if (b.bottom <= topY || b.top >= bottomY) continue;
-      const flush = faceDir === -1 ? Math.abs(b.right - faceX) <= tol : Math.abs(b.left - faceX) <= tol;
-      if (flush) return wall;
+      if (b.bottom <= wall.surfaceY || b.top >= wall.placement.bottomY) continue;
+      for (const face of wall.faces) {
+        const flush = face.dir === -1 ? Math.abs(b.right - face.x) <= tol : Math.abs(b.left - face.x) <= tol;
+        if (flush) return { wall, face };
+      }
     }
     return null;
   }

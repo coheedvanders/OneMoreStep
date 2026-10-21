@@ -3,30 +3,43 @@ import { TEXTURE_KEYS } from '../assets';
 
 // Measured from platform-wallbounce.png (ASSET_INVENTORY.md, Wall-bounce surface):
 // the right edge is a straight vertical line (x 1572); the left edge bulges
-// irregularly (x 1075–1202). The straight edge is the bounce face, and collision
-// covers only the solid core between the face and the innermost bulge.
+// irregularly (x 1075–1202, median 1141). Both edges are bounce faces: the straight
+// one as drawn, the bulging one as a straight line at its median, so the bark pokes
+// a little past it in places and falls a little short in others. The rounded top
+// settles at about y 176, where a standable top surface sits.
 const WALL = {
   bbox: [1072, 160, 1576, 1375],
   straightEdgeX: 1572,
-  coreInnerX: 1202,
+  backEdgeX: 1141,
+  topSurfaceY: 176,
 } as const;
 const TRIM_FRAME = 'trimmed';
 
 export interface WallPlacement {
-  // World x of the bounce face.
+  // World x of the straight face (the art's clean edge).
   faceX: number;
-  // Direction the face points: -1 = faces left (wall on the right of the play
-  // area), 1 = faces right. The art is mirrored so its straight edge is the face.
+  // Direction the straight face points: -1 = faces left, 1 = faces right. The art
+  // is mirrored so its straight edge is on this side; the bulging back edge is the
+  // other bounce face.
   faceDir: -1 | 1;
   topY: number;
   bottomY: number;
 }
 
-// A designated wall-bounce surface: decorative art plus a separate static body.
-// Its top never acts as a floor (it is not a walkable platform).
+export interface WallFace {
+  x: number;
+  // Direction the face points (the side the pet holds it from).
+  dir: -1 | 1;
+}
+
+// A designated wall-bounce surface: decorative art plus a separate solid static
+// body. Both sides are bounce faces, and the pet can stand on its top.
 export class WallBounceSurface {
   readonly zone: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.StaticBody;
+  readonly faces: readonly [WallFace, WallFace];
+  // World y of the standable top.
+  readonly surfaceY: number;
 
   constructor(
     scene: Phaser.Scene,
@@ -49,11 +62,16 @@ export class WallBounceSurface {
       .setFlipX(faceDir === -1)
       .setDepth(2);
 
-    const coreWidth = (WALL.straightEdgeX - WALL.coreInnerX) * scale;
-    const left = faceDir === 1 ? faceX - coreWidth : faceX;
-    this.zone = scene.add.zone(left + coreWidth / 2, (topY + bottomY) / 2, coreWidth, bottomY - topY);
+    const coreWidth = (WALL.straightEdgeX - WALL.backEdgeX) * scale;
+    const backX = faceX - faceDir * coreWidth;
+    this.faces = [
+      { x: faceX, dir: faceDir },
+      { x: backX, dir: faceDir === 1 ? -1 : 1 },
+    ];
+    this.surfaceY = topY + (WALL.topSurfaceY - y0) * scale;
+    const left = Math.min(faceX, backX);
+    this.zone = scene.add.zone(left + coreWidth / 2, (this.surfaceY + bottomY) / 2, coreWidth, bottomY - this.surfaceY);
     scene.physics.add.existing(this.zone, true);
     this.body = this.zone.body as Phaser.Physics.Arcade.StaticBody;
-    this.body.checkCollision.up = false;
   }
 }

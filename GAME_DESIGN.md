@@ -190,7 +190,7 @@ Platform roles stay distinct:
 - Bouncy: launches the pet higher for exciting vertical progress.
 - Moving: adds timing and positioning challenges.
 - Temporary: light urgency without being excessively punishing.
-- Wall-bounce: a special vertical movement mechanic; not a walkable platform.
+- Wall-bounce: a special vertical movement mechanic; its sides are for grabbing, not walking (its top can be stood on).
 
 ### 7.2 Bouncy mushroom platform
 
@@ -318,7 +318,7 @@ Visual identity:
 - Visually consistent with the Sprout Trail environment.
 
 Behavior:
-- It is a wall-bounce surface, not a normal walkable platform.
+- It is a wall-bounce surface, not a normal walkable platform. Its top can be stood on (see below).
 - Detect contact from a valid side and apply the configured bounce response.
 - Direction, input requirements, cooldown, momentum, and bounce strength remain to be finalized.
 
@@ -327,17 +327,22 @@ Input behaviour (**Confirmed**, 2026-10-21):
 - It then slides down gradually.
 - Pressing JUMP while holding or sliding bounces it off the wall.
 
-Collision (**Confirmed**, 2026-10-21): solid. Jump-through applies to platforms only, and the wall is a vertical surface, not a platform. Its bounce face must stay solid for the pet to grab it, and its top already isn't walkable.
+Collision (**Confirmed**, 2026-10-21): solid. Jump-through applies to platforms only, and the wall is a vertical surface, not a platform. Its bounce faces must stay solid for the pet to grab them.
+
+Both sides and the top (**Confirmed**, 2026-10-21, following the genre conventions the owner asked about: anything that looks grabbable works from either side, and anything that looks solid can be stood on):
+- Both sides of a trunk are bounce faces.
+- The pet can land and stand on a trunk's top. The trunk is solid, so the top behaves like a platform top; it can only be reached from above.
 
 Prototype details (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
-- The bounce face is the art's straight vertical edge; the art is mirrored so that edge faces the play area. The irregular back edge and the top are not bounce or walk surfaces.
+- The front face is the art's straight vertical edge; the art is mirrored so that edge faces the way the level needs. The back face is a straight line at the bulging edge's median (source x 1141), so the bark pokes a little past it in places and falls a little short in others (verified by eye: the paws read as gripping).
+- The top surface sits where the rounded top settles (source y ≈ 176).
 - Hold time, slide speed, and bounce strength are tuning values.
 - The bounce pushes the pet away from the wall and upward, and briefly ignores horizontal input so the push carries.
 - Pushing away from the wall, or landing, lets go.
 - The pet won't grab the same wall again until it lands or touches another wall; a short cooldown follows each bounce.
 - Wall-hold artwork: the `-wallgrab` sheets (added 2026-10-21). The pet faces the wall, mirrored when the wall is on its left. Frames 1 → 4 (leap, reach, paws hit the wall, pressed flat) play from the moment of contact (owner, 2026-10-21), and 4 holds while hanging and sliding. Temporary: frames 5 → 6 (push-off, leaping) play once after a bounce, facing away from the wall; 12 fps. The front paws sit on the body's wall-side edge, so they touch the bounce face.
 - Two facing trunks form a climbable shaft. Because the pet can't re-grab the same wall before landing but can grab the other one, bouncing back and forth climbs (~176 px per bounce with trunks 220 px apart, verified in the Milestone 5 test route).
-- Landing on a trunk's top: the top has no collision, so the pet falls down through the trunk art to whatever is below (Open: may need a decision, or level layouts that keep trunk tops out of reach).
+- Walking off a trunk's top drops past its side without grabbing when the pet keeps moving away. Landing on the top counts as landing, so the pet may grab that trunk again afterwards.
 - Values are in `src/game/config/petConfig.ts` (`WALL_BOUNCE`).
 - Keep the collision boundary separate from the decorative image bounds where needed.
 - Prevent unintended repeated bounces from a single continuous contact.
@@ -573,7 +578,7 @@ Gameplay and technical:
 - Win condition and level completion flow.
 - Fall recovery, respawn, and checkpoint behavior.
 - Movement and jump tuning values.
-- Wall-bounce input, direction, cooldown, and momentum rules.
+- Wall-bounce cooldown and momentum rules (input, both sides and the standable top are decided; §7.5).
 - Bouncy-platform impulse and whether it adds horizontal force.
 - Temporary-leaf timer, warning duration, collision-disable moment, and respawn policy.
 - Moving-platform paths, speed, and pause behavior.

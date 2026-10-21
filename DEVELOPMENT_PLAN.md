@@ -145,9 +145,9 @@ Verified in dev playground room 6 "Tall climb" (a world 6400 px tall, 78 platfor
 
 Started early as a prototype at the owner's request (2026-10-21), ahead of Milestones 3–4. Behaviour values are temporary defaults (GAME_DESIGN §7.5).
 
-- [x] Inspect `platform-wallbounce.png` and define its collision boundary. *(Bounce face = straight edge, source x 1572; collision = solid core from x 1202 to the face; top not walkable.)*
+- [x] Inspect `platform-wallbounce.png` and define its collision boundary. *(Front face = straight edge, source x 1572; back face = the bulging edge's median, x 1141; collision = solid body between them, top at source y ≈ 176. Revised 2026-10-21 when both sides and the top were confirmed.)*
 - [x] Implement a vertical wall-bounce surface. *(`WallBounceSurface`, `WallBounce`.)*
-- [ ] Decide and document the valid contact direction and input behavior. *(Input decided 2026-10-21: hold, slide down gradually, press JUMP to bounce. Contact side is still a temporary default: the straight face only.)*
+- [x] Decide and document the valid contact direction and input behavior. *(Input decided 2026-10-21: hold, slide down gradually, press JUMP to bounce. Both sides of a trunk are grabbable, confirmed 2026-10-21. Verified for both pets in room 8 "Trunk sides": each face grabs, the sprite faces the trunk, and JUMP bounces away from the held face.)*
 - [x] Implement the confirmed hold → gradual slide → JUMP-to-bounce behaviour. *(Verified for both pets: ~250 ms hold, slide capped at 220 px/s, JUMP bounces during the hold or the slide; pushing away lets go; landing lets go.)*
 - [x] Configure bounce strength and any cooldown. *(`WALL_BOUNCE` in `petConfig.ts`: hold 250 ms, slide 600 px/s² up to 220 px/s, away 420 px/s, up 980 px/s, 250 ms cooldown, 180 ms input lock; temporary values.)*
 - [x] Prevent repeated triggers from one continuous contact. *(Verified: one grab per contact; no second grab of the same wall before landing; no grab while grounded.)*
@@ -155,7 +155,7 @@ Started early as a prototype at the owner's request (2026-10-21), ahead of Miles
   - *A 300 px-high ledge, too high for a normal jump, is reached by jumping at a wall, grabbing, and JUMPing off.*
   - *A shaft between two facing trunks 220 px apart is climbed by bouncing back and forth: 5 grabs, ~176 px gained per bounce, ending on an exit ledge.*
   - *4/4 runs (2 per pet) gave identical results. The camera kept the pet 55–74% down the screen; 60 fps.)*
-- [ ] Decide what landing on top of a wall-bounce trunk does. *(Open. Currently the top has no collision, so the pet never stands on it but falls down through the trunk art to whatever is below. Level layouts can keep trunk tops out of reach.)*
+- [x] Decide what landing on top of a wall-bounce trunk does. *(Confirmed 2026-10-21: the pet can stand on it. Verified for both pets in room 8: climbing two steps and jumping onto the top lands there, standing still for 90 frames at a constant height; walking off the edge drops to the floor without a grab. Room 7 still completes for both pets.)*
 
 **Acceptance criteria**
 - Wall bounce redirects the pet predictably.
@@ -377,8 +377,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
 | Wallgrab grab frames: 1 → 4 play from contact, then 4 holds while hanging and sliding (2026-10-21) | Confirmed |
 | Wallgrab push-off and frame rate | Open; temporary: 5 → 6 once after a bounce, 12 fps |
-| Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary: straight face only (art mirrored to face either way); values in `WALL_BOUNCE` |
-| Landing on top of a wall-bounce trunk | Open; currently falls through the trunk (top has no collision) |
+| Both sides of a wall-bounce trunk can be grabbed (2026-10-21) | Confirmed |
+| Wall-bounce hold/slide timing, strength, and cooldown | Tuning; values in `WALL_BOUNCE` |
+| The pet can stand on top of a wall-bounce trunk (2026-10-21) | Confirmed |
 | Airborne momentum with no direction held | Open; temporary: normal jumps brake (`airBrake`), launches keep momentum |
 | Jump buffering | Recommended (evaluated, works); OFF until approved |
 | Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |

@@ -76,7 +76,7 @@ src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled 
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
 src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles (one-way option)
-src/game/platforms/WallBounceSurface.ts # wall art mirrored to its bounce face + core collision body (top not walkable)
+src/game/platforms/WallBounceSurface.ts # wall art mirrored to its straight face + solid body: two bounce faces and a standable top
 src/game/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing; mounted on a host platform
 src/game/platforms/TemporaryLeaf.ts     # leaf state machine (available → bending → shaking → collapsing → gone)
 src/game/platforms/MovingPlatform.ts    # immovable body on a back-and-forth path; supportFor() lets the pet ride it
@@ -96,7 +96,7 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet.
-- `?room=1`–`7` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route).
+- `?room=1`–`8` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top).
 - `?dev` shows the dev buttons in a production build.
 
 On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
@@ -105,7 +105,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
-- `PlaygroundScene` builds one of seven test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, and the wall route.
+- `PlaygroundScene` builds one of eight test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, and trunk sides.
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
 - Camera (behaviour Confirmed, values temporary; `CAMERA` in `CameraController.ts`): vertical-only follow.
   - The pet sits 62% down the screen, with lerp 0.12 and a dead zone of 10% of the screen height.
@@ -142,6 +142,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - It then slides, accelerating at 600 px/s² up to 220 px/s.
   - JUMP launches it away at 420 px/s and up at 980 px/s (≈ 177 px extra rise measured), with a 180 ms horizontal input lock and 250 ms cooldown.
   - Contact tolerance 3 px; no second grab of the same wall before landing.
+  - Each `WallBounceSurface` exposes two `faces` (straight front at source x 1572, back at the bulge median x 1141) and `surfaceY` (top at source y ≈ 176). `WallBounce` grabs whichever face the pet is flush with and bounces away from that face. The body is solid on every side, so its top is standable.
   - Visuals: `WallBounce` tells the pet which side the held wall is on (`Pet.setWallGrab`), and the sprite plays `grab` (wallgrab 1 → 4 from contact, then holds 4) facing the wall. After a bounce, `Pet.startWallJump` shows `wallJump` (wallgrab 5 → 6) once, facing the launch. Both at a temporary 12 fps.
   - Wallgrab frames use a `wall` anchor: centred vertically like midair, with the art's front (right) edge on the body's right edge, so mirrored or not, the paws meet the bounce face.
 - Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).

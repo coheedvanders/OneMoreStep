@@ -187,4 +187,19 @@ export const ROOMS: RoomLayout[] = [
       { faceX: 470, faceDir: -1, topY: 950, bottomY: 1690 }, // shaft, right trunk
     ],
   },
+  {
+    ...empty,
+    // Both trunk faces and the standable top. A freestanding trunk on the floor,
+    // straight face to the right (x 470), bulging back face to the left (≈ x 342).
+    // Jump at either side from the floor to grab it. Two steps on the left lead up
+    // to 55 px below the trunk's top (at ≈ 355 px above the floor), so a jump from
+    // the upper step clears the back face and lands on the top.
+    name: 'Trunk sides',
+    spawnX: 610,
+    ledges: [
+      { centerX: 110, topY: GROUND_TOP - 170, surfaceWidth: 160 },
+      { centerX: 230, topY: GROUND_TOP - 300, surfaceWidth: 120 },
+    ],
+    walls: [{ faceX: 470, faceDir: 1, topY: GROUND_TOP - 360, bottomY: GROUND_TOP }],
+  },
 ];
