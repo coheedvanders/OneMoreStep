@@ -51,6 +51,8 @@ export const ASSETS = {
 
 // Phaser texture keys, kept next to the URLs they load.
 export const TEXTURE_KEYS = {
+  welcomeSplash: 'welcome-splash',
+  welcomeHome: 'welcome-home',
   backgroundStarting: 'background-starting',
   platformStandard: 'platform-standard',
 } as const;

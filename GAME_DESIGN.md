@@ -319,9 +319,11 @@ Content restrictions (**Confirmed**): The splash artwork contains **no pets, cha
 
 Baked-in title logo (**Confirmed**, 2026-10-21): the existing splash artwork includes an `ONE MORE STEP` title logo. It is accepted as-is; the art is not replaced.
 
+Timing and transition (**Confirmed**, 2026-10-21):
+- The splash shows for about 2.5 seconds, or until the player taps, whichever comes first.
+- It then fades to the home screen.
+
 **Open:**
-- How long the splash is shown and whether the player can tap to skip it.
-- The transition behavior from splash to home screen (e.g., cut, fade, or other).
 - Whether the application overlays anything on the splash. Nothing is approved to be overlaid yet. (The title is already part of the splash artwork.)
 
 ### 10.2 Home screen
@@ -341,11 +343,15 @@ Application-rendered elements (**Confirmed**):
 - The game title `ONE MORE STEP` is rendered by the application on top of the background.
 - A start prompt such as `TAP TO START` is rendered by the application on top of the background.
 
+Confirmed (2026-10-21):
+- The home screen shows the title and the start prompt `TAP TO START`.
+- The title sits in the image's empty interface space, away from the tree that fills the middle of the image. The top cloud band is used (the right-hand sky strip was the alternative).
+- Tapping anywhere starts. Until gameplay exists, the tap leads to the development test scene.
+
 **Open:**
-- Exact start-prompt wording (`TAP TO START` is the working example, not final copy).
-- Title and prompt typography, placement, and any animation.
-- Whether the start interaction is a tap anywhere on screen or a specific button.
-- What the start interaction leads to (directly into gameplay, into pet selection, or into a menu). This depends on §10.3.
+- Title and prompt typography and any animation. (Temporary: a bold rounded system font with an outline, no animation.)
+- Exact start-prompt placement. (Temporary: centred near the bottom, over the foreground grass.)
+- What the start interaction finally leads to (directly into gameplay, into pet selection, or into a menu). This depends on §10.3.
 
 ### 10.3 Menu and pet selection
 
@@ -363,10 +369,10 @@ Do not invent a menu structure or add unapproved menu features. Keep navigation 
 ### 10.4 Screen-flow summary
 
 ```text
-Welcome splash ──(transition: Open)──> Home screen ──(start interaction)──> [pet selection placement: Open] ──> Gameplay (The Sprout Trail)
+Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> [pet selection placement: Open] ──> Gameplay (The Sprout Trail)
 ```
 
-Only the order *splash → home screen → gameplay* and the existence of pet selection somewhere in this flow are confirmed.
+Confirmed: the order *splash → home screen → gameplay*, the splash timing and fade, the tap-anywhere start, and the existence of pet selection somewhere in this flow.
 
 ## 11. Current Asset Inventory
 
@@ -435,9 +441,8 @@ Do not build every special mechanic before basic movement feels reliable. The op
 ## 14. Decisions Still Open
 
 Opening experience and navigation:
-- Welcome-splash duration, skip behavior, and transition to the home screen.
-- Home-screen start interaction: exact prompt wording, tap target (anywhere vs. button), and destination.
-- Title and start-prompt typography, placement, and animation.
+- Home-screen start destination (depends on pet-selection placement).
+- Title and start-prompt typography and animation, and exact prompt placement.
 - Complete menu structure.
 - Placement of pet selection (menu vs. start flow).
 - Initial default pet for a first-time player.

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import './styles/main.css';
 import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './game/config/gameConfig';
+import { HomeScene } from './game/scenes/HomeScene';
+import { SplashScene } from './game/scenes/SplashScene';
 import { TestScene } from './game/scenes/TestScene';
 
 new Phaser.Game({
@@ -10,8 +12,12 @@ new Phaser.Game({
   height: LOGICAL_HEIGHT,
   backgroundColor: BACKGROUND_COLOR,
   scale: {
-    mode: Phaser.Scale.FIT,
+    // TEMPORARY (scaling strategy is Open): EXPAND keeps the whole 720×1280 area
+    // visible and grows the canvas to fill the rest of the screen, so full-screen
+    // art covers tall phones without bands. Scenes lay out from this.scale.width/height.
+    mode: Phaser.Scale.EXPAND,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [TestScene],
+  // The first scene listed starts automatically.
+  scene: [SplashScene, HomeScene, TestScene],
 });

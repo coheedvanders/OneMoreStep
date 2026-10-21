@@ -58,17 +58,29 @@ tsconfig.json               # strict TypeScript over src/
 src/main.ts                 # creates the Phaser.Game
 src/styles/main.css         # full-viewport canvas, no browser touch gestures
 src/game/assets.ts          # the only place asset URLs are defined
-src/game/config/gameConfig.ts  # logical resolution (TEMPORARY default)
-src/game/scenes/TestScene.ts   # Milestone 1 smoke test (one background + one sprite)
+src/game/loading.ts         # logs failed asset loads
+src/game/config/gameConfig.ts     # logical resolution (TEMPORARY default)
+src/game/config/sceneKeys.ts      # scene key constants
+src/game/config/openingConfig.ts  # splash timing, home copy, text anchors, typography
+src/game/ui/coverImage.ts   # cover-scale full-screen art, map image fractions to screen, fit camera
+src/game/ui/safeArea.ts     # device safe-area insets in game pixels
+src/game/scenes/SplashScene.ts  # welcome splash → fades to home
+src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
+src/game/scenes/TestScene.ts    # Milestone 1 smoke test; temporary start destination
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
-- Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.FIT` and centred. Taller phones show bands above and below the canvas.
-- `TestScene` scales the background to cover the portrait view (landscape art crops at the sides) and shows `platform-standard.png` with no collision.
+- Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
+- Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `TestScene`.
+- `TestScene` scales the background to cover the view (landscape art crops at the sides) and shows `platform-standard.png` with no collision.
+- Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
+
+Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB), even though `TestScene` loads only two.
+- Because `src/game/assets.ts` references all 20 files, every build checks that they exist and copies all of them into `dist/` (~29 MB), even though only four are loaded so far (two welcome images, one background, one platform).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
 ## 4. Asset Paths

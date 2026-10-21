@@ -199,17 +199,17 @@ Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
 Parts that do **not** depend on open decisions can be built first (10a); the rest waits for confirmation (10b).
 
 ### 10a — Can start once Milestones 0–2 are complete
-- [ ] Add a splash screen that displays `welcome-splash.jpg` full-screen with no overlaid UI.
-- [ ] Add a home screen that displays `welcome-home.jpg` full-screen.
-- [ ] Render the `ONE MORE STEP` title and the start prompt as application UI above the home background, placed in the image's empty interface space. Keep the copy in one configurable place.
-- [ ] Keep each screen independent so the splash → home transition and the start destination can be changed without rework.
+- [x] Add a splash screen that displays `welcome-splash.jpg` full-screen with no overlaid UI. *(`SplashScene`.)*
+- [x] Add a home screen that displays `welcome-home.jpg` full-screen. *(`HomeScene`.)*
+- [x] Render the `ONE MORE STEP` title and the start prompt as application UI above the home background, placed in the image's empty interface space. Keep the copy in one configurable place. *(`src/game/config/openingConfig.ts`; typography temporary.)*
+- [x] Keep each screen independent so the splash → home transition and the start destination can be changed without rework. *(Separate scenes; timing, fade and destination live in `openingConfig.ts`.)*
 - [ ] Implement selected-pet persistence in local storage behind a small storage module: read on startup, write on selection, ignore missing/invalid/unavailable storage without crashing.
 - [ ] Ensure any pet-selection interface opens with the stored pet already selected.
-- [ ] Verify both background images scale to portrait mobile viewports without distortion, and that the title and prompt stay readable and inside safe areas.
+- [x] Verify both background images scale to portrait mobile viewports without distortion, and that the title and prompt stay readable and inside safe areas. *(Checked in emulated 375×812, 360×640 and 3:4 viewports. Safe-area insets are applied in code but not yet tested on a real notched phone; see Milestone 11.)*
 
 ### 10b — Requires confirmed design decisions
-- [ ] Implement the approved splash duration, skip behavior, and transition to the home screen.
-- [ ] Implement the approved start interaction (wording, tap target, destination).
+- [x] Implement the approved splash duration, skip behavior, and transition to the home screen. *(~2.5 s or tap, then 400 ms fade; a tap during the fade can't also start the game.)*
+- [ ] Implement the approved start interaction (wording, tap target, destination). *(Wording `TAP TO START` and tap-anywhere done; the destination is the temporary test scene until gameplay and pet-selection placement exist.)*
 - [ ] Implement the player-facing pet-selection interface in its approved placement (menu or start flow).
 - [ ] Apply the approved initial default pet for first-time players. Until it is decided, use a clearly documented temporary development value and do not present it as a design decision.
 - [ ] Replace the Milestone 2 development-only pet toggle with the real selection flow.
@@ -287,15 +287,17 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Asset inventory of 20 files is complete (2026-10-21) | Confirmed |
 | Vite serves art directly from `assets/`, no repository copies (2026-10-21) | Confirmed |
 | A build step may generate downscaled/repacked derivatives into a separate generated folder, never `assets/` (2026-10-21) | Confirmed |
+| Splash shows ~2.5 s or until a tap, then fades to the home screen (2026-10-21) | Confirmed |
+| Home screen shows the title and `TAP TO START`; title in the top cloud band of the empty interface space (2026-10-21) | Confirmed |
+| Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed |
 
 ### Open and recommended decisions
 
 | Decision | Status |
 |---|---|
-| Splash duration, skip behavior, and transition to home screen | Open |
-| Start-prompt wording (`TAP TO START` is a working example) | Open |
-| Start interaction tap target and destination | Open |
-| Title and start-prompt typography, placement, and animation | Open |
+| Start interaction final destination (gameplay, pet selection, or menu) | Open; temporary: development test scene |
+| Title and start-prompt typography and animation | Open; temporary: bold rounded system font, outline, no animation |
+| Exact start-prompt placement | Open; temporary: bottom centre over foreground grass |
 | Complete menu structure | Open — do not invent |
 | Pet-selection placement (menu vs. start flow) | Open |
 | Initial default pet for first-time players | Open — do not assume |
