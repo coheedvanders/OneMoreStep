@@ -25,13 +25,34 @@ export const PET_BODY = {
   height: 116,
 } as const;
 
+// Raised 2026-10-21 after owner feedback that movement felt slow (was run 260,
+// gravity 2000, jump 820). Still untuned.
 export const MOVEMENT = {
-  gravity: 2000, // px/s²
-  runSpeed: 260, // px/s
-  airAcceleration: 1800, // px/s² toward the input direction while airborne
-  jumpVelocity: 820, // px/s upward; peak height ≈ v² / 2g ≈ 168 px
-  maxFallSpeed: 1200, // px/s
+  gravity: 2600, // px/s²
+  runSpeed: 400, // px/s
+  airAcceleration: 2600, // px/s² toward the input direction while airborne
+  jumpVelocity: 1040, // px/s upward; peak height ≈ v² / 2g ≈ 208 px
+  maxFallSpeed: 1400, // px/s
 } as const;
+
+// Wall bounce (GAME_DESIGN.md §7.5). Confirmed behaviour: on contact the airborne
+// pet holds onto the wall, then slides down gradually; pressing JUMP bounces it off.
+// Every number here is a TEMPORARY tuning value.
+export const WALL_BOUNCE = {
+  holdMs: 250, // time the pet hangs still after grabbing the wall
+  slideAcceleration: 600, // px/s² while sliding (normal gravity is MOVEMENT.gravity)
+  maxSlideSpeed: 220, // px/s
+  awaySpeed: 420, // px/s pushed away from the wall
+  upSpeed: 980, // px/s upward; extra rise ≈ v² / 2g ≈ 185 px
+  // Horizontal input is ignored this long after a bounce, so holding toward the
+  // wall doesn't cancel the push-off straight away.
+  controlLockMs: 180,
+  cooldownMs: 250,
+  // Grab the same wall again only after landing or touching another wall.
+  sameWallNeedsReset: true,
+  // How close (px) the body must be to the face to count as touching it.
+  contactTolerance: 3,
+};
 
 export const PET_ANIM_THRESHOLDS = {
   // |vx| above this while grounded counts as walking.

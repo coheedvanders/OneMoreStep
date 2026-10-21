@@ -263,6 +263,20 @@ Behavior:
 - It is a wall-bounce surface, not a normal walkable platform.
 - Detect contact from a valid side and apply the configured bounce response.
 - Direction, input requirements, cooldown, momentum, and bounce strength remain to be finalized.
+
+Input behaviour (**Confirmed**, 2026-10-21):
+- When the airborne pet touches the wall, it first holds onto it.
+- It then slides down gradually.
+- Pressing JUMP while holding or sliding bounces it off the wall.
+
+Prototype details (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
+- The bounce face is the art's straight vertical edge; the art is mirrored so that edge faces the play area. The irregular back edge and the top are not bounce or walk surfaces.
+- Hold time, slide speed, and bounce strength are tuning values.
+- The bounce pushes the pet away from the wall and upward, and briefly ignores horizontal input so the push carries.
+- Pushing away from the wall, or landing, lets go.
+- The pet won't grab the same wall again until it lands or touches another wall; a short cooldown follows each bounce.
+- There is no dedicated wall-hold artwork, so the pet shows its midair frames (float pose while still, falling pose once sliding faster).
+- Values are in `src/game/config/petConfig.ts` (`WALL_BOUNCE`).
 - Keep the collision boundary separate from the decorative image bounds where needed.
 - Prevent unintended repeated bounces from a single continuous contact.
 

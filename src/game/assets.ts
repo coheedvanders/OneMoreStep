@@ -55,4 +55,5 @@ export const TEXTURE_KEYS = {
   welcomeHome: 'welcome-home',
   backgroundStarting: 'background-starting',
   platformStandard: 'platform-standard',
+  platformWallbounce: 'platform-wallbounce',
 } as const;

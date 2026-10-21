@@ -60,7 +60,7 @@ Animation and sizing (decisions recorded 2026-10-21; verified in the running gam
 - [x] Idle/walk on the ground, rise/apex/fall in the air, chosen only from the body's grounded state and vertical velocity. Jump switches to rise on the same frame; landing returns to idle/walk; walking off a ledge goes apex → fall without a rise.
 - [x] Boba's overlapping walk frames are cut from explicit rectangles with neighbour pixels removed; no cropping or bleed; all frames share one foot anchor.
 - [x] Both pets at comparable, readable sizes (Boba 13.2%, Choco 10.8% of the 1280 logical height; tuning range 10–15%).
-- [x] Animation never changes physics: both pets use the same 72 × 116 body and reach the same 161 px jump peak.
+- [x] Animation never changes physics: both pets use the same 72 × 116 body and reach the same 161 px jump peak (at the original movement values).
 
 **Acceptance criteria**
 - Both pets can be displayed.
@@ -79,7 +79,7 @@ Baseline versions of the first five items were needed to test Milestone 2 animat
 - [x] Implement collision aligned with the visible walkable top. *(Measured y 647 of the source; separate collision rectangle, not the image bounds.)*
 - [ ] Decide whether standard platforms are solid from below or can be jumped through from underneath (currently solid; a ledge lower than the body height blocks walking under it).
 - [ ] Create a small test route with short gaps.
-- [ ] Tune initial movement values through repeated playtests.
+- [ ] Tune initial movement values through repeated playtests. *(First round, 2026-10-21: owner found movement slow; run 260 → 400 px/s, jump 820 → 1040 px/s, gravity 2000 → 2600 px/s², and airborne momentum kept when no direction is held. More playtesting needed.)*
 - [ ] Evaluate optional coyote time and jump buffering only after basic movement works.
 
 **Acceptance criteria**
@@ -105,12 +105,15 @@ Baseline versions of the first five items were needed to test Milestone 2 animat
 
 ## Milestone 5 — Wall Bounce
 
-- [ ] Inspect `platform-wallbounce.png` and define its collision boundary.
-- [ ] Implement a vertical wall-bounce surface.
-- [ ] Decide and document the valid contact direction and input behavior.
-- [ ] Configure bounce strength and any cooldown.
-- [ ] Prevent repeated triggers from one continuous contact.
-- [ ] Test wall bounce with gaps and upward routes.
+Started early as a prototype at the owner's request (2026-10-21), ahead of Milestones 3–4. Behaviour values are temporary defaults (GAME_DESIGN §7.5).
+
+- [x] Inspect `platform-wallbounce.png` and define its collision boundary. *(Bounce face = straight edge, source x 1572; collision = solid core from x 1202 to the face; top not walkable.)*
+- [x] Implement a vertical wall-bounce surface. *(`WallBounceSurface`, `WallBounce`.)*
+- [ ] Decide and document the valid contact direction and input behavior. *(Input decided 2026-10-21: hold, slide down gradually, press JUMP to bounce. Contact side is still a temporary default: the straight face only.)*
+- [x] Implement the confirmed hold → gradual slide → JUMP-to-bounce behaviour. *(Verified for both pets: ~250 ms hold, slide capped at 220 px/s, JUMP bounces during the hold or the slide; pushing away lets go; landing lets go.)*
+- [x] Configure bounce strength and any cooldown. *(`WALL_BOUNCE` in `petConfig.ts`: hold 250 ms, slide 600 px/s² up to 220 px/s, away 420 px/s, up 980 px/s, 250 ms cooldown, 180 ms input lock; temporary values.)*
+- [x] Prevent repeated triggers from one continuous contact. *(Verified: one grab per contact; no second grab of the same wall before landing; no grab while grounded.)*
+- [ ] Test wall bounce with gaps and upward routes. *(Partly: in the playground, floor → wall → JUMP → ledge 1 works for both pets. No real gap route yet.)*
 
 **Acceptance criteria**
 - Wall bounce redirects the pet predictably.
@@ -316,7 +319,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Camera behavior and logical resolution | Open |
 | Movement, gravity, and jump values | Tune in playtesting (temporary defaults in `petConfig.ts`) |
 | Standard platforms solid from below vs. jump-through | Open (currently solid) |
-| Wall-bounce input, direction, and cooldown | Open |
+| Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
+| Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary defaults in `WALL_BOUNCE` |
+| Airborne momentum with no direction held | Open; temporary: momentum kept |
 | Mushroom bounce strength and horizontal impulse | Open |
 | Temporary-leaf timer and warning duration | Open |
 | Temporary-leaf collision-disable timing | Open |

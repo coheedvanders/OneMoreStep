@@ -76,13 +76,15 @@ src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled 
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
 src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles
+src/game/platforms/WallBounceSurface.ts # wall art mirrored to its bounce face + core collision body (top not walkable)
+src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start destination
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
-Development URL switches: `?debug` shows physics bodies and a state readout; `?pet=boba` or `?pet=choco` picks the pet; `?dev` shows the pet toggle in a production build (it is always shown on the dev server, along with the P key). On the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
+Development URL switches: `?debug` shows physics bodies and a state readout; `?pet=boba` or `?pet=choco` picks the pet; `?dev` shows the dev pet toggle in a production build (it is always shown on the dev server, along with the P key). On the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
@@ -90,7 +92,17 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
 - `PlaygroundScene` is a fixed 720 × 1280 world (floor plus two ledges) whose bottom edge sits on the screen's bottom edge; extra screen height shows more sky. The camera does not follow the pet yet (camera behaviour is Open).
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
-- Pet tuning (all in `petConfig.ts`): gravity 2000 px/s², run 260 px/s, air acceleration 1800 px/s², jump 820 px/s (peak ≈ 161 px measured), max fall 1200 px/s; shared body 72 × 116; apex band |vy| < 160 px/s. Frame rates 6 / 10–12 / 14 fps (idle / walk / rise).
+- Pet tuning (all in `petConfig.ts`), raised after first owner playtest:
+  - Gravity 2600 px/s², run 400 px/s, air acceleration 2600 px/s², jump 1040 px/s (peak ≈ 186 px measured), max fall 1400 px/s.
+  - In the air, the pet steers toward a held direction; with none held it keeps its momentum.
+  - Shared body 72 × 116; apex band |vy| < 160 px/s.
+  - Frame rates 6 / 14–16 / 14 fps (idle / walk / rise).
+- Wall bounce (`WALL_BOUNCE`), confirmed behaviour hold → slide → JUMP:
+  - On contact, gravity is switched off for the pet and it hangs for 250 ms.
+  - It then slides, accelerating at 600 px/s² up to 220 px/s.
+  - JUMP launches it away at 420 px/s and up at 980 px/s (≈ 177 px extra rise measured), with a 180 ms horizontal input lock and 250 ms cooldown.
+  - Contact tolerance 3 px; no second grab of the same wall before landing.
+- Playground layout: every ledge's underside clears the standing pet body (the scene warns in dev if one doesn't), and the area in front of the wall is open so a bounce can land on ledge 1.
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
 
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.

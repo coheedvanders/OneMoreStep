@@ -30,14 +30,14 @@ const range = (sheet: PetSheetName, from: number, to: number): FrameRef[] =>
 export const PET_ANIMATIONS: Record<PetId, PetAnimationSet> = {
   boba: {
     idle: { frames: range('idle', 1, 5), fps: 6 },
-    walk: { frames: range('walk', 1, 5), fps: 10 },
+    walk: { frames: range('walk', 1, 5), fps: 14 },
     rise: { frames: range('midair', 1, 3), fps: 14 },
     apex: { sheet: 'midair', frame: 4 },
     fall: { sheet: 'midair', frame: 5 },
   },
   choco: {
     idle: { frames: range('idle', 1, 5), fps: 6 },
-    walk: { frames: range('walk', 1, 6), fps: 12 },
+    walk: { frames: range('walk', 1, 6), fps: 16 },
     rise: { frames: range('midair', 1, 3), fps: 14 },
     apex: { sheet: 'midair', frame: 4 },
     fall: { sheet: 'midair', frame: 5 },

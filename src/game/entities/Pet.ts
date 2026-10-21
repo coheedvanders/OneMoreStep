@@ -15,6 +15,7 @@ export class Pet {
   private pet: PetId;
   private facing: 1 | -1 = 1;
   private animState: PetAnimState | null = null;
+  private horizontalLockUntil = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -56,16 +57,29 @@ export class Pet {
   // Apply the player's intent to the body. Called once per frame before syncVisual.
   move(intent: MoveIntent, dt: number): void {
     const body = this.body;
-    const target = intent.move * MOVEMENT.runSpeed;
-    if (this.grounded) {
-      body.setVelocityX(target);
-    } else {
-      const step = MOVEMENT.airAcceleration * dt;
-      const vx = body.velocity.x;
-      body.setVelocityX(vx < target ? Math.min(vx + step, target) : Math.max(vx - step, target));
+    const locked = this.scene.time.now < this.horizontalLockUntil;
+    if (!locked) {
+      const target = intent.move * MOVEMENT.runSpeed;
+      if (this.grounded) {
+        body.setVelocityX(target);
+      } else if (intent.move !== 0) {
+        // In the air, steer toward the held direction; with no direction held,
+        // momentum is kept (TEMPORARY: lets jumps and wall bounces carry).
+        const step = MOVEMENT.airAcceleration * dt;
+        const vx = body.velocity.x;
+        body.setVelocityX(vx < target ? Math.min(vx + step, target) : Math.max(vx - step, target));
+      }
+      if (intent.move !== 0) this.facing = intent.move;
     }
     if (intent.jumpPressed && this.grounded) body.setVelocityY(-MOVEMENT.jumpVelocity);
-    if (intent.move !== 0) this.facing = intent.move;
+  }
+
+  // Launch the pet (wall bounce, later bouncy platforms) and keep the horizontal
+  // push from being overridden by input for lockMs.
+  launch(vx: number, vy: number, lockMs: number): void {
+    this.body.setVelocity(vx, vy);
+    if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
+    this.horizontalLockUntil = this.scene.time.now + lockMs;
   }
 
   // Place the sprite on the body's feet and pick the animation from physics state.
