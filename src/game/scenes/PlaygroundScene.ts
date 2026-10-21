@@ -5,47 +5,48 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT, PET_BODY } from '../config/petConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { Pet } from '../entities/Pet';
+import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
 import { hasPetVisual, petSourceKey } from '../pets/petAtlas';
 import { PET_IDS, PET_NAMES, type PetId } from '../pets/petIds';
 import type { PetSheetName } from '../pets/petSheets';
+import { BouncyMushroom } from '../platforms/BouncyMushroom';
+import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
-import { WallBounceSurface, type WallPlacement } from '../platforms/WallBounceSurface';
+import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
+import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
 import { InputController } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import { TouchControls } from '../ui/TouchControls';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
+import { GROUND_TOP, ROOMS } from './playgroundRooms';
 
-// TEMPORARY development playground: a fixed 720 × 1280 world with a floor, two
-// ledges, and a wall-bounce surface, for testing pet rendering, input, movement,
-// and the wall-bounce prototype. Not the Sprout Trail level; replace it when level
-// work starts.
+// TEMPORARY development playground: test rooms (playgroundRooms.ts), one per
+// platform type, for testing pet rendering, input, movement, and every platform
+// prototype. Not the Sprout Trail level; replace it when level work starts.
+// Dev buttons/keys: pet (P), next room (N), reset room (R). Resetting is a test
+// tool only; it is not a gameplay respawn.
 
 const SHEETS: PetSheetName[] = ['idle', 'walk', 'midair'];
 
-// World layout in logical px (ground sits above the touch buttons). Every ledge's
-// underside clears the pet body standing on the floor, so ledges never act as a
-// wall at head height; each is reachable with a normal jump (~186 px measured).
-// The space in front of the wall is kept open so a bounce can arc up and land on
-// ledge 1; ledge 2 is reached from ledge 1.
-const GROUND_TOP = 1010;
-const LEDGES = [
-  { centerX: 350, topY: 840, surfaceWidth: 180 }, // 170 px above the floor
-  { centerX: 120, topY: 670, surfaceWidth: 180 }, // 170 px above ledge 1
-];
-// Wall on the right with its bounce face pointing left into the play area.
-const WALL: WallPlacement = { faceX: 600, faceDir: -1, topY: 420, bottomY: GROUND_TOP };
+function initialRoom(): number {
+  const n = Number(DEV_FLAGS.roomOverride);
+  return Number.isInteger(n) && n >= 1 && n <= ROOMS.length ? n - 1 : 0;
+}
 
 export class PlaygroundScene extends Phaser.Scene {
+  private roomIndex = initialRoom();
   private background!: Phaser.GameObjects.Image;
   private pet!: Pet;
   private touch!: TouchControls;
   private controls!: InputController;
   private wallBounce!: WallBounce;
-  private devToggle?: Phaser.GameObjects.Text;
+  private mushrooms: BouncyMushroom[] = [];
+  private leaves: TemporaryLeaf[] = [];
+  private movers: MovingPlatform[] = [];
+  private devButtons: Phaser.GameObjects.Text[] = [];
   private readout?: Phaser.GameObjects.Text;
 
   constructor() {
@@ -58,13 +59,20 @@ export class PlaygroundScene extends Phaser.Scene {
     });
   }
 
+  init(data: { room?: number }): void {
+    if (typeof data.room === 'number') this.roomIndex = data.room;
+  }
+
   preload(): void {
     reportLoadErrors(this);
     this.load.image(TEXTURE_KEYS.backgroundStarting, ASSETS.backgrounds.starting);
     this.load.image(TEXTURE_KEYS.platformStandard, ASSETS.platforms.standard);
     this.load.image(TEXTURE_KEYS.platformWallbounce, ASSETS.platforms.wallbounce);
-    // Only the selected pet is needed in play; the dev toggle needs both.
-    const pets: readonly PetId[] = DEV_FLAGS.petToggle ? PET_IDS : [getSelectedPet()];
+    this.load.image(TEXTURE_KEYS.platformBouncy, ASSETS.platforms.bouncy);
+    this.load.image(TEXTURE_KEYS.platformTemporary, ASSETS.platforms.temporary);
+    this.load.image(TEXTURE_KEYS.platformMoving, ASSETS.platforms.moving);
+    // Only the selected pet is needed in play; the dev pet toggle needs both.
+    const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
     for (const pet of pets) {
       if (hasPetVisual(this, pet)) continue;
       for (const sheet of SHEETS) this.load.image(petSourceKey(pet, sheet), ASSETS.pets[pet][sheet]);
@@ -72,38 +80,41 @@ export class PlaygroundScene extends Phaser.Scene {
   }
 
   create(): void {
+    const room = ROOMS[this.roomIndex];
     this.background = this.add.image(0, 0, TEXTURE_KEYS.backgroundStarting).setScrollFactor(0).setDepth(-10);
-
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    const surfaces: Phaser.GameObjects.Zone[] = [];
+    const solids: Phaser.GameObjects.Zone[] = [];
 
     // Floor: three platforms side by side, one continuous collision surface.
     const floorWidth = LOGICAL_WIDTH / 3 + 20;
     for (let i = 0; i < 3; i++) {
       addStandardPlatformArt(this, { centerX: (i + 0.5) * (LOGICAL_WIDTH / 3), topY: GROUND_TOP, surfaceWidth: floorWidth });
     }
-    surfaces.push(addSurfaceBody(this, 0, LOGICAL_WIDTH, GROUND_TOP, standardPlatformDepth(floorWidth)));
+    solids.push(addSurfaceBody(this, 0, LOGICAL_WIDTH, GROUND_TOP, standardPlatformDepth(floorWidth)));
 
-    for (const ledge of LEDGES) {
+    for (const ledge of room.ledges) {
       addStandardPlatformArt(this, ledge);
       const half = ledge.surfaceWidth / 2;
       const depth = standardPlatformDepth(ledge.surfaceWidth);
-      surfaces.push(addSurfaceBody(this, ledge.centerX - half, ledge.centerX + half, ledge.topY, depth));
+      solids.push(addSurfaceBody(this, ledge.centerX - half, ledge.centerX + half, ledge.topY, depth));
       const headroom = GROUND_TOP - (ledge.topY + depth);
       if (import.meta.env.DEV && headroom > 0 && headroom < PET_BODY.height) {
         console.warn(`Ledge at y ${ledge.topY} leaves ${Math.round(headroom)} px under it; the pet body needs ${PET_BODY.height}`);
       }
     }
 
-    const wall = new WallBounceSurface(this, WALL);
-    this.wallBounce = new WallBounce([wall]);
+    const walls = room.walls.map((w) => new WallBounceSurface(this, w));
+    this.wallBounce = new WallBounce(walls);
+    this.mushrooms = room.mushrooms.map((m) => new BouncyMushroom(this, m));
+    this.leaves = room.leaves.map((l) => new TemporaryLeaf(this, l));
+    this.movers = room.movers.map((m) => new MovingPlatform(this, m));
 
     const t0 = performance.now();
-    const pets: readonly PetId[] = DEV_FLAGS.petToggle ? PET_IDS : [getSelectedPet()];
-    this.pet = new Pet(this, 520, GROUND_TOP, getSelectedPet());
+    const pets: readonly PetId[] = DEV_FLAGS.devTools ? PET_IDS : [getSelectedPet()];
+    this.pet = new Pet(this, room.spawnX, GROUND_TOP, getSelectedPet());
     for (const pet of pets) this.pet.setPet(pet); // build every needed atlas up front
     this.pet.setPet(getSelectedPet());
-    if (import.meta.env.DEV) console.info(`Pet atlases built in ${Math.round(performance.now() - t0)} ms`);
+    if (import.meta.env.DEV) console.info(`Pet atlases ready in ${Math.round(performance.now() - t0)} ms`);
     // Source sheets are no longer needed once the atlases exist; free their GPU memory.
     for (const pet of pets) {
       for (const sheet of SHEETS) {
@@ -112,15 +123,26 @@ export class PlaygroundScene extends Phaser.Scene {
       }
     }
 
-    this.physics.add.collider(this.pet.collider, [...surfaces, wall.zone]);
+    this.physics.add.collider(this.pet.collider, [
+      ...solids,
+      ...walls.map((w) => w.zone),
+      ...this.mushrooms.map((m) => m.zone),
+      ...this.leaves.map((l) => l.zone),
+      ...this.movers.map((m) => m.zone),
+    ]);
 
     this.touch = new TouchControls(this);
     this.controls = new InputController(this, this.touch);
 
-    if (DEV_FLAGS.petToggle) {
-      this.devToggle = this.addDevButton(() => this.togglePet());
+    this.devButtons = [];
+    if (DEV_FLAGS.devTools) {
+      this.devButtons.push(this.addDevButton(() => this.togglePet()));
+      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
+      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
       this.input.keyboard?.on('keydown-P', () => this.togglePet());
-      this.updateDevToggle();
+      this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
+      this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
+      this.updateDevButtons();
     }
     if (DEV_FLAGS.showReadout) {
       this.readout = this.add
@@ -140,14 +162,28 @@ export class PlaygroundScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    const now = this.time.now;
+    const dt = delta / 1000;
     const intent = this.controls.update();
-    this.wallBounce.update(this.pet, intent, this.time.now, delta / 1000);
-    this.pet.move(intent, delta / 1000);
+
+    // Platforms react to the physics step that just ran, then the pet moves.
+    for (const mover of this.movers) mover.update(now);
+    let support: GroundSupport | null = null;
+    for (const mover of this.movers) support ??= mover.supportFor(this.pet);
+    this.pet.setSupport(support);
+    for (const mushroom of this.mushrooms) mushroom.update(this.pet, now);
+    for (const leaf of this.leaves) leaf.update(this.pet, now);
+    this.wallBounce.update(this.pet, intent, now, dt);
+
+    this.pet.move(intent, dt);
     this.pet.syncVisual();
+    for (const mover of this.movers) mover.syncArt();
+
     if (this.readout) {
       const b = this.pet.body;
+      const notes = [this.wallBounce.clinging && 'on wall', support && 'riding'].filter(Boolean).join(', ');
       this.readout.setText(
-        `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${this.wallBounce.clinging ? '  (on wall)' : ''}\n` +
+        `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}`,
       );
     }
@@ -158,10 +194,10 @@ export class PlaygroundScene extends Phaser.Scene {
       .text(0, 0, '', {
         fontFamily: OPENING.text.fontFamily,
         fontStyle: 'bold',
-        fontSize: '28px',
+        fontSize: '26px',
         color: '#ffffff',
         backgroundColor: 'rgba(63, 122, 90, 0.75)',
-        padding: { x: 14, y: 10 },
+        padding: { x: 14, y: 9 },
       })
       .setScrollFactor(0)
       .setDepth(110)
@@ -173,11 +209,18 @@ export class PlaygroundScene extends Phaser.Scene {
     const next: PetId = this.pet.petId === 'boba' ? 'choco' : 'boba';
     setSelectedPet(next);
     this.pet.setPet(next);
-    this.updateDevToggle();
+    this.updateDevButtons();
   }
 
-  private updateDevToggle(): void {
-    this.devToggle?.setText(`DEV  pet: ${PET_NAMES[this.pet.petId]}  ⇄`);
+  private goToRoom(index: number): void {
+    this.scene.restart({ room: ((index % ROOMS.length) + ROOMS.length) % ROOMS.length });
+  }
+
+  private updateDevButtons(): void {
+    const [pet, room, reset] = this.devButtons;
+    pet?.setText(`DEV  pet: ${PET_NAMES[this.pet.petId]}  ⇄`);
+    room?.setText(`DEV  room ${this.roomIndex + 1}/${ROOMS.length}: ${ROOMS[this.roomIndex].name}  ⇄`);
+    reset?.setText('DEV  reset room  ↺');
   }
 
   private layout(): void {
@@ -190,8 +233,11 @@ export class PlaygroundScene extends Phaser.Scene {
 
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);
-    const top = insets.top + 20;
-    this.devToggle?.setPosition(20, top);
-    this.readout?.setPosition(20, top + (this.devToggle ? 70 : 0));
+    let y = insets.top + 16;
+    for (const button of this.devButtons) {
+      button.setPosition(16, y);
+      y += 60;
+    }
+    this.readout?.setPosition(16, y + 4);
   }
 }

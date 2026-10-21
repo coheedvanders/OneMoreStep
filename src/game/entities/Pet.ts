@@ -5,6 +5,13 @@ import type { PetId } from '../pets/petIds';
 import type { MoveIntent } from '../systems/InputController';
 import { selectPetAnimState, type PetAnimState } from './petAnimState';
 
+// A moving surface the pet is standing on this frame (moving platforms).
+export interface GroundSupport {
+  vx: number;
+  vy: number;
+  top: number;
+}
+
 // The player's pet. Physics lives on an invisible zone with a fixed-size body
 // (identical for Boba and Choco); the sprite only follows it. Animation reads
 // the body's state and can never change the body, its size, or its movement.
@@ -16,6 +23,7 @@ export class Pet {
   private facing: 1 | -1 = 1;
   private animState: PetAnimState | null = null;
   private horizontalLockUntil = 0;
+  private support: GroundSupport | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -44,7 +52,13 @@ export class Pet {
   }
 
   get grounded(): boolean {
+    if (this.support) return true;
     return this.body.blocked.down && this.body.velocity.y >= 0;
+  }
+
+  // Set each frame, before move(), to the moving surface under the pet (or null).
+  setSupport(support: GroundSupport | null): void {
+    this.support = support;
   }
 
   // Swap the artwork only; the body, position, and velocity stay exactly as they are.
@@ -57,11 +71,13 @@ export class Pet {
   // Apply the player's intent to the body. Called once per frame before syncVisual.
   move(intent: MoveIntent, dt: number): void {
     const body = this.body;
+    const support = this.support;
     const locked = this.scene.time.now < this.horizontalLockUntil;
     if (!locked) {
       const target = intent.move * MOVEMENT.runSpeed;
       if (this.grounded) {
-        body.setVelocityX(target);
+        // On a moving platform, walk relative to it.
+        body.setVelocityX(target + (support?.vx ?? 0));
       } else if (intent.move !== 0) {
         // In the air, steer toward the held direction; with no direction held,
         // momentum is kept (TEMPORARY: lets jumps and wall bounces carry).
@@ -71,11 +87,27 @@ export class Pet {
       }
       if (intent.move !== 0) this.facing = intent.move;
     }
-    if (intent.jumpPressed && this.grounded) body.setVelocityY(-MOVEMENT.jumpVelocity);
+    if (intent.jumpPressed && this.grounded) {
+      // Jumping off a rising platform keeps its upward speed.
+      body.setVelocityY(-MOVEMENT.jumpVelocity + Math.min(0, support?.vy ?? 0));
+      this.support = null;
+    } else if (support) {
+      // Ride the platform: match its vertical speed and sit exactly on its top, so a
+      // descending platform can't leave the pet briefly falling (and flickering).
+      body.setVelocityY(support.vy);
+      body.position.y = support.top - body.height;
+      body.updateCenter();
+    }
   }
 
-  // Launch the pet (wall bounce, later bouncy platforms) and keep the horizontal
-  // push from being overridden by input for lockMs.
+  // Straight upward launch (bouncy mushroom); horizontal speed is left as it is.
+  bounceUp(vy: number): void {
+    this.body.setVelocityY(-vy);
+    this.support = null;
+  }
+
+  // Launch the pet (wall bounce) and keep the horizontal push from being
+  // overridden by input for lockMs.
   launch(vx: number, vy: number, lockMs: number): void {
     this.body.setVelocity(vx, vy);
     if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
@@ -88,10 +120,13 @@ export class Pet {
     this.sprite.setPosition(body.center.x, body.bottom);
     this.sprite.setFlipX(this.facing < 0);
 
-    // A jump sets upward velocity before the next physics step clears the floor
-    // contact, so treat clear upward motion as airborne straight away.
-    const airborne = !this.grounded || body.velocity.y < -1;
-    this.play(selectPetAnimState(!airborne, body.velocity.x, body.velocity.y));
+    // Velocity relative to whatever the pet stands on, so riding a platform reads as
+    // standing still. A jump sets upward velocity before the next physics step clears
+    // the floor contact, so treat clear upward motion as airborne straight away.
+    const vx = body.velocity.x - (this.support?.vx ?? 0);
+    const vy = body.velocity.y - (this.support?.vy ?? 0);
+    const airborne = !this.grounded || vy < -1;
+    this.play(selectPetAnimState(!airborne, vx, vy));
   }
 
   private play(state: PetAnimState): void {

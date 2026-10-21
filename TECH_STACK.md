@@ -77,6 +77,12 @@ src/game/entities/Pet.ts          # physics body (invisible zone) + following sp
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
 src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles
 src/game/platforms/WallBounceSurface.ts # wall art mirrored to its bounce face + core collision body (top not walkable)
+src/game/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing
+src/game/platforms/TemporaryLeaf.ts     # leaf state machine (available → bending → shaking → collapsing → gone)
+src/game/platforms/MovingPlatform.ts    # immovable body on a back-and-forth path; supportFor() lets the pet ride it
+src/game/platforms/contact.ts           # shared "is the pet resting on this top?" check
+src/game/config/platformConfig.ts       # MUSHROOM / LEAF / MOVER values (TEMPORARY)
+src/game/scenes/playgroundRooms.ts      # dev test rooms, one per platform type
 src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
@@ -84,13 +90,24 @@ src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start de
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
-Development URL switches: `?debug` shows physics bodies and a state readout; `?pet=boba` or `?pet=choco` picks the pet; `?dev` shows the dev pet toggle in a production build (it is always shown on the dev server, along with the P key). On the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
+Development URL switches:
+- `?debug` shows physics bodies and a state readout.
+- `?pet=boba` or `?pet=choco` picks the pet.
+- `?room=1`–`4` opens a playground test room.
+- `?dev` shows the dev buttons in a production build.
+
+On the dev server the dev buttons are always shown: pet (P key), next room (N), reset room (R). Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
-- `PlaygroundScene` is a fixed 720 × 1280 world (floor plus two ledges) whose bottom edge sits on the screen's bottom edge; extra screen height shows more sky. The camera does not follow the pet yet (camera behaviour is Open).
+- `PlaygroundScene` builds one of four test rooms (standard + wall, mushroom, leaf, moving platforms), each a fixed 720 × 1280 world whose bottom edge sits on the screen's bottom edge; extra screen height shows more sky. The camera does not follow the pet yet (camera behaviour is Open).
+- Platform prototypes (`platformConfig.ts`):
+  - Mushroom: launch 1500 px/s (measured 389 px above the cap), 24 fps animation, 200 ms cooldown.
+  - Leaf: bend 250 ms, shake 750 ms (110 ms per frame), collapse 2 × 150 ms; collision off at collapse start.
+  - Movers: 120 px/s, 500 ms pauses.
+- Riding: each frame after the physics step, a mover under the pet supplies a `GroundSupport`. The pet then counts as grounded, matches the mover's vertical speed, sits exactly on its top, and walks relative to it. Arcade's own friction carry is switched off. Upward motion more than 300 px/s faster than the mover counts as jumping off; this threshold absorbs the one-frame lag at a turnaround.
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
 - Pet tuning (all in `petConfig.ts`), raised after first owner playtest:
   - Gravity 2600 px/s², run 400 px/s, air acceleration 2600 px/s², jump 1040 px/s (peak ≈ 186 px measured), max fall 1400 px/s.

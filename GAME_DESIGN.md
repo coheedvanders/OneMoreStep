@@ -194,6 +194,12 @@ Behavior:
 - Keep collision and bounce timing in game logic; animation alone must not determine the physics.
 - Tune bounce strength and animation timing through playtesting.
 
+Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
+- A valid top landing launches the pet straight up at once, at about 2.3× a normal jump's height. No horizontal impulse is added.
+- Frames 1 → 6 play once at the moment of launch.
+- Collision is a flat top set slightly below the dome's apex, fixed while the art squashes.
+- One launch per landing, with a short cooldown. Values in `src/game/config/platformConfig.ts` (`MUSHROOM`).
+
 ### 7.3 Moving platform
 
 **Asset:** `assets/world/the-sprout-trail/platform/platform-moving.png`
@@ -209,6 +215,12 @@ Behavior:
 - The platform should carry or reliably support a standing pet without causing slipping, jitter, or accidental detachment.
 - Path range, speed, pause duration, and movement direction are level configuration values.
 - Reuse the same art for static and moving instances where appropriate.
+
+Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
+- Horizontal or vertical back-and-forth paths at 120 px/s, pausing 0.5 s at each end.
+- A standing pet is carried exactly (feet stay on the surface, no slipping or flicker) and walks relative to the platform.
+- Jumping off a rising platform keeps its upward speed.
+- Values in `platformConfig.ts` (`MOVER`); paths are per-instance level data.
 
 ### 7.4 Temporary leaf platform
 
@@ -243,6 +255,14 @@ Behavior:
 - Whether it respawns, and how long respawn takes, remains undecided. Do not add respawning unless specified.
 - Timer values, shake duration, collision-disable timing, and any respawn behavior must be configurable and tested.
 - The visual animation is separate from the collision/timer state machine.
+
+Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
+- Landing starts the timer, which keeps running if the pet leaves.
+- Timeline: bend (frame 2) 0.25 s → warning shake alternating frames 3 and 4 for 0.75 s → collapse (frame 5, then 6) → gone.
+- Collision switches off when the collapse starts, about 1 s after landing.
+- No respawn. The dev playground's "reset room" restores leaves for testing only.
+- Collision stays flat while the art bends, so the pet stays level as the leaf dips slightly beneath it.
+- Values in `platformConfig.ts` (`LEAF`).
 
 Recommended conceptual states:
 `AVAILABLE → TRIGGERED/BENDING → WARNING_SHAKE → COLLAPSING → GONE`

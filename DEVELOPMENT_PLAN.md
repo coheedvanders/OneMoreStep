@@ -125,13 +125,15 @@ Started early as a prototype at the owner's request (2026-10-21), ahead of Miles
 
 Asset: `assets/world/the-sprout-trail/platform/platform-bouncy.png`
 
-- [ ] Verify whether the actual image contains six frames and identify the exact frame layout.
-- [ ] Register the resting, compression, deep compression, maximum squash, rebound, and restored poses according to the actual artwork.
-- [ ] Implement a valid top-landing trigger.
-- [ ] Add a configurable stronger upward impulse.
-- [ ] Decide whether horizontal impulse is needed; leave it out unless approved.
-- [ ] Prevent multiple bounce triggers during one landing.
-- [ ] Return to the resting pose after the animation.
+Started early as a prototype at the owner's request (2026-10-21), in the dev playground's "Bouncy mushroom" room. Values are temporary (GAME_DESIGN §7.2).
+
+- [x] Verify whether the actual image contains six frames and identify the exact frame layout. *(Six frames, one row, all standing on y 971; ASSET_INVENTORY.md.)*
+- [x] Register the resting, compression, deep compression, maximum squash, rebound, and restored poses according to the actual artwork.
+- [x] Implement a valid top-landing trigger. *(Pet resting on the flat collision top.)*
+- [x] Add a configurable stronger upward impulse. *(`MUSHROOM.launchVelocity` 1500 px/s; measured peak 389 px above the cap vs 199 px for a normal jump.)*
+- [ ] Decide whether horizontal impulse is needed; leave it out unless approved. *(Left out.)*
+- [x] Prevent multiple bounce triggers during one landing. *(Verified: one launch per landing, both pets.)*
+- [x] Return to the resting pose after the animation. *(Ends on frame 6, which is the resting pose.)*
 - [ ] Tune bounce force and animation timing.
 
 **Acceptance criteria**
@@ -145,15 +147,17 @@ Asset: `assets/world/the-sprout-trail/platform/platform-bouncy.png`
 
 Asset: `assets/world/the-sprout-trail/platform/platform-temporary.png`
 
-- [ ] Verify the actual sprite-sheet frame count and layout.
-- [ ] Configure the resting pose.
-- [ ] Implement a landing-triggered timer.
-- [ ] Implement initial bending.
-- [ ] Implement a readable warning shake.
-- [ ] Implement a more intense shake before collapse.
-- [ ] Play the collapse and disappearing animation.
-- [ ] Disable collision at the intended point in the sequence.
-- [ ] Decide whether the leaf respawns; do not implement respawn without approval.
+Started early as a prototype at the owner's request (2026-10-21), in the dev playground's "Temporary leaf" room. Values are temporary (GAME_DESIGN §7.4).
+
+- [x] Verify the actual sprite-sheet frame count and layout. *(Six frames in the documented order; ASSET_INVENTORY.md.)*
+- [x] Configure the resting pose.
+- [x] Implement a landing-triggered timer. *(Verified: standing beside a leaf doesn't trigger it; the timer keeps running after the pet leaves.)*
+- [x] Implement initial bending. *(Frame 2, 0.25 s.)*
+- [x] Implement a readable warning shake. *(Frames 3 ↔ 4 alternating, 0.75 s.)*
+- [x] Implement a more intense shake before collapse. *(Frame 4 in the alternation; there is no separate faster stage yet.)*
+- [x] Play the collapse and disappearing animation. *(Frames 5 → 6 → hidden.)*
+- [x] Disable collision at the intended point in the sequence. *(Temporary: at collapse start, ~1 s after landing; verified the pet starts falling on the next frame.)*
+- [ ] Decide whether the leaf respawns; do not implement respawn without approval. *(No respawn; dev "reset room" only.)*
 - [ ] Tune all timings on a mobile-sized viewport.
 
 **Acceptance criteria**
@@ -172,11 +176,13 @@ If respawn is later approved, document its delay and add an explicit return-to-a
 
 ## Milestone 8 — Moving Platforms
 
-- [ ] Inspect `platform-moving.png`.
-- [ ] Implement configurable horizontal and/or vertical movement.
-- [ ] Define path range, speed, and optional pauses.
-- [ ] Ensure a standing pet is carried or supported reliably.
-- [ ] Test jumping on and off at different points in the path.
+Started early as a prototype at the owner's request (2026-10-21), in the dev playground's "Moving platforms" room. Values are temporary (GAME_DESIGN §7.3).
+
+- [x] Inspect `platform-moving.png`. *(Single image; walkable top y 532–534; ASSET_INVENTORY.md.)*
+- [x] Implement configurable horizontal and/or vertical movement.
+- [x] Define path range, speed, and optional pauses. *(Per-instance axis and range; 120 px/s, 0.5 s pauses, temporary.)*
+- [x] Ensure a standing pet is carried or supported reliably. *(Verified for both pets over full paths and turnarounds: always grounded, idle, feet gap 0, constant offset.)*
+- [x] Test jumping on and off at different points in the path. *(Jumping off and landing back on the horizontal mover, and from the vertical mover's top onto a ledge, work. Only a few points tested.)*
 
 **Acceptance criteria**
 - Movement is controlled by game logic, not baked into the image.
@@ -322,11 +328,11 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Wall-bounce input: hold onto the wall, slide down gradually, press JUMP to bounce (2026-10-21) | Confirmed |
 | Wall-bounce contact side, hold/slide timing, strength, and cooldown | Open; temporary defaults in `WALL_BOUNCE` |
 | Airborne momentum with no direction held | Open; temporary: momentum kept |
-| Mushroom bounce strength and horizontal impulse | Open |
-| Temporary-leaf timer and warning duration | Open |
-| Temporary-leaf collision-disable timing | Open |
+| Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |
+| Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
+| Temporary-leaf collision-disable timing | Open; prototype at collapse start |
 | Temporary-leaf respawn behavior | Open |
-| Moving-platform paths and speed | Open |
+| Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
 | Fall recovery and checkpoints | Open |
 | Level completion behavior | Open |
 | `tricks` animation purpose | Open |
