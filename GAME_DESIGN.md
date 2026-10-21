@@ -64,6 +64,17 @@ Completion:
 - What the completion screen shows, and what happens after it.
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 
+Implementation (Milestone 9b, 2026-10-22; the **temporary** defaults are not decisions):
+- Run mode is switched on per room. The dev playground's room 9 "Sample route" uses it. The home screen's `TAP TO START` opens this run (owner, 2026-10-22; **temporary** start destination, since the final one is Open).
+- Height counts the highest platform stood on, so a jump or a missed launch doesn't count. It is shown in whole metres at 100 px = 1 m (temporary).
+- The fall-out line is the screen's bottom edge, with no downward camera allowance (temporary). A short drop onto a platform still on screen doesn't end the run.
+- Game over appears about 0.35 s after the fall; taps are ignored for 0.3 s after it appears, so a jump tap can't skip it (temporary).
+- The panel shows `GAME OVER` (or `WORLD 1 COMPLETE`), height, best, `NEW BEST!` when beaten, the furthest tier, and `TAP TO RETRY`. The wording other than `TAP TO RETRY`, and the look, are temporary.
+- The best-height line is a dashed white line labelled `BEST` at the record from before the run.
+- Tier banners show the tier's name near the top of the screen for about 1.9 s. The run's starting tier gets no banner.
+- Completion: standing on the level's highest platform. The panel offers the same one-tap new run until the completion flow is decided.
+- Values and copy are in `src/game/config/runConfig.ts` (`RUN`).
+
 Research basis:
 - **Genre classics:** in Icy Tower and Doodle Jump, falling off the bottom ends the run, and the score is height. Players come back for "one more metre" and to beat records, helped by score markers in the world.
 - **Instant, fair retry:** design writing stresses a one-press restart and failure the player clearly caused. Losing progress, or long screens between tries, drives players away.
@@ -202,7 +213,7 @@ Milestone 9 sample route (2026-10-21, dev playground room 9; a test room, not fi
 Level dimensions remain open. Decided in §2 Core loop: the camera only rises during a run, a fall off the bottom of the screen ends the run, there are no checkpoints within a run, and reaching the Vinebound Peak completes World 1.
 
 Camera (**Confirmed**, 2026-10-21): vertical smooth follow, with the pet in the lower part of the screen so the platforms above stay visible, and no sideways scrolling.
-- Revised the same day with the run loop (§2): during a run the camera only goes up. It follows the pet upward and never scrolls back down, so falling below the bottom edge ends the run. Not implemented yet. The dev test rooms still follow the pet both ways.
+- Revised the same day with the run loop (§2): during a run the camera only goes up. It follows the pet upward and never scrolls back down, so falling below the bottom edge ends the run. Implemented in run mode (2026-10-22). The other dev test rooms still follow the pet both ways.
 - Tuning values (temporary): the pet sits about 62% of the way down the screen; a small dead zone keeps little hops from moving the view.
 
 ## 7. Platform Types
@@ -518,7 +529,7 @@ Application-rendered elements (**Confirmed**):
 Confirmed (2026-10-21):
 - The home screen shows the title and the start prompt `TAP TO START`.
 - The title sits in the image's empty interface space, away from the tree that fills the middle of the image. The top cloud band is used (the right-hand sky strip was the alternative).
-- Tapping anywhere starts. Until gameplay exists, the tap leads to the development test scene.
+- Tapping anywhere starts. Until gameplay exists, the tap leads to the development test scene. Temporary (owner, 2026-10-22): it opens the run on the sample route (playground room 9), until the real level and the pet-selection placement exist.
 
 **Open:**
 - Title and prompt typography and any animation. (Temporary: a bold rounded system font with an outline, no animation.)

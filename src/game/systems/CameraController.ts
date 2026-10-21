@@ -14,21 +14,56 @@ export const CAMERA = {
 };
 
 export class CameraController {
+  private width = 0;
+  private height = 0;
+  // Rise-only mode: the lowest the view's bottom edge has been allowed to go.
+  private floorY: number;
+
+  // riseOnly (run mode, GAME_DESIGN.md §2 Core loop): the camera follows the pet up
+  // and never scrolls back down.
   constructor(
     private readonly camera: Phaser.Cameras.Scene2D.Camera,
     private readonly target: Phaser.GameObjects.GameObject & { x: number; y: number },
     private readonly worldHeight: number,
-  ) {}
+    private readonly riseOnly = false,
+  ) {
+    this.floorY = worldHeight;
+  }
+
+  // World y of the screen's bottom edge, as last rendered.
+  get viewBottom(): number {
+    return this.camera.scrollY + this.height;
+  }
 
   // Call on create and on every resize, after the camera is sized to the screen.
   layout(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.applyBounds();
+    this.camera.setDeadzone(width, height * CAMERA.deadzoneOfScreen);
+    this.camera.startFollow(this.target, true, 1, CAMERA.lerpY, 0, (CAMERA.petScreenY - 0.5) * height);
+  }
+
+  // Call once per frame. In rise-only mode, pulls the bounds' bottom up to the
+  // view's current bottom edge, so the follow can never take it back down.
+  update(): void {
+    if (!this.riseOnly) return;
+    const bottom = this.camera.scrollY + this.height;
+    if (bottom < this.floorY - 0.5) {
+      this.floorY = bottom;
+      this.applyBounds();
+    }
+  }
+
+  private applyBounds(): void {
     // Horizontal: bounds exactly one screen wide, centred on the world, so the view
     // never scrolls sideways. Vertical: the whole world, or, when the world is
     // shorter than the screen, a screen-tall band that keeps the world's bottom on
-    // the screen's bottom (extra space shows sky above).
+    // the screen's bottom (extra space shows sky above). Rise-only mode cuts the
+    // bottom off at floorY.
+    const { width, height } = this;
     const viewTop = Math.min(0, this.worldHeight - height);
-    this.camera.setBounds(-(width - LOGICAL_WIDTH) / 2, viewTop, width, Math.max(height, this.worldHeight));
-    this.camera.setDeadzone(width, height * CAMERA.deadzoneOfScreen);
-    this.camera.startFollow(this.target, true, 1, CAMERA.lerpY, 0, (CAMERA.petScreenY - 0.5) * height);
+    const bottom = Math.max(this.floorY, viewTop + height);
+    this.camera.setBounds(-(width - LOGICAL_WIDTH) / 2, viewTop, width, bottom - viewTop);
   }
 }

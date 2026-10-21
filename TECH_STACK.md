@@ -48,6 +48,7 @@ Pinned versions (exact, in `package.json` and `package-lock.json`): `phaser` 3.9
 | `npm run typecheck` | `tsc --noEmit` over `src/`. |
 | `npm run build` | Typecheck, then a production build into `dist/` (git-ignored) with fingerprinted asset copies. |
 | `npm run preview` | Serve the production build at `http://localhost:4173`. |
+| `npm test` | Unit tests in `tests/` with Node's built-in test runner and type stripping (no extra dependency). Files under test must avoid TypeScript-only runtime syntax (parameter properties, enums). |
 
 Project layout:
 
@@ -69,6 +70,11 @@ src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
 src/game/ui/TouchControls.ts      # < > JUMP buttons (drawing + hit-testing)
 src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
 src/game/state/petSelectionStore.ts  # the single selected-pet value
+src/game/state/bestHeightStore.ts    # best height: versioned localStorage value, validated, safe fallback
+src/game/state/runState.ts           # one run: height, furthest tier, running / over / complete
+src/game/config/runConfig.ts         # RUN: run-loop timings, tier names, copy (TEMPORARY values)
+src/game/ui/RunHud.ts                # tier banner, best-height line, game-over / completion panel
+tests/                               # unit tests (npm test)
 src/game/pets/petIds.ts           # 'boba' | 'choco'
 src/game/pets/petSheets.ts        # measured frame rectangles per pet sheet
 src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump
@@ -104,7 +110,8 @@ On the dev server the dev buttons are always shown: pet (P key), next room (N), 
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
-- The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `PlaygroundScene`, room 9: the run on the sample route.
+  - The room comes from `OPENING.home.startRoom` (temporary, 2026-10-22). A valid `?room=` flag overrides it.
 - `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
   - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
@@ -308,7 +315,12 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
-### Run loop: game over, retry, and rewards (Confirmed 2026-10-21; GAME_DESIGN §2; not implemented yet)
+### Run loop: game over, retry, and rewards (Confirmed 2026-10-21; GAME_DESIGN §2; implemented 2026-10-22 in run mode, Milestone 9b)
+- As built:
+  - Rooms with `run: true` (room 9) create a `RunState` and a `RunHud`, and give `CameraController` rise-only mode.
+  - Rise-only mode pulls the camera bounds' bottom up to the view's bottom edge every frame.
+  - `PlaygroundScene.updateRun()` feeds the run from the platform last stood on, ends it on fall-out or on standing on the highest platform, pauses physics, saves a new best, and arms a one-tap `scene.restart`.
+  - Best height key: `one-more-step:best-height`, value `{"v":1,"heightPx":<int>}`.
 - **Run state:** a small module owns this run's height, the furthest tier, and the run status (running / over / complete). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
 - **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
 - **Game over:** an overlay (or small scene) appears within 1 s with height, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.

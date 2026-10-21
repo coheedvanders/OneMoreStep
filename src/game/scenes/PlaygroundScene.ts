@@ -5,6 +5,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
+import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
@@ -16,11 +17,14 @@ import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
+import { loadBestHeight, saveBestHeight } from '../state/bestHeightStore';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
-import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
+import { RunState } from '../state/runState';
+import { BACKGROUND, BACKGROUND_TIERS, BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
+import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
 import { fitCamera } from '../ui/coverImage';
@@ -35,9 +39,12 @@ import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
 
 const SHEETS: PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab'];
 
+// The ?room= flag if valid, else the start destination's room (OPENING.home.startRoom).
 function initialRoom(): number {
+  const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= ROOMS.length;
   const n = Number(DEV_FLAGS.roomOverride);
-  return Number.isInteger(n) && n >= 1 && n <= ROOMS.length ? n - 1 : 0;
+  if (DEV_FLAGS.roomOverride !== null && valid(n)) return n - 1;
+  return valid(OPENING.home.startRoom) ? OPENING.home.startRoom - 1 : 0;
 }
 
 export class PlaygroundScene extends Phaser.Scene {
@@ -45,6 +52,8 @@ export class PlaygroundScene extends Phaser.Scene {
   private worldHeight = LOGICAL_HEIGHT;
   private backgrounds!: BackgroundController;
   private level?: { bottomY: number; topY: number; standingY: number };
+  // Run mode only (rooms with run: true).
+  private run?: { state: RunState; hud: RunHud };
   private cameraController!: CameraController;
   private pet!: Pet;
   private touch!: TouchControls;
@@ -157,7 +166,14 @@ export class PlaygroundScene extends Phaser.Scene {
       ...this.movers.map((m) => m.zone),
     ]);
 
-    this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight);
+    this.run = undefined;
+    if (room.run && this.level) {
+      const best = loadBestHeight();
+      const hud = new RunHud(this);
+      if (best) hud.addBestLine(this.level.bottomY - best);
+      this.run = { state: new RunState(best, BACKGROUND.tierStarts), hud };
+    }
+    this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight, !!this.run);
     this.touch = new TouchControls(this);
     this.controls = new InputController(this, this.touch);
 
@@ -193,6 +209,8 @@ export class PlaygroundScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
+    // A finished run freezes the world until the player retries.
+    if (this.run && this.run.state.status !== 'running') return;
 
     // Platforms react to the physics step that just ran, then the pet moves.
     for (const mover of this.movers) mover.update(now);
@@ -222,6 +240,8 @@ export class PlaygroundScene extends Phaser.Scene {
       const { bottomY, topY, standingY } = this.level;
       this.backgrounds.follow((bottomY - standingY) / (bottomY - topY), dt);
     }
+    this.cameraController.update();
+    if (this.run && this.level) this.updateRun(this.run, this.level);
 
     if (this.readout) {
       const b = this.pet.body;
@@ -233,6 +253,47 @@ export class PlaygroundScene extends Phaser.Scene {
           `bg: ${tiers}  (${Math.round(this.backgrounds.shownProgress * 100)}%)`,
       );
     }
+  }
+
+  // Run loop (GAME_DESIGN.md §2 Core loop). Height and tiers come from the platform
+  // the pet last stood on; the fall-out line is the screen's bottom edge, which the
+  // rise-only camera never lowers.
+  private updateRun(run: NonNullable<typeof this.run>, level: NonNullable<typeof this.level>): void {
+    const { state, hud } = run;
+    if (this.pet.grounded) {
+      const { bottomY, topY, standingY } = level;
+      const newTier = state.stand(bottomY - standingY, (bottomY - standingY) / (bottomY - topY));
+      if (newTier !== null) hud.showBanner(RUN.tierNames[BACKGROUND_TIERS[newTier]]);
+      // Standing on the highest platform completes the run.
+      if (standingY <= topY + 1) return this.endRun('complete');
+    }
+    if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun('over');
+  }
+
+  private endRun(status: 'over' | 'complete'): void {
+    const run = this.run;
+    if (!run || run.state.status !== 'running') return;
+    const { state, hud } = run;
+    state.end(status);
+    this.physics.world.pause();
+    if (state.isNewBest) saveBestHeight(state.heightPx);
+    const metres = (px: number) => Math.floor(px / RUN.pxPerMetre);
+    this.time.delayedCall(RUN.endScreenDelayMs, () => {
+      hud.showSummary({
+        title: status === 'complete' ? RUN.copy.complete : RUN.copy.gameOver,
+        heightM: metres(state.heightPx),
+        bestM: metres(Math.max(state.heightPx, state.bestAtStartPx ?? 0)),
+        newBest: state.isNewBest,
+        tierName: RUN.tierNames[BACKGROUND_TIERS[state.furthestTier]],
+      });
+      // One tap (or Space/Enter) starts a new run; the level is rebuilt from scratch.
+      this.time.delayedCall(RUN.retryGuardMs, () => {
+        const retry = () => this.scene.restart({ room: this.roomIndex });
+        this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
+        this.input.keyboard?.once('keydown-SPACE', retry);
+        this.input.keyboard?.once('keydown-ENTER', retry);
+      });
+    });
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {
@@ -274,6 +335,7 @@ export class PlaygroundScene extends Phaser.Scene {
     fitCamera(this);
     this.cameraController.layout(width, height);
     this.backgrounds.layout(width, height);
+    this.run?.hud.layout(width, height);
 
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);

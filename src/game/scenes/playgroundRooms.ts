@@ -26,6 +26,10 @@ export interface RoomLayout {
   // Background tiers follow the pet's progress up this room (spawn = 0%, highest
   // platform = 100%). Off: the room shows the Starting tier only.
   backgroundProgress?: boolean;
+  // Run mode (GAME_DESIGN.md §2 Core loop): the camera only rises, a fall below the
+  // screen is game over, one tap retries, and standing on the highest platform
+  // completes the run. Needs backgroundProgress (tiers are the run's milestones).
+  run?: boolean;
   ledges: PlatformPlacement[];
   walls: WallPlacement[];
   mushrooms: MushroomPlacement[];
@@ -59,6 +63,7 @@ function sampleRoute(): RoomLayout {
     name: 'Sample route',
     worldHeight: ROUTE_HEIGHT,
     backgroundProgress: true,
+    run: true,
     spawnX: LANE.L,
     ledges: [
       // 1. Standard hops from the floor.

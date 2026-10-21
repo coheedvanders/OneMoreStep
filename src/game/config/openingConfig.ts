@@ -17,6 +17,10 @@ export const OPENING = {
     // until the Sprout Trail level exists; the final destination depends on the
     // Open pet-selection placement (§10.3).
     startDestination: SCENE_KEYS.playground as SceneKey,
+    // TEMPORARY (owner, 2026-10-22): the playground room the start opens, 1-based.
+    // Room 9 is the run (GAME_DESIGN.md §2 Core loop) on the sample route. A
+    // ?room= URL flag still overrides it for testing.
+    startRoom: 9,
     // Where text sits, as fractions of welcome-home.jpg (see ASSET_INVENTORY.md,
     // "Empty interface space"). Title: top cloud band (Confirmed). Prompt: foreground
     // grass (TEMPORARY).

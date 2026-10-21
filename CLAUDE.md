@@ -29,7 +29,7 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 
 - Engine is **Confirmed**: Phaser 3 (pinned 3.x, not Phaser 4) + TypeScript + Vite. Keep the gameplay loop inside Phaser.
 - Art is referenced only through `src/game/assets.ts`, which imports URLs straight from `assets/`. Never copy art into `public/` or elsewhere in the repo.
-- Pin dependency versions exactly; run `npm run build` (typecheck + production build) before reporting work as done.
+- Pin dependency versions exactly; run `npm run build` (typecheck + production build) and `npm test` (unit tests) before reporting work as done.
 - Prefer project-local dependencies; no global installs or system changes.
 - Keep tuning values (movement, bounce, timers, parallax, UI copy, default pet) in configuration, not scattered magic numbers.
 - Boba and Choco share identical physics, abilities, and collision; differences are visual only.

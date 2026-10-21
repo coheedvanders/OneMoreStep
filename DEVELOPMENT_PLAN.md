@@ -248,17 +248,18 @@ Started early as a prototype at the owner's request (2026-10-21), in the dev pla
 
 ## Milestone 9b — Run Loop: Game Over, Retry, and Rewards
 
-Confirmed 2026-10-21 (GAME_DESIGN §2 Core loop). Nothing here is implemented yet.
+Confirmed 2026-10-21 (GAME_DESIGN §2 Core loop). Implemented 2026-10-22 in run mode, which the room data switches on; room 9 "Sample route" uses it. Verified in a 375 × 812 mobile viewport with scripted input. Open details use labelled temporary defaults (GAME_DESIGN §2, "Implementation").
 
-- [ ] During a run, the camera only goes up and never scrolls back down. Dev test rooms may keep the follow-both-ways camera.
-- [ ] Falling below the bottom of the screen ends the run (game over). The floor safety net is removed in run mode.
-- [ ] Run state lives in its own module, separate from scenes and sprites: this run's height, the furthest tier, and running / over / complete.
-- [ ] The game-over screen appears within 1 s and shows the height, the best height, and the furthest tier, with `TAP TO RETRY`.
-- [ ] Instant retry: one tap rebuilds the level (leaves, movers, mushrooms) and starts at the base, with no loading or extra screens.
-- [ ] A best-height line is drawn across the world at the record.
-- [ ] The first time a run reaches each tier, a banner shows the tier's name.
-- [ ] The best height is saved locally with a safe fallback: missing, invalid, or blocked storage means no record and no crash. Unit-test the read/validate logic.
-- [ ] Reaching the Vinebound Peak completes World 1. The completion screen's details are Open.
+- [x] During a run, the camera only goes up and never scrolls back down. Dev test rooms may keep the follow-both-ways camera. *(`CameraController` rise-only mode. Verified: the camera never moved down during falls or the whole climb, and a non-run room (tall climb) still follows down.)*
+- [x] Falling below the bottom of the screen ends the run (game over). *(Verified: the run ended 267 ms after the pet stepped off a ledge with nothing below on screen. Short drops onto platforms still in view don't end it. The floor stays as the starting ground; once it is off screen, a fall ends the run before reaching it.)*
+- [x] Run state lives in its own module, separate from scenes and sprites: this run's height, the furthest tier, and running / over / complete. *(`src/game/state/runState.ts`, unit-tested.)*
+- [x] The game-over screen appears within 1 s and shows the height, the best height, and the furthest tier, with `TAP TO RETRY`. *(About 0.63 s after leaving the ledge: 267 ms falling plus a 350 ms delay.)*
+- [x] Instant retry: one tap rebuilds the level (leaves, movers, mushrooms) and starts at the base, with no loading or extra screens. *(Verified: a tap gave a new run at the base in 166 ms, with physics running and all leaves `available`.)*
+- [x] A best-height line is drawn across the world at the record. *(Verified at the previous record's height, after a retry and after a reload.)*
+- [x] The first time a run reaches each tier, a banner shows the tier's name. *(Full climb: Lower Canopy, High Canopy, Cloudline, Vinebound Peak, once each, in order.)*
+- [x] The best height is saved locally with a safe fallback: missing, invalid, or blocked storage means no record and no crash. Unit-test the read/validate logic. *(`bestHeightStore.ts`. `npm test` covers missing, 12 invalid values, and throwing storage. In the game: survived a reload, and a corrupted value started a clean run with no errors.)*
+- [x] Reaching the Vinebound Peak completes World 1. *(Standing on the top platform shows `WORLD 1 COMPLETE` with height, best, and tier. Verified with Choco: 36 m, saved. The completion screen's final content and what follows are Open; temporarily it offers the same one-tap new run.)*
+- [ ] Playtest the run loop on a real phone, including how the game-over and banner timings feel.
 
 **Acceptance criteria**
 - A fall off the bottom ends the run every time, and only then.
@@ -291,7 +292,7 @@ Parts that do **not** depend on open decisions can be built first (10a); the res
 
 ### 10b — Requires confirmed design decisions
 - [x] Implement the approved splash duration, skip behavior, and transition to the home screen. *(~2.5 s or tap, then 400 ms fade; a tap during the fade can't also start the game.)*
-- [ ] Implement the approved start interaction (wording, tap target, destination). *(Wording `TAP TO START` and tap-anywhere done; the destination is the temporary test scene until gameplay and pet-selection placement exist.)*
+- [ ] Implement the approved start interaction (wording, tap target, destination). *(Wording `TAP TO START` and tap-anywhere done; the destination is temporary: since 2026-10-22, the run on the sample route (playground room 9), until the real level and pet-selection placement exist.)*
 - [ ] Implement the player-facing pet-selection interface in its approved placement (menu or start flow).
 - [ ] Apply the approved initial default pet for first-time players. Until it is decided, use a clearly documented temporary development value and do not present it as a design decision.
 - [ ] Replace the Milestone 2 development-only pet toggle with the real selection flow.
@@ -389,7 +390,7 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 
 | Decision | Status |
 |---|---|
-| Start interaction final destination (gameplay, pet selection, or menu) | Open; temporary: development test scene |
+| Start interaction final destination (gameplay, pet selection, or menu) | Open; temporary: the run on the sample route (playground room 9) |
 | Title and start-prompt typography and animation | Open; temporary: bold rounded system font, outline, no animation |
 | Exact start-prompt placement | Open; temporary: bottom centre over foreground grass |
 | Complete menu structure | Open — do not invent |
@@ -410,7 +411,8 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
 | Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it) |
-| Run-loop details: camera downward allowance, what counts as height and its unit, game-over/banner/completion screen design | Open |
+| Run-loop details: camera downward allowance, what counts as height and its unit, game-over/banner/completion screen design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, height = highest platform stood on at 100 px = 1 m, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`) |
+| Home `TAP TO START` opens the run (playground room 9) for now (2026-10-22) | Temporary (owner); `OPENING.home.startRoom`. The final destination stays Open |
 | Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
 | Fall recovery and checkpoints | Confirmed: a fall ends the run; no checkpoints within a run |
 | Level completion behavior | Confirmed: reaching the Vinebound Peak completes World 1 (completion screen Open) |
