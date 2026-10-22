@@ -91,4 +91,18 @@ export const AMBIENT = {
   hitRadiusOfSize: 0.35,
   // Safety net: remove anything still alive after this long.
   maxLifeMs: 15000,
+  // When the pet touches one, it is thrown (owner, 2026-10-22): pushed away from the
+  // pet's centre at `speed`, plus `carry` × the pet's own velocity, then it flies
+  // under `gravity` (negative = buoyant) and air `drag` (per second), turning by
+  // `spinPerPx` degrees per px/s of sideways speed. A leaf tumbles on until it leaves
+  // the view; a mote bursts along its path and fades.
+  throw: {
+    falling: { speed: 420, carry: 0.5, gravity: 520, drag: 2.2, spinPerPx: 0.9 },
+    floating: { speed: 340, carry: 0.5, gravity: -60, drag: 1.6, spinPerPx: 0 },
+    maxSpeed: 900,
+    // A thrown leaf coming down straightens out at this rate (share of its tilt per second).
+    straightenPerS: 1.2,
+    // A thrown object is removed once this far outside the view (sides included).
+    offscreenPx: 120,
+  },
 } as const;

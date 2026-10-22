@@ -48,6 +48,15 @@ export class EffectPlayer {
     return sprite;
   }
 
+  // Turn a live sprite into another effect in place (an ambient object becoming its
+  // reaction, and back), keeping its position, flip, and depth.
+  switchTo(sprite: Phaser.GameObjects.Sprite, id: EffectId, keepAlpha = true): void {
+    const visual = this.visuals[id];
+    sprite.setTexture(visual.textureKey).setOrigin(visual.originX, visual.originY).setScale(visual.spriteScale);
+    if (!keepAlpha) sprite.setAlpha(EFFECT_LOOK[id].alpha);
+    sprite.play(visual.animKey);
+  }
+
   release(sprite: Phaser.GameObjects.Sprite): void {
     if (!this.live.delete(sprite)) return;
     this.scene.tweens.killTweensOf(sprite);

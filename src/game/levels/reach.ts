@@ -1,4 +1,4 @@
-import { isPlatform, surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform } from './climb.ts';
+import { isPlatform, surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall } from './climb.ts';
 
 // Jump model and climb checker: can the pet get from each platform to the next with
 // the real movement values, and could a hop land somewhere unintended? Used by the
@@ -18,6 +18,10 @@ export interface ReachParams {
   capOfHost: number;
   bodyOfCap: number;
   mushroomHeightPerHostWidth: number;
+  // Trunk geometry, in proportion to a trunk's height: its solid width, and how far
+  // its standable top sits below its drawn top.
+  trunkCorePerHeight: number;
+  trunkTopInsetPerHeight: number;
   // Measured / theoretical peak (frame stepping loses a little): 199 / 208 for a
   // jump, 389 / 433 for a launch.
   jumpEfficiency: number;
@@ -145,6 +149,8 @@ export const BASE_SURFACE: Surface = { left: 0, right: WORLD_WIDTH, h: 0 };
 // whose arc passes a platform it could land on instead (one-way platforms catch the
 // pet from below; GAME_DESIGN.md §6). Wall sections can't be modelled; an
 // unreachable hop next to a trunk is a warning to test by playing, not an error.
+// A trunk in the way of a reachable hop is a warning too: trunks are solid, so the
+// pet's head or side hits it (found in the 2k mechanics test, 2026-10-22).
 export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachParams): ClimbIssue[] {
   const issues: ClimbIssue[] = [];
   const { platforms } = climb;
@@ -168,6 +174,13 @@ export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachPa
       if (!always) {
         issues.push({ platform: i + 1, severity: 'error', message: `#${i} (leaf) → #${i + 1} (mover): the pet may have to wait on the collapsing leaf for the mover` });
       }
+    }
+    for (const k of trunkConflicts(climb, i, hop.how ?? 'jump', p, rise)) {
+      issues.push({
+        platform: i + 1,
+        severity: 'warning',
+        message: `trunk ${k + 1} is in the way of the hop #${i} → #${i + 1}; the pet may hit it`,
+      });
     }
     for (const j of arcConflicts(platforms, i, hop.how ?? 'jump', p, rise)) {
       issues.push({
@@ -207,11 +220,45 @@ export function arcConflicts(
   return hits;
 }
 
+// A trunk's solid body: between its two faces, from its bottom up to its standable top.
+export function trunkBox(w: ClimbWall, p: ReachParams): Surface & { bottomH: number } {
+  const height = w.topH - w.bottomH;
+  const core = p.trunkCorePerHeight * height;
+  const back = w.faceX - w.faceDir * core;
+  return { left: Math.min(w.faceX, back), right: Math.max(w.faceX, back), h: w.topH - p.trunkTopInsetPerHeight * height, bottomH: w.bottomH };
+}
+
+// Indexes of trunks whose solid body overlaps the space the hop into platforms[i]
+// sweeps: across from the take-off's centre to the target's (plus half a body), and
+// from just above the take-off surface up to where the head is at the peak.
+export function trunkConflicts(
+  climb: Pick<Climb, 'platforms' | 'walls'>,
+  i: number,
+  how: 'jump' | 'launch',
+  p: ReachParams,
+  rise = jumpRise(p),
+): number[] {
+  const arc = hopArc(climb.platforms, i, how, p, rise);
+  // The swept columns without the overshoot margin: drifting past the target's centre
+  // into a trunk only brushes it once the pet is over the platform.
+  const [c0, c1] = arc.span;
+  const hits: number[] = [];
+  climb.walls.forEach((w, k) => {
+    const t = trunkBox(w, p);
+    const overlapsX = t.right > c0 && t.left < c1;
+    const overlapsY = t.h > arc.lowH - 4 && t.bottomH < arc.peakH + p.bodyHeight;
+    if (overlapsX && overlapsY) hits.push(k);
+  });
+  return hits;
+}
+
 export interface HopArc {
   // x range the pet's body passes through: from the take-off platform's centre
   // (or the mushroom cap's column) to the target's centre, plus half a body and the
   // overshoot margin.
   corridor: [number, number];
+  // The same columns without the overshoot margin.
+  span: [number, number];
   // Platforms whose tops lie strictly between these heights, inside the corridor,
   // can catch the pet (above the take-off, below the peak).
   lowH: number;
@@ -240,12 +287,18 @@ export function hopArc(platforms: readonly ClimbPlatform[], i: number, how: 'jum
     const capCenter = (cap.left + cap.right) / 2;
     return {
       corridor: withOvershoot(capCenter, toCenter, half),
+      span: [Math.min(capCenter, toCenter) - half, Math.max(capCenter, toCenter) + half],
       lowH: a.h + 8,
       peakH: cap.top + launchRise(p),
     };
   }
   const fromCenter = i === 0 ? toCenter : (a.left + a.right) / 2;
-  return { corridor: withOvershoot(fromCenter, toCenter, half), lowH: a.h + 8, peakH: a.h + rise };
+  return {
+    corridor: withOvershoot(fromCenter, toCenter, half),
+    span: [Math.min(fromCenter, toCenter) - half, Math.max(fromCenter, toCenter) + half],
+    lowH: a.h + 8,
+    peakH: a.h + rise,
+  };
 }
 
 export function inArc(arc: HopArc, c: Surface): boolean {

@@ -5,14 +5,16 @@ import type { EffectId } from '../effects/effectSheets';
 import type { Pet } from '../entities/Pet';
 
 // Ambient objects for The Sprout Trail (owner, 2026-10-22): leaves falling from
-// above and pollen motes rising from below, now and then. Purely decorative: no
-// physics bodies, never platforms, no effect on the pet. When one touches the pet
-// it is replaced by its reaction animation at the same spot, played once.
+// above and pollen motes rising from below, now and then. Decorative: no physics
+// bodies, never platforms, no effect on the pet. When one touches the pet it is
+// thrown away from it (AMBIENT.throw) while its reaction animation plays: a leaf
+// tumbles on until it leaves the view, a mote bursts along its path and fades.
 
 type Kind = 'falling' | 'floating';
 
 const REACTION: Record<Kind, EffectId> = { falling: 'fallingCollide', floating: 'floatingCollide' };
 const FADE_IN_MS = 500;
+const MOTE_FADE_MS = 160;
 
 interface AmbientObject {
   kind: Kind;
@@ -25,6 +27,8 @@ interface AmbientObject {
   phase: number;
   bornAt: number;
   hitRadius: number;
+  // Set once the pet has thrown it: free flight from then on.
+  thrown: { x: number; vx: number; vy: number; age: number; fading: boolean } | null;
 }
 
 export interface ViewBand {
@@ -53,6 +57,10 @@ export class AmbientLife {
     return this.objects.length;
   }
 
+  get thrownCount(): number {
+    return this.objects.filter((o) => o.thrown).length;
+  }
+
   // Call once per frame while the run is going; not calling it pauses everything.
   update(now: number, dt: number, view: ViewBand): void {
     for (const kind of ['falling', 'floating'] as const) {
@@ -65,21 +73,21 @@ export class AmbientLife {
     const body = this.pet.body;
     for (let i = this.objects.length - 1; i >= 0; i--) {
       const o = this.objects[i];
-      o.y += (o.kind === 'falling' ? 1 : -1) * o.speed * dt;
       const age = now - o.bornAt;
-      const x = o.baseX + Math.sin(o.phase + (age / 1000 / o.swayPeriodS) * Math.PI * 2) * o.swayPx;
-      o.sprite.setPosition(x, o.y);
-
-      if (circleTouchesRect(x, o.y, o.hitRadius, body.x, body.y, body.width, body.height)) {
-        this.react(o, x, body.center.x);
-        this.objects.splice(i, 1);
-        continue;
+      let gone: boolean;
+      if (o.thrown) {
+        gone = this.fly(o, dt, view);
+      } else {
+        o.y += (o.kind === 'falling' ? 1 : -1) * o.speed * dt;
+        const x = o.baseX + Math.sin(o.phase + (age / 1000 / o.swayPeriodS) * Math.PI * 2) * o.swayPx;
+        o.sprite.setPosition(x, o.y);
+        if (circleTouchesRect(x, o.y, o.hitRadius, body.x, body.y, body.width, body.height)) {
+          this.throwFrom(o, x);
+          continue;
+        }
+        gone = o.y > view.bottom + AMBIENT.offscreenPx || o.y < view.top - AMBIENT.offscreenPx;
       }
-      const gone =
-        o.y > view.bottom + AMBIENT.offscreenPx ||
-        o.y < view.top - AMBIENT.offscreenPx ||
-        age > AMBIENT.maxLifeMs;
-      if (gone) {
+      if (gone || age > AMBIENT.maxLifeMs) {
         this.effects.release(o.sprite);
         this.objects.splice(i, 1);
       }
@@ -88,7 +96,7 @@ export class AmbientLife {
 
   private trySpawn(kind: Kind, now: number, view: ViewBand): void {
     const cfg: AmbientKindConfig = AMBIENT[kind];
-    if (this.objects.filter((o) => o.kind === kind).length >= cfg.maxLive) return;
+    if (this.objects.filter((o) => o.kind === kind && !o.thrown).length >= cfg.maxLive) return;
 
     // A spot across the world, clear of the pet so nothing appears on top of it.
     const petX = this.pet.body.center.x;
@@ -119,17 +127,76 @@ export class AmbientLife {
       phase: Math.random() * Math.PI * 2,
       bornAt: now,
       hitRadius: ((visual.displayWidth + visual.displayHeight) / 2) * AMBIENT.hitRadiusOfSize,
+      thrown: null,
     });
   }
 
-  // Swap the object for its reaction at the same spot, drifting a little away from
-  // the pet while it plays, so it reads as the same object bouncing off.
-  private react(o: AmbientObject, x: number, petX: number): void {
-    const flipX = o.sprite.flipX;
-    this.effects.release(o.sprite);
-    const reaction = this.effects.playOnce(REACTION[o.kind], x, o.y, { depth: EFFECT_DEPTH.collide, flipX });
-    const away = x >= petX ? 1 : -1;
-    this.scene.tweens.add({ targets: reaction, x: x + away * 24, y: o.y + (o.kind === 'falling' ? -10 : 10), duration: 350, ease: 'Quad.easeOut' });
+  // The pet touched it: push it away from the pet's centre, adding part of the pet's
+  // own velocity, and play the reaction on the same sprite while it flies.
+  private throwFrom(o: AmbientObject, x: number): void {
+    const t = AMBIENT.throw[o.kind];
+    const body = this.pet.body;
+    let nx = x - body.center.x;
+    let ny = o.y - body.center.y;
+    const len = Math.hypot(nx, ny);
+    if (len < 1) {
+      nx = 0;
+      ny = -1;
+    } else {
+      nx /= len;
+      ny /= len;
+    }
+    let vx = nx * t.speed + body.velocity.x * t.carry;
+    let vy = ny * t.speed + body.velocity.y * t.carry;
+    const speed = Math.hypot(vx, vy);
+    if (speed > AMBIENT.throw.maxSpeed) {
+      vx *= AMBIENT.throw.maxSpeed / speed;
+      vy *= AMBIENT.throw.maxSpeed / speed;
+    }
+    o.thrown = { x, vx, vy, age: 0, fading: false };
+    this.scene.tweens.killTweensOf(o.sprite);
+    o.sprite.setDepth(EFFECT_DEPTH.collide);
+    // The reaction art moves left in its frames; mirror it when thrown right.
+    o.sprite.setFlipX(vx > 0);
+    this.effects.switchTo(o.sprite, REACTION[o.kind], false);
+    o.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      if (!o.thrown || !o.sprite.active) return;
+      if (o.kind === 'falling') {
+        // The reaction ends on a whole leaf: it keeps tumbling as a falling leaf.
+        this.effects.switchTo(o.sprite, 'falling');
+      } else {
+        o.thrown.fading = true;
+        this.scene.tweens.add({ targets: o.sprite, alpha: 0, duration: MOTE_FADE_MS });
+      }
+    });
+  }
+
+  // One step of free flight; returns true once the object should be removed.
+  private fly(o: AmbientObject, dt: number, view: ViewBand): boolean {
+    const t = AMBIENT.throw[o.kind];
+    const f = o.thrown!;
+    f.vy += t.gravity * dt;
+    const keep = Math.exp(-t.drag * dt);
+    f.vx *= keep;
+    f.vy *= keep;
+    f.x += f.vx * dt;
+    o.y += f.vy * dt;
+    f.age += dt;
+    let x = f.x;
+    if (o.kind === 'falling') {
+      // Spin with sideways speed; once the throw is spent and it's coming down, it
+      // sways like a free leaf again and slowly straightens.
+      o.sprite.angle += f.vx * t.spinPerPx * dt;
+      if (f.vy > 0) {
+        const settle = Math.min(1, f.vy / 200);
+        o.sprite.angle -= o.sprite.angle * AMBIENT.throw.straightenPerS * settle * dt;
+        x += Math.sin(o.phase + (f.age / o.swayPeriodS) * Math.PI * 2) * o.swayPx * settle;
+      }
+    }
+    o.sprite.setPosition(x, o.y);
+    const m = AMBIENT.throw.offscreenPx;
+    const outside = x < -m || x > this.worldWidth + m || o.y > view.bottom + m || o.y < view.top - m;
+    return outside || (f.fading && o.sprite.alpha <= 0.01);
   }
 
   private between(range: readonly [number, number]): number {

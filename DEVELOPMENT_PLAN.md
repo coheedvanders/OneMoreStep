@@ -288,6 +288,13 @@ World Generator (implemented 2026-10-22):
 - [x] Manual editing: drag, arrow-key nudge, type, width, mushroom, mover path, trunks; auto ranges are locked. *(Verified: dragging #5 updated it, snapped it, re-checked it ("#4 → #5 is too high"), and saved the draft.)*
 - [x] Test-play from any platform and back. *(Verified: "Play from #20" spawned the pet on #20 and Esc returned to the editor with edits intact. Simulated input landed every hop from #21 to #100 on a freshly generated climb.)*
 - [x] Save to the repo. *(Verified: `src/game/levels/world1/climb-01.json`, 999 platforms, one per line. The editor's climb list updated without a page reload.)*
+- [x] Checker warns when a trunk is in a hop's way (2026-10-22). *(Unit tests:*
+  - *the trunk from the 2k run's first attempt is flagged;*
+  - *a trunk starting level with its start ledge is clear;*
+  - *the played-through wall section raises no trunk warnings;*
+  - *a trunk beside a hop but below its take-off is clear.*
+  - *On the 2k test climb it flags two real hazards: #27 → #28 and #658 → #659, where a jump from under the copied gap trunk would hit it.*
+  - *In the World Generator, a trunk hung over #10 listed four warnings in the problem list; removing it brought `climb-01` back to 0 errors and 12 warnings, unchanged from before the rule.)*
 
 Game (implemented 2026-10-22, `ClimbScene`):
 - [x] The run plays a saved climb picked at random, instead of the sample route. *(Verified: START and TAP TO RETRY both opened `climb-01`. Only one climb is saved, so the random pick among several is not yet exercised.)*
@@ -301,7 +308,25 @@ Full climb test (2026-10-22, `climb-01`, Choco, 375 × 812 viewport, real flow f
 - **Run 1** (fixed climb): 1 → 697, every hop landed. 60 fps, 17–27 live platforms. Momentum jumps were about 55% of all jumps, chains of up to ×1.75. Skips: 88 of one platform, 2 of two, 1 of three. It ended at #697: the script let go of the direction mid-air while the mover it aimed for slid away. A player steers there, so the script was changed to keep steering toward movers.
 - **#601 → #1100** (from the editor's test-play): every hop landed. 435 hops, 207 momentum jumps (chains up to ×1.78), 46 mushroom launches. Skips: 60 of one platform, 2 of two. 200 Peak platforms generated; at most 24 live platforms; 60 fps.
 - **Run 2** (continuous from the base): 1 → 792 in 826 s, every hop landed. It stalled at #792 → #793 (mover → leaf), where the leaf is in reach only near one end of the mover's path. Two script faults caused it, not the level: the script waited for a gap the path never reaches, and it took fast chained momentum jumps (×1.57 and up, faster than 1300 px/s) for mushroom launches. Both are fixed in the script.
-- **Not done:** one unbroken run from the base past #1000 with the final script. The browser pane then dropped to 1–3 fps for every page, even a bare WebGL loop, while the GPU sat idle (7% use), so the run was stopped. Together, the runs cover every platform from 1 to 1100.
+- **Not done that day:** one unbroken run from the base past #1000 with the final script. The browser pane then dropped to 1–3 fps for every page, even a bare WebGL loop, while the GPU sat idle (7% use), so the run was stopped. Together, the runs covered every platform from 1 to 1100. *(Done later the same day: see the mechanics run below.)*
+
+Full mechanics run to #2050 (2026-10-22, owner request; Choco, 375 × 812 view, scripted input with momentum jumps throughout):
+- **The climb.** The generator never makes trunks, vertical movers or mushrooms on movers, and `climb-01` has none, so the run used an in-memory test climb, not saved to the repo. It is `climb-01` with hand-made sections spliced in, everything above them shifted up so every original hop is unchanged, and kept 999 long:
+  - two wall sections (#30–33, #661–664): a gap trunk bounced off to reach a high ledge, then a shaft climbed between two trunks;
+  - two mover sections (#47–53, #680–686): a horizontal mover across a gap too wide to jump, a vertical mover lift, and a mushroom on a moving platform.
+  - Checker: 0 errors, 21 warnings (the expected "needs the wall bounce" notes plus a few arc ones).
+- **Result:** one unbroken run from the base to #2050 in 32.7 min. The run was still going at the end, 60 fps throughout, at most 27 live platforms. 1,150 Peak platforms were generated, 50 at a time. Banners appeared once each, in order: Lower Canopy, High Canopy, Cloudline, Vinebound Peak.
+- **Landed on:** 1,075 standard, 185 mushroom hosts, 362 leaves, 196 horizontal movers, 2 vertical movers, 1 mushroom-topped mover.
+- **Launches:** 257 mushroom launches (185 planned, 72 from landing on a cap mid-hop), 2 of them from a cap riding a mover.
+- **Wall bounce:** 12 grabs and 12 bounces, 4 of 4 trunk hops landed. The pet also stood on a trunk top.
+- **Momentum:** 869 momentum jumps (55% of jumps), 296 chained, best ×1.72. The 2× cap is only verified in room 1; the script rarely chains three full-speed jumps.
+- **Skips:** 220 of one platform, 3 of two, and 1 of three, the three most likely a mushroom launch.
+- **Effects:** 1,395 landing puffs, 689 momentum bursts, 698 walking puffs, 10 running plumes. 103 leaves and 3 motes were thrown by the pet. At most 4 ambient objects were on screen at once.
+- **Script trouble, not game faults:**
+  - At #663 the script lost track for 13 tries after the second shaft before carrying on. Most likely the pet was on the right trunk's top, which the script doesn't handle from a standing start.
+  - The bot's air steering was fixed so it no longer steers away from a trunk it is about to grab: pushing away on contact let go instead of bouncing.
+- **Found in the first attempt (fixed in the test climb):** the copied gap trunk reached 200 px below its start ledge and hung over #658, so the jump from #658 hit its solid underside and the run ended. The checker doesn't model trunks as obstacles, so a trunk like that passes the editor's checks. See "Open and recommended decisions".
+- **Not covered:** Boba (this run was Choco only; Boba was covered by the shorter checks), a real phone.
 
 **Acceptance criteria**
 - Every auto range the generator produces has no reachability errors.
@@ -343,6 +368,10 @@ Owner request, 2026-10-22 (GAME_DESIGN §8 "Ambient objects and effects", §10.2
 - [x] Falling leaves and rising motes spawn now and then, vary, stay clear of the pet, and despawn off screen. *(Run, mobile view: leaves moved down and motes up across 12 s. The first caps of 3 each put six on screen at once, so they were cut to 2 each with longer gaps.)*
 - [x] Touching the pet swaps the object for its reaction at that spot, played once, then cleaned up. *(Verified with Boba: a leaf on the head → `fallingCollide`, a mote at the feet → `floatingCollide`. A mote 1 px outside its touch radius didn't trigger.)*
 - [x] Ambient objects stay decorative: no bodies, no gameplay effect. They freeze on game over and are rebuilt each run.
+- [x] A touched object is thrown instead of vanishing (owner, 2026-10-22). *(Choco, mobile view:*
+  - *A leaf jumped into from below flew up at 692 px/s, topped out after about 0.7 s, and tumbled down at about 230 px/s until off screen, switching from reaction frames to the falling loop.*
+  - *A leaf run into at 600 px/s went off at 630 px/s right, about 320 px, spinning to about 155°, then straightened while falling.*
+  - *A mote run into went 614 px/s right and slightly up, burst over about 180 px, faded, and was removed.)*
 - [x] Landing dust, and the multiplier burst instead (never both) when the jump was a momentum jump. *(Choco and Boba: a standing jump → `landing`, a ×1.5 momentum jump → `landingMultiplier` only.)*
 - [x] Walking puffs vs directional running plumes, mirrored when running left. *(Both pets, logged and seen frozen on screen. A short step → one walking puff behind the feet; holding a direction → running plumes every 70 px, `flipX` when moving left.)*
 - [x] No dust while standing, airborne, holding a wall, or riding a mover without walking. *(Room 4: 3 s standing on a moving mover → none. Room 8: 57 frames holding the trunk → none; sliding down to land → one landing puff.)*
@@ -530,6 +559,8 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Ambient leaves and motes with touch reactions, decorative only; landing / momentum-landing / walking / running dust (2026-10-22) | Confirmed; tuning temporary (`effectsConfig.ts`) |
 | Running dust starts at momentum ≥ 50% (the momentum-jump line); the momentum burst plays when the air time began with a momentum jump | Temporary (reuses existing rules, no new ones) |
 | No mover right after a leaf or a mover in generated ranges; checker error for a leaf → mover that is out of reach anywhere on its path (2026-10-22) | Implemented (generator rule, found in the full climb test) |
+| Checker: warn when a trunk's solid body sits in a hop's way (the pet's head or side hits it), since trunks are hand-placed (found in the 2k mechanics run; owner approved 2026-10-22) | Implemented (`trunkConflicts` in `reach.ts`; unit-tested; shown in the World Generator) |
+| Running dust: in real climbs it almost never shows (10 plumes vs 698 walking puffs in 2,050 platforms), because hops leave little ground running between them. Possible answers: keep as is, lower the running line, or puff at a running take-off | Open; owner's call |
 | No Icy Tower-style rebound off the world's edges; the trunk wall bounce (grab, press JUMP) is the game's wall mechanic (2026-10-22) | Confirmed |
 | A wall bounce keeps the momentum the pet had when it grabbed the trunk; letting go without bouncing loses it (2026-10-22) | Confirmed |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |

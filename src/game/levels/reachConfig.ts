@@ -1,6 +1,7 @@
 import { MOVEMENT, PET_BODY } from '../config/petConfig';
 import { MUSHROOM } from '../config/platformConfig';
 import { MUSHROOM_SHAPE } from '../platforms/BouncyMushroom';
+import { WALL_SHAPE } from '../platforms/WallBounceSurface';
 import type { ReachParams } from './reach';
 
 // The jump model's inputs, from the game's live values (MOVEMENT can change in the
@@ -16,6 +17,8 @@ export function reachParamsFromConfig(): ReachParams {
     capOfHost: MUSHROOM.capOfHostSurface,
     bodyOfCap: MUSHROOM_SHAPE.bodyOfCap,
     mushroomHeightPerHostWidth: MUSHROOM.capOfHostSurface * MUSHROOM_SHAPE.heightPerCap,
+    trunkCorePerHeight: WALL_SHAPE.corePerHeight,
+    trunkTopInsetPerHeight: WALL_SHAPE.topInsetPerHeight,
     // Measured peaks vs theory (TECH_STACK.md: 199 of 208 px; 389 of 433 px).
     jumpEfficiency: 199 / 208,
     launchEfficiency: 389 / 433,

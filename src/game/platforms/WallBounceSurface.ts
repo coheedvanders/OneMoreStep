@@ -15,9 +15,16 @@ const WALL = {
 } as const;
 const TRIM_FRAME = 'trimmed';
 
+// A trunk's solid body in proportion to its drawn height (for level tools and the
+// climb checker): its width, and how far its standable top sits below the art's top.
+export const WALL_SHAPE = {
+  corePerHeight: (WALL.straightEdgeX - WALL.backEdgeX) / (WALL.bbox[3] - WALL.bbox[1]),
+  topInsetPerHeight: (WALL.topSurfaceY - WALL.bbox[1]) / (WALL.bbox[3] - WALL.bbox[1]),
+} as const;
+
 // Width of a trunk's solid body for a trunk drawn this tall (for level tools).
 export function wallCoreWidth(heightPx: number): number {
-  return (WALL.straightEdgeX - WALL.backEdgeX) * (heightPx / (WALL.bbox[3] - WALL.bbox[1]));
+  return WALL_SHAPE.corePerHeight * heightPx;
 }
 
 export interface WallPlacement {

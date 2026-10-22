@@ -14,6 +14,9 @@ const P: ReachParams = {
   capOfHost: 0.5,
   bodyOfCap: 0.8,
   mushroomHeightPerHostWidth: 0.5 * 0.9229,
+  // platform-wallbounce.png: solid width 431 and top inset 16 of a 1215 px tall trunk.
+  trunkCorePerHeight: 431 / 1215,
+  trunkTopInsetPerHeight: 16 / 1215,
   jumpEfficiency: 199 / 208,
   launchEfficiency: 389 / 433,
   riseSafety: 0.85,

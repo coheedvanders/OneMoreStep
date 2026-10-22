@@ -240,7 +240,10 @@ In the World Generator (dev server, `?editor`):
 - For each tier (Starting, Lower, Mid, High) the owner sets platform ranges and marks each one **manual** or **auto**.
 - **Generate** fills the plan. Auto ranges come from the generator, which only places reachable jumps. Manual ranges start with a draft the owner then arranges: move, change type, add mushrooms, set mover paths, add trunks.
 - Regenerating keeps manual ranges whose numbers haven't changed.
-- A checker runs on every platform, manual ones included. It flags unreachable jumps (errors) and platforms sitting where a hop could land on them by accident (warnings).
+- A checker runs on every platform, manual ones included. It flags:
+  - unreachable jumps (errors);
+  - platforms sitting where a hop could land on them by accident (warnings);
+  - trunks standing in a hop's way (warnings; trunks are solid, so the pet's head or side hits them).
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
 - **Save** writes the climb into the repo (`src/game/levels/<world>/<id>.json`), so it is versioned and ships with the game.
 - Wall-bounce trunks are placed by hand in manual ranges only (Confirmed). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
@@ -260,6 +263,11 @@ The generator and checker model the normal jump (no momentum), so every climb ca
 Rules added after the full climb test (2026-10-22):
 - Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so the generator keeps them out of hop arcs like any platform.
 - No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing (the test run ended this way at #635). The checker also reports an error for a leaf followed by a mover that is out of reach anywhere along its path, for manual ranges.
+- Trunks in the way (owner, 2026-10-22; implemented the same day): the checker warns when a trunk's solid body overlaps the space a reachable hop sweeps.
+  - Across: from the take-off's centre to the target's, plus half a body.
+  - Up: from just above the take-off surface to the head at the peak.
+  - Found in the 2k mechanics test: a hand-placed trunk hanging over a platform stopped the jump from it dead, and the editor's checks didn't notice.
+  - The box is deliberately cautious. It flags a trunk a straight jump from any part of the take-off could reach, even when the usual hop direction would miss it.
 
 Generator rules (temporary tuning, `DEFAULT_TIER_RULES` in `src/game/levels/generator.ts`):
 - Each tier adds its platform type: mushrooms from Lower, leaves from Mid, movers from High.
@@ -561,7 +569,9 @@ Ambient objects, The Sprout Trail only:
 - Leaves (`falling.png`) drift down into view from above now and then. Pollen motes (`floating.png`) rise from near the bottom of the screen.
 - Spawn places and timing vary, and nothing spawns near the pet.
 - They are removed once they leave the view.
-- When one touches the pet, it is replaced by its reaction (`falling-collide.png`, `floating-collide.png`) at the same spot. The reaction plays once and is cleaned up.
+- When one touches the pet, it is thrown (owner, 2026-10-22: it should react like a real object, not vanish). It flies off away from where the pet hit it, carried further by the pet's own speed, while its reaction animation (`falling-collide.png`, `floating-collide.png`) plays.
+  - A leaf spins with its sideways speed, slows in the air, falls back under gravity, then sways and straightens like a free leaf until it leaves the screen.
+  - A mote, which is light, drifts on along its throw while it bursts into sparkles, then fades.
 - Purely decorative: no physics bodies, never platforms, no damage, knockback or other gameplay effect.
 - They pause with the run (game over freezes them) and are rebuilt with each new run.
 
@@ -583,7 +593,11 @@ Implementation (2026-10-22; every number is **temporary** tuning in `src/game/co
 - **Frame rates:** 8 fps for the ambient loops, 13–18 fps for one-shots. The last pose fades out over 0.1–0.2 s, because several sheets end before their "disappear" frame.
 - **Dust spacing:** a puff every 90 px walking, 70 px running, the first 30 px after starting to move. A landing raises dust only after at least 0.12 s in the air.
 - **Ambient:** at most 2 leaves and 2 motes at once. A leaf every 4–8 s at 90–140 px/s, a mote every 5–9 s at 60–100 px/s. None for the first 1.5 s of a run, and none within 140 px of the pet.
-- **Walking vs running:** with today's 0.3 s ramp (§5), holding a direction reaches running within about 0.15 s, so walking puffs mostly show on short steps.
+- **Throw:** away from the pet's centre at 420 px/s for a leaf and 340 px/s for a mote, plus half the pet's velocity, capped at 900 px/s.
+  - Leaf: gravity 520 px/s² and air drag 2.2/s, so it falls at about 230 px/s once the throw is spent.
+  - Mote: slight lift (−60 px/s²) and drag 1.6/s.
+  - Measured: a leaf jumped into from below went up at 690 px/s and topped out after about 0.7 s. A leaf run into at full speed went off at 630 px/s, travelled about 320 px, and spun to about 155°. A mote run into went 614 px/s right and slightly up, and burst over about 180 px.
+- **Walking vs running:** with today's 0.3 s ramp (§5), holding a direction reaches running within about 0.15 s, so walking puffs mostly show on short steps. But in real climbs the pet rarely runs far on the ground between hops: over 2,050 platforms the test run raised 698 walking puffs and only 10 running plumes. Whether to change that is **Open** (§14).
 - **Where:** ambient objects only in the run (`ClimbScene`); dust also in the dev test rooms.
 - **Not built:** no reduced-motion or performance setting exists, so none is respected. Adding one would be a new feature.
 
@@ -804,6 +818,7 @@ Gameplay and technical:
 - Ambient and effect tuning: sizes, frame rates, dust spacing, spawn rates and caps (temporary values in `effectsConfig.ts`).
 - Whether a distinct walking-dust sheet is coming (`walking.png` is a near-copy of `landing.png`; ASSET_INVENTORY discrepancy 13), and whether the short sheets (`running` 3 poses, `landing-multiplier` 5, `floating-collide` 4) will be completed.
 - Logo size and position on the home screen (temporary: top centre, 66% of the width).
+- Running dust barely shows in real climbs (see "Ambient objects and effects"). Keep it, lower the running line, or puff at a running take-off?
 
 ## 15. Instructions for Development
 

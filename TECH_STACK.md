@@ -112,7 +112,7 @@ src/game/effects/effectSheets.ts        # ambient/effect sheets: file → role, 
 src/game/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
 src/game/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
 src/game/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
-src/game/systems/AmbientLife.ts         # falling leaves and rising motes, touch reactions (decorative only)
+src/game/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin); decorative only
 src/game/config/effectsConfig.ts        # EFFECT_LOOK, PET_DUST, AMBIENT, depths (TEMPORARY values)
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
@@ -205,6 +205,11 @@ Notes:
 - `EffectPlayer` pools sprites per scene. Only one-shot effects fade out; the scene destroys the sprites on shutdown, so the player drops its references without touching them. Touching them threw and broke the retry once (found in testing, fixed).
 - `PetEffects.update()` runs each frame after the physics step and before `pet.move()`: on the landing frame, `Pet.inMomentumJump` still says whether the air time began with a momentum jump. `Pet` also exposes `groundSpeedX` (relative to a mover), `facingDirection`, and `holdingWall` for it.
 - Depths: backgrounds negative, platforms 1–2, ambient 3, dust and reactions 4, pet 5, HUD 100+.
+- Ambient throws (`AMBIENT.throw`): the touched object keeps its sprite.
+  - `EffectPlayer.switchTo` swaps it to the reaction animation, then back to the falling loop for a leaf.
+  - `AmbientLife` integrates its own velocity each frame: gravity, then exponential drag, then position. A leaf also spins with its sideways speed and, once coming down, sways and straightens.
+  - It is removed once 120 px outside the view (sides included), or when a mote has faded.
+  - No Arcade bodies are involved; the pet is never affected.
 
 ## 4. Asset Paths
 
@@ -371,6 +376,10 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - **Test-play:** `ClimbScene` accepts `{ climb, startAt, playtest: true }`: it plays that climb from platform `startAt`, keeps it on retry, saves no best, and returns to the editor on Esc. In editor mode only `EditorScene` and `ClimbScene` are registered.
 - **Editor layout:** the game canvas keeps at least 320 px of width beside the 360 px panel (`src/styles/main.css`). On narrower windows the canvas shrank to about 15 px and WebGL failed with "Framebuffer status: Incomplete Attachment".
 - **Checker rules from the full climb test (2026-10-22):** mushroom caps count in hop arcs; a leaf → mover pair is an error when the mover is out of reach anywhere on its path. The generator never puts a mover after a leaf or a mover.
+- **Trunks in the way (2026-10-22):** `trunkConflicts()` in `reach.ts` warns when a trunk's solid body (`trunkBox()`) overlaps a reachable hop's swept box.
+  - The box is `HopArc.span` (the corridor without the overshoot margin), from 4 px above the take-off up to `peakH + bodyHeight`.
+  - Trunk geometry comes in through `ReachParams.trunkCorePerHeight` / `trunkTopInsetPerHeight` (`WALL_SHAPE` in `WallBounceSurface.ts`), so `reach.ts` stays free of Phaser.
+  - Hops already flagged as needing the wall bounce are skipped. The generator is unaffected: it never places trunks.
 - **Generation speed:** about 0.1 s for a full 999-platform climb on a desktop dev machine.
 
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2; implemented in `ClimbScene`, Milestones 9b and 9c)

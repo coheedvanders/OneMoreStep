@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, type ReachParams } from '../src/game/levels/reach.ts';
+import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../src/game/levels/reach.ts';
 
 // The game's current values (petConfig MOVEMENT_DEFAULTS, PET_BODY, MUSHROOM).
 const P: ReachParams = {
@@ -14,6 +14,9 @@ const P: ReachParams = {
   capOfHost: 0.5,
   bodyOfCap: 0.8,
   mushroomHeightPerHostWidth: 0.5 * 0.9229,
+  // platform-wallbounce.png: solid width 431 and top inset 16 of a 1215 px tall trunk.
+  trunkCorePerHeight: 431 / 1215,
+  trunkTopInsetPerHeight: 16 / 1215,
   jumpEfficiency: 199 / 208,
   launchEfficiency: 389 / 433,
   riseSafety: 0.85,
@@ -158,4 +161,59 @@ test('a leaf followed by a mover that is only sometimes in reach is an error (fo
   const near = { ...mover, left: 335, right: 454, mover: { axis: 'x' as const, range: 152 } };
   const ok = checkClimb({ platforms: [std(371, 514, 83327), leaf, near], walls: [] }, P);
   assert.ok(!ok.some((i) => i.severity === 'error' && i.platform === 3), JSON.stringify(ok));
+});
+
+const trunkIssues = (issues: { message: string; platform: number }[]) => issues.filter((i) => /trunk/.test(i.message));
+
+test("a trunk's solid body matches the game's: width and top in proportion to its height", () => {
+  // 1215 px tall, like the source art: 431 px of solid width, top 16 px below the drawn top.
+  const t = trunkBox({ faceX: 600, faceDir: -1, bottomH: 0, topH: 1215 }, P);
+  assert.equal(Math.round(t.left), 600);
+  assert.equal(Math.round(t.right), 1031);
+  assert.equal(Math.round(t.h), 1199);
+  // Facing right, the body is on the face's left.
+  const r = trunkBox({ faceX: 250, faceDir: 1, bottomH: 0, topH: 1215 }, P);
+  assert.equal(Math.round(r.left), -181);
+  assert.equal(Math.round(r.right), 250);
+});
+
+test('a trunk hanging over a take-off is flagged (found at #658 in the 2k mechanics test)', () => {
+  // #657 leaf, #658, #659 leaf from the test climb (heights less 87000), with the gap
+  // trunk that reached 200 px below its start ledge: its underside sat 134 px above
+  // #658 and stopped the jump to #659 dead.
+  const platforms = [
+    { kind: 'leaf' as const, left: 425, right: 542, h: 370 },
+    std(568, 708, 488),
+    { kind: 'leaf' as const, left: 367, right: 504, h: 611 },
+  ];
+  const hanging = trunkIssues(checkClimb({ platforms, walls: [{ faceX: 600, faceDir: -1, bottomH: 622, topH: 1272 }] }, P));
+  assert.ok(hanging.some((i) => i.platform === 3 && /trunk 1 is in the way of the hop #2 → #3/.test(i.message)), JSON.stringify(hanging));
+  // The test climb's fix (ending 40 px under its start ledge) is still flagged, rightly:
+  // a straight jump from #658's right half, under the trunk, puts the head 21 px into it.
+  const shortened = trunkIssues(checkClimb({ platforms, walls: [{ faceX: 600, faceDir: -1, bottomH: 782, topH: 1272 }] }, P));
+  assert.ok(shortened.some((i) => i.platform === 3), JSON.stringify(shortened));
+  // Starting level with its start ledge, it is clear of every jump from #658.
+  const clear = trunkIssues(checkClimb({ platforms, walls: [{ faceX: 600, faceDir: -1, bottomH: 822, topH: 1272 }] }, P));
+  assert.deepEqual(clear, []);
+});
+
+test('the wall section that played through in the 2k test raises no trunk warnings', () => {
+  // Lead-in, start ledge, gap ledge, exit ledge, goal, next (test climb #660–#665).
+  const platforms = [std(163, 301, 712), std(200, 380, 822), std(260, 410, 1122), std(30, 230, 1922), std(210, 510, 2062), std(12, 139, 2198)];
+  const walls = [
+    { faceX: 600, faceDir: -1 as const, bottomH: 782, topH: 1272 },
+    { faceX: 250, faceDir: 1 as const, bottomH: 1172, topH: 1872 },
+    { faceX: 470, faceDir: -1 as const, bottomH: 1282, topH: 2022 },
+  ];
+  const issues = checkClimb({ platforms, walls }, P);
+  assert.deepEqual(trunkIssues(issues), []);
+  // The two bounce hops are still flagged for test-playing.
+  assert.ok(issues.some((i) => i.platform === 3 && /wall bounce/.test(i.message)));
+  assert.ok(issues.some((i) => i.platform === 4 && /wall bounce/.test(i.message)));
+});
+
+test('a trunk beside a hop but below its take-off is not in the way', () => {
+  const platforms = [std(100, 250, 500), std(300, 450, 600)];
+  const issues = checkClimb({ platforms, walls: [{ faceX: 330, faceDir: -1, bottomH: 0, topH: 480 }] }, P);
+  assert.deepEqual(trunkIssues(issues), []);
 });
