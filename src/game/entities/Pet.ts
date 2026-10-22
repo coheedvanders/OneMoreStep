@@ -29,7 +29,9 @@ export class Pet {
   private lastGroundedAt = -Infinity;
   private jumpQueuedAt = -Infinity;
   private jumpedSinceGrounded = false;
-  // True from a launch (wall bounce, mushroom) until the pet lands.
+  // True from a wall-bounce launch until the pet lands: its push keeps carrying with
+  // no direction held. (Mushroom launches brake like normal jumps since 2026-10-22,
+  // temporary: with momentum speeds a launch otherwise drifted far past its target.)
   private launched = false;
   // Wall-bounce visuals: which side the held wall is on (1 = right, -1 = left), and
   // until when the push-off frames play after a wall jump.
@@ -43,6 +45,13 @@ export class Pet {
   private keepUntil = 0;
   private wasGrounded = true;
   private trickJump = false;
+  // Momentum-jump chain: how many momentum jumps in a row came before the last one,
+  // whether the last jump was one, when the pet last landed, and the last jump's
+  // height multiplier (for the readout and tests).
+  private chain = 0;
+  private lastJumpWasMomentum = false;
+  private landedAt = -Infinity;
+  private lastMultiplier = 1;
   // Momentum the pet had when it grabbed a wall; a wall bounce restores it.
   private wallMomentum = 0;
 
@@ -75,6 +84,11 @@ export class Pet {
   // 0 (walking) to 1 (full run), for the debug readout and tests.
   get momentumLevel(): number {
     return this.momentum;
+  }
+
+  // The last jump's height multiplier and its place in a momentum chain (0 = first).
+  get lastJump(): { multiplier: number; chain: number } {
+    return { multiplier: this.lastMultiplier, chain: this.chain };
   }
 
   get grounded(): boolean {
@@ -158,11 +172,17 @@ export class Pet {
       (JUMP_ASSIST.coyote && !this.jumpedSinceGrounded && now - this.lastGroundedAt <= JUMP_ASSIST.coyoteMs);
 
     if (wantsJump && canJump) {
-      // Momentum raises the jump: height grows by up to MOMENTUM.jumpBoost (velocity
-      // by its square root). With no momentum the jump is unchanged. Jumping off a
-      // rising platform keeps its upward speed.
-      const boost = Math.sqrt(1 + MOMENTUM.jumpBoost * this.momentum);
-      body.setVelocityY(-MOVEMENT.jumpVelocity * boost + Math.min(0, support?.vy ?? 0));
+      // Momentum raises the jump, and chained momentum jumps raise it more, up to
+      // MOMENTUM.maxJumpMultiplier times the normal height (velocity grows by the
+      // square root). With no momentum the jump is unchanged. Jumping off a rising
+      // platform keeps its upward speed.
+      const m = MOMENTUM;
+      const isMomentumJump = this.momentum >= m.chainFrom;
+      const chained = isMomentumJump && this.lastJumpWasMomentum && now - this.landedAt <= m.chainWindowMs;
+      this.chain = chained ? this.chain + 1 : 0;
+      this.lastJumpWasMomentum = isMomentumJump;
+      this.lastMultiplier = Math.min(m.maxJumpMultiplier, 1 + this.momentum * (m.jumpBoost + m.chainBoost * this.chain));
+      body.setVelocityY(-MOVEMENT.jumpVelocity * Math.sqrt(this.lastMultiplier) + Math.min(0, support?.vy ?? 0));
       this.trickJump = this.momentum >= MOMENTUM.tricksAt;
       this.support = null;
       this.jumpedSinceGrounded = true;
@@ -180,7 +200,9 @@ export class Pet {
   bounceUp(vy: number): void {
     this.body.setVelocityY(-vy);
     this.support = null;
-    this.launched = true;
+    // Steers and brakes like a normal jump (letting go slows the pet), so landing on
+    // the platform above stays easy at momentum speeds.
+    this.launched = false;
     // Launches keep the midair animation (GAME_DESIGN.md §3).
     this.trickJump = false;
   }
@@ -206,7 +228,10 @@ export class Pet {
   private updateMomentum(move: -1 | 0 | 1, dt: number, now: number): void {
     const body = this.body;
     const grounded = this.grounded;
-    if (grounded && !this.wasGrounded) this.keepUntil = now + MOMENTUM.keepMs;
+    if (grounded && !this.wasGrounded) {
+      this.keepUntil = now + MOMENTUM.keepMs;
+      this.landedAt = now;
+    }
     this.wasGrounded = grounded;
     const blocked = (move < 0 && body.blocked.left) || (move > 0 && body.blocked.right);
     if (blocked || (move !== 0 && this.momentumDir !== 0 && move !== this.momentumDir)) {
@@ -227,6 +252,8 @@ export class Pet {
   private resetMomentum(): void {
     this.momentum = 0;
     this.momentumDir = 0;
+    this.chain = 0;
+    this.lastJumpWasMomentum = false;
   }
 
   // Place the sprite on the body's feet and pick the animation from physics state.

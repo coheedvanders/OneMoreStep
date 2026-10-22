@@ -43,6 +43,7 @@ export class WallBounceSurface {
   readonly zone: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.StaticBody;
   readonly faces: readonly [WallFace, WallFace];
+  private readonly image: Phaser.GameObjects.Image;
   // World y of the standable top.
   readonly surfaceY: number;
 
@@ -60,7 +61,7 @@ export class WallBounceSurface {
     const edgeInset = (x1 - WALL.straightEdgeX) * scale;
     const artWidth = (x1 - x0) * scale;
     const artLeft = faceDir === 1 ? faceX + edgeInset - artWidth : faceX - edgeInset;
-    scene.add
+    this.image = scene.add
       .image(artLeft, topY, texture.key, TRIM_FRAME)
       .setOrigin(0, 0)
       .setScale(scale)
@@ -78,5 +79,10 @@ export class WallBounceSurface {
     this.zone = scene.add.zone(left + coreWidth / 2, (this.surfaceY + bottomY) / 2, coreWidth, bottomY - this.surfaceY);
     scene.physics.add.existing(this.zone, true);
     this.body = this.zone.body as Phaser.Physics.Arcade.StaticBody;
+  }
+
+  destroy(): void {
+    this.image.destroy();
+    this.zone.destroy();
   }
 }

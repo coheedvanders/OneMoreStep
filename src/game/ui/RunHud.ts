@@ -3,8 +3,8 @@ import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 
-// Run-loop UI (GAME_DESIGN.md §2 Core loop): the tier banner, the best-height line
-// across the world, and the game-over / completion panel. Visual only: it reads the
+// Run-loop UI (GAME_DESIGN.md §2 Core loop): the tier banner, the best-platform line
+// across the world, and the game-over panel. Visual only: it reads the
 // run's numbers and never touches physics or input. Look and wording are TEMPORARY
 // (Open); fonts and colours follow the home screen's temporary typography.
 
@@ -25,8 +25,8 @@ function textStyle(size: number, color: string = OPENING.text.promptColor): Phas
 
 export interface RunSummary {
   title: string;
-  heightM: number;
-  bestM: number;
+  platform: number;
+  best: number;
   newBest: boolean;
   tierName: string;
 }
@@ -42,7 +42,7 @@ export class RunHud {
     this.banner.setStroke(OPENING.text.titleStroke, Math.round(BANNER_SIZE * 0.18));
   }
 
-  // A dashed line across the world at the record height (world y), labelled BEST.
+  // A dashed line across the world at the record platform's height (world y), labelled BEST.
   addBestLine(worldY: number): void {
     const g = this.scene.add.graphics().setDepth(1);
     // White dashes on a dark outline, so the line reads on both the leafy and the
@@ -81,8 +81,8 @@ export class RunHud {
     const dark = (y: number, text: string, size = 36) =>
       scene.add.text(0, y, text, { ...textStyle(size, '#3f2a1a'), strokeThickness: 0 }).setOrigin(0.5);
     lines.push(shade, box, title);
-    lines.push(dark(-75, `${RUN.copy.height}  ${summary.heightM} m`));
-    lines.push(dark(-20, `${RUN.copy.best}  ${summary.bestM} m`));
+    lines.push(dark(-75, `${RUN.copy.platform}  ${summary.platform}`));
+    lines.push(dark(-20, `${RUN.copy.best}  ${summary.best}`));
     if (summary.newBest) lines.push(scene.add.text(0, 32, RUN.copy.newBest, textStyle(34, '#ffd34d')).setOrigin(0.5));
     lines.push(dark(90, `${RUN.copy.reached}: ${summary.tierName}`, 28));
     const prompt = scene.add.text(0, 165, RUN.copy.retry, textStyle(40)).setOrigin(0.5);

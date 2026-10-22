@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { canHop, checkClimb, jumpRise, launchRise, type ReachParams } from '../src/game/levels/reach.ts';
+import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, type ReachParams } from '../src/game/levels/reach.ts';
 
 // The game's current values (petConfig MOVEMENT_DEFAULTS, PET_BODY, MUSHROOM).
 const P: ReachParams = {
@@ -9,6 +9,7 @@ const P: ReachParams = {
   gravity: 2600,
   runSpeed: 400,
   bodyWidth: 72,
+  bodyHeight: 116,
   launchVelocity: 1500,
   capOfHost: 0.5,
   bodyOfCap: 0.8,
@@ -108,4 +109,53 @@ test('gaps and overlaps in a plan are reported', () => {
   plan[0].ranges[1].from = 25; // gap after 20
   plan[1].from = 99; // overlaps the starting tier
   assert.ok(planProblems(plan).length >= 2);
+});
+
+test('background progress follows platform numbers tier by tier', async () => {
+  const { progressForPlatform } = await import('../src/game/levels/climb.ts');
+  const starts = [0, 0.15, 0.35, 0.55, 0.8];
+  const plan = defaultPlan();
+  assert.equal(progressForPlatform(plan, 0, starts), 0);
+  assert.equal(progressForPlatform(plan, 1, starts), 0);
+  assert.ok(Math.abs(progressForPlatform(plan, 101, starts) - 0.15) < 1e-9);
+  assert.ok(Math.abs(progressForPlatform(plan, 301, starts) - 0.35) < 1e-9);
+  assert.ok(Math.abs(progressForPlatform(plan, 601, starts) - 0.55) < 1e-9);
+  assert.ok(progressForPlatform(plan, 999, starts) < 0.8);
+  assert.equal(progressForPlatform(plan, 1000, starts), 0.8 + 0.2 * (1 / 100));
+  assert.equal(progressForPlatform(plan, 5000, starts), 1);
+  for (let n = 1; n < 1200; n++) assert.ok(progressForPlatform(plan, n + 1, starts) >= progressForPlatform(plan, n, starts), `monotonic at ${n}`);
+});
+
+test('the layout that bumped heads is fine now that mushrooms are jump-through', () => {
+  // Generated layout #112–#115 from the full test: the hop #113 → #114 passed under the
+  // mushroom on #115 and stopped dead while mushrooms were solid (owner made them
+  // jump-through, 2026-10-22). Its cap is above the hop's peak, so nothing catches it.
+  const climb = [
+    std(445, 708, 12138, { mushroom: { at: 0.7 } }),
+    std(382, 518, 12453),
+    std(133, 290, 12566),
+    std(256, 522, 12664, { mushroom: { at: 0.7 } }),
+  ];
+  // (Platform 1 is an excerpt, so the hop up from the ground to it is ignored.)
+  assert.deepEqual(checkClimb({ platforms: climb, walls: [] }, P).filter((i) => i.severity === 'error' && i.platform > 1), []);
+});
+
+test("a mushroom's top inside a hop's arc is flagged (the pet would land on it and launch)", () => {
+  // #1's host sits below the take-off, but its cap top (≈ 115 px above the host)
+  // reaches into the arc of the hop #2 → #3.
+  const climb = [std(150, 400, 140, { mushroom: { at: 0.5 } }), std(35, 185, 200), std(285, 435, 310)];
+  assert.deepEqual(arcConflicts(climb, 2, 'jump', P), [0]);
+});
+
+test('a leaf followed by a mover that is only sometimes in reach is an error (found in the full test)', () => {
+  // Like #635 leaf → #636 mover in the full test, but with a longer path whose start
+  // is out of reach from the leaf: the pet would have to wait on the collapsing leaf.
+  const leaf = { kind: 'leaf' as const, left: 563, right: 708, h: 83437 };
+  const mover = { kind: 'mover' as const, left: 100, right: 219, h: 83556, mover: { axis: 'x' as const, range: 300 } };
+  const issues = checkClimb({ platforms: [std(371, 514, 83327), leaf, mover], walls: [] }, P);
+  assert.ok(issues.some((i) => i.severity === 'error' && i.platform === 3 && /leaf/.test(i.message)), JSON.stringify(issues));
+  // The full test's own pair is in reach along the whole path, so it passes.
+  const near = { ...mover, left: 335, right: 454, mover: { axis: 'x' as const, range: 152 } };
+  const ok = checkClimb({ platforms: [std(371, 514, 83327), leaf, near], walls: [] }, P);
+  assert.ok(!ok.some((i) => i.severity === 'error' && i.platform === 3), JSON.stringify(ok));
 });

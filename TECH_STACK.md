@@ -72,16 +72,18 @@ src/game/ui/TouchControls.ts      # < > JUMP buttons (drawing + hit-testing)
 src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
 src/game/state/petSelectionStore.ts  # the single selected-pet value; saved on selection, restored on startup
 src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
-src/game/state/bestHeightStore.ts    # best height: versioned localStorage value, validated, safe fallback
-src/game/state/runState.ts           # one run: height, furthest tier, running / over / complete
+src/game/state/bestPlatformStore.ts  # best platform number: versioned localStorage value, validated, safe fallback
+src/game/state/runState.ts           # one run: platform number, furthest tier, running / over
 src/game/config/runConfig.ts         # RUN: run-loop timings, tier names, copy (TEMPORARY values)
-src/game/ui/RunHud.ts                # tier banner, best-height line, game-over / completion panel
+src/game/ui/RunHud.ts                # tier banner, best line, game-over panel
 tests/                               # unit tests (npm test)
 src/game/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
 src/game/levels/reach.ts             # jump model + checker: reachability, hop arcs (pure, unit-tested)
 src/game/levels/generator.ts         # seeded platform generator for auto ranges and the Peak (pure, unit-tested)
 src/game/levels/reachConfig.ts       # the jump model's inputs from the live game config
-src/game/levels/climbRoom.ts         # climb → playground room, for test-play
+src/game/levels/climbPlacements.ts   # climb surface → art and body placement per platform kind
+src/game/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
+src/game/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
 src/game/levels/climbLibrary.ts      # every saved climb (src/game/levels/<world>/*.json)
 src/game/levels/world1/              # saved World 1 climbs (written by the World Generator)
 src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
@@ -108,7 +110,7 @@ src/game/systems/BackgroundController.ts # five background tiers: load, cover, c
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
-src/game/scenes/PlaygroundScene.ts  # TEMPORARY dev playground; current start destination
+src/game/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
@@ -124,8 +126,8 @@ On the dev server the dev buttons are always shown: next room (N) and reset room
 Temporary development defaults (not decisions; revisit when the camera is prototyped):
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
-- The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `PlaygroundScene`, room 9: the run on the sample route.
-  - The room comes from `OPENING.petSelect.startRoom` (temporary, 2026-10-22). A valid `?room=` flag overrides it.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `ClimbScene`, the run on a random saved climb.
+  - START's destination is `OPENING.petSelect.destination`. With a valid `?room=` flag, START opens that playground room instead.
 - `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
   - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
@@ -148,20 +150,21 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
 - Pet tuning (all in `petConfig.ts`), raised after first owner playtest:
   - Gravity 2600 px/s², run 400 px/s, air acceleration 2600 px/s², air brake 2600 px/s², jump 1040 px/s (peak 199 px measured in open space), max fall 1400 px/s.
-  - In the air, the pet steers toward a held direction. With none held, a normal jump slows by `airBrake`; a launch (wall bounce, mushroom) keeps its momentum until landing.
+  - In the air, the pet steers toward a held direction. With none held, a normal jump slows by `airBrake`; a wall-bounce launch keeps its momentum until landing. Mushroom launches brake like normal jumps since 2026-10-22 (temporary; `Pet.bounceUp` leaves `launched` false).
   - `MOVEMENT` is mutable (the tuning panel writes to it) and read every frame; defaults live in `MOVEMENT_DEFAULTS`.
   - Jump assists (`JUMP_ASSIST`): coyote time ON, 100 ms after leaving the ground without jumping; jump buffer OFF, 120 ms before landing when enabled; one jump per grounding.
   - Momentum (`MOMENTUM`, Confirmed behaviour, temporary values; GAME_DESIGN §5):
-    - Run 600 px/s, ramp 800 ms, jump boost +50% height, kept 200 ms after landing, tricks from 0.8.
+    - Run 600 px/s, ramp 300 ms (was 800 ms; too slow for the climbs' zig-zag, full test 2026-10-22), jump boost +50% height, kept 200 ms after landing, tricks from 0.8.
+    - Chain (owner, 2026-10-22): a jump at momentum ≥ `chainFrom` (0.5) is a momentum jump; one taken within `chainWindowMs` (300) of landing after another momentum jump adds 1 to the chain. Height multiplier = min(`maxJumpMultiplier` 2, 1 + momentum × (`jumpBoost` 0.5 + `chainBoost` 0.25 × chain)). `Pet.lastJump` exposes the multiplier and chain for the readout and tests; stopping, turning or being blocked clears the chain.
     - `Pet.updateMomentum()` holds a 0–1 value. It ramps while grounded and holding one direction, is frozen in the air, and resets on stopping (after the keep window), turning, or being blocked.
     - Walls: `setWallGrab(side)` stores the momentum (`wallMomentum`), and `updateMomentum` is skipped while holding, so pressing into the wall isn't "blocked". `launch()` (wall bounce only) restores it with the launch direction. A release without a bounce resets it.
-    - Ground and air target speed = walk + momentum × (run − walk). Jump velocity × √(1 + boost × momentum).
+    - Ground and air target speed = walk + momentum × (run − walk). Jump velocity × √(height multiplier).
     - A jump at or above `tricksAt` sets `trickJump`, and `syncVisual` plays `trick` while rising or at the apex, then `fall`.
-    - The tuning panel has sliders for all five values; `MOMENTUM` is mutable like `MOVEMENT`. The `?debug` readout shows momentum %.
+    - The tuning panel has sliders for every value; `MOMENTUM` is mutable like `MOVEMENT`. The `?debug` readout shows momentum %.
 - One-way platforms (`ONE_WAY` in `platformConfig.ts`: standard, moving, temporary):
   - `makeOneWay()` keeps only the body's top face (`checkCollision.down/left/right = false`), for both static and moving bodies.
   - Arcade only separates when the feet cross the top within one frame's movement, so a pet already partway through is never snapped up.
-  - Mushroom and wall bodies stay solid. The test rooms' floor also stays solid; it is only a safety net.
+  - Mushrooms are one-way too since 2026-10-22 (`ONE_WAY.mushroom`, owner: a solid mushroom bumped the head of jumps from below). Wall bodies stay solid. The test rooms' floor also stays solid; it is only a safety net.
 - Mushrooms are mounted on a host: the room data gives `{ on: { kind: 'ledge' | 'mover', index }, at }`.
   - The scene places each mushroom on the host's surface with cap width `MUSHROOM.capOfHostSurface` (0.5) × host width.
   - On a moving host, `setBase()` repositions it every frame after the mover updates (`StaticBody.updateFromGameObject()` refreshes Arcade's static index).
@@ -336,34 +339,38 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
-### World Generator and climbs (Confirmed 2026-10-22; GAME_DESIGN §6; tool implemented, game use pending, Milestone 9c)
+### World Generator and climbs (Confirmed 2026-10-22; GAME_DESIGN §6; implemented 2026-10-22, Milestone 9c)
 - **Pure logic, unit-tested:** `climb.ts`, `reach.ts`, and `generator.ts` have no Phaser or runtime-config imports, so `npm test` runs them directly.
   - They import each other with `.ts` extensions, which Node's type stripping needs; `tsconfig.json` sets `allowImportingTsExtensions`.
   - The game passes in physics values through `reachParamsFromConfig()`.
 - **Climb data:** each platform is stored as `{ kind, left, right, h, mover?, mushroom? }`. That is the walkable surface and its height above the base (up = positive), not art positions.
-  - `climbRoom.ts` converts a climb to the playground's room format, deriving leaf art width and position from the measured walkable fraction (`LEAF_SURFACE`).
+  - `climbPlacements.ts` turns a surface into art and body placement, deriving leaf art width and position from the measured walkable fraction (`LEAF_SURFACE`).
   - Mushroom size comes from `MUSHROOM_SHAPE`, trunk width from `wallCoreWidth()`.
 - **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `src/game/levels/<world>/<id>.json`.
   - It accepts only lowercase names, never writes outside `src/game/levels`, and writes one platform per line.
   - `climbLibrary.ts` loads every climb with `import.meta.glob` and updates in place on hot reload, so saving doesn't reload the editor.
 - **Editor draft:** autosaved to `localStorage` (`one-more-step:editor-draft`), so test-play and reloads keep edits.
-- **Test-play:** `PlaygroundScene` accepts `{ playtest: { climb, startAt } }`, builds the room from the climb, keeps the climb on retry, and returns to the editor on Esc.
-  - `progressFromY` makes progress and height count from the climb's base even when starting mid-climb.
+- **Test-play:** `ClimbScene` accepts `{ climb, startAt, playtest: true }`: it plays that climb from platform `startAt`, keeps it on retry, saves no best, and returns to the editor on Esc. In editor mode only `EditorScene` and `ClimbScene` are registered.
+- **Editor layout:** the game canvas keeps at least 320 px of width beside the 360 px panel (`src/styles/main.css`). On narrower windows the canvas shrank to about 15 px and WebGL failed with "Framebuffer status: Incomplete Attachment".
+- **Checker rules from the full climb test (2026-10-22):** mushroom caps count in hop arcs; a leaf → mover pair is an error when the mover is out of reach anywhere on its path. The generator never puts a mover after a leaf or a mover.
 - **Generation speed:** about 0.1 s for a full 999-platform climb on a desktop dev machine.
 
-### Run loop: game over, retry, and rewards (Confirmed 2026-10-21; GAME_DESIGN §2; implemented 2026-10-22 in run mode, Milestone 9b)
+### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2; implemented in `ClimbScene`, Milestones 9b and 9c)
 - As built:
-  - Rooms with `run: true` (room 9) create a `RunState` and a `RunHud`, and give `CameraController` rise-only mode.
+  - `ClimbScene` picks a random climb from `climbsFor('world1')` (falling back to a freshly generated one if none is saved) and creates a `RunState`, a `RunHud`, and a rise-only `CameraController`.
+  - World y = 3,000,000 − h, so heights of any size stay positive and the camera's bounds never need to move the world.
   - Rise-only mode pulls the camera bounds' bottom up to the view's bottom edge every frame.
-  - `PlaygroundScene.updateRun()` feeds the run from the platform last stood on, ends it on fall-out or on standing on the highest platform, pauses physics, saves a new best, and arms a one-tap `scene.restart`.
-  - Best height key: `one-more-step:best-height`, value `{"v":1,"heightPx":<int>}`.
-- **Run state:** a small module owns this run's height, the furthest tier, and the run status (running / over / complete). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
+  - `ClimbStream` keeps only platforms between 500 px below the view and 700 px above it (temporary, `STREAM`). When fewer than 40 platforms remain unbuilt, it generates 50 more Peak platforms with `generatePlatforms(…, 'peak', …)` from the last 20, using a random seed per run.
+  - Each frame the scene feeds the run the platform number stood on (`stream.standingNumber()`, mushroom tops included), ends it on fall-out, pauses physics, saves a new best, and arms a one-tap `scene.restart`.
+  - Best platform key: `one-more-step:best-platform`, value `{"v":1,"platform":<int 1…10,000,000>}`. The old `one-more-step:best-height` key is no longer read.
+  - Backgrounds: `progressForPlatform(plan, n, BACKGROUND.tierStarts)` maps platform numbers onto the existing tier blend points.
+- **Run state:** a small module owns this run's platform number, the furthest tier, and the run status (running / over). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
 - **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
-- **Game over:** an overlay (or small scene) appears within 1 s with height, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.
+- **Game over:** an overlay (or small scene) appears within 1 s with the platform number, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.
 - **Retry:** rebuild the gameplay scene from level data (e.g. `scene.restart`), so leaves, movers and mushrooms all start fresh. No asset reloads: textures and pet atlases stay cached, which keeps the retry under a second.
-- **Best height:** stored like the selected pet, under one namespaced `localStorage` key with a version field, validated on read. Missing, invalid or blocked storage means "no record" and never a crash. The best-height line and the game-over screen both read it from this one module.
+- **Best platform:** stored like the selected pet, under one namespaced `localStorage` key with a version field, validated on read. Missing, invalid or blocked storage means "no record" and never a crash. The best line and the game-over screen both read it from this one module.
 - **Tier banners:** shown when run state first records a new furthest tier, using the tier names from GAME_DESIGN §8. They are purely visual and never affect physics or input.
-- **Completion:** reaching the top platform's surface marks the run complete. What the completion screen shows is Open.
+- **Completion:** none; the run is endless (2026-10-22).
 - Keep tuning values (fall-out margin, banner timing, game-over delay) in configuration.
 
 ## 8. Physics and Collision
@@ -540,7 +547,7 @@ Record these in the repository documentation once agreed:
 - Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
 - Pet-selection placement in the scene flow and the initial default pet. *(Recorded 2026-10-22: its own scene between home and the run; default Choco.)*
 - Local storage key and format for the selected pet. *(Recorded 2026-10-22: `one-more-step:selected-pet`, value `{"v":1,"pet":"boba"|"choco"}`.)*
-- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Still to record at implementation: the best-height storage key and format, the fall-out margin, and how height is measured.
+- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Revised 2026-10-22: endless, scored by platform number, no completion. *(Recorded: best platform key `one-more-step:best-platform`, value `{"v":1,"platform":n}`; fall-out at the screen's bottom edge; score = highest platform number stood on.)*
 
 ## 18. Claude Code Instructions
 

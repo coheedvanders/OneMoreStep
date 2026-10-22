@@ -44,6 +44,11 @@ export class CameraController {
     this.camera.startFollow(this.target, true, 1, CAMERA.lerpY, 0, (CAMERA.petScreenY - 0.5) * height);
   }
 
+  // Jump straight to the target instead of gliding there (a run starting mid-climb).
+  snapToTarget(): void {
+    this.camera.scrollY = this.target.y - CAMERA.petScreenY * this.height;
+  }
+
   // Call once per frame. In rise-only mode, pulls the bounds' bottom up to the
   // view's current bottom edge, so the follow can never take it back down.
   update(): void {

@@ -5,7 +5,6 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
-import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
@@ -16,46 +15,35 @@ import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
-import { loadBestHeight, saveBestHeight } from '../state/bestHeightStore';
 import { getSelectedPet } from '../state/petSelectionStore';
-import { RunState } from '../state/runState';
-import { BACKGROUND, BACKGROUND_TIERS, BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
+import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
-import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
 import { fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
-import type { Climb } from '../levels/climb';
-import { climbToRoom } from '../levels/climbRoom';
-import { FLOOR_FROM_BOTTOM, ROOMS, type RoomLayout } from './playgroundRooms';
+import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
 
 // TEMPORARY development playground: test rooms (playgroundRooms.ts), one per
 // platform type, for testing pet rendering, input, movement, and every platform
-// prototype. Not the Sprout Trail level; replace it when level work starts.
+// prototype. Opened with ?room=N. The game itself runs in ClimbScene.
 // Dev buttons/keys: next room (N), reset room (R). Resetting is a test tool only;
 // it is not a gameplay respawn. The pet is chosen on the pet-selection screen (or
 // with ?pet= when opening a room directly).
 
-// The ?room= flag if valid, else the room pet selection's START opens (OPENING.petSelect.startRoom).
+// The ?room= flag if valid, else the first room.
 function initialRoom(): number {
-  const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= ROOMS.length;
   const n = Number(DEV_FLAGS.roomOverride);
-  if (DEV_FLAGS.roomOverride !== null && valid(n)) return n - 1;
-  return valid(OPENING.petSelect.startRoom) ? OPENING.petSelect.startRoom - 1 : 0;
+  return Number.isInteger(n) && n >= 1 && n <= ROOMS.length ? n - 1 : 0;
 }
 
 export class PlaygroundScene extends Phaser.Scene {
   private roomIndex = initialRoom();
-  // Set when the World Generator starts a test-play of a climb (dev only).
-  private playtest?: { climb: Climb; startAt: number };
   private worldHeight = LOGICAL_HEIGHT;
   private backgrounds!: BackgroundController;
   private level?: { bottomY: number; topY: number; standingY: number };
-  // Run mode only (rooms with run: true).
-  private run?: { state: RunState; hud: RunHud };
   private cameraController!: CameraController;
   private pet!: Pet;
   private touch!: TouchControls;
@@ -77,16 +65,8 @@ export class PlaygroundScene extends Phaser.Scene {
     });
   }
 
-  init(data: { room?: number; playtest?: { climb: Climb; startAt: number } }): void {
-    if (data.playtest) this.playtest = data.playtest;
-    else if (typeof data.room === 'number') {
-      this.roomIndex = data.room;
-      this.playtest = undefined;
-    }
-  }
-
-  private currentRoom(): RoomLayout {
-    return this.playtest ? climbToRoom(this.playtest.climb, this.playtest.startAt) : ROOMS[this.roomIndex];
+  init(data: { room?: number }): void {
+    if (typeof data.room === 'number') this.roomIndex = data.room;
   }
 
   preload(): void {
@@ -103,7 +83,7 @@ export class PlaygroundScene extends Phaser.Scene {
   }
 
   create(): void {
-    const room = this.currentRoom();
+    const room = ROOMS[this.roomIndex];
     this.worldHeight = room.worldHeight ?? LOGICAL_HEIGHT;
     const floorY = this.worldHeight - FLOOR_FROM_BOTTOM;
     this.backgrounds = new BackgroundController(this);
@@ -149,7 +129,7 @@ export class PlaygroundScene extends Phaser.Scene {
 
     // Level progress for the background tiers: from the spawn height (0) up to the
     // highest platform (1).
-    const spawnY = room.progressFromY ?? room.spawnY ?? floorY;
+    const spawnY = room.spawnY ?? floorY;
     const topY = Math.min(...room.ledges.map((l) => l.topY), ...room.leaves.map((l) => l.topY), ...room.movers.map((m) => m.topY), spawnY);
     this.level = room.backgroundProgress && topY < spawnY ? { bottomY: spawnY, topY, standingY: spawnY } : undefined;
     this.backgrounds.reset(0);
@@ -162,31 +142,16 @@ export class PlaygroundScene extends Phaser.Scene {
       ...this.movers.map((m) => m.zone),
     ]);
 
-    this.run = undefined;
-    if (room.run && this.level) {
-      const best = loadBestHeight();
-      const hud = new RunHud(this);
-      if (best) hud.addBestLine(this.level.bottomY - best);
-      this.run = { state: new RunState(best, BACKGROUND.tierStarts), hud };
-    }
-    this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight, !!this.run);
+    this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight);
     this.touch = new TouchControls(this);
     this.controls = new InputController(this, this.touch);
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
-      if (this.playtest) {
-        // Test-playing a climb from the World Generator: back to it with the button or Esc.
-        this.devButtons.push(this.addDevButton(() => this.scene.start(SCENE_KEYS.editor)));
-        this.devButtons.push(this.addDevButton(() => this.scene.restart({ playtest: this.playtest })));
-        this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENE_KEYS.editor));
-        this.input.keyboard?.on('keydown-R', () => this.scene.restart({ playtest: this.playtest }));
-      } else {
-        this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
-        this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
-        this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
-        this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
-      }
+      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
+      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
+      this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
+      this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
       this.updateDevButtons();
       mountTuningPanel(this);
     }
@@ -211,8 +176,6 @@ export class PlaygroundScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
-    // A finished run freezes the world until the player retries.
-    if (this.run && this.run.state.status !== 'running') return;
 
     // Platforms react to the physics step that just ran, then the pet moves.
     for (const mover of this.movers) mover.update(now);
@@ -235,7 +198,7 @@ export class PlaygroundScene extends Phaser.Scene {
     for (const mover of this.movers) mover.syncArt();
 
     // Background tiers follow the pet's vertical world-space progress through the
-    // level, never screen coordinates. Only the height it last stood at counts, so a
+    // room, never screen coordinates. Only the height it last stood at counts, so a
     // jump in place doesn't nudge the background.
     if (this.level) {
       if (this.pet.grounded) this.level.standingY = this.pet.body.bottom;
@@ -243,7 +206,6 @@ export class PlaygroundScene extends Phaser.Scene {
       this.backgrounds.follow((bottomY - standingY) / (bottomY - topY), dt);
     }
     this.cameraController.update();
-    if (this.run && this.level) this.updateRun(this.run, this.level);
 
     if (this.readout) {
       const b = this.pet.body;
@@ -255,47 +217,6 @@ export class PlaygroundScene extends Phaser.Scene {
           `bg: ${tiers}  (${Math.round(this.backgrounds.shownProgress * 100)}%)`,
       );
     }
-  }
-
-  // Run loop (GAME_DESIGN.md §2 Core loop). Height and tiers come from the platform
-  // the pet last stood on; the fall-out line is the screen's bottom edge, which the
-  // rise-only camera never lowers.
-  private updateRun(run: NonNullable<typeof this.run>, level: NonNullable<typeof this.level>): void {
-    const { state, hud } = run;
-    if (this.pet.grounded) {
-      const { bottomY, topY, standingY } = level;
-      const newTier = state.stand(bottomY - standingY, (bottomY - standingY) / (bottomY - topY));
-      if (newTier !== null) hud.showBanner(RUN.tierNames[BACKGROUND_TIERS[newTier]]);
-      // Standing on the highest platform completes the run.
-      if (standingY <= topY + 1) return this.endRun('complete');
-    }
-    if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun('over');
-  }
-
-  private endRun(status: 'over' | 'complete'): void {
-    const run = this.run;
-    if (!run || run.state.status !== 'running') return;
-    const { state, hud } = run;
-    state.end(status);
-    this.physics.world.pause();
-    if (state.isNewBest) saveBestHeight(state.heightPx);
-    const metres = (px: number) => Math.floor(px / RUN.pxPerMetre);
-    this.time.delayedCall(RUN.endScreenDelayMs, () => {
-      hud.showSummary({
-        title: status === 'complete' ? RUN.copy.complete : RUN.copy.gameOver,
-        heightM: metres(state.heightPx),
-        bestM: metres(Math.max(state.heightPx, state.bestAtStartPx ?? 0)),
-        newBest: state.isNewBest,
-        tierName: RUN.tierNames[BACKGROUND_TIERS[state.furthestTier]],
-      });
-      // One tap (or Space/Enter) starts a new run; the level is rebuilt from scratch.
-      this.time.delayedCall(RUN.retryGuardMs, () => {
-        const retry = () => this.scene.restart(this.playtest ? { playtest: this.playtest } : { room: this.roomIndex });
-        this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
-        this.input.keyboard?.once('keydown-SPACE', retry);
-        this.input.keyboard?.once('keydown-ENTER', retry);
-      });
-    });
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {
@@ -314,21 +235,12 @@ export class PlaygroundScene extends Phaser.Scene {
       .on(Phaser.Input.Events.POINTER_DOWN, onPress);
   }
 
-  private currentRoomName(): string {
-    return this.playtest ? `${this.playtest.climb.name}${this.playtest.startAt ? ` from #${this.playtest.startAt}` : ''}` : ROOMS[this.roomIndex].name;
-  }
-
   private goToRoom(index: number): void {
     this.scene.restart({ room: ((index % ROOMS.length) + ROOMS.length) % ROOMS.length });
   }
 
   private updateDevButtons(): void {
     const [room, reset] = this.devButtons;
-    if (this.playtest) {
-      room?.setText(`◀ EDITOR (Esc)   ${this.currentRoomName()}`);
-      reset?.setText('DEV  restart  ↺');
-      return;
-    }
     room?.setText(`DEV  room ${this.roomIndex + 1}/${ROOMS.length}: ${ROOMS[this.roomIndex].name}  ⇄`);
     reset?.setText('DEV  reset room  ↺');
   }
@@ -338,7 +250,6 @@ export class PlaygroundScene extends Phaser.Scene {
     fitCamera(this);
     this.cameraController.layout(width, height);
     this.backgrounds.layout(width, height);
-    this.run?.hud.layout(width, height);
 
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);

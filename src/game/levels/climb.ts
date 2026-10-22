@@ -111,6 +111,23 @@ export function tierOf(plan: readonly TierPlan[], n: number): TierId {
   return 'peak';
 }
 
+// Background progress (0–1) for standing on platform n, so the five tiers follow
+// platform numbers (GAME_DESIGN.md §8): each tier's platforms spread evenly across
+// that tier's share of the background progression (`tierStarts`, one start per
+// tier in TIER_IDS order). The Peak eases to 1 over its first `peakSpan` platforms.
+export function progressForPlatform(plan: readonly TierPlan[], n: number, tierStarts: readonly number[], peakSpan = 100): number {
+  if (n <= 0) return 0;
+  const tierIndex = TIER_IDS.indexOf(tierOf(plan, n));
+  const start = tierStarts[tierIndex] ?? 1;
+  if (tierIndex === TIER_IDS.length - 1) {
+    const into = n - planLength(plan);
+    return Math.min(1, start + (1 - start) * Math.min(1, into / peakSpan));
+  }
+  const tier = plan.find((t) => t.tier === TIER_IDS[tierIndex])!;
+  const end = tierStarts[tierIndex + 1] ?? 1;
+  return start + ((n - tier.from) / (tier.to - tier.from + 1)) * (end - start);
+}
+
 // The range a platform number belongs to, or undefined past the plan.
 export function rangeOf(plan: readonly TierPlan[], n: number): { tier: PlannedTierId; range: ClimbRange } | undefined {
   for (const tier of plan) for (const range of tier.ranges) if (n >= range.from && n <= range.to) return { tier: tier.tier, range };

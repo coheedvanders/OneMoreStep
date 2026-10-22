@@ -28,6 +28,9 @@ const SLIDERS: SliderSpec[] = [
   { group: momentum, key: 'runSpeed', label: 'Momentum: full run speed', min: 400, max: 900, step: 10 },
   { group: momentum, key: 'rampMs', label: 'Momentum: walk → full run (ms)', min: 200, max: 2000, step: 50 },
   { group: momentum, key: 'jumpBoost', label: 'Momentum: extra jump height at full run (× normal)', min: 0, max: 1.5, step: 0.05 },
+  { group: momentum, key: 'chainBoost', label: 'Momentum: extra height per chained jump', min: 0, max: 1, step: 0.05 },
+  { group: momentum, key: 'maxJumpMultiplier', label: 'Momentum: max jump height (× normal)', min: 1, max: 3, step: 0.05 },
+  { group: momentum, key: 'chainWindowMs', label: 'Momentum: re-jump within (ms) to chain', min: 50, max: 1000, step: 25 },
   { group: momentum, key: 'keepMs', label: 'Momentum: kept after landing (ms)', min: 0, max: 600, step: 25 },
   { group: momentum, key: 'tricksAt', label: 'Tricks flip from momentum', min: 0, max: 1, step: 0.05 },
 ];
@@ -59,7 +62,7 @@ export function mountTuningPanel(scene: Phaser.Scene): void {
     const air = (2 * v) / g;
     derived.textContent =
       `Jump ≈ ${Math.round(height)} px high, ${air.toFixed(2)} s in the air, ≈ ${Math.round(run * air)} px across at walking speed. ` +
-      `Full momentum: ≈ ${Math.round(height * (1 + MOMENTUM.jumpBoost))} px high.`;
+      `Full momentum: ≈ ${Math.round(height * Math.min(MOMENTUM.maxJumpMultiplier, 1 + MOMENTUM.jumpBoost))} px high; chained up to ≈ ${Math.round(height * MOMENTUM.maxJumpMultiplier)} px.`;
     values.textContent = JSON.stringify({ ...MOVEMENT, momentum: { ...MOMENTUM }, coyote: JUMP_ASSIST.coyote, buffer: JUMP_ASSIST.buffer });
   };
 

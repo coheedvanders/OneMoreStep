@@ -260,8 +260,8 @@ Confirmed 2026-10-21 (GAME_DESIGN §2 Core loop). Implemented 2026-10-22 in run 
 - [x] Instant retry: one tap rebuilds the level (leaves, movers, mushrooms) and starts at the base, with no loading or extra screens. *(Verified: a tap gave a new run at the base in 166 ms, with physics running and all leaves `available`.)*
 - [x] A best-height line is drawn across the world at the record. *(Verified at the previous record's height, after a retry and after a reload.)*
 - [x] The first time a run reaches each tier, a banner shows the tier's name. *(Full climb: Lower Canopy, High Canopy, Cloudline, Vinebound Peak, once each, in order.)*
-- [x] The best height is saved locally with a safe fallback: missing, invalid, or blocked storage means no record and no crash. Unit-test the read/validate logic. *(`bestHeightStore.ts`. `npm test` covers missing, 12 invalid values, and throwing storage. In the game: survived a reload, and a corrupted value started a clean run with no errors.)*
-- [x] Reaching the Vinebound Peak completes World 1. *(Standing on the top platform shows `WORLD 1 COMPLETE` with height, best, and tier. Verified with Choco: 36 m, saved. The completion screen's final content and what follows are Open; temporarily it offers the same one-tap new run.)*
+- [x] The best height is saved locally with a safe fallback: missing, invalid, or blocked storage means no record and no crash. Unit-test the read/validate logic. *(Replaced in Milestone 9c by `bestPlatformStore.ts`, tested the same way. Originally `bestHeightStore.ts`. `npm test` covers missing, 12 invalid values, and throwing storage. In the game: survived a reload, and a corrupted value started a clean run with no errors.)*
+- [x] Reaching the Vinebound Peak completes World 1. *(Superseded 2026-10-22: the run is endless and completion was removed in Milestone 9c. Standing on the top platform shows `WORLD 1 COMPLETE` with height, best, and tier. Verified with Choco: 36 m, saved. The completion screen's final content and what follows are Open; temporarily it offers the same one-tap new run.)*
 - [ ] Playtest the run loop on a real phone, including how the game-over and banner timings feel.
 
 **Acceptance criteria**
@@ -289,12 +289,19 @@ World Generator (implemented 2026-10-22):
 - [x] Test-play from any platform and back. *(Verified: "Play from #20" spawned the pet on #20 and Esc returned to the editor with edits intact. Simulated input landed every hop from #21 to #100 on a freshly generated climb.)*
 - [x] Save to the repo. *(Verified: `src/game/levels/world1/climb-01.json`, 999 platforms, one per line. The editor's climb list updated without a page reload.)*
 
-Game (not started):
-- [ ] The run plays a saved climb picked at random, instead of the sample route.
-- [ ] Platforms are built as the pet climbs and removed below the screen (rolling window), so long climbs stay light.
-- [ ] The endless Peak (1000+) is generated during the run.
-- [ ] Tiers and banners go by platform number; the score and best are platform numbers (best-height storage moves to a best-platform value).
-- [ ] Make the owner's climbs. *(One test climb, `climb-01`, was saved while verifying the tool; replace or delete it.)*
+Game (implemented 2026-10-22, `ClimbScene`):
+- [x] The run plays a saved climb picked at random, instead of the sample route. *(Verified: START and TAP TO RETRY both opened `climb-01`. Only one climb is saved, so the random pick among several is not yet exercised.)*
+- [x] Platforms are built as the pet climbs and removed below the screen (rolling window), so long climbs stay light. *(Verified: 16–27 platforms live at any time across 1,100 platforms; 60 fps throughout in the dev pane.)*
+- [x] The endless Peak (1000+) is generated during the run. *(Verified: 200 Peak platforms generated in four chunks of 50 during a climb to #1100, each ahead of the pet, with every hop landed.)*
+- [x] Tiers and banners go by platform number; the score and best are platform numbers (best-height storage moves to a best-platform value). *(Verified: banners once each, at the first platform of each tier: Lower Canopy, High Canopy, Cloudline, Vinebound Peak. The game-over panel shows `PLATFORM 697`, `BEST 697`, `NEW BEST!`, `REACHED: The Cloudline`. `bestPlatformStore.ts` is unit-tested like the old store.)*
+- [ ] Make the owner's climbs. *(`climb-01` is a generated test climb, regenerated 2026-10-22 with the fixed generator: 999 platforms, 0 errors, 12 warnings. Replace or delete it.)*
+
+Full climb test (2026-10-22, `climb-01`, Choco, 375 × 812 viewport, real flow from the splash, scripted keyboard input that runs and chains momentum jumps from the first platform):
+- **First attempt** (before the fixes below) ended at #635, waiting on a leaf for a mover. It also found jumps from below stopping dead under solid mushrooms. Both were fixed: mushrooms are jump-through, and the generator never puts a mover after a leaf or a mover.
+- **Run 1** (fixed climb): 1 → 697, every hop landed. 60 fps, 17–27 live platforms. Momentum jumps were about 55% of all jumps, chains of up to ×1.75. Skips: 88 of one platform, 2 of two, 1 of three. It ended at #697: the script let go of the direction mid-air while the mover it aimed for slid away. A player steers there, so the script was changed to keep steering toward movers.
+- **#601 → #1100** (from the editor's test-play): every hop landed. 435 hops, 207 momentum jumps (chains up to ×1.78), 46 mushroom launches. Skips: 60 of one platform, 2 of two. 200 Peak platforms generated; at most 24 live platforms; 60 fps.
+- **Run 2** (continuous from the base): 1 → 792 in 826 s, every hop landed. It stalled at #792 → #793 (mover → leaf), where the leaf is in reach only near one end of the mover's path. Two script faults caused it, not the level: the script waited for a gap the path never reaches, and it took fast chained momentum jumps (×1.57 and up, faster than 1300 px/s) for mushroom launches. Both are fixed in the script.
+- **Not done:** one unbroken run from the base past #1000 with the final script. The browser pane then dropped to 1–3 fps for every page, even a bare WebGL loop, while the GPU sat idle (7% use), so the run was stopped. Together, the runs cover every platform from 1 to 1100.
 
 **Acceptance criteria**
 - Every auto range the generator produces has no reachability errors.
@@ -314,7 +321,10 @@ Owner request, 2026-10-22, inspired by Icy Tower (GAME_DESIGN §5). Behaviour Co
 - [x] A wall bounce keeps the momentum from the grab (owner, 2026-10-22); letting go without bouncing loses it. *(Verified for both pets in room 8: 0.4 at the grab, while hanging, after the bounce, and on landing; the next jump rose 240 px vs 199. Pushing away → 0. Room 7 still completes for both pets.)*
 - [x] Tricks flip on jumps at 80%+ momentum: tricks frames 1–5 while rising, then the fall frame. *(Verified for both pets: frames 1 → 5 in order, then fall, then walk on landing. Half-momentum jumps keep the midair frames. Checked Choco mid-flip on screen.)*
 - [x] Tuning sliders for all momentum values in the Tune panel; momentum % in the `?debug` readout.
-- [ ] Owner playtest of the feel: speeds, ramp time, boost, keep window, tricks threshold.
+- [x] Chain multiplier (owner, 2026-10-22): chained momentum jumps rise higher, capped at 2× the normal jump, so a chain can skip about two platforms. *(Room 1, full momentum: 301, 353, 389, 389 px for ×1.5, ×1.75, ×2, ×2; all flipped; a slow re-jump restarted at ×1.5. The `?debug` readout shows the multiplier and chain.)*
+- [x] Ramp shortened from 800 ms to 300 ms (temporary). *(In the first full climb test, momentum rarely built up between turns: best jump ×1.19 over 635 platforms. At 300 ms most early jumps were momentum jumps.)*
+- [x] Mushroom launches brake like normal jumps (temporary). *(At momentum speed a launch drifted past the platform above.)*
+- [ ] Owner playtest of the feel: speeds, ramp time, boost, chain boost, cap, chain window, keep window, tricks threshold.
 
 **Acceptance criteria**
 - A jump with no momentum is unchanged, so every generated climb stays reachable.
@@ -437,7 +447,7 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Home screen shows the title and `TAP TO START`; title in the top cloud band of the empty interface space (2026-10-21) | Confirmed |
 | Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed |
 | Standard platforms are one-way: pass through from below, land from above, no side blocking (2026-10-21) | Confirmed |
-| Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed |
+| Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed; revised 2026-10-22 (owner): the mushroom is jump-through too, because a solid one bumped the head of jumps from below |
 | Wall-bounce surface stays solid; jump-through applies to platforms only (2026-10-21) | Confirmed |
 | Camera: vertical smooth follow, pet in the lower part of the screen, no sideways scrolling (2026-10-21) | Confirmed; revised the same day: during a run it only goes up |
 | Run loop: falling off the bottom of the screen ends the run; game-over screen (height, best, tier) and one-tap retry from the base; best-height line; tier banners; best height saved locally; reaching the Peak completes World 1 (2026-10-21) | Confirmed |
@@ -487,6 +497,10 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |
 | `tricks` animation purpose: the flip played on momentum jumps (2026-10-22) | Confirmed |
 | Momentum jump: walk → run builds speed, faster run = higher jump (up to +50%), quick re-jump keeps speed, tricks at 80%+ momentum (2026-10-22) | Confirmed; values tuning (`MOMENTUM`) |
+| Momentum chain multiplier: chained momentum jumps multiply the jump, capped at 2× height, so a chain skips at most about two platforms (2026-10-22) | Confirmed; boost per jump, chain window and threshold are tuning (`MOMENTUM`) |
+| Momentum ramp time | Tuning; temporary 300 ms (was 800 ms) |
+| Mushroom launches with no direction held | Open; temporary: brake like normal jumps (wall bounces keep momentum) |
+| No mover right after a leaf or a mover in generated ranges; checker error for a leaf → mover that is out of reach anywhere on its path (2026-10-22) | Implemented (generator rule, found in the full climb test) |
 | No Icy Tower-style rebound off the world's edges; the trunk wall bounce (grab, press JUMP) is the game's wall mechanic (2026-10-22) | Confirmed |
 | A wall bounce keeps the momentum the pet had when it grabbed the trunk; letting go without bouncing loses it (2026-10-22) | Confirmed |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |

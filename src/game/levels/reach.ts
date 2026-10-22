@@ -10,6 +10,7 @@ export interface ReachParams {
   gravity: number; // px/s²
   runSpeed: number; // px/s
   bodyWidth: number; // px
+  bodyHeight: number; // px (a hop's head can hit solid things above it)
   launchVelocity: number; // mushroom launch, px/s
   // Mushroom geometry: cap width as a fraction of the host's surface width, the
   // solid body as a fraction of the cap, and the solid height as a fraction of the
@@ -160,6 +161,14 @@ export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachPa
       }
       continue;
     }
+    // From a leaf the pet can't wait long (it collapses about 1 s after landing), so a
+    // mover after a leaf must be reachable wherever it is along its path.
+    if (isPlatform(from) && from.kind === 'leaf' && to.kind === 'mover') {
+      const always = surfacePositions(to).every((s) => canHop(from, s, p).ok);
+      if (!always) {
+        issues.push({ platform: i + 1, severity: 'error', message: `#${i} (leaf) → #${i + 1} (mover): the pet may have to wait on the collapsing leaf for the mover` });
+      }
+    }
     for (const j of arcConflicts(platforms, i, hop.how ?? 'jump', p, rise)) {
       issues.push({
         platform: j + 1,
@@ -184,7 +193,16 @@ export function arcConflicts(
   const hits: number[] = [];
   for (let j = Math.max(0, i - 8); j < Math.min(platforms.length, i + 8); j++) {
     if (j === i || j === i - 1) continue;
-    if (surfacePositions(platforms[j]).some((c) => inArc(arc, c))) hits.push(j);
+    const other = platforms[j];
+    // Mushrooms are jump-through too (2026-10-22), so a mushroom's top in the arc can
+    // also catch the pet, and launch it.
+    const catches = surfacePositions(other).some((c) => {
+      if (inArc(arc, c)) return true;
+      if (!other.mushroom) return false;
+      const cap = mushroomCap(p, c, other.mushroom.at);
+      return inArc(arc, { left: cap.left, right: cap.right, h: cap.top });
+    });
+    if (catches) hits.push(j);
   }
   return hits;
 }

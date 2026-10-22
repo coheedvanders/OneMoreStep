@@ -87,10 +87,9 @@ export function generatePlatforms(
 
   for (let k = 0; k < count; k++) {
     const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
-    const prevWasMushroom = isPlatform(prev) && !!prev.mushroom;
     let chosen: ClimbPlatform | undefined;
     for (let attempt = 0; attempt < ATTEMPTS && !chosen; attempt++) {
-      const kind = pickKind(rules, rng, prevWasMushroom);
+      const kind = pickKind(rules, rng, prev);
       const candidate = makeCandidate(kind, prev, cursor, rules, between);
       // Raise it just clear of any recent hop's arc it overlaps (turning back at a
       // wall needs this), as long as it stays reachable (checked next).
@@ -153,8 +152,13 @@ function clearanceLift(all: readonly ClimbPlatform[], candidate: ClimbPlatform, 
   return lift;
 }
 
-function pickKind(rules: TierRules, rng: () => number, prevWasMushroom: boolean): PlatformKind | 'mushroom' {
-  const entries = Object.entries(rules.weights).filter(([k, w]) => w > 0 && !(prevWasMushroom && k === 'mushroom')) as [
+// No two mushrooms in a row. No mover right after a leaf or a mover: the pet would
+// have to wait for the mover to come into reach, and a leaf collapses about 1 s after
+// landing (found in the full test-play, 2026-10-22).
+function pickKind(rules: TierRules, rng: () => number, prev: ClimbPlatform | Surface): PlatformKind | 'mushroom' {
+  const prevKind = isPlatform(prev) ? (prev.mushroom ? 'mushroom' : prev.kind) : 'standard';
+  const allowed = (k: string) => !(prevKind === 'mushroom' && k === 'mushroom') && !((prevKind === 'leaf' || prevKind === 'mover') && k === 'mover');
+  const entries = Object.entries(rules.weights).filter(([k, w]) => w > 0 && allowed(k)) as [
     PlatformKind | 'mushroom',
     number,
   ][];

@@ -303,6 +303,6 @@ export class EditorScene extends Phaser.Scene {
 
   playFrom(n: number): void {
     document.body.classList.add('editor-playing');
-    this.scene.start(SCENE_KEYS.playground, { playtest: { climb: structuredClone(editorModel.climb), startAt: n } });
+    this.scene.start(SCENE_KEYS.climb, { climb: structuredClone(editorModel.climb), startAt: n, playtest: true });
   }
 }

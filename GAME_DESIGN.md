@@ -38,7 +38,7 @@ The owner approved this model after research into how climbing games and their d
 - The score is the **platform number** reached ("Platform 237", "Best 412"), not metres. A mushroom launch that skips platforms counts the platform landed on.
 - Background tiers follow the platform number (§8), not a percentage of the level.
 - Each world has several hand-made climbs (§6, "Climbs"); every run, retries included, picks one at random.
-- Not implemented yet: the game still runs on the dev sample route with a top platform, metres, and percentage tiers (see DEVELOPMENT_PLAN Milestone 9c).
+- Implemented 2026-10-22 (Milestone 9c): the run plays a saved climb picked at random, continues into a generated Peak past the last platform, and scores and tiers by platform number. See "Implementation" below.
 
 The run:
 - One run is one climb of World 1, starting from the base of the tree.
@@ -68,18 +68,20 @@ Completion (superseded 2026-10-22, see the revision above):
 - Whether the camera needs a small downward allowance, and exactly where the fall-out line is. Temporary default: no downward scrolling; the fall-out line is the screen's bottom edge.
 - ~~What counts as "height"~~: decided 2026-10-22, the score is the highest platform number stood on.
 - Game-over screen layout, wording, and typography; tier banner look and timing.
-- What the completion screen shows, and what happens after it.
+- ~~What the completion screen shows, and what happens after it.~~ No completion: the run is endless (2026-10-22).
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 
-Implementation (Milestone 9b, 2026-10-22; the **temporary** defaults are not decisions):
-- Run mode is switched on per room. The dev playground's room 9 "Sample route" uses it. From the home screen, `TAP TO START` leads to pet selection, and its START opens this run. Opening the run there is **temporary** until the real level exists (owner, 2026-10-22).
-- Height counts the highest platform stood on, so a jump or a missed launch doesn't count. It is shown in whole metres at 100 px = 1 m (temporary).
+Implementation (Milestones 9b and 9c, 2026-10-22; the **temporary** defaults are not decisions):
+- The run is its own scene. Pet selection's START opens it, and it plays one of the saved World 1 climbs at random.
+- Only the platforms near the view exist at any moment (about 20–27): they are built just above the screen and removed once well below it. Past the climb's last platform, the Peak is generated 50 platforms at a time, with a new random seed each run.
+- The score is the highest platform number stood on, so a jump or a missed launch doesn't count, and a momentum jump or launch that skips platforms counts the one landed on.
 - The fall-out line is the screen's bottom edge, with no downward camera allowance (temporary). A short drop onto a platform still on screen doesn't end the run.
 - Game over appears about 0.35 s after the fall; taps are ignored for 0.3 s after it appears, so a jump tap can't skip it (temporary).
-- The panel shows `GAME OVER` (or `WORLD 1 COMPLETE`), height, best, `NEW BEST!` when beaten, the furthest tier, and `TAP TO RETRY`. The wording other than `TAP TO RETRY`, and the look, are temporary.
-- The best-height line is a dashed white line labelled `BEST` at the record from before the run.
-- Tier banners show the tier's name near the top of the screen for about 1.9 s. The run's starting tier gets no banner.
-- Completion: standing on the level's highest platform. The panel offers the same one-tap new run until the completion flow is decided.
+- The panel shows `GAME OVER`, `PLATFORM n`, `BEST n`, `NEW BEST!` when beaten, the furthest tier, and `TAP TO RETRY`. The wording other than `TAP TO RETRY`, and the look, are temporary.
+- The best line is a dashed white line labelled `BEST` at the record platform's height from before the run.
+- Tier banners show the tier's name near the top of the screen for about 1.9 s, the first time the run stands in a tier (by platform number). The run's starting tier gets no banner.
+- There is no completion (the run is endless).
+- The best platform is saved locally under `one-more-step:best-platform`. The old best height in metres is not carried over: the two scores don't convert.
 - Values and copy are in `src/game/config/runConfig.ts` (`RUN`).
 
 Research basis:
@@ -196,20 +198,23 @@ Recommended feel improvements such as jump buffering and coyote time may be prot
 Milestone 3 status (2026-10-21):
 - Coyote time is **on** (the owner asked for a small grace period; 100 ms, duration is tuning).
 - Jump buffering (120 ms) is prototyped and verified to work, but stays off until approved.
-- Air braking (temporary): in a normal jump, letting go of the direction slows the pet so short hops can land precisely. Wall-bounce and mushroom launches keep their momentum.
+- Air braking (temporary): in a normal jump, letting go of the direction slows the pet so short hops can land precisely. Wall-bounce launches keep their momentum. Mushroom launches brake like normal jumps since 2026-10-22 (temporary): at momentum speeds a launch otherwise drifted far past the platform above.
 - Movement values are tunable live in the dev build's tuning panel for playtesting.
 
 ### Momentum jump (**Confirmed**, 2026-10-22; inspired by Icy Tower)
 
 The owner asked for speed to build up and turn into higher jumps.
-- Holding a direction on the ground ramps the pet from walking (today's 400 px/s) to running (600 px/s) over about 0.8 s.
+- Holding a direction on the ground ramps the pet from walking (today's 400 px/s) to running (600 px/s) over about 0.3 s. (Temporary: it was 0.8 s, but in the full climb test platforms turn every 2–3 hops and momentum rarely built up; the best jump was ×1.19.)
 - A faster run jumps higher: up to +50% at full speed (about 300 px instead of 199 px). A jump with no momentum is exactly the normal jump, so every climb the World Generator makes stays reachable without momentum.
 - Momentum carries through the air. After landing it survives for a moment (about 0.2 s), so jumping again right away keeps it: chained jumps keep their speed.
 - Stopping, turning around (on the ground or in the air), or running into something resets it to walking.
 - Wall bounce (**Confirmed**, owner, 2026-10-22): momentum is kept while holding a trunk, and a bounce carries it, now heading away from the wall, so the next jump after landing stays boosted. Letting go any other way (pushing away, or sliding down to land) loses it.
 - Jumps taken at 80% momentum or more play the `tricks` flip during the rise (frames 1–5: leap, tuck, spin, upside down, reaching to land), then the normal fall frame. Ordinary jumps and mushroom launches keep the midair frames.
 - Momentum jumps can rise past the next platform and land higher, skipping platforms. As in Icy Tower, that is the reward: the score is the platform landed on.
-- Values are tuning, in `MOMENTUM` in `src/game/config/petConfig.ts` and live in the tuning panel: run speed, ramp time, jump boost, how long it survives a landing, tricks threshold.
+- Chain multiplier (**Confirmed**, owner, 2026-10-22): momentum jumps in a row multiply the jump further, up to a cap of 2× the normal jump height. The idea is that a momentum jump can skip at least one platform, and a chain at most about two. A jump counts as a momentum jump at 50% momentum or more, and it continues the chain when taken within 0.3 s of landing (temporary values). At full momentum the height goes 1.5× → 1.75× → 2× (cap). Height multiplier = min(2, 1 + momentum × (0.5 + 0.25 × jumps chained before this one)).
+- Values are tuning, in `MOMENTUM` in `src/game/config/petConfig.ts` and live in the tuning panel: run speed, ramp time, jump boost, chain boost, the cap, the chain window, how long it survives a landing, tricks threshold.
+
+Chain multiplier verified 2026-10-22 (room 1, full momentum, Choco): rises of 301, 353, 389 and 389 px for ×1.5, ×1.75, ×2 and ×2 (normal 199 px); all four flipped. A slow re-jump started a new chain at ×1.5.
 
 Implemented 2026-10-22. Measured in the game, both pets:
 - **Standing jump:** 199 px, unchanged.
@@ -251,6 +256,10 @@ Recommended plan (owner-editable; **Recommended**, the numbers are the owner's t
 | Peak | 1000+ | — | endless, random each run | everything mixed |
 
 The generator and checker model the normal jump (no momentum), so every climb can be climbed at walking speed. Momentum jumps (§5) go higher and farther, and may skip platforms on purpose; the checker doesn't flag that.
+
+Rules added after the full climb test (2026-10-22):
+- Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so the generator keeps them out of hop arcs like any platform.
+- No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing (the test run ended this way at #635). The checker also reports an error for a leaf followed by a mover that is out of reach anywhere along its path, for manual ranges.
 
 Generator rules (temporary tuning, `DEFAULT_TIER_RULES` in `src/game/levels/generator.ts`):
 - Each tier adds its platform type: mushrooms from Lower, leaves from Mid, movers from High.
@@ -354,7 +363,7 @@ Behavior:
 Placement and collision (**Confirmed**, 2026-10-21):
 - Bouncy mushrooms only appear on top of standard or moving platforms, never on their own. On a moving platform, the mushroom moves with it.
 - A mushroom is scaled down to suit its host platform. Temporary: cap width = half the host's walkable width.
-- The mushroom is the one platform type that is **not** jump-through. It is solid, so walking into it on its host blocks the pet, and jumping up from directly beneath its host stops at the mushroom. Reach it by hopping onto it from beside it.
+- ~~The mushroom is the one platform type that is **not** jump-through.~~ Revised (owner, 2026-10-22): the mushroom is **jump-through** like every platform. A solid mushroom stopped jumps from the platform below dead ("bumping the head"), found in the full climb test. Only its top collides: the pet passes through it from below and from the sides, and lands on it from above.
 
 Prototype (built early at the owner's request, 2026-10-21; **temporary defaults, not decisions**):
 - A valid top landing launches the pet straight up at once, at about 2.3× a normal jump's height. No horizontal impulse is added.
@@ -533,7 +542,7 @@ Tier progression (**Confirmed**, 2026-10-21):
 Tiers by platform number (**Confirmed**, 2026-10-22; replaces the percentage ranges above):
 - Starting Tree 1–100, Lower Canopy 101–300, High Canopy 301–600, Cloudline 601–999, Vinebound Peak 1000+, endless.
 - The ranges are set per climb in the World Generator plan. Blending, hysteresis, and parallax keep working as before.
-- Not implemented in the game yet (Milestone 9c). The sample route still uses percentages.
+- Implemented 2026-10-22 (Milestone 9c): the platform last stood on picks the background. Each tier's platform range is mapped onto the existing blend points, so blending, hysteresis and parallax are unchanged; the Peak's blend uses its first 100 platforms.
 
 Implementation (Milestone 4; values in `BACKGROUND` in `src/game/systems/BackgroundController.ts` are tuning):
 - Progress = height of the platform the pet last stood on, from the spawn height (0%) to the highest platform (100%). Jumps in place therefore never move it.
@@ -636,8 +645,8 @@ Do not invent a menu structure or add unapproved menu features. Keep navigation 
 ```text
 Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> Gameplay (The Sprout Trail)
 
-Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base)
-Gameplay ──(reach the Vinebound Peak)──> World 1 complete [screen and what follows: Open]
+Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base, a climb picked at random)
+(No completion: the run is endless, §2.)
 ```
 
 Confirmed: the order *splash → home screen → gameplay*, the splash timing and fade, the tap-anywhere start, and the existence of pet selection somewhere in this flow. Also confirmed: game over → one-tap retry, and completion at the Peak (§2 Core loop).
@@ -726,7 +735,6 @@ Gameplay and technical:
   - what counts as height, and its unit
   - game-over screen layout and wording
   - tier banner look
-  - completion screen and what follows it
   - anything offered besides retry
 - Recommended, awaiting approval: run time as a second score, and starting from a reached tier.
 - Movement and jump tuning values.
@@ -736,7 +744,8 @@ Gameplay and technical:
 - Moving-platform paths, speed, and pause behavior.
 - Background transition thresholds and parallax speeds.
 - Frame timing for every sprite sheet. (Frame layouts are measured; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).)
-- Momentum tuning: run speed, ramp time, jump boost, keep window, tricks threshold (temporary values in `MOMENTUM`).
+- Momentum tuning: run speed, ramp time, jump boost, chain boost, cap, chain window, keep window, tricks threshold (temporary values in `MOMENTUM`).
+- Whether mushroom launches keep their momentum or brake like normal jumps (temporary: they brake).
 
 ## 15. Instructions for Development
 

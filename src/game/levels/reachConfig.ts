@@ -11,6 +11,7 @@ export function reachParamsFromConfig(): ReachParams {
     gravity: MOVEMENT.gravity,
     runSpeed: MOVEMENT.runSpeed,
     bodyWidth: PET_BODY.width,
+    bodyHeight: PET_BODY.height,
     launchVelocity: MUSHROOM.launchVelocity,
     capOfHost: MUSHROOM.capOfHostSurface,
     bodyOfCap: MUSHROOM_SHAPE.bodyOfCap,

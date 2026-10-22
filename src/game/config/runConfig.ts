@@ -1,13 +1,11 @@
 import type { BackgroundTier } from '../systems/BackgroundController';
 
-// Run loop (GAME_DESIGN.md §2 Core loop, Confirmed 2026-10-21): the camera only
-// rises, a fall below the screen ends the run, one tap retries, the best height is
-// saved, tier banners mark milestones, and reaching the top completes World 1.
-// Values and wording marked TEMPORARY are development defaults for details that
-// are still Open.
+// Run loop (GAME_DESIGN.md §2 Core loop, Confirmed 2026-10-21, revised 2026-10-22):
+// the camera only rises, a fall below the screen ends the run, one tap retries, the
+// best platform number is saved, and tier banners mark milestones. The run is
+// endless; the score is the highest platform number stood on. Values and wording
+// marked TEMPORARY are development defaults for details that are still Open.
 export const RUN = {
-  // TEMPORARY: height counts the highest platform stood on, shown in metres.
-  pxPerMetre: 100,
   // TEMPORARY: the run ends once the pet's body is wholly this far below the
   // screen's bottom edge (0 = as soon as it has left the screen).
   fallOutMargin: 0,
@@ -30,8 +28,7 @@ export const RUN = {
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
     gameOver: 'GAME OVER',
-    complete: 'WORLD 1 COMPLETE',
-    height: 'HEIGHT',
+    platform: 'PLATFORM',
     best: 'BEST',
     newBest: 'NEW BEST!',
     reached: 'REACHED',

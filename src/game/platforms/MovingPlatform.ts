@@ -76,6 +76,11 @@ export class MovingPlatform {
   }
 
   // Call after the physics step: turn around (with a pause) at the path ends.
+  destroy(): void {
+    this.image.destroy();
+    this.zone.destroy();
+  }
+
   update(now: number): void {
     const b = this.body;
     const pos = this.p.axis === 'x' ? b.center.x : b.top;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../assets';
-import { MUSHROOM } from '../config/platformConfig';
+import { makeOneWay, MUSHROOM, ONE_WAY } from '../config/platformConfig';
 import type { Pet } from '../entities/Pet';
 import { restsOn } from './contact';
 
@@ -76,6 +76,7 @@ export class BouncyMushroom {
     this.zone = scene.add.zone(centerX, baseY - this.height / 2, this.halfWidth * 2, this.height);
     scene.physics.add.existing(this.zone, true);
     this.body = this.zone.body as Phaser.Physics.Arcade.StaticBody;
+    if (ONE_WAY.mushroom) makeOneWay(this.body);
     this.setBase(centerX, baseY);
   }
 
@@ -87,6 +88,16 @@ export class BouncyMushroom {
     this.right = centerX + this.halfWidth;
     this.zone.setPosition(centerX, baseY - this.height / 2);
     this.body.updateFromGameObject();
+  }
+
+  // The top the pet lands on before launching.
+  get surface(): { left: number; right: number; top: number } {
+    return { left: this.left, right: this.right, top: this.top };
+  }
+
+  destroy(): void {
+    this.sprite.destroy();
+    this.zone.destroy();
   }
 
   // Call after the physics step, before pet.move.

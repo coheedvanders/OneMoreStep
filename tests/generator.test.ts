@@ -9,6 +9,7 @@ const P: ReachParams = {
   gravity: 2600,
   runSpeed: 400,
   bodyWidth: 72,
+  bodyHeight: 116,
   launchVelocity: 1500,
   capOfHost: 0.5,
   bodyOfCap: 0.8,
@@ -71,4 +72,13 @@ test('the endless peak can be generated in chunks after a climb', () => {
   const all = [...climb, ...peak1, ...peak2];
   assert.equal(all.length, 1099);
   assert.deepEqual(checkClimb({ platforms: all, walls: [] }, P).filter((i) => i.severity === 'error'), []);
+});
+
+test('no mover right after a leaf or a mover', () => {
+  for (const seed of [3, 9, 27]) {
+    const platforms = generateClimbPlatforms(defaultPlan(), seed, P);
+    for (let i = 1; i < platforms.length; i++) {
+      if (platforms[i].kind === 'mover') assert.ok(platforms[i - 1].kind !== 'leaf' && platforms[i - 1].kind !== 'mover', `seed ${seed} #${i + 1}`);
+    }
+  }
 });

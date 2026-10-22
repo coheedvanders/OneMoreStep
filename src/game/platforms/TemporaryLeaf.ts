@@ -79,6 +79,12 @@ export class TemporaryLeaf {
   }
 
   // Call after the physics step, before pet.move.
+  // Remove the leaf (a climb streams platforms in and out around the camera).
+  destroy(): void {
+    this.sprite.destroy();
+    this.zone.destroy();
+  }
+
   update(pet: Pet, now: number): void {
     if (this.state === 'available') {
       if (pet.body.blocked.down && restsOn(pet, this.left, this.right, this.top)) {

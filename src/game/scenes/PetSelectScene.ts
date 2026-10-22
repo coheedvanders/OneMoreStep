@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ASSETS, TEXTURE_KEYS } from '../assets';
+import { DEV_FLAGS } from '../config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
@@ -143,7 +144,7 @@ export class PetSelectScene extends Phaser.Scene {
     this.ready = false;
     // Saving here too means a first-time player who keeps the default is remembered.
     setSelectedPet(this.selected);
-    this.scene.start(OPENING.petSelect.destination);
+    this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : OPENING.petSelect.destination);
   }
 
   // Show which pet is selected: a bold outline and slightly larger; the other card

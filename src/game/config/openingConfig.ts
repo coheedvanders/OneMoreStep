@@ -23,11 +23,9 @@ export const OPENING = {
     promptAnchor: { x: 0.5, y: 0.93 },
   },
   petSelect: {
-    // Where START leads. TEMPORARY (owner, 2026-10-22): the playground room the run
-    // is in, 1-based (room 9, the sample route) until the Sprout Trail level exists.
-    // A ?room= URL flag still overrides it for testing.
-    destination: SCENE_KEYS.playground as SceneKey,
-    startRoom: 9,
+    // Where START leads: the run, on a random saved climb (Confirmed, 2026-10-22).
+    // A ?room= URL flag opens that dev test room instead.
+    destination: SCENE_KEYS.climb as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR PET',
     startButton: 'START',

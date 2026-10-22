@@ -2,12 +2,15 @@ import type Phaser from 'phaser';
 
 // One-way, jump-through collision (Confirmed by the owner, 2026-10-21): jump up
 // through from below, land on top, never blocked from the sides. Applies to every
-// platform type except the bouncy mushroom, which stays solid. The wall-bounce
-// surface also stays solid (Confirmed): jump-through applies to platforms only.
+// platform type. The bouncy mushroom was solid until 2026-10-22, when the owner made
+// it jump-through too: a full test-play showed jumps stopping dead against the
+// underside of a mushroom on a platform above. The wall-bounce surface stays solid
+// (Confirmed): jump-through applies to platforms only.
 export const ONE_WAY = {
   standard: true,
   moving: true,
   temporary: true,
+  mushroom: true,
 } as const;
 
 // Keep only a body's top face, making it a one-way platform.
