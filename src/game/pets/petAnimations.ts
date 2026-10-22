@@ -1,8 +1,10 @@
+import { petContent } from '../content/content';
+import type { PetLoop } from '../content/schema';
 import type { PetId } from './petIds';
 import type { PetSheetName } from './petSheets';
 
 // Which frames play in each animation state. Frame numbers are 1-based, matching
-// ASSET_INVENTORY.md. Chosen by inspecting each sheet:
+// ASSET_INVENTORY.md. Each pet's choice lives in its pet.json; for Boba and Choco:
 // - Frame 6 of boba idle/walk/midair and choco idle is a near-copy of frame 1, so
 //   those loops stop at frame 5 to avoid holding the same pose twice.
 // - Midair (both pets): 1 take-off, 2–3 rising, 4 apex (Boba ears-up float, Choco
@@ -37,31 +39,27 @@ export interface PetAnimationSet {
   trick: { frames: readonly FrameRef[]; fps: number };
 }
 
-const range = (sheet: PetSheetName, from: number, to: number): FrameRef[] =>
-  Array.from({ length: to - from + 1 }, (_, i) => ({ sheet, frame: from + i }));
+// Built from the pet's pet.json animations (owner, 2026-10-22), once per pet.
+const built = new Map<PetId, PetAnimationSet>();
 
-export const PET_ANIMATIONS: Record<PetId, PetAnimationSet> = {
-  boba: {
-    idle: { frames: range('idle', 1, 5), fps: 6 },
-    walk: { frames: range('walk', 1, 5), fps: 14 },
-    rise: { frames: range('midair', 1, 3), fps: 14 },
-    apex: { sheet: 'midair', frame: 4 },
-    fall: { sheet: 'midair', frame: 5 },
-    grab: { frames: range('wallgrab', 1, 4), fps: 12 },
-    wallJump: { frames: range('wallgrab', 5, 6), fps: 12 },
-    trick: { frames: range('tricks', 1, 5), fps: 11 },
-  },
-  choco: {
-    idle: { frames: range('idle', 1, 5), fps: 6 },
-    walk: { frames: range('walk', 1, 6), fps: 16 },
-    rise: { frames: range('midair', 1, 3), fps: 14 },
-    apex: { sheet: 'midair', frame: 4 },
-    fall: { sheet: 'midair', frame: 5 },
-    grab: { frames: range('wallgrab', 1, 4), fps: 12 },
-    wallJump: { frames: range('wallgrab', 5, 6), fps: 12 },
-    trick: { frames: range('tricks', 1, 5), fps: 11 },
-  },
-};
+export function petAnimations(pet: PetId): PetAnimationSet {
+  let set = built.get(pet);
+  if (set) return set;
+  const a = petContent(pet).animations;
+  const loop = (l: PetLoop) => ({ frames: l.frames.map((frame) => ({ sheet: l.sheet, frame })), fps: l.fps });
+  set = {
+    idle: loop(a.idle),
+    walk: loop(a.walk),
+    rise: loop(a.rise),
+    apex: { sheet: a.apex.sheet, frame: a.apex.frame },
+    fall: { sheet: a.fall.sheet, frame: a.fall.frame },
+    grab: loop(a.grab),
+    wallJump: loop(a.wallJump),
+    trick: loop(a.trick),
+  };
+  built.set(pet, set);
+  return set;
+}
 
 export function allFrameRefs(set: PetAnimationSet): FrameRef[] {
   const refs = [

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
-import { EFFECT_LOOK } from '../config/effectsConfig';
 import { prepareEffects, type EffectVisual } from './effectAtlas';
-import type { EffectId } from './effectSheets';
+import { worldEffects, type EffectId } from './effectSheets';
 
 export interface PlayOptions {
   depth: number;
@@ -12,7 +11,7 @@ export interface PlayOptions {
 // sprites per scene. One-shot effects play once (then fade if configured) and
 // return to the pool; looping ones stay until released. Purely visual: no physics.
 export class EffectPlayer {
-  readonly visuals: Record<EffectId, EffectVisual>;
+  readonly visuals: Partial<Record<EffectId, EffectVisual>>;
   private readonly free: Phaser.GameObjects.Sprite[] = [];
   private readonly live = new Set<Phaser.GameObjects.Sprite>();
 
@@ -25,10 +24,16 @@ export class EffectPlayer {
     return this.live.size;
   }
 
-  // Play a one-shot effect. Callers cap how many they start (see liveCount).
+  // Whether the world has a sheet for this effect (a world may leave any out).
+  has(id: EffectId): boolean {
+    return this.visuals[id] !== undefined;
+  }
+
+  // Play a one-shot effect. Callers cap how many they start (see liveCount) and
+  // check has() first.
   playOnce(id: EffectId, x: number, y: number, options: PlayOptions): Phaser.GameObjects.Sprite {
     const sprite = this.start(id, x, y, options);
-    const fadeMs = EFFECT_LOOK[id].fadeOutMs;
+    const fadeMs = worldEffects()[id]!.fadeOutMs;
     sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       if (fadeMs <= 0) {
         this.release(sprite);
@@ -43,7 +48,7 @@ export class EffectPlayer {
   playLoop(id: EffectId, x: number, y: number, options: PlayOptions): Phaser.GameObjects.Sprite {
     const sprite = this.start(id, x, y, options);
     // Start each loop on a random frame so several objects don't turn in step.
-    const anim = this.scene.anims.get(this.visuals[id].animKey);
+    const anim = this.scene.anims.get(this.visuals[id]!.animKey);
     if (anim) sprite.anims.setProgress(Math.random());
     return sprite;
   }
@@ -51,9 +56,9 @@ export class EffectPlayer {
   // Turn a live sprite into another effect in place (an ambient object becoming its
   // reaction, and back), keeping its position, flip, and depth.
   switchTo(sprite: Phaser.GameObjects.Sprite, id: EffectId, keepAlpha = true): void {
-    const visual = this.visuals[id];
+    const visual = this.visuals[id]!;
     sprite.setTexture(visual.textureKey).setOrigin(visual.originX, visual.originY).setScale(visual.spriteScale);
-    if (!keepAlpha) sprite.setAlpha(EFFECT_LOOK[id].alpha);
+    if (!keepAlpha) sprite.setAlpha(worldEffects()[id]!.alpha);
     sprite.play(visual.animKey);
   }
 
@@ -66,7 +71,7 @@ export class EffectPlayer {
   }
 
   private start(id: EffectId, x: number, y: number, options: PlayOptions): Phaser.GameObjects.Sprite {
-    const visual = this.visuals[id];
+    const visual = this.visuals[id]!;
     const sprite = this.free.pop() ?? this.scene.add.sprite(0, 0, visual.textureKey);
     sprite
       .setActive(true)
@@ -74,7 +79,7 @@ export class EffectPlayer {
       .setTexture(visual.textureKey)
       .setOrigin(visual.originX, visual.originY)
       .setScale(visual.spriteScale)
-      .setAlpha(EFFECT_LOOK[id].alpha)
+      .setAlpha(worldEffects()[id]!.alpha)
       .setAngle(0)
       .setFlipX(options.flipX ?? false)
       .setDepth(options.depth)

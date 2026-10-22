@@ -1,14 +1,11 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../assets';
 import { makeOneWay } from '../config/platformConfig';
+import { currentWorld, textureKey } from '../content/content';
 
-// Measured from platform-standard.png (ASSET_INVENTORY.md, Platforms): visible box,
-// flat walkable top, and the solid surface's horizontal extent, in source pixels.
-const STANDARD = {
-  bbox: [174, 519, 2578, 1075],
-  walkableTop: 647,
-  surfaceX: [243, 2511],
-} as const;
+// The world's standard platform art (world.json platforms.standard; measured, see
+// ASSET_INVENTORY.md): visible box, flat walkable top, and the solid surface's
+// horizontal extent, in source pixels.
+const art = () => currentWorld().platforms.standard;
 const TRIM_FRAME = 'trimmed';
 
 export interface PlatformPlacement {
@@ -22,7 +19,8 @@ export interface PlatformPlacement {
 // Draw a standard platform so its visible grass top sits exactly at topY. The art is
 // decoration; collision is a separate rectangle (see addSurfaceBody).
 export function addStandardPlatformArt(scene: Phaser.Scene, p: PlatformPlacement): Phaser.GameObjects.Image {
-  const texture = scene.textures.get(TEXTURE_KEYS.platformStandard);
+  const STANDARD = art();
+  const texture = scene.textures.get(textureKey(STANDARD.image));
   if (!texture.has(TRIM_FRAME)) {
     const [x0, y0, x1, y1] = STANDARD.bbox;
     texture.add(TRIM_FRAME, 0, x0, y0, x1 - x0, y1 - y0);
@@ -53,6 +51,7 @@ export function addSurfaceBody(
 }
 
 export function standardPlatformDepth(surfaceWidth: number): number {
+  const STANDARD = art();
   const scale = surfaceWidth / (STANDARD.surfaceX[1] - STANDARD.surfaceX[0]);
   return (STANDARD.bbox[3] - STANDARD.walkableTop) * scale;
 }

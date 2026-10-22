@@ -10,7 +10,9 @@ import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import type { Climb, ClimbPlatform } from './climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
-import { generatePlatforms, mulberry32 } from './generator';
+import { worldContent } from '../content/content';
+import { endlessTier } from './climb';
+import { generatePlatforms, mulberry32, tierRules } from './generator';
 import { reachParamsFromConfig } from './reachConfig';
 
 // Plays a climb (GAME_DESIGN.md §6, "Climbs"): platforms are created as they come
@@ -34,8 +36,16 @@ interface Spawned {
   top: number; // highest walkable height along its path (for despawning)
   surface(): { left: number; right: number; top: number };
   mushroom?: BouncyMushroom;
+  label?: Phaser.GameObjects.Text;
   destroy(): void;
 }
+
+export interface ClimbStreamOptions {
+  // Show each platform's number beside it (test-play from the World Generator).
+  showNumbers?: boolean;
+}
+
+const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
 
 export class ClimbStream {
   // The climb's platforms followed by the Peak generated so far (index = number - 1).
@@ -59,6 +69,7 @@ export class ClimbStream {
     // First platform index that may be spawned (a test-play starting mid-climb skips
     // everything below its start).
     firstIndex = 0,
+    private readonly options: ClimbStreamOptions = {},
   ) {
     this.platforms = climb.platforms.map((p) => structuredClone(p));
     this.wallBounce = new WallBounce(this.walls);
@@ -81,6 +92,7 @@ export class ClimbStream {
     // Platforms climb in number order, so scan forward from the first unspawned one.
     while (this.next < this.platforms.length && heightRange(this.platforms[this.next])[0] <= topLimit) {
       this.spawn(this.next);
+      this.addLabel(this.next);
       this.next++;
     }
     if (this.platforms.length - this.next < STREAM.peakAhead) this.generatePeak();
@@ -116,6 +128,22 @@ export class ClimbStream {
 
   syncArt(): void {
     for (const mover of this.movers) mover.syncArt();
+    for (const s of this.spawned.values()) {
+      if (!s.label) continue;
+      const top = s.surface();
+      s.label.setPosition(top.left - 6, top.top - 4);
+    }
+  }
+
+  // Every spawned platform's index and current surface (world coordinates).
+  spawnedSurfaces(): { index: number; left: number; right: number; top: number }[] {
+    return [...this.spawned.values()].map((s) => ({ index: s.index, ...s.surface() }));
+  }
+
+  // Remove every platform and trunk (before rebuilding from an edited climb).
+  destroyAll(): void {
+    for (const index of [...this.spawned.keys()]) this.despawn(index);
+    for (const i of [...this.wallSpawned.keys()]) this.despawnWall(i);
   }
 
   // The platform number the grounded pet stands on (its host's number when on a
@@ -136,7 +164,8 @@ export class ClimbStream {
 
   private generatePeak(): void {
     const context = this.platforms.slice(-STREAM.peakContext);
-    const made = generatePlatforms(context, STREAM.peakChunk, 'peak', this.peakRng, reachParamsFromConfig());
+    const rules = tierRules(endlessTier(worldContent(this.climb.world).tiers));
+    const made = generatePlatforms(context, STREAM.peakChunk, rules, this.peakRng, reachParamsFromConfig());
     this.platforms.push(...made);
     this.peakGenerated += made.length;
   }
@@ -223,8 +252,20 @@ export class ClimbStream {
   }
 
   private despawn(index: number): void {
-    this.spawned.get(index)?.destroy();
+    const s = this.spawned.get(index);
+    s?.destroy();
+    s?.label?.destroy();
     this.spawned.delete(index);
+  }
+
+  private addLabel(index: number): void {
+    const s = this.spawned.get(index);
+    if (!s || !this.options.showNumbers) return;
+    const top = s.surface();
+    s.label = this.scene.add
+      .text(top.left - 6, top.top - 4, `#${index + 1}`, { fontFamily: 'system-ui, sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#ffffff', backgroundColor: 'rgba(36,56,44,0.75)', padding: { x: 6, y: 2 } })
+      .setOrigin(1, 1)
+      .setDepth(NUMBER_DEPTH);
   }
 
   private spawnWall(i: number): void {

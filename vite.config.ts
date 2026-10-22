@@ -1,15 +1,16 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const LEVELS_DIR = resolve(root, 'src/game/levels');
+const WORLDS_DIR = resolve(root, 'content/worlds');
 const SAFE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 // Dev server only: the World Generator saves climbs as JSON files in
-// src/game/levels/<world>/<id>.json, so they are versioned and ship with the game.
-// Accepts only safe world/id names and never writes outside src/game/levels.
+// content/worlds/<world>/climbs/<id>.json, so they are versioned and ship with the
+// game. Accepts only safe world/id names, only for a world that exists (has a
+// world.json), and never writes outside content/worlds.
 function climbSaver(): Plugin {
   return {
     name: 'one-more-step-climb-saver',
@@ -39,13 +40,19 @@ function climbSaver(): Plugin {
               return fail(400, 'not a climb');
             }
             if (!SAFE_NAME.test(climb.world) || !SAFE_NAME.test(climb.id)) return fail(400, 'world and id must be lowercase letters, digits, and dashes');
-            const dir = resolve(LEVELS_DIR, climb.world);
+            const worldDir = resolve(WORLDS_DIR, climb.world);
+            const dir = resolve(worldDir, 'climbs');
             const file = resolve(dir, `${climb.id}.json`);
-            if (!file.startsWith(LEVELS_DIR + sep)) return fail(400, 'bad path');
+            if (!file.startsWith(WORLDS_DIR + sep)) return fail(400, 'bad path');
+            try {
+              await access(resolve(worldDir, 'world.json'));
+            } catch {
+              return fail(400, `no world "${climb.world}" (content/worlds/${climb.world}/world.json)`);
+            }
             await mkdir(dir, { recursive: true });
             await writeFile(file, formatClimb(climb), 'utf8');
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ ok: true, path: join('src/game/levels', climb.world, `${climb.id}.json`) }));
+            res.end(JSON.stringify({ ok: true, path: join('content/worlds', climb.world, 'climbs', `${climb.id}.json`) }));
           } catch (error) {
             fail(500, String(error));
           }

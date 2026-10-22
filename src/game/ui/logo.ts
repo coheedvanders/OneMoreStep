@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../assets';
 import { OPENING } from '../config/openingConfig';
+import { GAME, textureKey } from '../content/content';
 
-// The game logo (assets/logo.png), cut to its visible box and downscaled once to
-// `oversample` × its widest on-screen size with high-quality smoothing. This keeps
+// The game logo (content/game.json opening.home.logo), cut to its visible box and
+// downscaled once to `oversample` × its widest on-screen size with high-quality
+// smoothing. This keeps
 // it crisp (a 2.8× straight downscale by the GPU would shimmer) and frees the
 // 2752 × 1536 source from GPU memory. Transparency and aspect ratio are kept.
 export const LOGO_DISPLAY_KEY = 'logo-display';
@@ -14,9 +15,11 @@ const MAX_DISPLAY_WIDTH = 720;
 
 export function prepareLogo(scene: Phaser.Scene): string {
   if (scene.textures.exists(LOGO_DISPLAY_KEY)) return LOGO_DISPLAY_KEY;
-  const { visibleBox, widthOfScreen, oversample } = OPENING.home.logo;
+  const { widthOfScreen, oversample } = OPENING.home.logo;
+  const { image, visibleBox } = GAME.opening.home.logo;
   const [x0, y0, x1, y1] = visibleBox;
-  const source = scene.textures.get(TEXTURE_KEYS.logo).getSourceImage() as HTMLImageElement;
+  const sourceKey = textureKey(image);
+  const source = scene.textures.get(sourceKey).getSourceImage() as HTMLImageElement;
   const pad = 4; // keep the soft outer edge
   const sx = Math.max(0, x0 - pad);
   const sy = Math.max(0, y0 - pad);
@@ -30,6 +33,6 @@ export function prepareLogo(scene: Phaser.Scene): string {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
   canvas.refresh();
-  scene.textures.remove(TEXTURE_KEYS.logo);
+  scene.textures.remove(sourceKey);
   return LOGO_DISPLAY_KEY;
 }

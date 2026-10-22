@@ -6,8 +6,8 @@ import {
   type Climb,
   type ClimbPlatform,
   type PlatformKind,
-  type TierId,
   type TierPlan,
+  type WorldTier,
 } from './climb.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, type ReachParams, type Surface } from './reach.ts';
 
@@ -26,23 +26,18 @@ export interface TierRules {
   side: [number, number]; // horizontal distance between consecutive centres
 }
 
-// TEMPORARY tuning (World Generator recommendation): each tier adds the platform
-// type the design introduces there, and hops get a little bigger.
-export const DEFAULT_TIER_RULES: Record<TierId, TierRules> = {
-  starting: { weights: { standard: 1, mushroom: 0, leaf: 0, mover: 0 }, rise: [70, 110], width: [150, 190], side: [170, 250] },
-  lower: { weights: { standard: 0.8, mushroom: 0.2, leaf: 0, mover: 0 }, rise: [80, 120], width: [130, 170], side: [170, 250] },
-  mid: { weights: { standard: 0.6, mushroom: 0.15, leaf: 0.25, mover: 0 }, rise: [90, 130], width: [120, 160], side: [170, 250] },
-  higher: { weights: { standard: 0.5, mushroom: 0.15, leaf: 0.15, mover: 0.2 }, rise: [90, 140], width: [110, 150], side: [170, 250] },
-  peak: { weights: { standard: 0.4, mushroom: 0.15, leaf: 0.2, mover: 0.25 }, rise: [100, 150], width: [100, 140], side: [170, 250] },
-};
+// A tier's rules come from its world.json entry (tiers[].generator; TEMPORARY tuning:
+// each tier adds the platform type the design introduces there, and hops get a
+// little bigger).
+export function tierRules(tier: WorldTier): TierRules {
+  const g = tier.generator;
+  return { weights: { ...g.weights }, rise: [g.rise[0], g.rise[1]], width: [g.width[0], g.width[1]], side: [g.side[0], g.side[1]] };
+}
 
-// For a manual range's first draft: lean on the tier's new platform type.
-function introRules(tier: TierId, rules: TierRules): TierRules {
-  const w = { ...rules.weights };
-  if (tier === 'lower') w.mushroom = 0.35;
-  if (tier === 'mid') w.leaf = 0.4;
-  if (tier === 'higher') w.mover = 0.35;
-  return { ...rules, weights: w };
+// For a manual range's first draft: the tier's introWeights, leaning on its new
+// platform type (its normal weights if it has none).
+function introRules(tier: WorldTier): TierRules {
+  return { ...tierRules(tier), weights: { ...(tier.introWeights ?? tier.generator.weights) } };
 }
 
 // Small, fast, seedable PRNG (mulberry32). Returns floats in [0, 1).
@@ -69,15 +64,14 @@ interface Cursor {
   dir: 1 | -1; // current zig-zag direction
 }
 
-// Append `count` platforms after the existing ones (which may be empty). `tier`
-// picks the rules; returns the new platforms only.
+// Append `count` platforms after the existing ones (which may be empty), following
+// `rules`; returns the new platforms only.
 export function generatePlatforms(
   existing: readonly ClimbPlatform[],
   count: number,
-  tier: TierId,
+  rules: TierRules,
   rng: () => number,
   p: ReachParams,
-  rules: TierRules = DEFAULT_TIER_RULES[tier],
 ): ClimbPlatform[] {
   const all = [...existing];
   const made: ClimbPlatform[] = [];
@@ -229,40 +223,69 @@ function fallback(prev: ClimbPlatform | Surface, cursor: Cursor): ClimbPlatform 
   return { kind: 'standard', left: Math.round(center - 80), right: Math.round(center + 80), h: Math.round(prev.h + 70) };
 }
 
-// Seed for one range's random stream.
-export function rangeSeed(seed: number, from: number): number {
-  return (Math.imul(seed ^ 0x9e3779b9, 31) + from * 2654435761) >>> 0;
+// Seed for one range's random stream, from its place in the plan (tier position and
+// range position), not its numbers: adding or deleting a hand-made platform shifts
+// every later number, and the generated ranges should stay the same shape.
+export function rangeSeed(seed: number, tierIndex: number, rangeIndex: number): number {
+  const key = (tierIndex + 1) * 1000 + rangeIndex;
+  return (Math.imul(seed ^ 0x9e3779b9, 31) + key * 2654435761) >>> 0;
+}
+
+// A manual range kept from the previous generation: where its platforms sat before
+// (the platforms just below and above it), and how far it moved with them.
+export interface KeptRange {
+  oldBelowH: number;
+  oldAboveH: number;
+  delta: number;
 }
 
 // Fill a plan: auto ranges are generated; manual ranges keep the platforms they had
-// in `previous` (when the range is the same size), else get a first draft to edit.
+// in `previous` (the same range of the same tier, same size), else get a first draft
+// to edit. A kept range moves up or down with the platform just below it, so it
+// stays joined to a regenerated range; `onKept` reports each move (the editor moves
+// that range's trunks with it).
 export function generateClimbPlatforms(
   plan: readonly TierPlan[],
+  tiers: readonly WorldTier[],
   seed: number,
   p: ReachParams,
   previous?: Pick<Climb, 'plan' | 'platforms'>,
-  rules: Record<TierId, TierRules> = DEFAULT_TIER_RULES,
+  onKept?: (kept: KeptRange) => void,
 ): ClimbPlatform[] {
   const platforms: ClimbPlatform[] = [];
-  for (const tier of plan) {
-    for (const range of tier.ranges) {
+  plan.forEach((tier, tierIndex) => {
+    const worldTier = tiers.find((t) => t.id === tier.tier);
+    if (!worldTier) throw new Error(`The plan's tier "${tier.tier}" is not one of the world's tiers`);
+    tier.ranges.forEach((range, rangeIndex) => {
       const count = range.to - range.from + 1;
-      const kept = range.mode === 'manual' ? keptManual(previous, range.from, range.to) : undefined;
+      const kept = range.mode === 'manual' ? keptManual(previous, tier.tier, rangeIndex, count) : undefined;
       if (kept) {
-        platforms.push(...kept);
-        continue;
+        const newBelow = platforms.length ? platforms[platforms.length - 1].h : 0;
+        const delta = newBelow - kept.oldBelowH;
+        platforms.push(...kept.platforms.map((pl) => ({ ...pl, h: pl.h + delta })));
+        if (delta !== 0) onKept?.({ oldBelowH: kept.oldBelowH, oldAboveH: kept.oldAboveH, delta });
+        return;
       }
-      const rng = mulberry32(rangeSeed(seed, range.from));
-      const tierRules = range.mode === 'manual' ? introRules(tier.tier, rules[tier.tier]) : rules[tier.tier];
-      platforms.push(...generatePlatforms(platforms, count, tier.tier, rng, p, tierRules));
-    }
-  }
+      const rng = mulberry32(rangeSeed(seed, tierIndex, rangeIndex));
+      const rules = range.mode === 'manual' ? introRules(worldTier) : tierRules(worldTier);
+      platforms.push(...generatePlatforms(platforms, count, rules, rng, p));
+    });
+  });
   return platforms.slice(0, planLength(plan));
 }
 
-function keptManual(previous: Pick<Climb, 'plan' | 'platforms'> | undefined, from: number, to: number): ClimbPlatform[] | undefined {
+function keptManual(
+  previous: Pick<Climb, 'plan' | 'platforms'> | undefined,
+  tier: string,
+  rangeIndex: number,
+  count: number,
+): { platforms: ClimbPlatform[]; oldBelowH: number; oldAboveH: number } | undefined {
   if (!previous) return undefined;
-  const wasManual = previous.plan.some((t) => t.ranges.some((r) => r.mode === 'manual' && r.from === from && r.to === to));
-  if (!wasManual || previous.platforms.length < to) return undefined;
-  return previous.platforms.slice(from - 1, to).map((pl) => structuredClone(pl));
+  const range = previous.plan.find((t) => t.tier === tier)?.ranges[rangeIndex];
+  if (!range || range.mode !== 'manual' || range.to - range.from + 1 !== count || previous.platforms.length < range.to) return undefined;
+  return {
+    platforms: previous.platforms.slice(range.from - 1, range.to).map((pl) => structuredClone(pl)),
+    oldBelowH: range.from > 1 ? previous.platforms[range.from - 2].h : 0,
+    oldAboveH: previous.platforms[range.to]?.h ?? Infinity,
+  };
 }

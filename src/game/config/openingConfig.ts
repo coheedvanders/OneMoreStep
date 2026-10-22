@@ -15,22 +15,15 @@ export const OPENING = {
     // Confirmed: tap anywhere. Pet selection is its own screen between the home
     // screen and the run (Confirmed, owner, 2026-10-22; GAME_DESIGN.md §10.3).
     startDestination: SCENE_KEYS.petSelect as SceneKey,
-    // The title is the supplied logo (assets/logo.png, owner, 2026-10-22), drawn
-    // over the background, not text. Its art fills only part of its transparent
-    // canvas, so it is placed by this measured visible box (ASSET_INVENTORY.md, "Logo").
+    // The title is the supplied logo, drawn over the background, not text (owner,
+    // 2026-10-22). Its image, measured visible box, and where it and the prompt sit
+    // on the home image come from content/game.json (opening.home).
     logo: {
-      visibleBox: [743, 196, 2036, 1344] as const,
-      // TEMPORARY: width as a share of the portrait-equivalent screen width, and its
-      // top as a fraction of welcome-home.jpg (top cloud band, overlapping the
-      // tree's crown below it).
+      // TEMPORARY: width as a share of the portrait-equivalent screen width.
       widthOfScreen: 0.66,
-      topAnchor: { x: 0.5, y: 0.02 },
       // Drawn at this multiple of its on-screen width, for sharpness.
       oversample: 2,
     },
-    // Where the prompt sits, as a fraction of welcome-home.jpg (see ASSET_INVENTORY.md,
-    // "Empty interface space"): foreground grass (TEMPORARY).
-    promptAnchor: { x: 0.5, y: 0.93 },
   },
   petSelect: {
     // Where START leads: the run, on a random saved climb (Confirmed, 2026-10-22).

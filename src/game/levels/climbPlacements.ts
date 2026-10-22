@@ -1,6 +1,6 @@
 import type { MoverPlacement } from '../platforms/MovingPlatform';
 import type { PlatformPlacement } from '../platforms/StandardPlatform';
-import { LEAF_SURFACE, type LeafPlacement } from '../platforms/TemporaryLeaf';
+import { leafSurface, type LeafPlacement } from '../platforms/TemporaryLeaf';
 import type { WallPlacement } from '../platforms/WallBounceSurface';
 import { centerOf, type ClimbPlatform, type ClimbWall } from './climb';
 
@@ -11,9 +11,9 @@ export function ledgePlacement(p: ClimbPlatform, baseY: number): PlatformPlaceme
   return { centerX: centerOf(p), topY: baseY - p.h, surfaceWidth: p.right - p.left };
 }
 
-// The leaf is drawn wider than its walkable part (LEAF_SURFACE, measured).
+// The leaf is drawn wider than its walkable part (leafSurface(), measured).
 export function leafPlacement(p: ClimbPlatform, baseY: number): LeafPlacement {
-  const [s0, s1] = LEAF_SURFACE;
+  const [s0, s1] = leafSurface();
   const drawn = (p.right - p.left) / (s1 - s0);
   return { centerX: p.left - s0 * drawn + drawn / 2, topY: baseY - p.h, width: drawn };
 }

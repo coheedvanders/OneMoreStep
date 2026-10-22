@@ -1,9 +1,5 @@
-import type { PetId } from '../pets/petIds';
-
-// The pet a first-time player starts with, pre-selected on the pet-selection
-// screen; after that the game keeps the player's own choice (Confirmed, owner,
-// 2026-10-22; GAME_DESIGN.md §3).
-export const DEFAULT_PET: PetId = 'choco';
+// The pet a first-time player starts with is content/game.json defaultPet (Choco,
+// Confirmed 2026-10-22; GAME_DESIGN.md §3).
 
 // Pet sizing, physics, and animation thresholds. All values below are TEMPORARY
 // tuning defaults until playtesting (GAME_DESIGN.md §5); none is a final design value.
@@ -13,10 +9,8 @@ export const PET_SIZE = {
   // logical height, not the expanded screen height, keeps the pet the same size in
   // the world on every device. Tuning range 0.10–0.15.
   standingHeightOfViewport: 0.12,
-  // Visual-only multiplier per pet, for making the two read as comparable sizes.
-  // Never affects the physics body. At equal standing height Choco (long body)
-  // looked much bigger than Boba (height mostly ears), so: Boba 13.2%, Choco 10.8%.
-  perPet: { boba: 1.1, choco: 0.9 } satisfies Record<PetId, number>,
+  // Each pet's visual-only size multiplier is its pet.json sizeScale (Boba 1.1 and
+  // Choco 0.9, so they read as comparable: 13.2% and 10.8%). Never physics.
   // The atlas is drawn at this multiple of on-screen size, for sharpness on
   // high-density screens, capped at maxAtlasSize per side.
   atlasOversample: 2,

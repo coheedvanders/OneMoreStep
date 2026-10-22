@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { AMBIENT, EFFECT_DEPTH, EFFECT_LOOK, type AmbientKindConfig } from '../config/effectsConfig';
+import { AMBIENT, EFFECT_DEPTH, type AmbientKindConfig } from '../config/effectsConfig';
 import type { EffectPlayer } from '../effects/EffectPlayer';
-import type { EffectId } from '../effects/effectSheets';
+import { worldEffects, type EffectId } from '../effects/effectSheets';
 import type { Pet } from '../entities/Pet';
 
 // Ambient objects for The Sprout Trail (owner, 2026-10-22): leaves falling from
@@ -9,6 +9,8 @@ import type { Pet } from '../entities/Pet';
 // bodies, never platforms, no effect on the pet. When one touches the pet it is
 // thrown away from it (AMBIENT.throw) while its reaction animation plays: a leaf
 // tumbles on until it leaves the view, a mote bursts along its path and fades.
+// A world without a sheet for one of them simply has none of that kind; without a
+// reaction sheet, the thrown object keeps its own look (a mote fades at once).
 
 type Kind = 'falling' | 'floating';
 
@@ -95,6 +97,7 @@ export class AmbientLife {
   }
 
   private trySpawn(kind: Kind, now: number, view: ViewBand): void {
+    if (!this.effects.has(kind)) return;
     const cfg: AmbientKindConfig = AMBIENT[kind];
     if (this.objects.filter((o) => o.kind === kind && !o.thrown).length >= cfg.maxLive) return;
 
@@ -113,9 +116,9 @@ export class AmbientLife {
     const sprite = this.effects.playLoop(kind, x, y, { depth: EFFECT_DEPTH.ambient, flipX: Math.random() < 0.5 });
     if (kind === 'floating') {
       sprite.setAlpha(0);
-      this.scene.tweens.add({ targets: sprite, alpha: EFFECT_LOOK.floating.alpha, duration: FADE_IN_MS });
+      this.scene.tweens.add({ targets: sprite, alpha: worldEffects().floating!.alpha, duration: FADE_IN_MS });
     }
-    const visual = this.effects.visuals[kind];
+    const visual = this.effects.visuals[kind]!;
     this.objects.push({
       kind,
       sprite,
@@ -156,18 +159,23 @@ export class AmbientLife {
     o.thrown = { x, vx, vy, age: 0, fading: false };
     this.scene.tweens.killTweensOf(o.sprite);
     o.sprite.setDepth(EFFECT_DEPTH.collide);
+    const fadeMote = () => {
+      if (!o.thrown || !o.sprite.active) return;
+      o.thrown.fading = true;
+      this.scene.tweens.add({ targets: o.sprite, alpha: 0, duration: MOTE_FADE_MS });
+    };
+    if (!this.effects.has(REACTION[o.kind])) {
+      if (o.kind === 'floating') fadeMote();
+      return;
+    }
     // The reaction art moves left in its frames; mirror it when thrown right.
     o.sprite.setFlipX(vx > 0);
     this.effects.switchTo(o.sprite, REACTION[o.kind], false);
     o.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       if (!o.thrown || !o.sprite.active) return;
-      if (o.kind === 'falling') {
-        // The reaction ends on a whole leaf: it keeps tumbling as a falling leaf.
-        this.effects.switchTo(o.sprite, 'falling');
-      } else {
-        o.thrown.fading = true;
-        this.scene.tweens.add({ targets: o.sprite, alpha: 0, duration: MOTE_FADE_MS });
-      }
+      // The leaf reaction ends on a whole leaf: it keeps tumbling as a falling leaf.
+      if (o.kind === 'falling') this.effects.switchTo(o.sprite, 'falling');
+      else fadeMote();
     });
   }
 

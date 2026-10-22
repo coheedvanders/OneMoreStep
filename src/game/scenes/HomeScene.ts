@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { coverImage, fitCamera, pointOnImage } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY, prepareLogo } from '../ui/logo';
@@ -22,13 +22,13 @@ export class HomeScene extends Phaser.Scene {
   preload(): void {
     // Normally already loaded during the splash; this covers starting here directly.
     reportLoadErrors(this);
-    this.load.image(TEXTURE_KEYS.welcomeHome, ASSETS.welcome.home);
-    if (!this.textures.exists(LOGO_DISPLAY_KEY)) this.load.image(TEXTURE_KEYS.logo, ASSETS.logo);
+    loadImage(this, GAME.opening.home.image);
+    if (!this.textures.exists(LOGO_DISPLAY_KEY)) loadImage(this, GAME.opening.home.logo.image);
   }
 
   create(): void {
     const { text } = OPENING;
-    this.background = this.add.image(0, 0, TEXTURE_KEYS.welcomeHome);
+    this.background = this.add.image(0, 0, textureKey(GAME.opening.home.image));
     this.logo = this.add.image(0, 0, prepareLogo(this)).setOrigin(0.5, 0);
     this.prompt = this.add
       .text(0, 0, OPENING.home.startPrompt, {
@@ -72,11 +72,13 @@ export class HomeScene extends Phaser.Scene {
     // Logo: scaled by width (aspect kept), top in the cloud band, below the safe area.
     const { logo } = OPENING.home;
     this.logo.setScale(Math.min(base * logo.widthOfScreen, maxWidth) / this.logo.width);
-    const logoAt = pointOnImage(this.background, logo.topAnchor.x, logo.topAnchor.y);
+    const [lx, ly] = GAME.opening.home.logo.topAnchor;
+    const logoAt = pointOnImage(this.background, lx, ly);
     this.logo.setPosition(logoAt.x, Math.max(logoAt.y, insets.top + text.edgeMargin));
 
     sizeText(this.prompt, base * text.promptSizeOfWidth, maxWidth);
-    const promptAt = pointOnImage(this.background, OPENING.home.promptAnchor.x, OPENING.home.promptAnchor.y);
+    const [px, py] = GAME.opening.home.promptAnchor;
+    const promptAt = pointOnImage(this.background, px, py);
     const promptMaxY = height - insets.bottom - text.edgeMargin - this.prompt.displayHeight / 2;
     this.prompt.setPosition(promptAt.x, Math.min(promptAt.y, promptMaxY));
   }

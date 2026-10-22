@@ -18,6 +18,18 @@ This document uses these labels where status matters:
 - **Open:** unresolved decision. Do not implement a guess; use a reversible default only when a milestone is blocked, and document it.
 - **Implemented:** verified in the codebase. Nothing in this document is marked implemented yet.
 
+### Content files: worlds, pets, opening screens (**Confirmed**, owner, 2026-10-22)
+
+The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
+- `content/game.json`: the world the game plays, the default pet, and the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image).
+- `content/pets/<id>/pet.json`: a pet's name, selection order, visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
+- `content/worlds/<id>/world.json`: a world's tiers (name, background, background start, default platform count, hand-made intro, generator rules; the last tier is endless), its platform art measurements, and its effect sheets.
+- `content/worlds/<id>/climbs/`: the world's climbs, saved by the World Generator.
+
+Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image.
+
+There is no world-selection screen (not approved): the game plays `game.json`'s `startWorld`. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
+
 ## 2. Core Experience
 
 - Walk short horizontal distances between platforms.
@@ -106,6 +118,8 @@ Two playable pets are in scope. They share the same gameplay physics, abilities,
 - Rounded, friendly proportions.
 
 ### Pet assets
+
+Each pet is a content file, `content/pets/<id>/pet.json` (see "Content files"). Boba and Choco are the two in play; another pet needs only its art and a pet.json, and the selection screen lays out every pet two per row (checked 2026-10-22 with a temporary third pet).
 
 ```text
 assets/pets/
@@ -239,13 +253,20 @@ A world is played as a **climb**: one full layout of numbered platforms.
 In the World Generator (dev server, `?editor`):
 - For each tier (Starting, Lower, Mid, High) the owner sets platform ranges and marks each one **manual** or **auto**.
 - **Generate** fills the plan. Auto ranges come from the generator, which only places reachable jumps. Manual ranges start with a draft the owner then arranges: move, change type, add mushrooms, set mover paths, add trunks.
-- Regenerating keeps manual ranges whose numbers haven't changed.
+- Regenerating keeps manual ranges whose size hasn't changed; a kept range moves with the platform below it so it stays joined. The generated ranges keep their shape when only numbers shift.
 - A checker runs on every platform, manual ones included. It flags:
   - unreachable jumps (errors);
   - platforms sitting where a hop could land on them by accident (warnings);
   - trunks standing in a hop's way (warnings; trunks are solid, so the pet's head or side hits them).
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
-- **Save** writes the climb into the repo (`src/game/levels/<world>/<id>.json`), so it is versioned and ships with the game.
+- **Save** writes the climb into the repo (`content/worlds/<world>/climbs/<id>.json`), so it is versioned and ships with the game.
+- Toolbox (owner, 2026-10-22): standard platform, leaf, sideways mover, up-and-down mover, mushroom platform, and trunk can be added freely inside manual ranges: pick a type, click where it goes.
+  - Selected platforms and trunks can be deleted (a range keeps at least one platform).
+  - Numbers follow height inside a manual range, so adding, deleting, or moving a platform renumbers it, and every later number shifts. Auto ranges stay generated and locked (Confirmed: free editing in manual ranges only).
+- Platform numbers show on every platform: in the editor view (every 5th when zoomed far out) and on the platforms themselves during test-play.
+- Editing while playing (owner, 2026-10-22): during a test-play, E (or Edit) freezes the run.
+  - Drag platforms and trunks, add from the same toolbox, delete, and pan the view; the level rebuilds in place.
+  - E (or Resume) carries on playing from where the pet stands. Esc returns to the editor with every edit kept.
 - Wall-bounce trunks are placed by hand in manual ranges only (Confirmed). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
 
 Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):

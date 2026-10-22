@@ -2,6 +2,8 @@
 
 Audited 2026-10-21. Measurements come from `tools/asset_audit.py` (Python + Pillow). Facing direction, frame meaning, and content checks were confirmed by looking at every image. The script never writes to `assets/`. No art was changed.
 
+Since 2026-10-22 the game reads these measurements from the content files (`content/game.json`, `content/pets/*/pet.json`, `content/worlds/*/world.json`), which name each asset by its path. This inventory stays the record of how they were measured. Keep the two in step, and re-run the audit after any art change; `npm test` checks that every content frame box fits its image.
+
 Re-run:
 
 ```bash

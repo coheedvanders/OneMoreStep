@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "id": "boba",
+  "name": "Boba",
+  "order": 1,
+  "sizeScale": 1.1,
+  "sheets": {
+    "idle": {
+      "image": "pets/boba/boba-idle.png",
+      "anchor": "ground",
+      "frames": [
+        [113, 453, 503, 1034],
+        [552, 496, 936, 1033],
+        [981, 488, 1375, 1033],
+        [1412, 493, 1800, 1033],
+        [1840, 480, 2229, 1034],
+        [2268, 453, 2655, 1034]
+      ]
+    },
+    "walk": {
+      "image": "pets/boba/boba-walk.png",
+      "anchor": "ground",
+      "frames": [
+        [64, 415, 499, 1062],
+        [513, 415, 951, 1062],
+        [967, 415, 1400, 1062],
+        [1404, 405, 1850, 1056],
+        [1831, 490, 2285, 1054],
+        [2284, 415, 2720, 1062]
+      ]
+    },
+    "midair": {
+      "image": "pets/boba/boba-midair.png",
+      "anchor": "air",
+      "frames": [
+        [131, 421, 508, 1024],
+        [552, 475, 941, 1004],
+        [983, 450, 1363, 978],
+        [1429, 378, 1791, 1014],
+        [1839, 480, 2215, 1082],
+        [2286, 418, 2664, 1021]
+      ]
+    },
+    "wallgrab": {
+      "image": "pets/boba/boba-wallgrab.png",
+      "anchor": "wall",
+      "frames": [
+        [86, 539, 513, 1021],
+        [539, 506, 966, 1043],
+        [1010, 432, 1364, 1071],
+        [1460, 408, 1737, 1003],
+        [1816, 486, 2242, 1002],
+        [2274, 557, 2693, 1080]
+      ]
+    },
+    "tricks": {
+      "image": "pets/boba/boba-tricks.png",
+      "anchor": "air",
+      "frames": [
+        [147, 455, 454, 1019],
+        [531, 536, 893, 940],
+        [967, 567, 1404, 970],
+        [1433, 533, 1804, 1070],
+        [1905, 453, 2218, 1023],
+        [2283, 505, 2632, 1049]
+      ]
+    }
+  },
+  "animations": {
+    "idle": {
+      "sheet": "idle",
+      "frames": [1, 2, 3, 4, 5],
+      "fps": 6
+    },
+    "walk": {
+      "sheet": "walk",
+      "frames": [1, 2, 3, 4, 5],
+      "fps": 14
+    },
+    "rise": {
+      "sheet": "midair",
+      "frames": [1, 2, 3],
+      "fps": 14
+    },
+    "apex": {
+      "sheet": "midair",
+      "frame": 4
+    },
+    "fall": {
+      "sheet": "midair",
+      "frame": 5
+    },
+    "grab": {
+      "sheet": "wallgrab",
+      "frames": [1, 2, 3, 4],
+      "fps": 12
+    },
+    "wallJump": {
+      "sheet": "wallgrab",
+      "frames": [5, 6],
+      "fps": 12
+    },
+    "trick": {
+      "sheet": "tricks",
+      "frames": [1, 2, 3, 4, 5],
+      "fps": 11
+    }
+  }
+}

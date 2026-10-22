@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
-import { PET_ANIMATIONS } from '../pets/petAnimations';
+import { petAnimations } from '../pets/petAnimations';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import type { MoveIntent } from '../systems/InputController';
@@ -144,7 +144,7 @@ export class Pet {
 
   // Called after a wall bounce: show the push-off frames once, facing the launch.
   startWallJump(): void {
-    const { frames, fps } = PET_ANIMATIONS[this.pet].wallJump;
+    const { frames, fps } = petAnimations(this.pet).wallJump;
     this.wallJumpUntil = this.scene.time.now + (frames.length / fps) * 1000;
   }
 

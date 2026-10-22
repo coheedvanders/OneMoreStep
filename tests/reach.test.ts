@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { validateWorld } from '../src/game/content/schema.ts';
 import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
 import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../src/game/levels/reach.ts';
+
+// The real world's tiers (content/worlds/the-sprout-trail/world.json).
+const WORLD_FILE = 'content/worlds/the-sprout-trail/world.json';
+const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
 
 // The game's current values (petConfig MOVEMENT_DEFAULTS, PET_BODY, MUSHROOM).
 const P: ReachParams = {
@@ -96,19 +102,19 @@ test('an unreachable hop beside a trunk is a warning to playtest', () => {
 });
 
 test('the default plan tiles 1–999 and tiers follow it', () => {
-  const plan = defaultPlan();
+  const plan = defaultPlan(TIERS);
   assert.deepEqual(planProblems(plan), []);
-  assert.equal(tierOf(plan, 1), 'starting');
-  assert.equal(tierOf(plan, 100), 'starting');
-  assert.equal(tierOf(plan, 101), 'lower');
-  assert.equal(tierOf(plan, 600), 'mid');
-  assert.equal(tierOf(plan, 601), 'higher');
-  assert.equal(tierOf(plan, 999), 'higher');
-  assert.equal(tierOf(plan, 1000), 'peak');
+  assert.equal(tierOf(plan, 1, TIERS), 'starting');
+  assert.equal(tierOf(plan, 100, TIERS), 'starting');
+  assert.equal(tierOf(plan, 101, TIERS), 'lower');
+  assert.equal(tierOf(plan, 600, TIERS), 'mid');
+  assert.equal(tierOf(plan, 601, TIERS), 'higher');
+  assert.equal(tierOf(plan, 999, TIERS), 'higher');
+  assert.equal(tierOf(plan, 1000, TIERS), 'peak');
 });
 
 test('gaps and overlaps in a plan are reported', () => {
-  const plan = defaultPlan();
+  const plan = defaultPlan(TIERS);
   plan[0].ranges[1].from = 25; // gap after 20
   plan[1].from = 99; // overlaps the starting tier
   assert.ok(planProblems(plan).length >= 2);
@@ -116,17 +122,16 @@ test('gaps and overlaps in a plan are reported', () => {
 
 test('background progress follows platform numbers tier by tier', async () => {
   const { progressForPlatform } = await import('../src/game/levels/climb.ts');
-  const starts = [0, 0.15, 0.35, 0.55, 0.8];
-  const plan = defaultPlan();
-  assert.equal(progressForPlatform(plan, 0, starts), 0);
-  assert.equal(progressForPlatform(plan, 1, starts), 0);
-  assert.ok(Math.abs(progressForPlatform(plan, 101, starts) - 0.15) < 1e-9);
-  assert.ok(Math.abs(progressForPlatform(plan, 301, starts) - 0.35) < 1e-9);
-  assert.ok(Math.abs(progressForPlatform(plan, 601, starts) - 0.55) < 1e-9);
-  assert.ok(progressForPlatform(plan, 999, starts) < 0.8);
-  assert.equal(progressForPlatform(plan, 1000, starts), 0.8 + 0.2 * (1 / 100));
-  assert.equal(progressForPlatform(plan, 5000, starts), 1);
-  for (let n = 1; n < 1200; n++) assert.ok(progressForPlatform(plan, n + 1, starts) >= progressForPlatform(plan, n, starts), `monotonic at ${n}`);
+  const plan = defaultPlan(TIERS);
+  assert.equal(progressForPlatform(plan, 0, TIERS), 0);
+  assert.equal(progressForPlatform(plan, 1, TIERS), 0);
+  assert.ok(Math.abs(progressForPlatform(plan, 101, TIERS) - 0.15) < 1e-9);
+  assert.ok(Math.abs(progressForPlatform(plan, 301, TIERS) - 0.35) < 1e-9);
+  assert.ok(Math.abs(progressForPlatform(plan, 601, TIERS) - 0.55) < 1e-9);
+  assert.ok(progressForPlatform(plan, 999, TIERS) < 0.8);
+  assert.equal(progressForPlatform(plan, 1000, TIERS), 0.8 + 0.2 * (1 / 100));
+  assert.equal(progressForPlatform(plan, 5000, TIERS), 1);
+  for (let n = 1; n < 1200; n++) assert.ok(progressForPlatform(plan, n + 1, TIERS) >= progressForPlatform(plan, n, TIERS), `monotonic at ${n}`);
 });
 
 test('the layout that bumped heads is fine now that mushrooms are jump-through', () => {

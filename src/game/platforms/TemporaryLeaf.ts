@@ -1,31 +1,23 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../assets';
 import { LEAF, makeOneWay, ONE_WAY } from '../config/platformConfig';
+import { currentWorld, textureKey } from '../content/content';
 import type { Pet } from '../entities/Pet';
 import { restsOn } from './contact';
 
-// Measured from platform-temporary.png (ASSET_INVENTORY.md, Temporary leaf): six
-// frames in the documented order (rest, bend, warning shake, intense shake,
-// collapse, disappearing). Frames are not bottom-aligned; each keeps its authored
-// height relative to the resting frame's top surface (y 714), so the bend, wobble,
-// and fold read as drawn.
-const ART = {
-  frames: [
-    [46, 711, 552, 857],
-    [590, 709, 1038, 868],
-    [1079, 619, 1503, 848],
-    [1551, 619, 1968, 886],
-    [2006, 703, 2347, 879],
-    [2413, 751, 2687, 863],
-  ],
-  restTop: 714,
-  collisionTop: 718, // flat line through the resting leaf's gently arched top
-  surface: [0.15, 0.92], // walkable part of the resting frame's width (stem end excluded)
-  collisionDepth: 14, // world px; the leaf is thin
-} as const;
+// The world's leaf art (world.json platforms.temporary; measured, see
+// ASSET_INVENTORY.md). For The Sprout Trail: six frames in the documented order
+// (rest, bend, warning shake, intense shake, collapse, disappearing). Frames are not
+// bottom-aligned; each keeps its authored height relative to the resting frame's top
+// surface (restTop), so the bend, wobble, and fold read as drawn. collisionTop is a
+// flat line through the resting leaf's gently arched top; surface is the walkable
+// part of the resting frame's width (stem end excluded); collisionDepth is in world
+// px (the leaf is thin).
+const art = () => currentWorld().platforms.temporary;
 
 // For level tools: the walkable part of the drawn leaf, as fractions of its width.
-export const LEAF_SURFACE = ART.surface;
+export function leafSurface(): readonly [number, number] {
+  return art().surface;
+}
 
 export interface LeafPlacement {
   centerX: number;
@@ -52,7 +44,8 @@ export class TemporaryLeaf {
   state: LeafState = 'available';
 
   constructor(scene: Phaser.Scene, p: LeafPlacement) {
-    const texture = scene.textures.get(TEXTURE_KEYS.platformTemporary);
+    const ART = art();
+    const texture = scene.textures.get(textureKey(ART.image));
     ART.frames.forEach(([x0, y0, x1, y1], i) => {
       const name = `leaf-${i + 1}`;
       if (texture.has(name)) return;

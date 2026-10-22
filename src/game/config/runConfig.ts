@@ -1,5 +1,3 @@
-import type { BackgroundTier } from '../systems/BackgroundController';
-
 // Run loop (GAME_DESIGN.md §2 Core loop, Confirmed 2026-10-21, revised 2026-10-22):
 // the camera only rises, a fall below the screen ends the run, one tap retries, the
 // best platform number is saved, and tier banners mark milestones. The run is
@@ -17,14 +15,7 @@ export const RUN = {
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
   bannerHoldMs: 1400,
-  // Tier names from GAME_DESIGN.md §8.
-  tierNames: {
-    starting: 'The Starting Tree',
-    lower: 'The Lower Canopy',
-    mid: 'The High Canopy',
-    higher: 'The Cloudline',
-    peak: 'The Vinebound Peak',
-  } satisfies Record<BackgroundTier, string>,
+  // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
     gameOver: 'GAME OVER',

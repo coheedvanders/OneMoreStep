@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { EFFECT_ATLAS, EFFECT_LOOK } from '../config/effectsConfig';
-import { EFFECT_IDS, SPROUT_TRAIL_EFFECTS, type EffectId, type EffectSheet, type Rect } from './effectSheets';
+import { EFFECT_ATLAS } from '../config/effectsConfig';
+import { currentWorld, loadImage, textureKey } from '../content/content';
+import { effectIds, worldEffects, type EffectId, type EffectSheet, type Rect } from './effectSheets';
 
 // Builds one small atlas for the world's ambient and effect sheets at runtime,
 // without touching assets/, the same way the pet atlas is built:
@@ -22,31 +23,34 @@ export interface EffectVisual {
   displayHeight: number;
 }
 
-const ATLAS_KEY = 'sprout-trail-effects';
+const atlasKey = () => `${currentWorld().id}:effects`;
 const CUT_PADDING = 3; // keep soft edge pixels just outside the measured box
 
-let visuals: Record<EffectId, EffectVisual> | null = null;
+type Visuals = Partial<Record<EffectId, EffectVisual>>;
+let visuals: Visuals | null = null;
+
+const sheetOf = (id: EffectId): EffectSheet => worldEffects()[id]!;
 
 export function effectSourceKey(id: EffectId): string {
-  return `effect-src-${id}`;
+  return textureKey(sheetOf(id).image);
 }
 
 export function hasEffects(scene: Phaser.Scene): boolean {
-  return visuals !== null && scene.textures.exists(ATLAS_KEY);
+  return visuals !== null && scene.textures.exists(atlasKey());
 }
 
 // Queue the source sheets unless the atlas already exists (call in preload).
 export function loadEffectSources(scene: Phaser.Scene): void {
   if (hasEffects(scene)) return;
-  for (const id of EFFECT_IDS) scene.load.image(effectSourceKey(id), SPROUT_TRAIL_EFFECTS[id].url);
+  for (const id of effectIds()) loadImage(scene, sheetOf(id).image);
 }
 
 // Build the atlas and animations once per game (they live in the shared texture
 // and animation managers), then free the sources' GPU memory. Call in create.
-export function prepareEffects(scene: Phaser.Scene): Record<EffectId, EffectVisual> {
-  if (visuals && scene.textures.exists(ATLAS_KEY)) return visuals;
+export function prepareEffects(scene: Phaser.Scene): Visuals {
+  if (visuals && scene.textures.exists(atlasKey())) return visuals;
   visuals = buildAtlas(scene);
-  for (const id of EFFECT_IDS) {
+  for (const id of effectIds()) {
     const key = effectSourceKey(id);
     if (scene.textures.exists(key)) scene.textures.remove(key);
   }
@@ -67,7 +71,7 @@ interface CellPlan {
 }
 
 function planCell(id: EffectId): CellPlan {
-  const sheet = SPROUT_TRAIL_EFFECTS[id];
+  const sheet = sheetOf(id);
   let halfW = 0;
   let up = 0;
   let down = 0;
@@ -80,8 +84,9 @@ function planCell(id: EffectId): CellPlan {
   return { id, halfW: halfW + CUT_PADDING, up: up + CUT_PADDING, down: down + CUT_PADDING };
 }
 
-function buildAtlas(scene: Phaser.Scene): Record<EffectId, EffectVisual> {
-  const plans = EFFECT_IDS.map(planCell);
+function buildAtlas(scene: Phaser.Scene): Visuals {
+  const ATLAS_KEY = atlasKey();
+  const plans = effectIds().map(planCell);
 
   // Shelf-pack every sheet's cells (one row of cells per sheet, wrapping when
   // needed), shrinking the oversample until it fits the size cap.
@@ -97,11 +102,11 @@ function buildAtlas(scene: Phaser.Scene): Record<EffectId, EffectVisual> {
     let rowH = 0;
     atlasW = 0;
     for (const plan of plans) {
-      const scale = Math.min(1, EFFECT_LOOK[plan.id].displayScale * oversample);
+      const scale = Math.min(1, sheetOf(plan.id).displayScale * oversample);
       const cellW = Math.ceil(2 * plan.halfW * scale);
       const cellH = Math.ceil((plan.up + plan.down) * scale);
       const cells: { x: number; y: number }[] = [];
-      for (let i = 0; i < SPROUT_TRAIL_EFFECTS[plan.id].frames.length; i++) {
+      for (let i = 0; i < sheetOf(plan.id).frames.length; i++) {
         if (x + cellW > EFFECT_ATLAS.maxAtlasSize) {
           x = 0;
           y += rowH;
@@ -126,10 +131,10 @@ function buildAtlas(scene: Phaser.Scene): Record<EffectId, EffectVisual> {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const out = {} as Record<EffectId, EffectVisual>;
+  const out: Visuals = {};
   for (const { plan, scale, cellW, cellH, cells } of placed) {
     const id = plan.id;
-    const sheet = SPROUT_TRAIL_EFFECTS[id];
+    const sheet = sheetOf(id);
     const source = scene.textures.get(effectSourceKey(id)).getSourceImage() as HTMLImageElement;
     const frameNames: string[] = [];
     sheet.frames.forEach((rect, i) => {
@@ -148,7 +153,7 @@ function buildAtlas(scene: Phaser.Scene): Record<EffectId, EffectVisual> {
       frameNames.push(name);
     });
 
-    const look = EFFECT_LOOK[id];
+    const look = sheet;
     const animKey = `${ATLAS_KEY}:${id}`;
     if (scene.anims.exists(animKey)) scene.anims.remove(animKey);
     scene.anims.create({

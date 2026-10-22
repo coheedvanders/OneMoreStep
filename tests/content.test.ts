@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  crossCheck,
+  gameAssetPaths,
+  petAssetPaths,
+  validateGame,
+  validatePet,
+  validateWorld,
+  worldAssetPaths,
+  type PetContent,
+  type Rect,
+  type WorldContent,
+} from '../src/game/content/schema.ts';
+import { planLength, planProblems, type Climb } from '../src/game/levels/climb.ts';
+
+// Every content file (content/**), checked the way the game loads it, plus what only
+// the files on disk can tell: the assets exist and frame boxes fit their images.
+
+const root = new URL('../', import.meta.url);
+const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+const dirs = (path: string) => readdirSync(new URL(path, root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+
+const game = validateGame(read('content/game.json'), 'content/game.json');
+const worlds: WorldContent[] = dirs('content/worlds/').map((id) => validateWorld(read(`content/worlds/${id}/world.json`), `content/worlds/${id}/world.json`));
+const pets: PetContent[] = dirs('content/pets/').map((id) => validatePet(read(`content/pets/${id}/pet.json`), `content/pets/${id}/pet.json`));
+
+// Width and height of a PNG, from its IHDR chunk.
+function pngSize(path: string): [number, number] {
+  const b = readFileSync(new URL(`assets/${path}`, root));
+  assert.equal(b.toString('ascii', 12, 16), 'IHDR', `${path} is not a PNG`);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+function assertBoxesFit(path: string, boxes: readonly Rect[], label: string): void {
+  if (!path.endsWith('.png')) return;
+  const [w, h] = pngSize(path);
+  boxes.forEach(([x0, y0, x1, y1], i) => assert.ok(x0 >= 0 && y0 >= 0 && x1 <= w && y1 <= h, `${label} box ${i + 1} [${x0}, ${y0}, ${x1}, ${y1}] is outside ${path} (${w} × ${h})`));
+}
+
+test('content files validate, and ids match their folders', () => {
+  assert.ok(worlds.length >= 1 && pets.length >= 1);
+  for (const id of dirs('content/worlds/')) assert.equal(worlds.find((w) => w.id === id)?.id, id, `content/worlds/${id}: world.json id should be "${id}"`);
+  for (const id of dirs('content/pets/')) assert.equal(pets.find((p) => p.id === id)?.id, id, `content/pets/${id}: pet.json id should be "${id}"`);
+  assert.deepEqual(crossCheck(game, worlds, pets), []);
+});
+
+test('every asset a content file names exists under assets/', () => {
+  const missing: string[] = [];
+  const check = (file: string, paths: string[]) => {
+    for (const p of paths) if (!existsSync(new URL(`assets/${p}`, root))) missing.push(`${file}: assets/${p}`);
+  };
+  check('content/game.json', gameAssetPaths(game));
+  for (const w of worlds) check(`content/worlds/${w.id}/world.json`, worldAssetPaths(w));
+  for (const p of pets) check(`content/pets/${p.id}/pet.json`, petAssetPaths(p));
+  assert.deepEqual(missing, []);
+});
+
+test('frame boxes fit inside their images', () => {
+  assertBoxesFit(game.opening.home.logo.image, [game.opening.home.logo.visibleBox], 'logo');
+  for (const p of pets) for (const [name, sheet] of Object.entries(p.sheets)) assertBoxesFit(sheet.image, sheet.frames, `${p.id} ${name}`);
+  for (const w of worlds) {
+    const pl = w.platforms;
+    assertBoxesFit(pl.standard.image, [pl.standard.bbox], `${w.id} standard`);
+    assertBoxesFit(pl.moving.image, [pl.moving.bbox], `${w.id} moving`);
+    assertBoxesFit(pl.bouncy.image, pl.bouncy.frames, `${w.id} bouncy`);
+    assertBoxesFit(pl.temporary.image, pl.temporary.frames, `${w.id} temporary`);
+    assertBoxesFit(pl.wallbounce.image, [pl.wallbounce.bbox], `${w.id} wallbounce`);
+    for (const [role, e] of Object.entries(w.effects)) assertBoxesFit(e!.image, e!.frames, `${w.id} ${role}`);
+  }
+});
+
+test('saved climbs belong to their world and use its tiers', () => {
+  for (const w of worlds) {
+    const folder = `content/worlds/${w.id}/climbs/`;
+    if (!existsSync(new URL(folder, root))) continue;
+    for (const file of readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json'))) {
+      const climb = read(folder + file) as Climb;
+      const where = folder + file;
+      assert.equal(climb.version, 1, where);
+      assert.equal(climb.world, w.id, `${where}: world should be "${w.id}"`);
+      assert.equal(`${climb.id}.json`, file, `${where}: id should match the file name`);
+      const planned = w.tiers.filter((t) => !t.endless).map((t) => t.id);
+      for (const t of climb.plan) assert.ok(planned.includes(t.tier), `${where}: tier "${t.tier}" is not one of ${w.id}'s planned tiers`);
+      assert.deepEqual(planProblems(climb.plan), [], where);
+      assert.equal(climb.platforms.length, planLength(climb.plan), `${where}: platform count should match the plan`);
+    }
+  }
+});
+
+test('the validators reject broken files with the field that is wrong', () => {
+  const world = structuredClone(worlds[0]) as unknown as Record<string, unknown>;
+  (world.tiers as Record<string, unknown>[]).at(-1)!.endless = false;
+  assert.throws(() => validateWorld(world, 'broken.json'), /tiers\[4\]\.endless/);
+  const pet = structuredClone(pets[0]) as unknown as { animations: Record<string, unknown> };
+  delete pet.animations.trick;
+  assert.throws(() => validatePet(pet, 'broken.json'), /animations\.trick: is missing/);
+  const g = structuredClone(game) as unknown as { opening: { home: { logo: { image: string } } } };
+  g.opening.home.logo.image = '../outside.png';
+  assert.throws(() => validateGame(g, 'broken.json'), /opening\.home\.logo\.image/);
+});

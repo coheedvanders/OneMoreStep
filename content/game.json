@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "startWorld": "the-sprout-trail",
+  "defaultPet": "choco",
+  "opening": {
+    "splash": {
+      "image": "welcome/welcome-splash.jpg"
+    },
+    "home": {
+      "image": "welcome/welcome-home.jpg",
+      "logo": {
+        "image": "logo.png",
+        "visibleBox": [743, 196, 2036, 1344],
+        "topAnchor": [0.5, 0.02]
+      },
+      "promptAnchor": [0.5, 0.93]
+    },
+    "petSelect": {
+      "background": "welcome/welcome-home.jpg"
+    }
+  }
+}

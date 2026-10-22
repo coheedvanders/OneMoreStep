@@ -1,0 +1,439 @@
+// Content files (owner, 2026-10-22): the game's worlds, pets, and opening screens
+// are described by JSON under content/, which points at the art in assets/ by path.
+// Adding a world or a pet means adding a folder and a JSON file; no code changes.
+//
+//   content/game.json                      start world, default pet, opening screens
+//   content/pets/<id>/pet.json             a playable pet: sheets, frames, animations
+//   content/worlds/<id>/world.json         a world: tiers, platform art, effects
+//   content/worlds/<id>/climbs/<id>.json   its climbs (written by the World Generator)
+//
+// Asset paths are relative to assets/ (e.g. "pets/boba/boba-idle.png"). This module
+// is pure (no Phaser or Vite), so unit tests validate the real files with it.
+
+export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
+export type Range = readonly [min: number, max: number];
+
+export interface GameContent {
+  version: 1;
+  startWorld: string;
+  defaultPet: string;
+  opening: {
+    splash: { image: string };
+    home: {
+      image: string;
+      // The title logo: its art fills only part of its canvas, so it is placed by
+      // its visible box. Anchors are fractions of the home image.
+      logo: { image: string; visibleBox: Rect; topAnchor: Range };
+      promptAnchor: Range;
+    };
+    petSelect: { background: string };
+  };
+}
+
+// 'ground': frames stand on a shared floor line (the sheet's lowest frame bottom).
+// 'air': frames are centred where the standing pose's centre would be.
+// 'wall': like 'air' vertically; the frame's front edge (art facing right) sits on
+//   the body's right edge, so the paws touch the wall face.
+export type PetAnchor = 'ground' | 'air' | 'wall';
+
+export interface PetSheet {
+  image: string;
+  anchor: PetAnchor;
+  frames: Rect[];
+}
+
+export interface PetLoop {
+  sheet: string;
+  frames: number[]; // 1-based frame numbers in the sheet
+  fps: number;
+}
+
+export interface PetFrame {
+  sheet: string;
+  frame: number;
+}
+
+// Animation states the game plays; each pet maps them to its own sheets.
+export const PET_STATES = ['idle', 'walk', 'rise', 'apex', 'fall', 'grab', 'wallJump', 'trick'] as const;
+export const SINGLE_FRAME_STATES = ['apex', 'fall'] as const;
+
+export interface PetAnimations {
+  idle: PetLoop;
+  walk: PetLoop;
+  rise: PetLoop; // plays once when rising starts, then holds its last frame
+  apex: PetFrame;
+  fall: PetFrame;
+  grab: PetLoop; // plays once on grabbing a wall, then holds
+  wallJump: PetLoop; // plays once after a wall bounce
+  trick: PetLoop; // plays once during the rise of a momentum jump
+}
+
+export interface PetContent {
+  version: 1;
+  id: string;
+  name: string;
+  order: number; // position on the pet-selection screen
+  // Visual-only size multiplier, so pets read as comparable sizes; never physics.
+  sizeScale: number;
+  sheets: Record<string, PetSheet>;
+  animations: PetAnimations;
+}
+
+export type PlatformKindWeights = { standard: number; mushroom: number; leaf: number; mover: number };
+
+export interface TierGenerator {
+  weights: PlatformKindWeights;
+  rise: Range;
+  width: Range;
+  side: Range;
+}
+
+export interface WorldTier {
+  id: string;
+  name: string; // shown on the tier banner and the game-over panel
+  background: string;
+  // Where this tier begins on the background progression (0–1).
+  backgroundStart: number;
+  // Planned tiers: default platform count and hand-made opening stretch.
+  platforms?: number;
+  manualIntro?: number;
+  generator: TierGenerator;
+  // Weights for a manual range's first draft (leaning on the tier's new type).
+  introWeights?: PlatformKindWeights;
+  // The last tier is endless: generated during play, never planned.
+  endless?: boolean;
+}
+
+export interface StandardArt {
+  image: string;
+  bbox: Rect;
+  walkableTop: number;
+  surfaceX: Range;
+}
+
+export interface BouncyArt {
+  image: string;
+  frames: Rect[];
+  base: number;
+  collisionTop: number;
+  bodyWidthOfCap: number;
+}
+
+export interface TemporaryArt {
+  image: string;
+  frames: Rect[];
+  restTop: number;
+  collisionTop: number;
+  surface: Range; // walkable part of the resting frame, as fractions of its width
+  collisionDepth: number;
+}
+
+export interface WallArt {
+  image: string;
+  bbox: Rect;
+  straightEdgeX: number;
+  backEdgeX: number;
+  topSurfaceY: number;
+}
+
+// Effect roles the game plays; a world gives each its sheet (any may be missing).
+export const EFFECT_ROLES = ['falling', 'fallingCollide', 'floating', 'floatingCollide', 'landing', 'landingMultiplier', 'walking', 'running'] as const;
+export type EffectRole = (typeof EFFECT_ROLES)[number];
+
+export interface EffectSheetContent {
+  image: string;
+  frames: Rect[];
+  // 'center' (drifting objects), 'bottom' (dust at the feet), 'bottomRight' (a
+  // right-facing plume with its origin at the feet).
+  anchor: 'center' | 'bottom' | 'bottomRight';
+  loop: boolean;
+  displayScale: number; // on-screen game px per source px
+  fps: number;
+  fadeOutMs: number; // after the last pose
+  alpha: number;
+}
+
+export interface WorldContent {
+  version: 1;
+  id: string;
+  name: string;
+  tiers: WorldTier[];
+  platforms: {
+    standard: StandardArt;
+    moving: StandardArt;
+    bouncy: BouncyArt;
+    temporary: TemporaryArt;
+    wallbounce: WallArt;
+  };
+  effects: Partial<Record<EffectRole, EffectSheetContent>>;
+}
+
+// Every asset path a content file refers to (for loading and for the tests).
+export function gameAssetPaths(g: GameContent): string[] {
+  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background];
+}
+
+export function petAssetPaths(p: PetContent): string[] {
+  return Object.values(p.sheets).map((s) => s.image);
+}
+
+export function worldAssetPaths(w: WorldContent): string[] {
+  const p = w.platforms;
+  return [
+    ...w.tiers.map((t) => t.background),
+    p.standard.image,
+    p.moving.image,
+    p.bouncy.image,
+    p.temporary.image,
+    p.wallbounce.image,
+    ...Object.values(w.effects).map((e) => e!.image),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Validation: throws one Error listing every problem in a file, so a broken file
+// fails loudly at startup (and in npm test) instead of misbehaving in play.
+
+// No parameter properties: Node's type stripping (npm test) can't run them.
+class Problems {
+  readonly list: string[] = [];
+  private readonly file: string;
+  constructor(file: string) {
+    this.file = file;
+  }
+  add(path: string, message: string): void {
+    this.list.push(`${path}: ${message}`);
+  }
+  throwIfAny(): void {
+    if (this.list.length) throw new Error(`Invalid content file ${this.file}:\n  - ${this.list.join('\n  - ')}`);
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
+function str(p: Problems, o: Record<string, unknown>, key: string, path: string): void {
+  if (!isStr(o[key])) p.add(`${path}.${key}`, 'should be a non-empty string');
+}
+function num(p: Problems, o: Record<string, unknown>, key: string, path: string, min = -Infinity, max = Infinity): void {
+  const v = o[key];
+  if (!isNum(v) || v < min || v > max) p.add(`${path}.${key}`, `should be a number${min > -Infinity ? ` ≥ ${min}` : ''}${max < Infinity ? ` ≤ ${max}` : ''}`);
+}
+function nums(p: Problems, v: unknown, n: number, path: string): void {
+  if (!Array.isArray(v) || v.length !== n || !v.every(isNum)) p.add(path, `should be ${n} numbers`);
+}
+function rect(p: Problems, v: unknown, path: string): void {
+  nums(p, v, 4, path);
+  if (Array.isArray(v) && v.length === 4 && v.every(isNum) && !(v[2] > v[0] && v[3] > v[1])) p.add(path, 'should be [x0, y0, x1, y1] with x1 > x0 and y1 > y0');
+}
+function rects(p: Problems, v: unknown, path: string): void {
+  if (!Array.isArray(v) || v.length === 0) p.add(path, 'should be a non-empty list of [x0, y0, x1, y1] boxes');
+  else v.forEach((r, i) => rect(p, r, `${path}[${i}]`));
+}
+function asset(p: Problems, o: Record<string, unknown>, key: string, path: string): void {
+  const v = o[key];
+  if (!isStr(v) || v.startsWith('/') || v.includes('..') || v.includes('\\')) p.add(`${path}.${key}`, 'should be a path inside assets/, like "pets/boba/boba-idle.png"');
+}
+const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+function id(p: Problems, o: Record<string, unknown>, key: string, path: string): void {
+  if (!isStr(o[key]) || !ID.test(o[key] as string)) p.add(`${path}.${key}`, 'should be a lowercase id like "the-sprout-trail"');
+}
+
+export function validateGame(raw: unknown, file = 'content/game.json'): GameContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const g = raw as Record<string, unknown>;
+  if (g.version !== 1) p.add('version', 'should be 1');
+  id(p, g, 'startWorld', '');
+  id(p, g, 'defaultPet', '');
+  const o = g.opening;
+  if (!isObj(o)) p.add('opening', 'should be an object');
+  else {
+    if (!isObj(o.splash)) p.add('opening.splash', 'should be an object');
+    else asset(p, o.splash, 'image', 'opening.splash');
+    if (!isObj(o.home)) p.add('opening.home', 'should be an object');
+    else {
+      asset(p, o.home, 'image', 'opening.home');
+      nums(p, o.home.promptAnchor, 2, 'opening.home.promptAnchor');
+      const logo = o.home.logo;
+      if (!isObj(logo)) p.add('opening.home.logo', 'should be an object');
+      else {
+        asset(p, logo, 'image', 'opening.home.logo');
+        rect(p, logo.visibleBox, 'opening.home.logo.visibleBox');
+        nums(p, logo.topAnchor, 2, 'opening.home.logo.topAnchor');
+      }
+    }
+    if (!isObj(o.petSelect)) p.add('opening.petSelect', 'should be an object');
+    else asset(p, o.petSelect, 'background', 'opening.petSelect');
+  }
+  p.throwIfAny();
+  return raw as GameContent;
+}
+
+export function validatePet(raw: unknown, file: string): PetContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const pet = raw as Record<string, unknown>;
+  if (pet.version !== 1) p.add('version', 'should be 1');
+  id(p, pet, 'id', '');
+  str(p, pet, 'name', '');
+  num(p, pet, 'order', '');
+  num(p, pet, 'sizeScale', '', 0.1, 10);
+  const sheets = pet.sheets;
+  if (!isObj(sheets) || Object.keys(sheets).length === 0) p.add('sheets', 'should name at least one sheet');
+  else {
+    for (const [name, s] of Object.entries(sheets)) {
+      const path = `sheets.${name}`;
+      if (!isObj(s)) {
+        p.add(path, 'should be an object');
+        continue;
+      }
+      asset(p, s, 'image', path);
+      if (!['ground', 'air', 'wall'].includes(s.anchor as string)) p.add(`${path}.anchor`, 'should be "ground", "air" or "wall"');
+      rects(p, s.frames, `${path}.frames`);
+    }
+  }
+  const anims = pet.animations;
+  if (!isObj(anims)) p.add('animations', 'should be an object');
+  else {
+    for (const state of PET_STATES) {
+      const a = anims[state];
+      const path = `animations.${state}`;
+      if (!isObj(a)) {
+        p.add(path, 'is missing');
+        continue;
+      }
+      const sheet = isObj(sheets) ? (sheets[a.sheet as string] as Record<string, unknown> | undefined) : undefined;
+      if (!sheet) {
+        p.add(`${path}.sheet`, `should name one of the pet's sheets`);
+        continue;
+      }
+      const count = Array.isArray(sheet.frames) ? sheet.frames.length : 0;
+      const inSheet = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= count;
+      if ((SINGLE_FRAME_STATES as readonly string[]).includes(state)) {
+        if (!inSheet(a.frame)) p.add(`${path}.frame`, `should be a frame number from 1 to ${count}`);
+      } else {
+        if (!Array.isArray(a.frames) || a.frames.length === 0 || !a.frames.every(inSheet)) p.add(`${path}.frames`, `should list frame numbers from 1 to ${count}`);
+        num(p, a, 'fps', path, 0.1, 120);
+      }
+    }
+  }
+  p.throwIfAny();
+  return raw as PetContent;
+}
+
+function weights(p: Problems, v: unknown, path: string): void {
+  if (!isObj(v)) {
+    p.add(path, 'should be an object of weights');
+    return;
+  }
+  for (const k of ['standard', 'mushroom', 'leaf', 'mover']) num(p, v, k, path, 0);
+}
+
+function art(p: Problems, v: unknown, path: string, fields: Record<string, 'rect' | 'rects' | 'range' | 'num'>): void {
+  if (!isObj(v)) {
+    p.add(path, 'should be an object');
+    return;
+  }
+  asset(p, v, 'image', path);
+  for (const [k, kind] of Object.entries(fields)) {
+    if (kind === 'rect') rect(p, v[k], `${path}.${k}`);
+    else if (kind === 'rects') rects(p, v[k], `${path}.${k}`);
+    else if (kind === 'range') nums(p, v[k], 2, `${path}.${k}`);
+    else num(p, v, k, path);
+  }
+}
+
+export function validateWorld(raw: unknown, file: string): WorldContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const w = raw as Record<string, unknown>;
+  if (w.version !== 1) p.add('version', 'should be 1');
+  id(p, w, 'id', '');
+  str(p, w, 'name', '');
+  const tiers = w.tiers;
+  if (!Array.isArray(tiers) || tiers.length < 2) p.add('tiers', 'should list at least two tiers (the last one endless)');
+  else {
+    const seen = new Set<string>();
+    let lastStart = -Infinity;
+    tiers.forEach((t, i) => {
+      const path = `tiers[${i}]`;
+      if (!isObj(t)) {
+        p.add(path, 'should be an object');
+        return;
+      }
+      id(p, t, 'id', path);
+      if (seen.has(t.id as string)) p.add(`${path}.id`, 'is used twice');
+      seen.add(t.id as string);
+      str(p, t, 'name', path);
+      asset(p, t, 'background', path);
+      num(p, t, 'backgroundStart', path, 0, 1);
+      if (isNum(t.backgroundStart)) {
+        if (t.backgroundStart <= lastStart) p.add(`${path}.backgroundStart`, 'should be higher than the previous tier’s');
+        lastStart = t.backgroundStart;
+      }
+      const last = i === tiers.length - 1;
+      if (last && t.endless !== true) p.add(`${path}.endless`, 'the last tier should be endless (true)');
+      if (!last && t.endless) p.add(`${path}.endless`, 'only the last tier can be endless');
+      if (!last) {
+        num(p, t, 'platforms', path, 1);
+        num(p, t, 'manualIntro', path, 0);
+        if (isNum(t.platforms) && isNum(t.manualIntro) && t.manualIntro > t.platforms) p.add(`${path}.manualIntro`, 'should not exceed platforms');
+      }
+      if (!isObj(t.generator)) p.add(`${path}.generator`, 'should be an object');
+      else {
+        weights(p, t.generator.weights, `${path}.generator.weights`);
+        for (const k of ['rise', 'width', 'side']) nums(p, t.generator[k], 2, `${path}.generator.${k}`);
+      }
+      if (t.introWeights !== undefined) weights(p, t.introWeights, `${path}.introWeights`);
+    });
+    const first = tiers[0] as Record<string, unknown>;
+    if (isObj(first) && first.backgroundStart !== 0) p.add('tiers[0].backgroundStart', 'should be 0');
+  }
+  const pl = w.platforms;
+  if (!isObj(pl)) p.add('platforms', 'should be an object');
+  else {
+    art(p, pl.standard, 'platforms.standard', { bbox: 'rect', walkableTop: 'num', surfaceX: 'range' });
+    art(p, pl.moving, 'platforms.moving', { bbox: 'rect', walkableTop: 'num', surfaceX: 'range' });
+    art(p, pl.bouncy, 'platforms.bouncy', { frames: 'rects', base: 'num', collisionTop: 'num', bodyWidthOfCap: 'num' });
+    art(p, pl.temporary, 'platforms.temporary', { frames: 'rects', restTop: 'num', collisionTop: 'num', surface: 'range', collisionDepth: 'num' });
+    art(p, pl.wallbounce, 'platforms.wallbounce', { bbox: 'rect', straightEdgeX: 'num', backEdgeX: 'num', topSurfaceY: 'num' });
+  }
+  const fx = w.effects;
+  if (!isObj(fx)) p.add('effects', 'should be an object (it may be empty)');
+  else {
+    for (const [role, e] of Object.entries(fx)) {
+      const path = `effects.${role}`;
+      if (!(EFFECT_ROLES as readonly string[]).includes(role)) {
+        p.add(path, `is not an effect the game plays (${EFFECT_ROLES.join(', ')})`);
+        continue;
+      }
+      art(p, e, path, { frames: 'rects', displayScale: 'num', fps: 'num', fadeOutMs: 'num', alpha: 'num' });
+      if (isObj(e)) {
+        if (!['center', 'bottom', 'bottomRight'].includes(e.anchor as string)) p.add(`${path}.anchor`, 'should be "center", "bottom" or "bottomRight"');
+        if (typeof e.loop !== 'boolean') p.add(`${path}.loop`, 'should be true or false');
+      }
+    }
+  }
+  p.throwIfAny();
+  return raw as WorldContent;
+}
+
+// Cross-file checks: the start world and default pet exist, ids match folders.
+export function crossCheck(game: GameContent, worlds: readonly WorldContent[], pets: readonly PetContent[]): string[] {
+  const problems: string[] = [];
+  if (!worlds.some((w) => w.id === game.startWorld)) problems.push(`content/game.json: startWorld "${game.startWorld}" has no content/worlds/${game.startWorld}/world.json`);
+  if (!pets.some((p) => p.id === game.defaultPet)) problems.push(`content/game.json: defaultPet "${game.defaultPet}" has no content/pets/${game.defaultPet}/pet.json`);
+  if (pets.length === 0) problems.push('content/pets: no pets');
+  return problems;
+}

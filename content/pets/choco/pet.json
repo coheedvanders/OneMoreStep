@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "id": "choco",
+  "name": "Choco",
+  "order": 2,
+  "sizeScale": 0.9,
+  "sheets": {
+    "idle": {
+      "image": "pets/choco/choco-idle.png",
+      "anchor": "ground",
+      "frames": [
+        [59, 619, 485, 949],
+        [532, 620, 942, 948],
+        [980, 595, 1385, 948],
+        [1413, 556, 1822, 890],
+        [1848, 631, 2253, 949],
+        [2278, 619, 2702, 949]
+      ]
+    },
+    "walk": {
+      "image": "pets/choco/choco-walk.png",
+      "anchor": "ground",
+      "frames": [
+        [69, 581, 517, 922],
+        [548, 600, 972, 926],
+        [1005, 555, 1403, 897],
+        [1417, 587, 1850, 922],
+        [1867, 608, 2285, 927],
+        [2309, 569, 2697, 916]
+      ]
+    },
+    "midair": {
+      "image": "pets/choco/choco-midair.png",
+      "anchor": "air",
+      "frames": [
+        [77, 587, 512, 925],
+        [553, 488, 953, 935],
+        [983, 501, 1381, 908],
+        [1402, 536, 1825, 900],
+        [1864, 630, 2259, 938],
+        [2292, 591, 2724, 935]
+      ]
+    },
+    "wallgrab": {
+      "image": "pets/choco/choco-wallgrab.png",
+      "anchor": "wall",
+      "frames": [
+        [79, 584, 525, 901],
+        [588, 566, 989, 949],
+        [1042, 506, 1390, 949],
+        [1480, 498, 1729, 940],
+        [1805, 597, 2236, 949],
+        [2257, 624, 2705, 939]
+      ]
+    },
+    "tricks": {
+      "image": "pets/choco/choco-tricks.png",
+      "anchor": "air",
+      "frames": [
+        [86, 508, 525, 978],
+        [595, 547, 905, 898],
+        [1012, 523, 1360, 953],
+        [1410, 491, 1761, 919],
+        [1776, 534, 2217, 984],
+        [2245, 626, 2715, 989]
+      ]
+    }
+  },
+  "animations": {
+    "idle": {
+      "sheet": "idle",
+      "frames": [1, 2, 3, 4, 5],
+      "fps": 6
+    },
+    "walk": {
+      "sheet": "walk",
+      "frames": [1, 2, 3, 4, 5, 6],
+      "fps": 16
+    },
+    "rise": {
+      "sheet": "midair",
+      "frames": [1, 2, 3],
+      "fps": 14
+    },
+    "apex": {
+      "sheet": "midair",
+      "frame": 4
+    },
+    "fall": {
+      "sheet": "midair",
+      "frame": 5
+    },
+    "grab": {
+      "sheet": "wallgrab",
+      "frames": [1, 2, 3, 4],
+      "fps": 12
+    },
+    "wallJump": {
+      "sheet": "wallgrab",
+      "frames": [5, 6],
+      "fps": 12
+    },
+    "trick": {
+      "sheet": "tricks",
+      "frames": [1, 2, 3, 4, 5],
+      "fps": 11
+    }
+  }
+}

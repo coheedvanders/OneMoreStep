@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { WORLD_WIDTH, type ClimbPlatform, type PlannedTierId, type TierId } from '../levels/climb';
+import { WORLD_WIDTH, type ClimbPlatform } from '../levels/climb';
 import { mushroomCap, mushroomHeight } from '../levels/reach';
 import { reachParamsFromConfig } from '../levels/reachConfig';
 import { wallCoreWidth } from '../platforms/WallBounceSurface';
 import { fitCamera } from '../ui/coverImage';
 import { EditorPanel } from './EditorPanel';
-import { editorModel } from './editorModel';
+import { editorModel, editorWorld } from './editorModel';
+import { attachPlayEditor } from './PlayEditor';
 
 // World Generator view (dev only, ?editor): the climb drawn as a schematic, scrolled
 // vertically. Tier bands behind, the plan's ranges in the left gutter (yellow =
@@ -15,15 +16,19 @@ import { editorModel } from './editorModel';
 
 const PLATFORM_THICKNESS = 16;
 const SNAP = 5;
-const TIER_COLOR: Record<TierId, number> = {
-  starting: 0xd8efcf,
-  lower: 0xc4e6bd,
-  mid: 0xb5ddd2,
-  higher: 0xdbe9f6,
-  peak: 0xf0e8fb,
+// Every platform's number is shown from this zoom up; further out, every 5th.
+const NUMBERS_ALL_FROM_ZOOM = 0.12;
+// Tier band colours, by the tier's position in the world's list (the last, endless
+// tier always gets the final colour).
+const TIER_COLORS = [0xd8efcf, 0xc4e6bd, 0xb5ddd2, 0xdbe9f6, 0xe9f0d8, 0xd2e4ef];
+const ENDLESS_COLOR = 0xf0e8fb;
+const tierColor = (id: string) => {
+  const tiers = editorWorld().tiers;
+  const i = tiers.findIndex((t) => t.id === id);
+  return i === tiers.length - 1 ? ENDLESS_COLOR : TIER_COLORS[Math.max(0, i) % TIER_COLORS.length];
 };
+const tierName = (id: string) => editorWorld().tiers.find((t) => t.id === id)?.name ?? id;
 const KIND_COLOR: Record<ClimbPlatform['kind'], number> = { standard: 0x5fae63, leaf: 0x9fd85a, mover: 0x4ea8de };
-const TIER_NAME: Record<PlannedTierId, string> = { starting: 'Starting', lower: 'Lower', mid: 'Mid', higher: 'High' };
 
 type Drag =
   | { type: 'pan'; startY: number; startH: number }
@@ -51,6 +56,7 @@ export class EditorScene extends Phaser.Scene {
     this.panel = new EditorPanel({ goTo: (n) => this.goTo(n), playFrom: (n) => this.playFrom(n) });
     this.unsubscribe = editorModel.subscribe(() => {
       this.panel.render();
+      this.input.setDefaultCursor(editorModel.tool ? 'crosshair' : 'default');
       this.dirty = true;
     });
     if (editorModel.climb.platforms.length === 0) editorModel.generate(false);
@@ -120,8 +126,8 @@ export class EditorScene extends Phaser.Scene {
     for (const tier of climb.plan) {
       const from = hAt(tier.from - 1);
       const to = hAt(tier.to);
-      g.fillStyle(TIER_COLOR[tier.tier], 1).fillRect(-90, -to, WORLD_WIDTH + 110, to - from);
-      if (from < hi && to > lo) text(WORLD_WIDTH + 14, -Math.max(from + 40 * px, Math.min(to - 20 * px, (lo + hi) / 2)), TIER_NAME[tier.tier], '#5b7564', 15).setOrigin(0, 0.5);
+      g.fillStyle(tierColor(tier.tier), 1).fillRect(-90, -to, WORLD_WIDTH + 110, to - from);
+      if (from < hi && to > lo) text(WORLD_WIDTH + 14, -Math.max(from + 40 * px, Math.min(to - 20 * px, (lo + hi) / 2)), tierName(tier.tier), '#5b7564', 15).setOrigin(0, 0.5);
       // Ranges: a strip in the left gutter.
       for (const range of tier.ranges) {
         const a = hAt(range.from - 1);
@@ -132,7 +138,7 @@ export class EditorScene extends Phaser.Scene {
       }
     }
     const peakFrom = hAt(climb.platforms.length);
-    g.fillStyle(TIER_COLOR.peak, 1).fillRect(-90, -(peakFrom + 3000), WORLD_WIDTH + 110, 3000);
+    g.fillStyle(ENDLESS_COLOR, 1).fillRect(-90, -(peakFrom + 3000), WORLD_WIDTH + 110, 3000);
 
     // World edges and the base.
     g.lineStyle(2 * px, 0x24382c, 0.5).lineBetween(0, -hi, 0, -Math.min(lo, 0)).lineBetween(WORLD_WIDTH, -hi, WORLD_WIDTH, -Math.min(lo, 0));
@@ -170,7 +176,7 @@ export class EditorScene extends Phaser.Scene {
       const issue = issueBy.get(i + 1);
       if (issue) g.lineStyle(4 * px, issue === 'error' ? 0xe53935 : 0xf39c12, 1).strokeRect(pl.left - 3 * px, -pl.h - 3 * px, w + 6 * px, PLATFORM_THICKNESS + 6 * px);
       if (selected?.type === 'platform' && selected.index === i) g.lineStyle(4 * px, 0x111111, 1).strokeRect(pl.left - 6 * px, -pl.h - 6 * px, w + 12 * px, PLATFORM_THICKNESS + 12 * px);
-      if (zoom >= 0.25 || (i + 1) % 10 === 0) text(pl.left - 6 * px, -pl.h + PLATFORM_THICKNESS / 2, `#${i + 1}`, editorModel.isEditable(i) ? '#7a5b00' : '#24382c', 12);
+      if (zoom >= NUMBERS_ALL_FROM_ZOOM || (i + 1) % 5 === 0) text(pl.left - 6 * px, -pl.h + PLATFORM_THICKNESS / 2, `#${i + 1}`, editorModel.isEditable(i) ? '#7a5b00' : '#24382c', 13);
     });
 
     for (let i = label; i < this.labels.length; i++) this.labels[i].setVisible(false);
@@ -203,6 +209,10 @@ export class EditorScene extends Phaser.Scene {
   private onDown(pointer: Phaser.Input.Pointer): void {
     const { x, h } = this.worldAt(pointer);
     const target = this.hit(x, h);
+    if (!target && editorModel.tool) {
+      editorModel.addAt(editorModel.tool, x, h);
+      return;
+    }
     if (!target) {
       this.drag = { type: 'pan', startY: pointer.y, startH: editorModel.viewH };
       return;
@@ -245,6 +255,7 @@ export class EditorScene extends Phaser.Scene {
     this.drag = undefined;
     if (drag?.type === 'pan') editorModel.rememberView(editorModel.viewH, editorModel.zoom);
     else if (drag?.moved) {
+      if (drag.type === 'platform') editorModel.settle(drag.index);
       editorModel.recheck();
       editorModel.changed();
     }
@@ -277,6 +288,14 @@ export class EditorScene extends Phaser.Scene {
       }
     };
     switch (event.key) {
+      case 'Escape':
+        if (editorModel.tool) editorModel.setTool(null);
+        return;
+      case 'Delete':
+      case 'Backspace':
+        if (sel?.type === 'platform') editorModel.removePlatform(sel.index);
+        else if (sel?.type === 'wall') editorModel.removeWall(sel.index);
+        return;
       case 'ArrowLeft': return nudge(-step, 0);
       case 'ArrowRight': return nudge(step, 0);
       case 'ArrowUp': return nudge(0, step);
@@ -303,6 +322,7 @@ export class EditorScene extends Phaser.Scene {
 
   playFrom(n: number): void {
     document.body.classList.add('editor-playing');
-    this.scene.start(SCENE_KEYS.climb, { climb: structuredClone(editorModel.climb), startAt: n, playtest: true });
+    editorModel.setTool(null);
+    this.scene.start(SCENE_KEYS.climb, { climb: structuredClone(editorModel.climb), startAt: n, playtest: true, attach: attachPlayEditor });
   }
 }

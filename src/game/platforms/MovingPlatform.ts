@@ -1,17 +1,14 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../assets';
 import { makeOneWay, MOVER, ONE_WAY } from '../config/platformConfig';
+import { currentWorld, textureKey } from '../content/content';
 import type { GroundSupport, Pet } from '../entities/Pet';
 import { restsOn } from './contact';
 
-// Measured from platform-moving.png (ASSET_INVENTORY.md, Platforms): visible box,
-// walkable top (the grass edge; sprouts above it are decoration), and the solid
-// surface's horizontal extent, in source pixels.
-const ART = {
-  bbox: [190, 450, 2576, 1077],
-  walkableTop: 532,
-  surfaceX: [269, 2499],
-} as const;
+// The world's moving platform art (world.json platforms.moving; measured, see
+// ASSET_INVENTORY.md): visible box, walkable top (for The Sprout Trail, the grass
+// edge; sprouts above it are decoration), and the solid surface's horizontal
+// extent, in source pixels.
+const art = () => currentWorld().platforms.moving;
 const TRIM_FRAME = 'trimmed';
 // Upward speed relative to the platform above which the pet counts as jumping off.
 // Well above any platform speed (a rider can lag the platform by one frame of its
@@ -45,7 +42,8 @@ export class MovingPlatform {
     scene: Phaser.Scene,
     private readonly p: MoverPlacement,
   ) {
-    const texture = scene.textures.get(TEXTURE_KEYS.platformMoving);
+    const ART = art();
+    const texture = scene.textures.get(textureKey(ART.image));
     const [x0, y0, x1, y1] = ART.bbox;
     if (!texture.has(TRIM_FRAME)) texture.add(TRIM_FRAME, 0, x0, y0, x1 - x0, y1 - y0);
     this.scale = p.surfaceWidth / (ART.surfaceX[1] - ART.surfaceX[0]);
@@ -108,6 +106,7 @@ export class MovingPlatform {
   }
 
   syncArt(): void {
+    const ART = art();
     const surfaceMid = (ART.surfaceX[0] + ART.surfaceX[1]) / 2 - ART.bbox[0];
     this.image.setPosition(
       this.body.center.x - surfaceMid * this.scale,

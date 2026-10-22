@@ -1,23 +1,24 @@
 import Phaser from 'phaser';
-import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { DEV_FLAGS } from '../config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { getPetVisual, loadPetSources, petAnimKey, preparePetVisuals } from '../pets/petAtlas';
-import { PET_IDS, PET_NAMES, type PetId } from '../pets/petIds';
+import { petIds, petName, type PetId } from '../pets/petIds';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
 
 // Pet selection (GAME_DESIGN.md §3, §10.3): its own screen between the home screen
-// and the run (Confirmed, 2026-10-22). Tap Boba or Choco to select it (saved at
-// once), then START. The screen opens with the player's previous choice selected,
-// or Choco (DEFAULT_PET, Confirmed) for a first-time player. The choice is visual
-// only. Wording, look, and the background are TEMPORARY.
+// and the run (Confirmed, 2026-10-22). Every pet in content/pets is shown, two per
+// row; tap one to select it (saved at once), then START. The screen opens with the
+// player's previous choice selected, or content/game.json defaultPet (Confirmed:
+// Choco) for a first-time player. The choice is visual only. Wording, look, and
+// the background are TEMPORARY.
 
-const CARD = { width: 300, height: 400, gap: 36, radius: 32 } as const;
+const CARD = { width: 300, height: 400, gap: 36, radius: 32, perRow: 2 } as const;
 
 interface PetCard {
   pet: PetId;
@@ -42,18 +43,18 @@ export class PetSelectScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
-    this.load.image(TEXTURE_KEYS.welcomeHome, ASSETS.welcome.home);
-    loadPetSources(this, PET_IDS);
+    loadImage(this, GAME.opening.petSelect.background);
+    loadPetSources(this, petIds());
   }
 
   create(): void {
     const { text } = OPENING;
-    // Both pets' atlases are built here once; the run reuses them.
-    preparePetVisuals(this, PET_IDS);
+    // Every pet's atlas is built here once; the run reuses them.
+    preparePetVisuals(this, petIds());
     this.selected = getSelectedPet();
     this.ready = false;
 
-    this.background = this.add.image(0, 0, TEXTURE_KEYS.welcomeHome);
+    this.background = this.add.image(0, 0, textureKey(GAME.opening.petSelect.background));
     this.shade = this.add.rectangle(0, 0, 10, 10, 0x1d3a2b, 0.35).setOrigin(0);
     this.title = this.add
       .text(0, 0, OPENING.petSelect.title, {
@@ -68,7 +69,7 @@ export class PetSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setShadow(0, 4, 'rgba(0, 0, 0, 0.25)', 8, true, true);
 
-    this.cards = PET_IDS.map((pet) => this.createCard(pet));
+    this.cards = petIds().map((pet) => this.createCard(pet));
     this.startButton = this.createStartButton();
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -95,7 +96,7 @@ export class PetSelectScene extends Phaser.Scene {
       .setScale(visual.spriteScale * OPENING.petSelect.petScale);
     sprite.play(petAnimKey(pet, 'idle'));
     const name = this.add
-      .text(0, CARD.height / 2 - 52, PET_NAMES[pet], {
+      .text(0, CARD.height / 2 - 52, petName(pet), {
         fontFamily: text.fontFamily,
         fontStyle: 'bold',
         fontSize: '44px',
@@ -147,8 +148,8 @@ export class PetSelectScene extends Phaser.Scene {
     this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : OPENING.petSelect.destination);
   }
 
-  // Show which pet is selected: a bold outline and slightly larger; the other card
-  // is dimmed.
+  // Show which pet is selected: a bold outline and slightly larger; the others are
+  // dimmed.
   private refresh(): void {
     for (const card of this.cards) {
       const on = card.pet === this.selected;
@@ -171,11 +172,26 @@ export class PetSelectScene extends Phaser.Scene {
     const scale = Math.min(width, (height * 9) / 16) / LOGICAL_WIDTH;
     this.layoutScale = scale;
     this.title.setScale(scale).setPosition(width / 2, insets.top + height * 0.08);
-    const spacing = (CARD.width + CARD.gap) * scale;
+    const buttonY = Math.min(height * 0.75, height - insets.bottom - 90 * scale);
+    this.startButton.setScale(scale).setPosition(width / 2, buttonY);
+
+    // Cards in rows of CARD.perRow between the title and START, shrunk to fit when
+    // there are more rows than room.
+    const cols = Math.min(this.cards.length, CARD.perRow);
+    const rows = Math.ceil(this.cards.length / cols);
+    const top = this.title.y + this.title.displayHeight + 30 * scale;
+    const bottom = buttonY - 75 * scale;
+    const fit = Math.min(1, (bottom - top) / ((rows * CARD.height + (rows - 1) * CARD.gap) * scale));
+    this.layoutScale = scale * fit;
+    const stepX = (CARD.width + CARD.gap) * this.layoutScale;
+    const stepY = (CARD.height + CARD.gap) * this.layoutScale;
+    const midY = (top + bottom) / 2;
     this.cards.forEach((card, i) => {
-      card.container.setPosition(width / 2 + (i - (this.cards.length - 1) / 2) * spacing, height * 0.45);
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, this.cards.length - row * cols);
+      const col = i - row * cols;
+      card.container.setPosition(width / 2 + (col - (inRow - 1) / 2) * stepX, midY + (row - (rows - 1) / 2) * stepY);
     });
-    this.startButton.setScale(scale).setPosition(width / 2, Math.min(height * 0.75, height - insets.bottom - 90 * scale));
     this.refresh();
   }
 }

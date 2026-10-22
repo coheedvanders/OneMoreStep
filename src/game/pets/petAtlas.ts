@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { ASSETS } from '../assets';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
 import { PET_BODY, PET_SIZE } from '../config/petConfig';
-import { allFrameRefs, frameName, PET_ANIMATIONS, type FrameRef } from './petAnimations';
+import { loadImage, petContent, textureKey } from '../content/content';
+import { allFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
 import type { PetId } from './petIds';
-import { PET_SHEETS, type PetSheetName, type Rect } from './petSheets';
+import { petSheets, type PetSheetName, type Rect } from './petSheets';
 
 // Builds one downscaled atlas per pet from its source sheets, at runtime, without
 // touching assets/:
@@ -28,8 +28,9 @@ const CUT_PADDING = 3; // keep soft edge pixels just outside the measured box
 
 const built = new Map<PetId, PetVisual>();
 
+// Texture key of a pet's source sheet (loaded from the path in its pet.json).
 export function petSourceKey(pet: PetId, sheet: PetSheetName): string {
-  return `${pet}-${sheet}-sheet`;
+  return textureKey(petSheets(pet)[sheet].image);
 }
 
 export function petAtlasKey(pet: PetId): string {
@@ -53,23 +54,21 @@ export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
   return built.has(pet) && scene.textures.exists(petAtlasKey(pet));
 }
 
-// Source sheets the atlas is cut from.
-export const PET_SOURCE_SHEETS: readonly PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab', 'tricks'];
-
 // Queue the source sheets of every pet whose atlas isn't built yet (call in preload).
 export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
   for (const pet of pets) {
     if (hasPetVisual(scene, pet)) continue;
-    for (const sheet of PET_SOURCE_SHEETS) scene.load.image(petSourceKey(pet, sheet), ASSETS.pets[pet][sheet]);
+    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image);
   }
 }
 
 // Build each pet's atlas (once per game; atlases live in the shared texture
 // manager, so other scenes reuse them), then free the source sheets' GPU memory.
 export function preparePetVisuals(scene: Phaser.Scene, pets: readonly PetId[]): void {
+  // Build every atlas before freeing any source: pets may share sheets.
+  for (const pet of pets) getPetVisual(scene, pet);
   for (const pet of pets) {
-    getPetVisual(scene, pet);
-    for (const sheet of PET_SOURCE_SHEETS) {
+    for (const sheet of Object.keys(petSheets(pet))) {
       const key = petSourceKey(pet, sheet);
       if (scene.textures.exists(key)) scene.textures.remove(key);
     }
@@ -83,12 +82,13 @@ function median(values: number[]): number {
 }
 
 function buildAtlas(scene: Phaser.Scene, pet: PetId): PetVisual {
-  const sheets = PET_SHEETS[pet];
-  const refs = allFrameRefs(PET_ANIMATIONS[pet]);
+  const sheets = petSheets(pet);
+  const refs = allFrameRefs(petAnimations(pet));
 
-  // Standing height = median idle frame height; drives the pet's on-screen size.
-  const standingHeight = median(sheets.idle.frames.map((r) => r[3] - r[1]));
-  const displayScale = (PET_SIZE.standingHeightOfViewport * LOGICAL_HEIGHT * PET_SIZE.perPet[pet]) / standingHeight;
+  // Standing height = median height of the idle animation's sheet frames; drives
+  // the pet's on-screen size.
+  const standingHeight = median(sheets[petContent(pet).animations.idle.sheet].frames.map((r) => r[3] - r[1]));
+  const displayScale = (PET_SIZE.standingHeightOfViewport * LOGICAL_HEIGHT * petContent(pet).sizeScale) / standingHeight;
 
   // Foot anchor of each frame, in source pixels.
   const groundLine = (sheet: PetSheetName) => Math.max(...sheets[sheet].frames.map((r) => r[3]));
@@ -277,7 +277,7 @@ function isolateMainBlob(data: Uint8ClampedArray, w: number, h: number): void {
 }
 
 function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string): void {
-  const set = PET_ANIMATIONS[pet];
+  const set = petAnimations(pet);
   const frames = (refs: readonly FrameRef[]) => refs.map((r) => ({ key: textureKey, frame: frameName(r) }));
   const define = (state: string, refs: readonly FrameRef[], fps: number, repeat: number) => {
     const key = petAnimKey(pet, state);

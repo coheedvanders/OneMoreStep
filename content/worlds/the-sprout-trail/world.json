@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "id": "the-sprout-trail",
+  "name": "The Sprout Trail",
+  "tiers": [
+    {
+      "id": "starting",
+      "name": "The Starting Tree",
+      "background": "world/the-sprout-trail/background/background-starting.jpg",
+      "backgroundStart": 0,
+      "platforms": 100,
+      "manualIntro": 20,
+      "generator": {
+        "weights": { "standard": 1, "mushroom": 0, "leaf": 0, "mover": 0 },
+        "rise": [70, 110],
+        "width": [150, 190],
+        "side": [170, 250]
+      }
+    },
+    {
+      "id": "lower",
+      "name": "The Lower Canopy",
+      "background": "world/the-sprout-trail/background/background-lower.jpg",
+      "backgroundStart": 0.15,
+      "platforms": 200,
+      "manualIntro": 15,
+      "generator": {
+        "weights": { "standard": 0.8, "mushroom": 0.2, "leaf": 0, "mover": 0 },
+        "rise": [80, 120],
+        "width": [130, 170],
+        "side": [170, 250]
+      },
+      "introWeights": { "standard": 0.8, "mushroom": 0.35, "leaf": 0, "mover": 0 }
+    },
+    {
+      "id": "mid",
+      "name": "The High Canopy",
+      "background": "world/the-sprout-trail/background/background-mid.jpg",
+      "backgroundStart": 0.35,
+      "platforms": 300,
+      "manualIntro": 15,
+      "generator": {
+        "weights": { "standard": 0.6, "mushroom": 0.15, "leaf": 0.25, "mover": 0 },
+        "rise": [90, 130],
+        "width": [120, 160],
+        "side": [170, 250]
+      },
+      "introWeights": { "standard": 0.6, "mushroom": 0.15, "leaf": 0.4, "mover": 0 }
+    },
+    {
+      "id": "higher",
+      "name": "The Cloudline",
+      "background": "world/the-sprout-trail/background/background-higher.jpg",
+      "backgroundStart": 0.55,
+      "platforms": 399,
+      "manualIntro": 20,
+      "generator": {
+        "weights": { "standard": 0.5, "mushroom": 0.15, "leaf": 0.15, "mover": 0.2 },
+        "rise": [90, 140],
+        "width": [110, 150],
+        "side": [170, 250]
+      },
+      "introWeights": { "standard": 0.5, "mushroom": 0.15, "leaf": 0.15, "mover": 0.35 }
+    },
+    {
+      "id": "peak",
+      "name": "The Vinebound Peak",
+      "background": "world/the-sprout-trail/background/background-peak.jpg",
+      "backgroundStart": 0.8,
+      "endless": true,
+      "generator": {
+        "weights": { "standard": 0.4, "mushroom": 0.15, "leaf": 0.2, "mover": 0.25 },
+        "rise": [100, 150],
+        "width": [100, 140],
+        "side": [170, 250]
+      }
+    }
+  ],
+  "platforms": {
+    "standard": {
+      "image": "world/the-sprout-trail/platform/platform-standard.png",
+      "bbox": [174, 519, 2578, 1075],
+      "walkableTop": 647,
+      "surfaceX": [243, 2511]
+    },
+    "moving": {
+      "image": "world/the-sprout-trail/platform/platform-moving.png",
+      "bbox": [190, 450, 2576, 1077],
+      "walkableTop": 532,
+      "surfaceX": [269, 2499]
+    },
+    "bouncy": {
+      "image": "world/the-sprout-trail/platform/platform-bouncy.png",
+      "frames": [
+        [72, 557, 474, 971],
+        [514, 600, 908, 971],
+        [944, 666, 1368, 971],
+        [1396, 762, 1804, 971],
+        [1840, 567, 2240, 971],
+        [2278, 556, 2681, 971]
+      ],
+      "base": 971,
+      "collisionTop": 600,
+      "bodyWidthOfCap": 0.8
+    },
+    "temporary": {
+      "image": "world/the-sprout-trail/platform/platform-temporary.png",
+      "frames": [
+        [46, 711, 552, 857],
+        [590, 709, 1038, 868],
+        [1079, 619, 1503, 848],
+        [1551, 619, 1968, 886],
+        [2006, 703, 2347, 879],
+        [2413, 751, 2687, 863]
+      ],
+      "restTop": 714,
+      "collisionTop": 718,
+      "surface": [0.15, 0.92],
+      "collisionDepth": 14
+    },
+    "wallbounce": {
+      "image": "world/the-sprout-trail/platform/platform-wallbounce.png",
+      "bbox": [1072, 160, 1576, 1375],
+      "straightEdgeX": 1572,
+      "backEdgeX": 1141,
+      "topSurfaceY": 176
+    }
+  },
+  "effects": {
+    "falling": {
+      "image": "world/the-sprout-trail/ambient/falling.png",
+      "anchor": "center",
+      "loop": true,
+      "displayScale": 0.15,
+      "fps": 8,
+      "fadeOutMs": 0,
+      "alpha": 1,
+      "frames": [
+        [149, 577, 433, 954],
+        [594, 608, 905, 911],
+        [1093, 577, 1259, 959],
+        [1451, 592, 1718, 924],
+        [1867, 595, 2159, 917],
+        [2320, 577, 2605, 954]
+      ]
+    },
+    "fallingCollide": {
+      "image": "world/the-sprout-trail/ambient/falling-collide.png",
+      "anchor": "center",
+      "loop": false,
+      "displayScale": 0.15,
+      "fps": 18,
+      "fadeOutMs": 200,
+      "alpha": 1,
+      "frames": [
+        [177, 547, 420, 905],
+        [601, 690, 996, 954],
+        [1052, 577, 1333, 959],
+        [1442, 566, 1745, 925],
+        [1840, 595, 2223, 918],
+        [2319, 576, 2605, 954]
+      ]
+    },
+    "floating": {
+      "image": "world/the-sprout-trail/ambient/floating.png",
+      "anchor": "center",
+      "loop": true,
+      "displayScale": 0.17,
+      "fps": 8,
+      "fadeOutMs": 0,
+      "alpha": 1,
+      "frames": [
+        [187, 788, 358, 954],
+        [625, 695, 804, 887],
+        [1034, 584, 1264, 917],
+        [1445, 439, 1728, 729],
+        [1940, 586, 2126, 758],
+        [2363, 786, 2556, 955]
+      ]
+    },
+    "floatingCollide": {
+      "image": "world/the-sprout-trail/ambient/floating-collide.png",
+      "anchor": "center",
+      "loop": false,
+      "displayScale": 0.17,
+      "fps": 16,
+      "fadeOutMs": 120,
+      "alpha": 1,
+      "frames": [
+        [205, 560, 364, 858],
+        [657, 673, 796, 840],
+        [1013, 622, 1299, 904],
+        [1466, 627, 1729, 883],
+        [1971, 816, 1978, 825]
+      ]
+    },
+    "landing": {
+      "image": "world/the-sprout-trail/effects/landing.png",
+      "anchor": "bottom",
+      "loop": false,
+      "displayScale": 0.2,
+      "fps": 16,
+      "fadeOutMs": 100,
+      "alpha": 1,
+      "frames": [
+        [174, 777, 312, 892],
+        [480, 713, 801, 901],
+        [884, 673, 1404, 906],
+        [1489, 654, 1914, 884]
+      ]
+    },
+    "landingMultiplier": {
+      "image": "world/the-sprout-trail/effects/landing-multiplier.png",
+      "anchor": "bottom",
+      "loop": false,
+      "displayScale": 0.3,
+      "fps": 13,
+      "fadeOutMs": 150,
+      "alpha": 1,
+      "frames": [
+        [125, 665, 463, 901],
+        [489, 622, 896, 909],
+        [985, 529, 1555, 922],
+        [1646, 582, 1979, 908],
+        [2091, 625, 2388, 889]
+      ]
+    },
+    "walking": {
+      "image": "world/the-sprout-trail/effects/walking.png",
+      "anchor": "bottom",
+      "loop": false,
+      "displayScale": 0.11,
+      "fps": 16,
+      "fadeOutMs": 100,
+      "alpha": 0.85,
+      "frames": [
+        [174, 777, 311, 892],
+        [480, 713, 801, 903],
+        [884, 673, 1403, 906],
+        [1488, 655, 1912, 884]
+      ]
+    },
+    "running": {
+      "image": "world/the-sprout-trail/effects/running.png",
+      "anchor": "bottomRight",
+      "loop": false,
+      "displayScale": 0.17,
+      "fps": 14,
+      "fadeOutMs": 120,
+      "alpha": 1,
+      "frames": [
+        [186, 745, 383, 894],
+        [431, 673, 792, 901],
+        [828, 643, 1557, 900]
+      ]
+    }
+  }
+}

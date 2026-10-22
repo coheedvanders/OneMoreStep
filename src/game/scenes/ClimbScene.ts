@@ -1,28 +1,29 @@
 import Phaser from 'phaser';
-import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { DEV_FLAGS } from '../config/devFlags';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { currentWorld } from '../content/content';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { Pet } from '../entities/Pet';
-import { centerOf, defaultPlan, progressForPlatform, TIER_IDS, tierOf, type Climb } from '../levels/climb';
+import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { generateClimbPlatforms } from '../levels/generator';
 import { reachParamsFromConfig } from '../levels/reachConfig';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
-import { PET_NAMES } from '../pets/petIds';
+import { petName } from '../pets/petIds';
+import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
 import { AmbientLife } from '../systems/AmbientLife';
-import { BACKGROUND, BACKGROUND_TIERS, BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
+import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { PetEffects } from '../systems/PetEffects';
@@ -33,13 +34,12 @@ import { fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
 import { FLOOR_FROM_BOTTOM } from './playgroundRooms';
 
-// The run (GAME_DESIGN.md §2 Core loop and §6 "Climbs"): one of the world's saved
-// climbs, picked at random each run (retries included), streamed in around the
+// The run (GAME_DESIGN.md §2 Core loop and §6 "Climbs"): one of the current world's
+// (content/game.json startWorld) saved climbs, picked at random each run (retries included), streamed in around the
 // rising camera, then the endless generated Peak. A fall below the screen ends the
 // run; the score is the highest platform number stood on. The World Generator's
 // "Play from #N" opens this scene too, with its own climb and start platform.
 
-export const CLIMB_WORLD = 'world1';
 // World y of the base (the starting ground). Large, so the endless climb stays at
 // positive world y; the camera and physics only ever deal with the part in view.
 const BASE_Y = 3_000_000;
@@ -48,15 +48,20 @@ export interface ClimbSceneData {
   climb?: Climb;
   startAt?: number; // platform number to start on (0 = the starting ground)
   playtest?: boolean; // started from the World Generator (dev only)
+  // Dev only: the World Generator's in-play editing layer, attached once the scene is
+  // built. Passed in (not imported) so editor code never reaches the game build.
+  attach?: (scene: ClimbScene) => void;
 }
 
 // A saved climb at random; if none is saved yet, a freshly generated one.
 function pickClimb(): Climb {
-  const saved = climbsFor(CLIMB_WORLD);
+  const world = currentWorld();
+  const saved = climbsFor(world.id);
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
-  const plan = defaultPlan();
-  return { version: 1, world: CLIMB_WORLD, id: 'generated', name: 'Generated climb', seed, plan, platforms: generateClimbPlatforms(plan, seed, reachParamsFromConfig()), walls: [] };
+  const plan = defaultPlan(world.tiers);
+  const platforms = generateClimbPlatforms(plan, world.tiers, seed, reachParamsFromConfig());
+  return { version: 1, world: world.id, id: 'generated', name: 'Generated climb', seed, plan, platforms, walls: [] };
 }
 
 export class ClimbScene extends Phaser.Scene {
@@ -76,6 +81,15 @@ export class ClimbScene extends Phaser.Scene {
   private devButtons: Phaser.GameObjects.Text[] = [];
   private readout?: Phaser.GameObjects.Text;
 
+  // The world's tiers, in order (the last is endless).
+  // Editing a test-play: the run is frozen (physics paused, no fall-out) while the
+  // World Generator's play editor rearranges platforms.
+  private editing = false;
+
+  private get tiers() {
+    return currentWorld().tiers;
+  }
+
   constructor() {
     super({
       key: SCENE_KEYS.climb,
@@ -90,11 +104,7 @@ export class ClimbScene extends Phaser.Scene {
   preload(): void {
     reportLoadErrors(this);
     loadBackgrounds(this);
-    this.load.image(TEXTURE_KEYS.platformStandard, ASSETS.platforms.standard);
-    this.load.image(TEXTURE_KEYS.platformWallbounce, ASSETS.platforms.wallbounce);
-    this.load.image(TEXTURE_KEYS.platformBouncy, ASSETS.platforms.bouncy);
-    this.load.image(TEXTURE_KEYS.platformTemporary, ASSETS.platforms.temporary);
-    this.load.image(TEXTURE_KEYS.platformMoving, ASSETS.platforms.moving);
+    loadPlatformArt(this);
     loadPetSources(this, [getSelectedPet()]);
     loadEffectSources(this);
   }
@@ -123,10 +133,10 @@ export class ClimbScene extends Phaser.Scene {
 
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
-    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15));
+    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest });
 
     const playtest = !!this.data_.playtest;
-    const startTier = TIER_IDS.indexOf(tierOf(this.climb.plan, Math.max(1, startAt)));
+    const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
     this.run = { state: new RunState(playtest ? null : loadBestPlatform(), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
 
@@ -158,8 +168,10 @@ export class ClimbScene extends Phaser.Scene {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
 
-    // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust };
+    this.exposeForChecks();
+    this.editing = false;
+    // Test-play from the World Generator: its play editor (dev only) attaches here.
+    this.data_.attach?.(this);
   }
 
   update(_time: number, delta: number): void {
@@ -167,7 +179,7 @@ export class ClimbScene extends Phaser.Scene {
     const dt = delta / 1000;
     const intent = this.controls.update();
     // A finished run freezes the world until the player retries.
-    if (this.run.state.status !== 'running') return;
+    if (this.editing || this.run.state.status !== 'running') return;
 
     // Dust reads the landing before the pet's move clears how its jump began.
     this.dust.update(now, dt);
@@ -185,7 +197,7 @@ export class ClimbScene extends Phaser.Scene {
       const n = this.stream.standingNumber();
       if (n !== null) this.standing = n;
       const newTier = this.run.state.stand(this.standing, this.tierIndex(this.standing));
-      if (newTier !== null) this.run.hud.showBanner(RUN.tierNames[BACKGROUND_TIERS[newTier]]);
+      if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
     }
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.drawBestLine();
@@ -195,11 +207,57 @@ export class ClimbScene extends Phaser.Scene {
       const b = this.pet.body;
       const notes = [this.stream.wallBounce.clinging && 'on wall', support && 'riding'].filter(Boolean).join(', ');
       this.readout.setText(
-        `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
-          `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing))}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
+        `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
+          `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
           `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}`,
       );
     }
+  }
+
+  // ---- Editing a test-play (World Generator, dev only) ----
+
+  get baseY(): number {
+    return BASE_Y;
+  }
+
+  get climbStream(): ClimbStream {
+    return this.stream;
+  }
+
+  get isEditing(): boolean {
+    return this.editing;
+  }
+
+  // Freeze the run for editing (physics paused, free camera), or carry on playing.
+  setEditing(on: boolean): void {
+    if (on === this.editing) return;
+    this.editing = on;
+    if (on) {
+      this.physics.pause();
+      this.cameraController.setFree(true);
+    } else {
+      this.cameraController.setFree(false);
+      if (this.run.state.status === 'running') this.physics.resume();
+    }
+  }
+
+  // Rebuild the level from an edited climb around the paused pet. Retries use it too.
+  reloadClimb(climb: Climb): void {
+    this.stream.destroyAll();
+    this.climb = climb;
+    this.data_ = { ...this.data_, climb };
+    const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
+    let first = 0;
+    while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
+    this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, { showNumbers: !!this.data_.playtest });
+    this.streamToView();
+    this.stream.syncArt();
+    this.exposeForChecks();
+  }
+
+  private exposeForChecks(): void {
+    // Dev-server-only hook for automated checks in the browser (never in builds).
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust };
   }
 
   private streamToView(): void {
@@ -209,11 +267,11 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private tierIndex(n: number): number {
-    return n <= 0 ? 0 : TIER_IDS.indexOf(tierOf(this.climb.plan, n));
+    return tierIndexOf(this.climb.plan, n, this.tiers);
   }
 
   private progressFor(n: number): number {
-    return progressForPlatform(this.climb.plan, n, BACKGROUND.tierStarts);
+    return progressForPlatform(this.climb.plan, n, this.tiers);
   }
 
   // The BEST line sits at the record platform's height in this climb (or in this
@@ -239,7 +297,7 @@ export class ClimbScene extends Phaser.Scene {
         platform: state.platform,
         best: Math.max(state.platform, state.bestAtStart ?? 0),
         newBest: state.isNewBest,
-        tierName: RUN.tierNames[BACKGROUND_TIERS[state.furthestTier]],
+        tierName: this.tiers[state.furthestTier].name,
       });
       // One tap (or Space/Enter) starts a new run.
       this.time.delayedCall(RUN.retryGuardMs, () => {

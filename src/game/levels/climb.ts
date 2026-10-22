@@ -7,12 +7,16 @@
 // world, and h is the height of the walkable top above the base (the starting
 // ground at h = 0), positive upward. The art is drawn from these surfaces.
 // No runtime imports, so the logic can be unit-tested outside the game.
+//
+// Tiers belong to the world (content/worlds/<id>/world.json, owner 2026-10-22): an
+// ordered list whose last tier is endless (generated during play, never planned).
+// Functions that need them take the world's tier list.
 
-export const TIER_IDS = ['starting', 'lower', 'mid', 'higher', 'peak'] as const;
-export type TierId = (typeof TIER_IDS)[number];
-// Tiers laid out in the plan; the Peak follows the last one and is endless,
-// generated during play.
-export type PlannedTierId = Exclude<TierId, 'peak'>;
+import type { WorldTier } from '../content/schema.ts';
+
+export type TierId = string;
+export type PlannedTierId = TierId;
+export type { WorldTier };
 
 export type RangeMode = 'manual' | 'auto';
 
@@ -56,7 +60,7 @@ export interface ClimbWall {
 
 export interface Climb {
   version: 1;
-  world: string;
+  world: string; // the world's id (content/worlds/<id>)
   id: string;
   name: string;
   // Seed the auto ranges were generated from (regenerating with it gives the same
@@ -69,17 +73,36 @@ export interface Climb {
 
 export const WORLD_WIDTH = 720;
 
-// Recommended plan (owner may edit every number in the World Generator): each tier
-// opens with a short hand-placed stretch that introduces its new platform type,
-// then generates the rest. Tier boundaries by platform count are Confirmed
-// (2026-10-22): Starting 1–100, Lower 101–300, Mid 301–600, High 601–999, Peak 1000+.
-export function defaultPlan(): TierPlan[] {
-  return [
-    { tier: 'starting', from: 1, to: 100, ranges: [{ from: 1, to: 20, mode: 'manual' }, { from: 21, to: 100, mode: 'auto' }] },
-    { tier: 'lower', from: 101, to: 300, ranges: [{ from: 101, to: 115, mode: 'manual' }, { from: 116, to: 300, mode: 'auto' }] },
-    { tier: 'mid', from: 301, to: 600, ranges: [{ from: 301, to: 315, mode: 'manual' }, { from: 316, to: 600, mode: 'auto' }] },
-    { tier: 'higher', from: 601, to: 999, ranges: [{ from: 601, to: 620, mode: 'manual' }, { from: 621, to: 999, mode: 'auto' }] },
-  ];
+// The world's last tier: endless, generated during play.
+export function endlessTier(tiers: readonly WorldTier[]): WorldTier {
+  return tiers[tiers.length - 1];
+}
+
+// The tiers laid out in a plan (all but the endless one).
+export function plannedTiers(tiers: readonly WorldTier[]): readonly WorldTier[] {
+  return tiers.slice(0, -1);
+}
+
+// The world's recommended plan (owner may edit every number in the World
+// Generator): each planned tier opens with a short hand-placed stretch (its
+// manualIntro) that introduces its new platform type, then generates the rest.
+// For The Sprout Trail: Starting 1–100, Lower 101–300, Mid 301–600, High 601–999
+// (Confirmed 2026-10-22), then the endless Peak.
+export function defaultPlan(tiers: readonly WorldTier[]): TierPlan[] {
+  const plan: TierPlan[] = [];
+  let next = 1;
+  for (const t of plannedTiers(tiers)) {
+    const count = t.platforms ?? 1;
+    const manual = Math.min(count, t.manualIntro ?? 0);
+    const from = next;
+    const to = next + count - 1;
+    const ranges: ClimbRange[] = [];
+    if (manual > 0) ranges.push({ from, to: from + manual - 1, mode: 'manual' });
+    if (manual < count) ranges.push({ from: from + manual, to, mode: 'auto' });
+    plan.push({ tier: t.id, from, to, ranges });
+    next = to + 1;
+  }
+  return plan;
 }
 
 // Problems with a plan's numbers, or [] if it tiles 1…N with no gaps or overlaps.
@@ -105,26 +128,34 @@ export function planLength(plan: readonly TierPlan[]): number {
   return plan.length ? plan[plan.length - 1].to : 0;
 }
 
-// The tier a platform number belongs to (numbers past the plan are the Peak).
-export function tierOf(plan: readonly TierPlan[], n: number): TierId {
+// The tier a platform number belongs to (numbers past the plan are in the world's
+// endless tier).
+export function tierOf(plan: readonly TierPlan[], n: number, tiers: readonly WorldTier[]): TierId {
   for (const tier of plan) if (n >= tier.from && n <= tier.to) return tier.tier;
-  return 'peak';
+  return endlessTier(tiers).id;
 }
 
-// Background progress (0–1) for standing on platform n, so the five tiers follow
-// platform numbers (GAME_DESIGN.md §8): each tier's platforms spread evenly across
-// that tier's share of the background progression (`tierStarts`, one start per
-// tier in TIER_IDS order). The Peak eases to 1 over its first `peakSpan` platforms.
-export function progressForPlatform(plan: readonly TierPlan[], n: number, tierStarts: readonly number[], peakSpan = 100): number {
+// Index of that tier in the world's list (0 for the starting ground).
+export function tierIndexOf(plan: readonly TierPlan[], n: number, tiers: readonly WorldTier[]): number {
   if (n <= 0) return 0;
-  const tierIndex = TIER_IDS.indexOf(tierOf(plan, n));
-  const start = tierStarts[tierIndex] ?? 1;
-  if (tierIndex === TIER_IDS.length - 1) {
+  return Math.max(0, tiers.findIndex((t) => t.id === tierOf(plan, n, tiers)));
+}
+
+// Background progress (0–1) for standing on platform n, so the tiers follow
+// platform numbers (GAME_DESIGN.md §8): each tier's platforms spread evenly across
+// that tier's share of the background progression (from its backgroundStart to the
+// next tier's). The endless tier eases to 1 over its first `endlessSpan` platforms.
+export function progressForPlatform(plan: readonly TierPlan[], n: number, tiers: readonly WorldTier[], endlessSpan = 100): number {
+  if (n <= 0) return 0;
+  const tierIndex = tierIndexOf(plan, n, tiers);
+  const start = tiers[tierIndex].backgroundStart;
+  if (tierIndex === tiers.length - 1) {
     const into = n - planLength(plan);
-    return Math.min(1, start + (1 - start) * Math.min(1, into / peakSpan));
+    return Math.min(1, start + (1 - start) * Math.min(1, into / endlessSpan));
   }
-  const tier = plan.find((t) => t.tier === TIER_IDS[tierIndex])!;
-  const end = tierStarts[tierIndex + 1] ?? 1;
+  const tier = plan.find((t) => t.tier === tiers[tierIndex].id);
+  if (!tier) return start;
+  const end = tiers[tierIndex + 1]?.backgroundStart ?? 1;
   return start + ((n - tier.from) / (tier.to - tier.from + 1)) * (end - start);
 }
 

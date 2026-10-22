@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { DEV_FLAGS } from '../config/devFlags';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
@@ -11,8 +10,9 @@ import { EffectPlayer } from '../effects/EffectPlayer';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
-import { PET_NAMES } from '../pets/petIds';
+import { petName } from '../pets/petIds';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
+import { loadPlatformArt } from '../platforms/platformArt';
 import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
@@ -76,11 +76,7 @@ export class PlaygroundScene extends Phaser.Scene {
   preload(): void {
     reportLoadErrors(this);
     loadBackgrounds(this);
-    this.load.image(TEXTURE_KEYS.platformStandard, ASSETS.platforms.standard);
-    this.load.image(TEXTURE_KEYS.platformWallbounce, ASSETS.platforms.wallbounce);
-    this.load.image(TEXTURE_KEYS.platformBouncy, ASSETS.platforms.bouncy);
-    this.load.image(TEXTURE_KEYS.platformTemporary, ASSETS.platforms.temporary);
-    this.load.image(TEXTURE_KEYS.platformMoving, ASSETS.platforms.moving);
+    loadPlatformArt(this);
     // Only the selected pet is needed. Usually its atlas already exists (built on
     // the pet-selection screen); this covers opening a test room directly.
     loadPetSources(this, [getSelectedPet()]);
@@ -220,7 +216,7 @@ export class PlaygroundScene extends Phaser.Scene {
       const notes = [this.wallBounce.clinging && 'on wall', support && 'riding'].filter(Boolean).join(', ');
       const tiers = this.backgrounds.visibleTiers.map((v) => `${v.tier} ${v.alpha.toFixed(2)}`).join(' + ');
       this.readout.setText(
-        `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
+        `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%\n` +
           `bg: ${tiers}  (${Math.round(this.backgrounds.shownProgress * 100)}%)`,
       );

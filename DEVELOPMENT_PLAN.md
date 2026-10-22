@@ -362,7 +362,7 @@ Owner request, 2026-10-22, inspired by Icy Tower (GAME_DESIGN §5). Behaviour Co
 Owner request, 2026-10-22 (GAME_DESIGN §8 "Ambient objects and effects", §10.2 logo). Behaviour Confirmed; sizes, rates and timings temporary (`effectsConfig.ts`, `OPENING.home.logo`).
 
 - [x] Audit the new art (logo, 4 ambient sheets, 4 effect sheets, prompts, style guide) and record it. *(ASSET_INVENTORY.md "Logo" and "Ambient and effects"; discrepancies 12–16: most sheets have fewer than six poses, and `walking.png` is a near-copy of `landing.png`.)*
-- [x] Register the files and their roles in one place. *(`assets.ts` URLs; `effectSheets.ts` file → role, measured frames, anchor, loop.)*
+- [x] Register the files and their roles in one place. *(Then `assets.ts` URLs and `effectSheets.ts` roles, frames, anchors, loops; since Milestone 9f all of it lives in `content/worlds/the-sprout-trail/world.json`.)*
 - [x] Slice every sheet from measured rectangles, not equal cells. *(Atlas 2000 × 687 with all 38 poses, checked by eye on the page; sources freed after building.)*
 - [x] Home screen shows the logo, not text. *(375 × 812, 360 × 640 and 3:4: top centre in the cloud band, transparent, aspect kept, sharp; no console errors.)*
 - [x] Falling leaves and rising motes spawn now and then, vary, stay clear of the pet, and despawn off screen. *(Run, mobile view: leaves moved down and motes up across 12 s. The first caps of 3 each put six on screen at once, so they were cut to 2 each with longer gaps.)*
@@ -386,6 +386,34 @@ Owner request, 2026-10-22 (GAME_DESIGN §8 "Ambient objects and effects", §10.2
 - Walking and running dust are clearly different, and running dust follows the direction.
 - Normal and momentum landings have distinct impact levels.
 - Every sheet animates from its measured frames, for both pets, with no regressions.
+
+## Milestone 9f — Content-Driven Worlds, Pets, and Opening Screens
+
+Owner request, 2026-10-22: worlds and pets are dynamic, their assets and configuration come from JSON, no asset is hardcoded, and the splash and home screens come from configuration too. Confirmed choices: a `content/` folder, all art-specific data in JSON, a tier list per world, and free editing in manual ranges only (GAME_DESIGN "Content files").
+
+- [x] Content files and loader. *(`content/game.json`, `content/pets/{boba,choco}/pet.json`, `content/worlds/the-sprout-trail/world.json`; `src/game/content/schema.ts` validates them and `content.ts` resolves asset paths. `src/game/assets.ts` is deleted, and no asset path is hardcoded in `src/`.)*
+- [x] Opening screens from game.json. *(Splash, home, logo with its visible box and anchors, and the pet-selection background. Checked in a 375 × 812 view: splash, home with logo, pet selection.)*
+- [x] Pets from pet.json. *(Sheets, frame boxes, anchors, animations, and size scale; pet ids are folder names; the default pet comes from game.json.*
+  - *A temporary third pet folder appeared on the selection screen with no code change, laid out as a second row.*
+  - *That check found and fixed a bug: pets sharing image files lost their sources before every atlas was built.*
+  - *The folder was removed afterwards.)*
+- [x] World from world.json. *(Tiers: names on banners and the game-over panel, backgrounds and their starts, plan defaults, generator rules, manual-draft weights; the last tier is endless. Also platform art measurements and effect sheets with their looks.*
+  - *The run loaded `climb-01`, all five backgrounds, all five platform images, and all eight effects from it.*
+  - *Room 9 rendered trunks, leaves, and movers from it.)*
+- [x] Climbs belong to their world. *(`climb-01` moved to `content/worlds/the-sprout-trail/climbs/` with world id `the-sprout-trail`; the editor saves there, and only for an existing world.)*
+- [x] Content tests. *(`tests/content.test.ts`: every file validates; ids match folders; the start world and default pet exist; every named asset exists; every frame box fits its PNG; saved climbs use their world's tiers and fill their plans; broken files are rejected with the field named. 46/46 tests pass.)*
+- [x] No editor code in the production build. *(The bundle contains no play-editor or World Generator strings.)*
+
+## Milestone 9g — World Generator Toolbox and In-Play Editing
+
+Owner request, 2026-10-22: organise platforms during test-play, a toolbox of platform types to add freely, and platform numbers shown.
+
+- [x] Toolbox in the World Generator. *(Platform, Leaf, Mover ↔, Mover ↕, Mushroom, Trunk. A click inside a manual range places one. Verified: a leaf added between #5 and #6 became #6, the range grew to 1–21, every later range and tier shifted by one, with 1000 platforms and no errors. A click in an auto range is refused with a message.)*
+- [x] Delete, and renumbering by height. *(Delete key or button. Moving the added leaf above #8 renumbered it to #8 with the selection following it; deleting it restored the original plan exactly.)*
+- [x] Regenerating keeps edits. *(Ranges are seeded by their place in the plan and kept ranges move with the platform below them. Unit test: after adding a platform, the next manual range stays joined and later auto ranges keep their shape, with 0 errors.)*
+- [x] Platform numbers. *(Every platform in the editor view from zoom 0.12 up; a number tag on every platform during test-play.)*
+- [x] Editing during test-play. *(Play from #8, E: physics paused and the pet frozen. Leaf tool and a click added a leaf as #10, rebuilt in place with its tag; dragging #12 moved it by +30 sideways and +40 up; Delete removed the leaf. E resumed (the pet walked 141 px). Esc returned to the editor with the moved platform kept.)*
+- [ ] Owner trial of the toolbox and in-play editing on their own climbs.
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -547,7 +575,11 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Climbs: a world has several hand-made climbs of 999 platforms, made in a dev World Generator with manual/auto ranges per tier; the Peak is generated during play (2026-10-22) | Confirmed |
 | Each run picks a climb at random (2026-10-22) | Confirmed |
 | Wall-bounce trunks are placed in manual ranges only (2026-10-22) | Confirmed |
-| Climbs are saved as JSON files in the repo through the dev server (2026-10-22) | Confirmed |
+| Climbs are saved as JSON files in the repo through the dev server (2026-10-22) | Confirmed; since 2026-10-22 in `content/worlds/<world>/climbs/` |
+| Worlds, pets, and opening screens are content: JSON in `content/` names assets by path and carries all art-specific data; no asset hardcoded in code (2026-10-22) | Confirmed; Implemented |
+| Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
+| World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
+| World selection screen | Not approved; the game plays content/game.json `startWorld` |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |
 | `tricks` animation purpose: the flip played on momentum jumps (2026-10-22) | Confirmed |

@@ -28,18 +28,19 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 ## Engineering rules
 
 - Engine is **Confirmed**: Phaser 3 (pinned 3.x, not Phaser 4) + TypeScript + Vite. Keep the gameplay loop inside Phaser.
-- Art is referenced only through `src/game/assets.ts`, which imports URLs straight from `assets/`. Never copy art into `public/` or elsewhere in the repo.
+- Worlds, pets, and the opening screens are content (owner, 2026-10-22): JSON under `content/` names every asset by its path inside `assets/` and carries its measured data (frame boxes, anchors, walkable tops, tiers). No asset path or art measurement is hardcoded in `src/`; `src/game/content/content.ts` is the only code that turns a path into a URL. Never copy art into `public/` or elsewhere in the repo.
+- A new world or pet is a new folder and JSON file, not code. `npm test` validates every content file and checks that its assets exist and its frame boxes fit.
 - Pin dependency versions exactly; run `npm run build` (typecheck + production build) and `npm test` (unit tests) before reporting work as done.
 - Prefer project-local dependencies; no global installs or system changes.
 - Keep tuning values (movement, bounce, timers, parallax, UI copy, default pet) in configuration, not scattered magic numbers.
-- Boba and Choco share identical physics, abilities, and collision; differences are visual only.
+- All pets share identical physics, abilities, and collision; differences are visual only.
 - Selected-pet state lives in one small module with safe local persistence (missing, invalid, or blocked storage falls back without crashing).
 - Keep input handling centralized; releasing or cancelling a touch must never leave movement stuck.
 - Keep the first implementation small; add abstractions only when they solve a real problem.
 
 ## Assets
 
-- Measured sizes, frame boxes, walkable tops, and discrepancies: `ASSET_INVENTORY.md`.
+- Measured sizes, frame boxes, walkable tops, and discrepancies: `ASSET_INVENTORY.md`. The game reads the same measurements from the content JSON; keep the two in step.
 - Re-run the audit after any asset change: `python tools/asset_audit.py` (needs `pip install -r tools/requirements.txt`).
 - Report mismatches between art and design; never "fix" art.
 

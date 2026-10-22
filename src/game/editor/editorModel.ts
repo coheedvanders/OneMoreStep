@@ -1,4 +1,5 @@
-import { defaultPlan, planProblems, rangeOf, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan } from '../levels/climb';
+import { currentWorld } from '../content/content';
+import { defaultPlan, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbWall, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { generateClimbPlatforms } from '../levels/generator';
 import { checkClimb, type ClimbIssue } from '../levels/reach';
@@ -7,11 +8,50 @@ import { reachParamsFromConfig } from '../levels/reachConfig';
 // State of the World Generator (dev only), shared by its panel and its scene. The
 // working climb is autosaved to localStorage as a draft, so a test-play or a page
 // reload never loses edits; "Save" writes it into the repo through the dev server.
+// It edits climbs of the current world (content/game.json startWorld).
 
 const DRAFT_KEY = 'one-more-step:editor-draft';
-export const EDITOR_WORLD = 'world1';
+
+export function editorWorld() {
+  return currentWorld();
+}
 
 export type Selection = { type: 'platform' | 'wall'; index: number } | null;
+
+// The toolbox (owner, 2026-10-22): platform types that can be added freely inside
+// manual ranges, in the World Generator and while test-playing.
+export type ToolKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'trunk';
+export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
+  { kind: 'standard', label: 'Platform', title: 'Standard platform' },
+  { kind: 'leaf', label: 'Leaf', title: 'Temporary leaf' },
+  { kind: 'moverX', label: 'Mover ↔', title: 'Moving platform, sideways' },
+  { kind: 'moverY', label: 'Mover ↕', title: 'Moving platform, up and down' },
+  { kind: 'mushroom', label: 'Mushroom', title: 'Platform with a bouncy mushroom' },
+  { kind: 'trunk', label: 'Trunk', title: 'Wall-bounce trunk' },
+];
+
+// A new platform of this type, centred at x (kept inside the world), its top at h.
+function makePlatform(tool: Exclude<ToolKind, 'trunk'>, x: number, h: number): ClimbPlatform {
+  const at = (w: number) => {
+    const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
+    return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
+  };
+  switch (tool) {
+    case 'standard':
+      return { kind: 'standard', ...at(160) };
+    case 'leaf':
+      return { kind: 'leaf', ...at(150) };
+    case 'moverX': {
+      const s = at(150);
+      const range = (s.left + s.right) / 2 < WORLD_WIDTH / 2 ? Math.min(160, WORLD_WIDTH - s.right) : -Math.min(160, s.left);
+      return { kind: 'mover', ...s, mover: { axis: 'x', range: Math.round(range) } };
+    }
+    case 'moverY':
+      return { kind: 'mover', ...at(150), mover: { axis: 'y', range: 200 } };
+    case 'mushroom':
+      return { kind: 'standard', ...at(260), mushroom: { at: 0.5 } };
+  }
+}
 
 export interface SaveResult {
   ok: boolean;
@@ -23,7 +63,7 @@ function randomSeed(): number {
 }
 
 function nextClimbId(): string {
-  const taken = new Set(climbsFor(EDITOR_WORLD).map((c) => c.id));
+  const taken = new Set(climbsFor(editorWorld().id).map((c) => c.id));
   for (let n = 1; ; n++) {
     const id = `climb-${String(n).padStart(2, '0')}`;
     if (!taken.has(id)) return id;
@@ -32,7 +72,8 @@ function nextClimbId(): string {
 
 export function blankClimb(): Climb {
   const id = nextClimbId();
-  return { version: 1, world: EDITOR_WORLD, id, name: `World 1 ${id.replace('climb-', 'climb ')}`, seed: randomSeed(), plan: defaultPlan(), platforms: [], walls: [] };
+  const world = editorWorld();
+  return { version: 1, world: world.id, id, name: `${world.name} ${id.replace('climb-', 'climb ')}`, seed: randomSeed(), plan: defaultPlan(world.tiers), platforms: [], walls: [] };
 }
 
 class EditorModel {
@@ -40,6 +81,9 @@ class EditorModel {
   selected: Selection = null;
   issues: ClimbIssue[] = [];
   planIssues: string[] = [];
+  // Armed toolbox type (null = select and drag), and the last edit's message.
+  tool: ToolKind | null = null;
+  notice = '';
   // Remembered view (height at the centre of the screen, and zoom).
   viewH = 400;
   zoom = 0.5;
@@ -72,6 +116,8 @@ class EditorModel {
   open(climb: Climb): void {
     this.climb = structuredClone(climb);
     this.selected = null;
+    // A saved climb was generated from its own plan: its manual ranges are kept.
+    this.lastGeneratedPlan = structuredClone(this.climb.plan);
     this.planIssues = planProblems(this.climb.plan);
     this.recheck();
     this.changed();
@@ -88,12 +134,22 @@ class EditorModel {
     this.changed();
   }
 
-  // Fill the plan. Manual ranges keep their platforms when their numbers haven't
-  // changed (unless resetManual), auto ranges are regenerated from the seed.
+  // Fill the plan. Manual ranges keep their platforms when their size hasn't changed
+  // (unless resetManual), moving with the platform below them; their trunks move too.
+  // Auto ranges are regenerated from the seed.
   generate(resetManual = false): void {
     if (this.planIssues.length) return;
     const previous = resetManual ? undefined : { plan: this.lastGeneratedPlan ?? this.climb.plan, platforms: this.climb.platforms };
-    this.climb.platforms = generateClimbPlatforms(this.climb.plan, this.climb.seed, reachParamsFromConfig(), previous);
+    const moves: { oldBelowH: number; oldAboveH: number; delta: number }[] = [];
+    this.climb.platforms = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, reachParamsFromConfig(), previous, (m) => moves.push(m));
+    for (const m of moves) {
+      for (const w of this.climb.walls) {
+        if (w.bottomH > m.oldBelowH - 300 && w.bottomH < m.oldAboveH) {
+          w.bottomH += m.delta;
+          w.topH += m.delta;
+        }
+      }
+    }
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
     if (this.selected?.type === 'platform' && this.selected.index >= this.climb.platforms.length) this.selected = null;
     this.recheck();
@@ -118,8 +174,126 @@ class EditorModel {
     if (platform.kind !== 'mover') delete platform.mover;
     else platform.mover ??= { axis: 'x', range: 150 };
     this.climb.platforms[index] = platform;
+    // A finished height change keeps the range ordered by height.
+    if (recheck && patch.h !== undefined) this.settle(index);
     if (recheck) this.recheck();
     this.changed(recheck);
+  }
+
+  // ---- Free editing in manual ranges (owner, 2026-10-22) ----
+  // Platforms are numbered by their order. Inside a manual range the order follows
+  // height, so adding, deleting, or moving a platform renumbers its range, and every
+  // later number in the plan shifts with it.
+
+  setTool(tool: ToolKind | null): void {
+    this.tool = tool;
+    this.notice = '';
+    this.changed(false);
+  }
+
+  // Edits need the platforms to match the plan (generated, no pending plan change).
+  private inSync(): boolean {
+    return this.planIssues.length === 0 && this.climb.platforms.length === planLength(this.climb.plan);
+  }
+
+  // The manual range a height falls in: above the platform just before the range and
+  // below the one just after it.
+  manualRangeAt(h: number): ClimbRange | null {
+    const pl = this.climb.platforms;
+    for (const tier of this.climb.plan) {
+      for (const range of tier.ranges) {
+        if (range.mode !== 'manual') continue;
+        const below = range.from > 1 ? (pl[range.from - 2]?.h ?? 0) : 0;
+        const above = pl[range.to]?.h ?? Infinity;
+        if (h > below && h < above) return range;
+      }
+    }
+    return null;
+  }
+
+  // Add a toolbox type at (x, h). Returns null, or why it couldn't be added.
+  addAt(tool: ToolKind, x: number, h: number): string | null {
+    const fail = (message: string) => {
+      this.notice = message;
+      this.changed(false);
+      return message;
+    };
+    if (!this.inSync()) return fail("Generate first: the platforms don't match the plan.");
+    const range = this.manualRangeAt(h);
+    if (!range) return fail('Add inside a manual range (the yellow strips).');
+    this.notice = '';
+    if (tool === 'trunk') {
+      const wall: ClimbWall = { faceX: Math.round(x), faceDir: x > WORLD_WIDTH / 2 ? -1 : 1, bottomH: Math.round(h - 100), topH: Math.round(h + 500) };
+      this.climb.walls.push(wall);
+      this.selected = { type: 'wall', index: this.climb.walls.length - 1 };
+    } else {
+      const platform = makePlatform(tool, x, h);
+      const pl = this.climb.platforms;
+      let index = range.from - 1;
+      while (index < range.to && pl[index].h <= platform.h) index++;
+      pl.splice(index, 0, platform);
+      this.shiftPlan(range, 1);
+      this.selected = { type: 'platform', index };
+    }
+    this.recheck();
+    this.changed();
+    return null;
+  }
+
+  removePlatform(index: number): void {
+    const where = this.rangeAt(index);
+    if (!where || where.range.mode !== 'manual') return;
+    if (where.range.to === where.range.from) {
+      this.notice = 'A range needs at least one platform.';
+      this.changed(false);
+      return;
+    }
+    this.climb.platforms.splice(index, 1);
+    this.shiftPlan(where.range, -1);
+    this.selected = null;
+    this.notice = '';
+    this.recheck();
+    this.changed();
+  }
+
+  // Keep a manual range ordered by height after one of its platforms moved; returns
+  // the platform's new index (the selection follows it).
+  settle(index: number): number {
+    const where = this.rangeAt(index);
+    if (!where || where.range.mode !== 'manual') return index;
+    const pl = this.climb.platforms;
+    const moved = pl[index];
+    const { from, to } = where.range;
+    const ordered = pl.slice(from - 1, to).sort((a, b) => a.h - b.h);
+    pl.splice(from - 1, ordered.length, ...ordered);
+    const next = pl.indexOf(moved);
+    if (this.selected?.type === 'platform' && this.selected.index === index) this.selected = { type: 'platform', index: next };
+    return next;
+  }
+
+  // Grow or shrink a range by delta; every later range and tier moves with it.
+  private shiftPlan(range: ClimbRange, delta: number): void {
+    let after = false;
+    for (const tier of this.climb.plan) {
+      if (after) {
+        tier.from += delta;
+        tier.to += delta;
+      } else if (tier.ranges.includes(range)) {
+        tier.to += delta;
+      }
+      for (const r of tier.ranges) {
+        if (after) {
+          r.from += delta;
+          r.to += delta;
+        } else if (r === range) {
+          r.to += delta;
+          after = true;
+        }
+      }
+    }
+    // The platforms now match the edited plan, so its manual ranges are kept.
+    this.lastGeneratedPlan = structuredClone(this.climb.plan);
+    this.planIssues = planProblems(this.climb.plan);
   }
 
   addWall(nearIndex: number): void {
@@ -184,6 +358,9 @@ class EditorModel {
       if (!raw) return null;
       const draft = JSON.parse(raw) as { climb?: Climb; lastGeneratedPlan?: TierPlan[]; viewH?: number; zoom?: number };
       if (draft.climb?.version !== 1) return null;
+      // A draft of another world, or with tiers the world no longer has, is dropped.
+      const world = editorWorld();
+      if (draft.climb.world !== world.id || !draft.climb.plan.every((t) => world.tiers.some((w) => w.id === t.tier && !w.endless))) return null;
       this.lastGeneratedPlan = draft.lastGeneratedPlan;
       if (typeof draft.viewH === 'number') this.viewH = draft.viewH;
       if (typeof draft.zoom === 'number') this.zoom = draft.zoom;

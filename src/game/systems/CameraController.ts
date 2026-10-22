@@ -49,6 +49,21 @@ export class CameraController {
     this.camera.scrollY = this.target.y - CAMERA.petScreenY * this.height;
   }
 
+  // Hand the camera over for free scrolling (editing a test-play: the whole world,
+  // no follow), or take it back: it snaps to the pet and follows again, rising only
+  // from there.
+  setFree(free: boolean): void {
+    if (free) {
+      this.camera.stopFollow();
+      this.camera.setBounds(-(this.width - LOGICAL_WIDTH) / 2, 0, this.width, this.worldHeight);
+      return;
+    }
+    this.floorY = this.worldHeight;
+    this.applyBounds();
+    this.camera.startFollow(this.target, true, 1, CAMERA.lerpY, 0, (CAMERA.petScreenY - 0.5) * this.height);
+    this.snapToTarget();
+  }
+
   // Call once per frame. In rise-only mode, pulls the bounds' bottom up to the
   // view's current bottom edge, so the follow can never take it back down.
   update(): void {

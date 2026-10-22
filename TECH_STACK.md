@@ -59,7 +59,12 @@ vite.config.ts              # base './', publicDir disabled (art comes from asse
 tsconfig.json               # strict TypeScript over src/
 src/main.ts                 # creates the Phaser.Game
 src/styles/main.css         # full-viewport canvas, no browser touch gestures
-src/game/assets.ts          # the only place asset URLs are defined
+content/game.json           # start world, default pet, opening screens (splash, home, logo, pet-select background)
+content/pets/<id>/pet.json  # a pet: sheets (image, anchor, frame boxes), animations, size scale, order
+content/worlds/<id>/world.json  # a world: tiers, platform art measurements, effect sheets
+content/worlds/<id>/climbs/ # the world's saved climbs (written by the World Generator)
+src/game/content/schema.ts  # content types + validators (pure, unit-tested)
+src/game/content/content.ts # loads and validates content; the only path → URL / texture key resolver
 src/game/loading.ts         # logs failed asset loads
 src/game/config/gameConfig.ts     # logical resolution (TEMPORARY default)
 src/game/config/sceneKeys.ts      # scene key constants
@@ -85,13 +90,15 @@ src/game/levels/reachConfig.ts       # the jump model's inputs from the live gam
 src/game/levels/climbPlacements.ts   # climb surface → art and body placement per platform kind
 src/game/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
 src/game/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
-src/game/levels/climbLibrary.ts      # every saved climb (src/game/levels/<world>/*.json)
-src/game/levels/world1/              # saved World 1 climbs (written by the World Generator)
+src/game/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climbs/*.json)
+src/game/platforms/platformArt.ts    # queues the world's platform images for loading
+src/game/editor/PlayEditor.ts        # in-play editing during test-play (dev only, passed to ClimbScene)
+tests/content.test.ts                # validates every content file; assets exist; frame boxes fit
 src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
 src/game/editor/EditorPanel.ts       # World Generator side panel (DOM)
 src/game/editor/editorModel.ts       # World Generator state, draft autosave, save to repo
 src/game/pets/petIds.ts           # 'boba' | 'choco'
-src/game/pets/petSheets.ts        # measured frame rectangles per pet sheet
+src/game/pets/petSheets.ts        # a pet's sheets and frame rectangles, from its pet.json
 src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump
 src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
@@ -108,12 +115,12 @@ src/game/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and
 src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
 src/game/systems/CameraController.ts    # camera: vertical smooth follow (Confirmed), bounds per world/screen size
 src/game/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
-src/game/effects/effectSheets.ts        # ambient/effect sheets: file → role, measured frame boxes, anchor, loop
+src/game/effects/effectSheets.ts        # the world's effect sheets by role, from world.json
 src/game/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
 src/game/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
 src/game/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
 src/game/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin); decorative only
-src/game/config/effectsConfig.ts        # EFFECT_LOOK, PET_DUST, AMBIENT, depths (TEMPORARY values)
+src/game/config/effectsConfig.ts        # PET_DUST, AMBIENT, depths, atlas (TEMPORARY values; looks are in world.json)
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
@@ -191,7 +198,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 31 images, every build checks that they exist and copies all of them into `dist/` (~40 MB). In play, the game loads:
+- `content.ts` bundles every image under `assets/` (`import.meta.glob`), so every build copies all 31 into `dist/` (~40 MB). A content path that names no file fails at startup and in `npm test`. In play, the game loads:
   - the two welcome images and the logo
   - the backgrounds and platforms a room uses
   - the 8 ambient and effect sheets
@@ -199,7 +206,7 @@ Notes:
 - Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab and tricks frames: Boba atlas 1872 × 1765, Choco 1784 × 2037; under the 2048 px cap).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 - Ambient and effect sheets (2026-10-22): the run and the dev rooms load the 8 sheets (~5 MB of PNG) once. `prepareEffects` then cuts their 38 poses into one 2000 × 687 atlas, at twice their on-screen size, and frees the 2752 × 1536 sources. Retries reuse the atlas.
-  - Every pose is a measured rectangle (`effectSheets.ts`), never an equal-grid slice.
+  - Every pose is a measured rectangle (world.json `effects`), never an equal-grid slice. A world may leave any effect out; the game then skips it.
   - Each sheet's poses sit in equal cells around one anchor, horizontally symmetric so `flipX` mirrors in place. Anchors: centre for ambient objects, bottom centre for dust, bottom right for the right-facing running plume.
 - The logo is loaded during the splash (with the home background), cut to its visible box, and downscaled once to 2× its widest on-screen size (`ui/logo.ts`); the source is freed.
 - `EffectPlayer` pools sprites per scene. Only one-shot effects fade out; the scene destroys the sprites on shutdown, so the player drops its references without touching them. Touching them threw and broke the retry once (found in testing, fixed).
@@ -251,8 +258,11 @@ assets/
 
 The game build must be configured to serve these assets reliably. If the repository uses a different public-asset convention, inspect it and choose a consistent solution without duplicating or silently relocating files.
 
-Asset serving (**Confirmed**, 2026-10-21):
-- Vite serves the art directly from `assets/`; no copies are kept in the repository. Game code references each file through one asset manifest that imports its URL, so a missing or renamed file fails the build instead of failing silently at runtime. Production builds emit hashed copies into `dist/` (build output, git-ignored).
+Asset serving (**Confirmed**, 2026-10-21; content-driven since 2026-10-22):
+- Vite serves the art directly from `assets/`; no copies are kept in the repository. Production builds emit hashed copies into `dist/` (build output, git-ignored).
+- Which file plays which part is content (owner, 2026-10-22). JSON under `content/` names each asset by its path inside `assets/`, and `src/game/content/content.ts` resolves paths to URLs through one `import.meta.glob` of `assets/`.
+- A path that matches no file fails loudly: at startup with the file and field, and in `npm test`. No asset path is hardcoded in `src/`.
+- Texture keys are `asset:<path>`, so an image used by several pets or worlds loads once.
 - An approved build step may generate downscaled or repacked derivatives of the art into a separate, generated output folder, never into `assets/`. Not implemented yet; add it when texture size or the `boba-walk` frame overlap requires it (see `ASSET_INVENTORY.md`).
 
 ## 5. Asset Inspection Requirements
@@ -367,10 +377,11 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
   - They import each other with `.ts` extensions, which Node's type stripping needs; `tsconfig.json` sets `allowImportingTsExtensions`.
   - The game passes in physics values through `reachParamsFromConfig()`.
 - **Climb data:** each platform is stored as `{ kind, left, right, h, mover?, mushroom? }`. That is the walkable surface and its height above the base (up = positive), not art positions.
-  - `climbPlacements.ts` turns a surface into art and body placement, deriving leaf art width and position from the measured walkable fraction (`LEAF_SURFACE`).
-  - Mushroom size comes from `MUSHROOM_SHAPE`, trunk width from `wallCoreWidth()`.
-- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `src/game/levels/<world>/<id>.json`.
-  - It accepts only lowercase names, never writes outside `src/game/levels`, and writes one platform per line.
+  - `climbPlacements.ts` turns a surface into art and body placement, deriving leaf art width and position from the measured walkable fraction (`leafSurface()`, from world.json).
+  - Mushroom size comes from `mushroomShape()`, trunk width from `wallCoreWidth()` (both from world.json).
+- **Tiers are the world's** (world.json `tiers`, the last endless). `defaultPlan(tiers)`, `tierOf(plan, n, tiers)`, `progressForPlatform(plan, n, tiers)`, and `generateClimbPlatforms(plan, tiers, …)` take the list; generator rules are each tier's `generator`, a manual draft uses its `introWeights`.
+- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `content/worlds/<world>/climbs/<id>.json`.
+  - It accepts only lowercase names and only an existing world (one with a world.json), never writes outside `content/worlds`, and writes one platform per line.
   - `climbLibrary.ts` loads every climb with `import.meta.glob` and updates in place on hot reload, so saving doesn't reload the editor.
 - **Editor draft:** autosaved to `localStorage` (`one-more-step:editor-draft`), so test-play and reloads keep edits.
 - **Test-play:** `ClimbScene` accepts `{ climb, startAt, playtest: true }`: it plays that climb from platform `startAt`, keeps it on retry, saves no best, and returns to the editor on Esc. In editor mode only `EditorScene` and `ClimbScene` are registered.
@@ -378,9 +389,22 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - **Checker rules from the full climb test (2026-10-22):** mushroom caps count in hop arcs; a leaf → mover pair is an error when the mover is out of reach anywhere on its path. The generator never puts a mover after a leaf or a mover.
 - **Trunks in the way (2026-10-22):** `trunkConflicts()` in `reach.ts` warns when a trunk's solid body (`trunkBox()`) overlaps a reachable hop's swept box.
   - The box is `HopArc.span` (the corridor without the overshoot margin), from 4 px above the take-off up to `peakH + bodyHeight`.
-  - Trunk geometry comes in through `ReachParams.trunkCorePerHeight` / `trunkTopInsetPerHeight` (`WALL_SHAPE` in `WallBounceSurface.ts`), so `reach.ts` stays free of Phaser.
+  - Trunk geometry comes in through `ReachParams.trunkCorePerHeight` / `trunkTopInsetPerHeight` (`wallShape()` in `WallBounceSurface.ts`, from world.json), so `reach.ts` stays free of Phaser.
   - Hops already flagged as needing the wall bounce are skipped. The generator is unaffected: it never places trunks.
 - **Generation speed:** about 0.1 s for a full 999-platform climb on a desktop dev machine.
+- **Free editing in manual ranges (owner, 2026-10-22; `editorModel.ts`):**
+  - Toolbox types: standard, leaf, mover ↔, mover ↕, mushroom, trunk. `addAt(tool, x, h)` finds the manual range whose height span holds h and inserts the platform in height order. `removePlatform` deletes (a range keeps at least one), and `settle` re-sorts a range by height after a move.
+  - Each add or delete grows or shrinks its range and shifts every later range and tier (`shiftPlan`), then records the plan as generated, so Generate keeps the edited range.
+  - Edits need the platforms to match the plan (generate first after a plan change).
+- **Regenerating with edits:**
+  - Each range's random stream is seeded by its position in the plan (`rangeSeed(seed, tierIndex, rangeIndex)`), not its numbers. A kept manual range is matched by tier and position (same size).
+  - The kept range moves with the platform below it, and the editor moves trunks in that range's height band by the same amount (`onKept`), so ranges stay joined.
+  - The generated range directly after an edited one is regenerated from its new start. This changes what Generate makes for every climb compared with before; saved climbs are unchanged until regenerated.
+- **Numbers:** the schematic labels every platform in view from zoom 0.12 up (every 5th further out). Test-play tags every platform with its number (`ClimbStream` option `showNumbers`).
+- **In-play editing (`PlayEditor.ts`):** `EditorScene.playFrom` passes `attach: attachPlayEditor` in the scene data, so the editor code never enters the game build. In test-play, E toggles edit mode:
+  - `ClimbScene.setEditing(true)` pauses physics and the run and frees the camera (`CameraController.setFree`).
+  - The play editor works on `editorModel` (draft-saved) and calls `ClimbScene.reloadClimb(climb)` after each change. That rebuilds the stream around the paused pet; retries use the edited climb.
+  - Resuming snaps the camera back to the pet and carries on.
 
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2; implemented in `ClimbScene`, Milestones 9b and 9c)
 - As built:

@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { ASSETS, TEXTURE_KEYS } from '../assets';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY } from '../ui/logo';
@@ -21,7 +21,7 @@ export class SplashScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
-    this.load.image(TEXTURE_KEYS.welcomeSplash, ASSETS.welcome.splash);
+    loadImage(this, GAME.opening.splash.image);
   }
 
   create(): void {
@@ -29,7 +29,7 @@ export class SplashScene extends Phaser.Scene {
     this.homeLoaded = false;
     this.leaving = false;
 
-    this.background = this.add.image(0, 0, TEXTURE_KEYS.welcomeSplash);
+    this.background = this.add.image(0, 0, textureKey(GAME.opening.splash.image));
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -42,11 +42,12 @@ export class SplashScene extends Phaser.Scene {
     }
 
     // Load the home background and logo while the splash is showing.
-    if (this.textures.exists(TEXTURE_KEYS.welcomeHome) && (this.textures.exists(TEXTURE_KEYS.logo) || this.textures.exists(LOGO_DISPLAY_KEY))) {
+    const home = GAME.opening.home;
+    if (this.textures.exists(textureKey(home.image)) && (this.textures.exists(textureKey(home.logo.image)) || this.textures.exists(LOGO_DISPLAY_KEY))) {
       this.homeLoaded = true;
     } else {
-      this.load.image(TEXTURE_KEYS.welcomeHome, ASSETS.welcome.home);
-      if (!this.textures.exists(LOGO_DISPLAY_KEY)) this.load.image(TEXTURE_KEYS.logo, ASSETS.logo);
+      loadImage(this, home.image);
+      if (!this.textures.exists(LOGO_DISPLAY_KEY)) loadImage(this, home.logo.image);
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         this.homeLoaded = true;
         this.tryLeave();

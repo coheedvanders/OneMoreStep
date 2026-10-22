@@ -1,26 +1,19 @@
 import type Phaser from 'phaser';
-import { ASSETS } from '../assets';
+import { currentWorld, loadImage, textureKey } from '../content/content';
+import type { WorldContent } from '../content/schema';
 
-// World 1 background tiers (GAME_DESIGN.md §8), always in this order:
-// Starting → Lower → Mid → Higher → Peak. Decoration only; never collision.
-export const BACKGROUND_TIERS = ['starting', 'lower', 'mid', 'higher', 'peak'] as const;
-export type BackgroundTier = (typeof BACKGROUND_TIERS)[number];
-
-export function backgroundKey(tier: BackgroundTier): string {
-  return `background-${tier}`;
+// The world's background tiers (GAME_DESIGN.md §8), in the order of its world.json
+// tiers (The Sprout Trail: Starting → Lower → Mid → Higher → Peak). Decoration only;
+// never collision.
+export function loadBackgrounds(scene: Phaser.Scene, world: WorldContent = currentWorld()): void {
+  for (const tier of world.tiers) loadImage(scene, tier.background);
 }
 
-export function loadBackgrounds(scene: Phaser.Scene): void {
-  for (const tier of BACKGROUND_TIERS) scene.load.image(backgroundKey(tier), ASSETS.backgrounds[tier]);
-}
-
-// Tier progression (GAME_DESIGN.md §8). Progress is the pet's normalised vertical
-// world-space height in the level: 0 = start of the climb, 1 = the top. Values are
-// initial tuning values (Confirmed as the starting distribution, 2026-10-21).
+// Tier progression (GAME_DESIGN.md §8). Progress runs 0 → 1 across the climb; each
+// tier starts at its world.json backgroundStart (The Sprout Trail: Starting 0–15%,
+// Lower 15–35%, Mid 35–55%, Higher 55–80%, Peak 80–100%; Confirmed as the starting
+// distribution, 2026-10-21). The values below are tuning.
 export const BACKGROUND = {
-  // Where each tier begins, in order: Starting 0–15%, Lower 15–35%, Mid 35–55%,
-  // Higher (Cloudline) 55–80%, Peak 80–100%.
-  tierStarts: [0, 0.15, 0.35, 0.55, 0.8],
   // Blending toward the next tier starts this much progress before its boundary
   // and completes at the boundary.
   blendBefore: 0.06,
@@ -42,14 +35,18 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // downward as the pet rises (parallax). Decorative only; no physics.
 export class BackgroundController {
   private readonly images: Phaser.GameObjects.Image[];
+  private readonly tierIds: string[];
+  private readonly tierStarts: number[];
   private width = 0;
   private height = 0;
   private progress = 0; // shown (eased) progress
   private anchor = 0; // progress after hysteresis, before easing
 
-  constructor(scene: Phaser.Scene) {
-    this.images = BACKGROUND_TIERS.map((tier, i) =>
-      scene.add.image(0, 0, backgroundKey(tier)).setScrollFactor(0).setDepth(-20 + i).setVisible(false),
+  constructor(scene: Phaser.Scene, world: WorldContent = currentWorld()) {
+    this.tierIds = world.tiers.map((t) => t.id);
+    this.tierStarts = world.tiers.map((t) => t.backgroundStart);
+    this.images = world.tiers.map((tier, i) =>
+      scene.add.image(0, 0, textureKey(tier.background)).setScrollFactor(0).setDepth(-20 - world.tiers.length + i).setVisible(false),
     );
   }
 
@@ -72,9 +69,9 @@ export class BackgroundController {
   }
 
   // Which tiers are showing and how strongly, for checks and debugging.
-  get visibleTiers(): { tier: BackgroundTier; alpha: number }[] {
+  get visibleTiers(): { tier: string; alpha: number }[] {
     return this.images
-      .map((img, i) => ({ tier: BACKGROUND_TIERS[i], alpha: img.visible ? img.alpha : 0 }))
+      .map((img, i) => ({ tier: this.tierIds[i], alpha: img.visible ? img.alpha : 0 }))
       .filter((v) => v.alpha > 0);
   }
 
@@ -90,7 +87,7 @@ export class BackgroundController {
   // Show the tiers for a given progress (no hysteresis or easing).
   setProgress(progress: number): void {
     const p = (this.progress = clamp01(progress));
-    const starts = BACKGROUND.tierStarts;
+    const starts = this.tierStarts;
     const last = starts.length - 1;
     // The tier whose range contains p is fully shown; the next one fades in over
     // the blendBefore stretch that ends at its boundary.

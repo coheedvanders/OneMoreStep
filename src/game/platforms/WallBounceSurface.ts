@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TEXTURE_KEYS } from '../assets';
+import { currentWorld, textureKey } from '../content/content';
 
 // Measured from platform-wallbounce.png (ASSET_INVENTORY.md, Wall-bounce surface):
 // the right edge is a straight vertical line (x 1572); the left edge bulges
@@ -7,24 +7,23 @@ import { TEXTURE_KEYS } from '../assets';
 // one as drawn, the bulging one as a straight line at its median, so the bark pokes
 // a little past it in places and falls a little short in others. The rounded top
 // settles at about y 176, where a standable top surface sits.
-const WALL = {
-  bbox: [1072, 160, 1576, 1375],
-  straightEdgeX: 1572,
-  backEdgeX: 1141,
-  topSurfaceY: 176,
-} as const;
+// The world's trunk art (world.json platforms.wallbounce; measured, see
+// ASSET_INVENTORY.md): visible box, the straight edge, the bulging edge's median, and
+// where the standable top settles, in source pixels.
+const art = () => currentWorld().platforms.wallbounce;
 const TRIM_FRAME = 'trimmed';
 
 // A trunk's solid body in proportion to its drawn height (for level tools and the
 // climb checker): its width, and how far its standable top sits below the art's top.
-export const WALL_SHAPE = {
-  corePerHeight: (WALL.straightEdgeX - WALL.backEdgeX) / (WALL.bbox[3] - WALL.bbox[1]),
-  topInsetPerHeight: (WALL.topSurfaceY - WALL.bbox[1]) / (WALL.bbox[3] - WALL.bbox[1]),
-} as const;
+export function wallShape(): { corePerHeight: number; topInsetPerHeight: number } {
+  const WALL = art();
+  const height = WALL.bbox[3] - WALL.bbox[1];
+  return { corePerHeight: (WALL.straightEdgeX - WALL.backEdgeX) / height, topInsetPerHeight: (WALL.topSurfaceY - WALL.bbox[1]) / height };
+}
 
 // Width of a trunk's solid body for a trunk drawn this tall (for level tools).
 export function wallCoreWidth(heightPx: number): number {
-  return WALL_SHAPE.corePerHeight * heightPx;
+  return wallShape().corePerHeight * heightPx;
 }
 
 export interface WallPlacement {
@@ -58,7 +57,8 @@ export class WallBounceSurface {
     scene: Phaser.Scene,
     readonly placement: WallPlacement,
   ) {
-    const texture = scene.textures.get(TEXTURE_KEYS.platformWallbounce);
+    const WALL = art();
+    const texture = scene.textures.get(textureKey(WALL.image));
     const [x0, y0, x1, y1] = WALL.bbox;
     if (!texture.has(TRIM_FRAME)) texture.add(TRIM_FRAME, 0, x0, y0, x1 - x0, y1 - y0);
 

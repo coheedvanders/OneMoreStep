@@ -1,35 +1,9 @@
-import type { EffectId } from '../effects/effectSheets';
-
 // Ambient objects and gameplay effects (owner, 2026-10-22; GAME_DESIGN.md §8,
 // "Ambient objects and effects").
 // Every number here is a TEMPORARY tuning value, to be judged by eye and playtests.
 
-export interface EffectLook {
-  // On-screen game pixels per source pixel.
-  displayScale: number;
-  fps: number;
-  // After the last pose, fade out over this long instead of vanishing.
-  fadeOutMs: number;
-  alpha: number;
-}
-
-export const EFFECT_LOOK: Readonly<Record<EffectId, EffectLook>> = {
-  // Leaf about 43 px across; a gentle looping turn.
-  falling: { displayScale: 0.15, fps: 8, fadeOutMs: 0, alpha: 1 },
-  fallingCollide: { displayScale: 0.15, fps: 18, fadeOutMs: 200, alpha: 1 },
-  // Pollen mote about 30 px across.
-  floating: { displayScale: 0.17, fps: 8, fadeOutMs: 0, alpha: 1 },
-  floatingCollide: { displayScale: 0.17, fps: 16, fadeOutMs: 120, alpha: 1 },
-  // Normal landing: a compact puff, widest pose about 104 px (the pet's body is 72).
-  landing: { displayScale: 0.2, fps: 16, fadeOutMs: 100, alpha: 1 },
-  // Momentum landing: clearly bigger, widest pose about 200 px, and a little longer.
-  landingMultiplier: { displayScale: 0.3, fps: 13, fadeOutMs: 150, alpha: 1 },
-  // Walking dust: same art as landing (ASSET_INVENTORY.md discrepancy 13), drawn
-  // about half the size and softer so the two still read differently.
-  walking: { displayScale: 0.11, fps: 16, fadeOutMs: 100, alpha: 0.85 },
-  // Running plume: widest pose about 124 px, trailing behind the pet.
-  running: { displayScale: 0.17, fps: 14, fadeOutMs: 120, alpha: 1 },
-};
+// Each effect's look (on-screen size, frame rate, fade, alpha) is part of its sheet
+// in the world's world.json (effects), next to its frames.
 
 // Render order (pet sprite is depth 5, platforms 1–2, backgrounds negative).
 export const EFFECT_DEPTH = {

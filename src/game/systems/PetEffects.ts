@@ -37,8 +37,9 @@ export class PetEffects {
     if (!this.wasGrounded) {
       this.wasGrounded = true;
       if (now - this.airborneSince >= PET_DUST.minAirMs && this.roomFor()) {
-        const id = pet.inMomentumJump ? 'landingMultiplier' : 'landing';
-        this.effects.playOnce(id, body.center.x, body.bottom + PET_DUST.sinkPx, { depth: EFFECT_DEPTH.dust });
+        // A world without a momentum burst uses its normal puff; without either, none.
+        const id = pet.inMomentumJump && this.effects.has('landingMultiplier') ? 'landingMultiplier' : 'landing';
+        if (this.effects.has(id)) this.effects.playOnce(id, body.center.x, body.bottom + PET_DUST.sinkPx, { depth: EFFECT_DEPTH.dust });
       }
       return;
     }
@@ -58,11 +59,11 @@ export class PetEffects {
 
     const dir = vx > 0 ? 1 : -1;
     const y = body.bottom + PET_DUST.sinkPx;
-    if (running) {
+    if (running && this.effects.has('running')) {
       // The art faces right with its origin at the feet and the plume trailing left;
       // mirror it when running left so the plume trails right.
       this.effects.playOnce('running', body.center.x, y, { depth: EFFECT_DEPTH.dust, flipX: dir < 0 });
-    } else {
+    } else if (!running && this.effects.has('walking')) {
       this.effects.playOnce('walking', body.center.x - dir * PET_DUST.walkBehindPx, y, { depth: EFFECT_DEPTH.dust });
     }
   }

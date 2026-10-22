@@ -1,16 +1,12 @@
-import { planLength, type ClimbRange, type PlannedTierId, type TierPlan } from '../levels/climb';
+import { endlessTier, planLength, type ClimbRange, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
-import { EDITOR_WORLD, editorModel } from './editorModel';
+import { editorModel, editorWorld, TOOLS } from './editorModel';
 
 // World Generator side panel (DOM, dev only). Plan per tier (ranges, manual or
 // auto), Generate, problems, the selected platform's settings, test-play, and save.
 
-const TIER_LABEL: Record<PlannedTierId, string> = {
-  starting: 'Starting',
-  lower: 'Lower',
-  mid: 'Mid',
-  higher: 'High',
-};
+// A tier's label: its name from world.json.
+const tierLabel = (id: string) => editorWorld().tiers.find((t) => t.id === id)?.name ?? id;
 
 export interface PanelActions {
   goTo(platformNumber: number): void;
@@ -41,6 +37,7 @@ const CSS = `
 #editor-panel .issues div:hover { text-decoration: underline; }
 #editor-panel .mode-manual { color: #f6c945; }
 #editor-panel .mode-auto { color: #b8c4cf; }
+#editor-panel button.armed { background: #f6c945; color: #24382c; }
 body.editor-playing #editor-panel { display: none; }
 `;
 
@@ -62,7 +59,7 @@ function numberInput(value: number, onChange: (v: number) => void, step = 1): HT
 
 export class EditorPanel {
   private readonly root: HTMLDivElement;
-  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'selected', HTMLDivElement>;
+  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'tools' | 'selected', HTMLDivElement>;
   private status = '';
   private planVersion = '';
 
@@ -71,7 +68,7 @@ export class EditorPanel {
       document.head.append(el('style', { id: 'editor-panel-style', textContent: CSS }));
     }
     document.getElementById('editor-panel')?.remove();
-    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), selected: el('div') };
+    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), tools: el('div'), selected: el('div') };
     this.root = el(
       'div',
       { id: 'editor-panel' },
@@ -79,6 +76,7 @@ export class EditorPanel {
       this.sections.climb,
       this.sections.plan,
       this.sections.summary,
+      this.sections.tools,
       this.sections.selected,
     );
     document.body.append(this.root);
@@ -102,12 +100,26 @@ export class EditorPanel {
     if (force || version !== this.planVersion) this.renderPlan();
     this.planVersion = version;
     this.renderSummary();
+    this.renderTools();
     this.renderSelected();
+  }
+
+  // The toolbox: pick a type, then click inside a manual range to place it.
+  private renderTools(): void {
+    const row = el('div', { className: 'row' });
+    for (const tool of TOOLS) {
+      const armed = editorModel.tool === tool.kind;
+      const button = el('button', { className: armed ? 'armed' : 'secondary', textContent: tool.label, title: tool.title });
+      button.addEventListener('click', () => editorModel.setTool(armed ? null : tool.kind));
+      row.append(button);
+    }
+    const hint = editorModel.tool ? 'Click inside a manual range to place it. Esc or click the type again to stop.' : 'Pick a type, then click inside a manual range (yellow strip). Delete removes the selection.';
+    this.sections.tools.replaceChildren(el('h2', {}, 'Add'), row, el('div', { className: 'muted' }, hint), editorModel.notice ? el('div', { className: 'warning' }, editorModel.notice) : '');
   }
 
   private renderClimb(): void {
     const { climb } = editorModel;
-    const saved = climbsFor(EDITOR_WORLD);
+    const saved = climbsFor(editorWorld().id);
     const picker = el('select');
     picker.append(el('option', { value: '', textContent: `Open a saved climb (${saved.length})…` }));
     for (const c of saved) picker.append(el('option', { value: c.id, textContent: `${c.id} — ${c.name}` }));
@@ -168,7 +180,7 @@ export class EditorPanel {
         el(
           'div',
           { className: 'row tier-head' },
-          `${TIER_LABEL[tier.tier]}`,
+          `${tierLabel(tier.tier)}`,
           numberInput(tier.from, (v) => edit((d) => (d[ti].from = v))),
           '–',
           numberInput(tier.to, (v) => edit((d) => (d[ti].to = v))),
@@ -269,7 +281,7 @@ export class EditorPanel {
     const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
     const rows: Node[] = [
       el('h2', {}, `Selected  #${n}`),
-      el('div', {}, `${where ? TIER_LABEL[where.tier] : 'Peak'} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
+      el('div', {}, `${where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
       ...editorModel.issuesFor(n).map((i) => el('div', { className: i.severity, textContent: i.message })),
       el('div', { className: 'row' }, 'Type', kind),
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
@@ -286,7 +298,9 @@ export class EditorPanel {
     const addWall = el('button', { className: 'secondary', textContent: '+ Trunk here', disabled: !editable });
     addWall.title = 'Add a wall-bounce trunk at this height (manual ranges only)';
     addWall.addEventListener('click', () => editorModel.addWall(sel.index));
-    rows.push(el('div', { className: 'row' }, play, playStart), el('div', { className: 'row' }, addWall));
+    const remove = el('button', { className: 'danger', textContent: 'Delete platform', disabled: !editable });
+    remove.addEventListener('click', () => editorModel.removePlatform(sel.index));
+    rows.push(el('div', { className: 'row' }, play, playStart), el('div', { className: 'row' }, addWall, remove));
     box.replaceChildren(...rows);
     if (!editable) for (const input of box.querySelectorAll('input, select')) (input as HTMLInputElement).disabled = true;
   }
