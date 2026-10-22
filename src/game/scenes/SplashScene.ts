@@ -5,6 +5,7 @@ import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { reportLoadErrors } from '../loading';
 import { coverImage, fitCamera } from '../ui/coverImage';
+import { LOGO_DISPLAY_KEY } from '../ui/logo';
 
 // Welcome splash (GAME_DESIGN.md §10.1): the artwork alone, no overlaid UI.
 // Leaves after the configured time or a tap, once the home image has loaded.
@@ -40,11 +41,12 @@ export class SplashScene extends Phaser.Scene {
       this.input.once(Phaser.Input.Events.POINTER_DOWN, () => this.finish());
     }
 
-    // Load the home background while the splash is showing.
-    if (this.textures.exists(TEXTURE_KEYS.welcomeHome)) {
+    // Load the home background and logo while the splash is showing.
+    if (this.textures.exists(TEXTURE_KEYS.welcomeHome) && (this.textures.exists(TEXTURE_KEYS.logo) || this.textures.exists(LOGO_DISPLAY_KEY))) {
       this.homeLoaded = true;
     } else {
       this.load.image(TEXTURE_KEYS.welcomeHome, ASSETS.welcome.home);
+      if (!this.textures.exists(LOGO_DISPLAY_KEY)) this.load.image(TEXTURE_KEYS.logo, ASSETS.logo);
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         this.homeLoaded = true;
         this.tryLeave();

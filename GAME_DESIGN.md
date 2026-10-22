@@ -553,6 +553,40 @@ Implementation (Milestone 4; values in `BACKGROUND` in `src/game/systems/Backgro
 - The backgrounds are fixed to the screen and covered to its shape; the landscape art crops at the sides in portrait.
 - "Increasingly special": the given distribution gives Cloudline and Peak the longest stretches (25% and 20%). No extra visual effects were added. Any such effect (e.g. lighting or sparkle) would be a new feature needing approval.
 
+### Ambient objects and effects (**Confirmed**, owner, 2026-10-22)
+
+The owner added ambient and effect sprite sheets and specified how they behave. Art: `assets/world/the-sprout-trail/ambient/` and `effects/`. Measured frames and mismatches with the prompts are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) ("Ambient and effects", discrepancies 12–16).
+
+Ambient objects, The Sprout Trail only:
+- Leaves (`falling.png`) drift down into view from above now and then. Pollen motes (`floating.png`) rise from near the bottom of the screen.
+- Spawn places and timing vary, and nothing spawns near the pet.
+- They are removed once they leave the view.
+- When one touches the pet, it is replaced by its reaction (`falling-collide.png`, `floating-collide.png`) at the same spot. The reaction plays once and is cleaned up.
+- Purely decorative: no physics bodies, never platforms, no damage, knockback or other gameplay effect.
+- They pause with the run (game over freezes them) and are rebuilt with each new run.
+
+Pet effects, for any pet (they read the shared body and movement state, not the art):
+- Grounded and standing still, airborne, or holding a wall: no dust.
+- Grounded and walking: small puffs (`walking.png`) behind the feet.
+- Grounded and running: directional plumes (`running.png`) trailing behind, mirrored when running left. Running means momentum at or above 50%, the existing line that makes a jump a momentum jump (§5).
+- Puffs are spaced by distance travelled, not every frame. Walking and running dust never mix.
+- Landing: a soft puff (`landing.png`). If the air time began with a momentum jump, the bigger burst (`landing-multiplier.png`) plays instead, never both. No new multiplier rule was added: it uses the existing momentum jump.
+
+Layering: platforms → ambient objects → dust and reactions → pet. Dust and reactions stay behind the pet, so they never hide its silhouette.
+
+Implementation (2026-10-22; every number is **temporary** tuning in `src/game/config/effectsConfig.ts`):
+- **Sizes (widest pose):**
+  - leaf ~43 px, mote ~30 px
+  - landing puff ~104 px, walking puff ~57 px and slightly transparent
+  - running plume ~124 px, momentum burst ~171 px at its fullest (its last, wispy pose spans ~200 px)
+  - (the pet's body is 72 px wide)
+- **Frame rates:** 8 fps for the ambient loops, 13–18 fps for one-shots. The last pose fades out over 0.1–0.2 s, because several sheets end before their "disappear" frame.
+- **Dust spacing:** a puff every 90 px walking, 70 px running, the first 30 px after starting to move. A landing raises dust only after at least 0.12 s in the air.
+- **Ambient:** at most 2 leaves and 2 motes at once. A leaf every 4–8 s at 90–140 px/s, a mote every 5–9 s at 60–100 px/s. None for the first 1.5 s of a run, and none within 140 px of the pet.
+- **Walking vs running:** with today's 0.3 s ramp (§5), holding a direction reaches running within about 0.15 s, so walking puffs mostly show on short steps.
+- **Where:** ambient objects only in the run (`ClimbScene`); dust also in the dev test rooms.
+- **Not built:** no reduced-motion or performance setting exists, so none is respected. Adding one would be a new feature.
+
 ## 9. Art Direction
 
 - Premium toy-like 3D-rendered/chibi look.
@@ -562,6 +596,7 @@ Implementation (Milestone 4; values in `BACKGROUND` in `src/game/systems/Backgro
 - Strong contrast between interactive surfaces and background decoration.
 - Keep the center and lower-middle gameplay area uncluttered in backgrounds.
 - Avoid adding unapproved objects, characters, UI, or collectible art.
+- The owner's full art direction is in `assets/world/visual-art-direction-asset-style-guide.txt` (added 2026-10-22); follow it for any visual work.
 
 ## 10. Opening Experience, Menu, and Pet Selection
 
@@ -605,13 +640,19 @@ Visual content (**Confirmed**):
 Content restrictions (**Confirmed**): The home-screen background contains **absolutely no text**. No title, logo, buttons, characters, or other UI are baked into the image.
 
 Application-rendered elements (**Confirmed**):
-- The game title `ONE MORE STEP` is rendered by the application on top of the background.
+- The game title `ONE MORE STEP` is rendered by the application on top of the background. Since 2026-10-22 (owner) it is the supplied logo, `assets/logo.png`, not text: drawn over the background with its transparency and aspect ratio, never recreated with text.
 - A start prompt such as `TAP TO START` is rendered by the application on top of the background.
 
 Confirmed (2026-10-21):
 - The home screen shows the title and the start prompt `TAP TO START`.
 - The title sits in the image's empty interface space, away from the tree that fills the middle of the image. The top cloud band is used (the right-hand sky strip was the alternative).
 - Tapping anywhere starts and leads to the pet-selection screen (Confirmed 2026-10-22; §10.3).
+
+Logo (implemented 2026-10-22; size and position are **temporary**):
+- `logo.png` is cut to its measured visible area, downscaled once to twice its on-screen size, and drawn top-centre in the cloud band, about 66% of the screen width, below the safe area. Its lower edge touches the top of the tree's crown.
+- The full-size source is freed after the downscale.
+- Checked in 375 × 812, 360 × 640 and 3:4 views: sharp, uncropped, nothing behind it.
+- The game draws at 720 game pixels across, so on a high-density phone the logo is as sharp as the rest of the game, not sharper.
 
 **Open:**
 - Title and prompt typography and any animation. (Temporary: a bold rounded system font with an outline, no animation.)
@@ -655,6 +696,7 @@ Confirmed: the order *splash → home screen → gameplay*, the splash timing an
 
 ```text
 assets/
+├── logo.png
 ├── pets/
 │   ├── boba/
 │   │   ├── boba-idle.png
@@ -672,13 +714,24 @@ assets/
 │   ├── welcome-home.jpg
 │   └── welcome-splash.jpg
 └── world/
+    ├── visual-art-direction-asset-style-guide.txt
     └── the-sprout-trail/
+        ├── ambient/
+        │   ├── falling.png
+        │   ├── falling-collide.png
+        │   ├── floating.png
+        │   └── floating-collide.png
         ├── background/
         │   ├── background-higher.jpg
         │   ├── background-lower.jpg
         │   ├── background-mid.jpg
         │   ├── background-peak.jpg
         │   └── background-starting.jpg
+        ├── effects/
+        │   ├── landing.png
+        │   ├── landing-multiplier.png
+        │   ├── running.png
+        │   └── walking.png
         └── platform/
             ├── platform-bouncy.png
             ├── platform-moving.png
@@ -687,7 +740,9 @@ assets/
             └── platform-wallbounce.png
 ```
 
-Treat the paths and filenames above as the current asset inventory (22 files: the 20 confirmed complete on 2026-10-21 plus the two `-wallgrab` sheets the owner added the same day). Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission. Measured dimensions, frame layouts, walkable tops, the welcome images' aspect ratio and empty interface space, the §10 content checks, and all mismatches with this document are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
+(`prompts.txt` files with the generation prompts also sit in the pet, welcome, and Sprout Trail folders.)
+
+Treat the paths and filenames above as the current asset inventory (31 images: the 20 confirmed complete on 2026-10-21, the two `-wallgrab` sheets added the same day, and the logo, ambient and effect sheets added 2026-10-22). Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission. Measured dimensions, frame layouts, walkable tops, the welcome images' aspect ratio and empty interface space, the §10 content checks, and all mismatches with this document are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
 
 ## 12. MVP Scope and Implementation Order
 
@@ -746,6 +801,9 @@ Gameplay and technical:
 - Frame timing for every sprite sheet. (Frame layouts are measured; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).)
 - Momentum tuning: run speed, ramp time, jump boost, chain boost, cap, chain window, keep window, tricks threshold (temporary values in `MOMENTUM`).
 - Whether mushroom launches keep their momentum or brake like normal jumps (temporary: they brake).
+- Ambient and effect tuning: sizes, frame rates, dust spacing, spawn rates and caps (temporary values in `effectsConfig.ts`).
+- Whether a distinct walking-dust sheet is coming (`walking.png` is a near-copy of `landing.png`; ASSET_INVENTORY discrepancy 13), and whether the short sheets (`running` 3 poses, `landing-multiplier` 5, `floating-collide` 4) will be completed.
+- Logo size and position on the home screen (temporary: top centre, 66% of the width).
 
 ## 15. Instructions for Development
 

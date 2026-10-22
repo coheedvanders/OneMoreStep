@@ -332,6 +332,32 @@ Owner request, 2026-10-22, inspired by Icy Tower (GAME_DESIGN §5). Behaviour Co
 - Quick chained jumps keep momentum; stopping or turning loses it.
 - The tricks flip plays only on near-full-momentum jumps and never affects physics.
 
+## Milestone 9e — Logo, Ambient Objects, and Effects
+
+Owner request, 2026-10-22 (GAME_DESIGN §8 "Ambient objects and effects", §10.2 logo). Behaviour Confirmed; sizes, rates and timings temporary (`effectsConfig.ts`, `OPENING.home.logo`).
+
+- [x] Audit the new art (logo, 4 ambient sheets, 4 effect sheets, prompts, style guide) and record it. *(ASSET_INVENTORY.md "Logo" and "Ambient and effects"; discrepancies 12–16: most sheets have fewer than six poses, and `walking.png` is a near-copy of `landing.png`.)*
+- [x] Register the files and their roles in one place. *(`assets.ts` URLs; `effectSheets.ts` file → role, measured frames, anchor, loop.)*
+- [x] Slice every sheet from measured rectangles, not equal cells. *(Atlas 2000 × 687 with all 38 poses, checked by eye on the page; sources freed after building.)*
+- [x] Home screen shows the logo, not text. *(375 × 812, 360 × 640 and 3:4: top centre in the cloud band, transparent, aspect kept, sharp; no console errors.)*
+- [x] Falling leaves and rising motes spawn now and then, vary, stay clear of the pet, and despawn off screen. *(Run, mobile view: leaves moved down and motes up across 12 s. The first caps of 3 each put six on screen at once, so they were cut to 2 each with longer gaps.)*
+- [x] Touching the pet swaps the object for its reaction at that spot, played once, then cleaned up. *(Verified with Boba: a leaf on the head → `fallingCollide`, a mote at the feet → `floatingCollide`. A mote 1 px outside its touch radius didn't trigger.)*
+- [x] Ambient objects stay decorative: no bodies, no gameplay effect. They freeze on game over and are rebuilt each run.
+- [x] Landing dust, and the multiplier burst instead (never both) when the jump was a momentum jump. *(Choco and Boba: a standing jump → `landing`, a ×1.5 momentum jump → `landingMultiplier` only.)*
+- [x] Walking puffs vs directional running plumes, mirrored when running left. *(Both pets, logged and seen frozen on screen. A short step → one walking puff behind the feet; holding a direction → running plumes every 70 px, `flipX` when moving left.)*
+- [x] No dust while standing, airborne, holding a wall, or riding a mover without walking. *(Room 4: 3 s standing on a moving mover → none. Room 8: 57 frames holding the trunk → none; sliding down to land → one landing puff.)*
+- [x] Retry and cleanup. *(Three game-over → retry rounds: 56 scene objects and 30 textures each time, no growth, ~20 ms to restart. Testing found that cleanup touched sprites the scene had already destroyed, which threw and broke the retry; fixed.)*
+- [x] Performance. *(60 fps in the dev pane while running, jumping and landing with ambient objects live.)*
+- [ ] Owner review of the look and timing on a phone: sizes, frame rates, dust spacing, spawn rates, logo size and position.
+- [ ] Owner answer: a distinct walking sheet, and complete versions of the short sheets?
+
+**Acceptance criteria**
+- The logo appears correctly on the home screen.
+- Ambient objects animate naturally and react visually to the pet, with no gameplay effect.
+- Walking and running dust are clearly different, and running dust follows the direction.
+- Normal and momentum landings have distinct impact levels.
+- Every sheet animates from its measured frames, for both pets, with no regressions.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -500,6 +526,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Momentum chain multiplier: chained momentum jumps multiply the jump, capped at 2× height, so a chain skips at most about two platforms (2026-10-22) | Confirmed; boost per jump, chain window and threshold are tuning (`MOMENTUM`) |
 | Momentum ramp time | Tuning; temporary 300 ms (was 800 ms) |
 | Mushroom launches with no direction held | Open; temporary: brake like normal jumps (wall bounces keep momentum) |
+| Home-screen title is the supplied logo (`assets/logo.png`), not text (2026-10-22) | Confirmed; size and position temporary |
+| Ambient leaves and motes with touch reactions, decorative only; landing / momentum-landing / walking / running dust (2026-10-22) | Confirmed; tuning temporary (`effectsConfig.ts`) |
+| Running dust starts at momentum ≥ 50% (the momentum-jump line); the momentum burst plays when the air time began with a momentum jump | Temporary (reuses existing rules, no new ones) |
 | No mover right after a leaf or a mover in generated ranges; checker error for a leaf → mover that is out of reach anywhere on its path (2026-10-22) | Implemented (generator rule, found in the full climb test) |
 | No Icy Tower-style rebound off the world's edges; the trunk wall bounce (grab, press JUMP) is the game's wall mechanic (2026-10-22) | Confirmed |
 | A wall bounce keeps the momentum the pet had when it grabbed the trunk; letting go without bouncing loses it (2026-10-22) | Confirmed |

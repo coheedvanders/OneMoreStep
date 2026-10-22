@@ -45,6 +45,9 @@ export class Pet {
   private keepUntil = 0;
   private wasGrounded = true;
   private trickJump = false;
+  // True from a momentum jump until the pet lands or is launched, so the landing
+  // can tell a momentum landing from an ordinary one (effects only).
+  private momentumAirJump = false;
   // Momentum-jump chain: how many momentum jumps in a row came before the last one,
   // whether the last jump was one, when the pet last landed, and the last jump's
   // height multiplier (for the readout and tests).
@@ -91,6 +94,27 @@ export class Pet {
     return { multiplier: this.lastMultiplier, chain: this.chain };
   }
 
+  // Facing direction (1 = right, -1 = left), as the sprite shows it.
+  get facingDirection(): 1 | -1 {
+    return this.wallSide ? (this.wallSide < 0 ? -1 : 1) : this.facing;
+  }
+
+  // Horizontal speed relative to whatever the pet stands on (a mover's own motion
+  // doesn't count as walking).
+  get groundSpeedX(): number {
+    return this.body.velocity.x - (this.support?.vx ?? 0);
+  }
+
+  get holdingWall(): boolean {
+    return this.wallSide !== null;
+  }
+
+  // Whether the current air time began with a momentum jump. Read it before move()
+  // on the frame the pet lands; move() clears it once the pet is grounded.
+  get inMomentumJump(): boolean {
+    return this.momentumAirJump;
+  }
+
   get grounded(): boolean {
     if (this.support) return true;
     return this.body.blocked.down && this.body.velocity.y >= 0;
@@ -111,6 +135,7 @@ export class Pet {
     if (side) {
       this.wallJumpUntil = 0;
       this.trickJump = false;
+      this.momentumAirJump = false;
       if (!wasHolding) this.wallMomentum = this.momentum;
     } else if (wasHolding) {
       this.resetMomentum();
@@ -140,6 +165,7 @@ export class Pet {
     if (this.grounded) {
       this.launched = false;
       this.trickJump = false;
+      this.momentumAirJump = false;
     }
     // Momentum is frozen while holding a wall (pressing into it isn't "running into something").
     if (!locked && !this.wallSide) this.updateMomentum(intent.move, dt, now);
@@ -184,6 +210,7 @@ export class Pet {
       this.lastMultiplier = Math.min(m.maxJumpMultiplier, 1 + this.momentum * (m.jumpBoost + m.chainBoost * this.chain));
       body.setVelocityY(-MOVEMENT.jumpVelocity * Math.sqrt(this.lastMultiplier) + Math.min(0, support?.vy ?? 0));
       this.trickJump = this.momentum >= MOMENTUM.tricksAt;
+      this.momentumAirJump = isMomentumJump;
       this.support = null;
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
@@ -205,6 +232,7 @@ export class Pet {
     this.launched = false;
     // Launches keep the midair animation (GAME_DESIGN.md §3).
     this.trickJump = false;
+    this.momentumAirJump = false;
   }
 
   // Launch the pet (wall bounce) and keep the horizontal push from being
@@ -217,6 +245,7 @@ export class Pet {
     this.horizontalLockUntil = this.scene.time.now + lockMs;
     this.launched = true;
     this.trickJump = false;
+    this.momentumAirJump = false;
     this.momentum = this.wallMomentum;
     this.momentumDir = vx > 0 ? 1 : vx < 0 ? -1 : 0;
     this.wallMomentum = 0;

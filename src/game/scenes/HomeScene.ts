@@ -5,13 +5,14 @@ import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { reportLoadErrors } from '../loading';
 import { coverImage, fitCamera, pointOnImage } from '../ui/coverImage';
+import { LOGO_DISPLAY_KEY, prepareLogo } from '../ui/logo';
 import { safeAreaInsets } from '../ui/safeArea';
 
-// Home screen (GAME_DESIGN.md §10.2): text-free background with the title and
+// Home screen (GAME_DESIGN.md §10.2): text-free background with the logo and the
 // start prompt drawn by the application. Tap anywhere to start.
 export class HomeScene extends Phaser.Scene {
   private background!: Phaser.GameObjects.Image;
-  private title!: Phaser.GameObjects.Text;
+  private logo!: Phaser.GameObjects.Image;
   private prompt!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -22,21 +23,13 @@ export class HomeScene extends Phaser.Scene {
     // Normally already loaded during the splash; this covers starting here directly.
     reportLoadErrors(this);
     this.load.image(TEXTURE_KEYS.welcomeHome, ASSETS.welcome.home);
+    if (!this.textures.exists(LOGO_DISPLAY_KEY)) this.load.image(TEXTURE_KEYS.logo, ASSETS.logo);
   }
 
   create(): void {
     const { text } = OPENING;
     this.background = this.add.image(0, 0, TEXTURE_KEYS.welcomeHome);
-    this.title = this.add
-      .text(0, 0, OPENING.home.title, {
-        fontFamily: text.fontFamily,
-        fontStyle: 'bold',
-        color: text.titleColor,
-        stroke: text.titleStroke,
-        align: 'center',
-      })
-      .setOrigin(0.5, 0)
-      .setShadow(0, 4, 'rgba(0, 0, 0, 0.25)', 8, true, true);
+    this.logo = this.add.image(0, 0, prepareLogo(this)).setOrigin(0.5, 0);
     this.prompt = this.add
       .text(0, 0, OPENING.home.startPrompt, {
         fontFamily: text.fontFamily,
@@ -76,9 +69,11 @@ export class HomeScene extends Phaser.Scene {
     const insets = safeAreaInsets(this.scale);
     const maxWidth = width * text.maxWidthOfScreen;
 
-    sizeText(this.title, base * text.titleSizeOfWidth, maxWidth);
-    const titleAt = pointOnImage(this.background, OPENING.home.titleAnchor.x, OPENING.home.titleAnchor.y);
-    this.title.setPosition(titleAt.x, Math.max(titleAt.y, insets.top + text.edgeMargin));
+    // Logo: scaled by width (aspect kept), top in the cloud band, below the safe area.
+    const { logo } = OPENING.home;
+    this.logo.setScale(Math.min(base * logo.widthOfScreen, maxWidth) / this.logo.width);
+    const logoAt = pointOnImage(this.background, logo.topAnchor.x, logo.topAnchor.y);
+    this.logo.setPosition(logoAt.x, Math.max(logoAt.y, insets.top + text.edgeMargin));
 
     sizeText(this.prompt, base * text.promptSizeOfWidth, maxWidth);
     const promptAt = pointOnImage(this.background, OPENING.home.promptAnchor.x, OPENING.home.promptAnchor.y);

@@ -65,6 +65,7 @@ src/game/config/gameConfig.ts     # logical resolution (TEMPORARY default)
 src/game/config/sceneKeys.ts      # scene key constants
 src/game/config/openingConfig.ts  # splash timing, home copy, text anchors, typography
 src/game/ui/coverImage.ts   # cover-scale full-screen art, map image fractions to screen, fit camera
+src/game/ui/logo.ts         # home-screen logo: cut to its visible box, downscaled once, source freed
 src/game/ui/safeArea.ts     # device safe-area insets in game pixels
 src/game/config/petConfig.ts      # pet size, shared body, movement, animation thresholds (TEMPORARY values)
 src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
@@ -107,6 +108,12 @@ src/game/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and
 src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
 src/game/systems/CameraController.ts    # camera: vertical smooth follow (Confirmed), bounds per world/screen size
 src/game/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
+src/game/effects/effectSheets.ts        # ambient/effect sheets: file → role, measured frame boxes, anchor, loop
+src/game/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
+src/game/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
+src/game/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
+src/game/systems/AmbientLife.ts         # falling leaves and rising motes, touch reactions (decorative only)
+src/game/config/effectsConfig.ts        # EFFECT_LOOK, PET_DUST, AMBIENT, depths (TEMPORARY values)
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
@@ -184,9 +191,20 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- Because `src/game/assets.ts` references all 22 files, every build checks that they exist and copies all of them into `dist/` (~32 MB). In play, the game loads the two welcome images, the backgrounds and platforms a room uses, and both pets' four sheets (idle, walk, midair, wallgrab), because the pet-selection screen shows both pets.
+- Because `src/game/assets.ts` references all 31 images, every build checks that they exist and copies all of them into `dist/` (~40 MB). In play, the game loads:
+  - the two welcome images and the logo
+  - the backgrounds and platforms a room uses
+  - the 8 ambient and effect sheets
+  - both pets' sheets, because the pet-selection screen shows both pets
 - Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab and tricks frames: Boba atlas 1872 × 1765, Choco 1784 × 2037; under the 2048 px cap).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
+- Ambient and effect sheets (2026-10-22): the run and the dev rooms load the 8 sheets (~5 MB of PNG) once. `prepareEffects` then cuts their 38 poses into one 2000 × 687 atlas, at twice their on-screen size, and frees the 2752 × 1536 sources. Retries reuse the atlas.
+  - Every pose is a measured rectangle (`effectSheets.ts`), never an equal-grid slice.
+  - Each sheet's poses sit in equal cells around one anchor, horizontally symmetric so `flipX` mirrors in place. Anchors: centre for ambient objects, bottom centre for dust, bottom right for the right-facing running plume.
+- The logo is loaded during the splash (with the home background), cut to its visible box, and downscaled once to 2× its widest on-screen size (`ui/logo.ts`); the source is freed.
+- `EffectPlayer` pools sprites per scene. Only one-shot effects fade out; the scene destroys the sprites on shutdown, so the player drops its references without touching them. Touching them threw and broke the retry once (found in testing, fixed).
+- `PetEffects.update()` runs each frame after the physics step and before `pet.move()`: on the landing frame, `Pet.inMomentumJump` still says whether the air time began with a momentum jump. `Pet` also exposes `groundSpeedX` (relative to a mover), `facingDirection`, and `holdingWall` for it.
+- Depths: backgrounds negative, platforms 1–2, ambient 3, dust and reactions 4, pet 5, HUD 100+.
 
 ## 4. Asset Paths
 

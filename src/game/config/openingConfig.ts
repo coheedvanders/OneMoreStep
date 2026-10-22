@@ -10,16 +10,26 @@ export const OPENING = {
     fadeOutMs: 400, // TEMPORARY tuning value
   },
   home: {
-    title: 'ONE MORE STEP',
     startPrompt: 'TAP TO START',
     fadeInMs: 400, // TEMPORARY tuning value
     // Confirmed: tap anywhere. Pet selection is its own screen between the home
     // screen and the run (Confirmed, owner, 2026-10-22; GAME_DESIGN.md §10.3).
     startDestination: SCENE_KEYS.petSelect as SceneKey,
-    // Where text sits, as fractions of welcome-home.jpg (see ASSET_INVENTORY.md,
-    // "Empty interface space"). Title: top cloud band (Confirmed). Prompt: foreground
-    // grass (TEMPORARY).
-    titleAnchor: { x: 0.5, y: 0.035 },
+    // The title is the supplied logo (assets/logo.png, owner, 2026-10-22), drawn
+    // over the background, not text. Its art fills only part of its transparent
+    // canvas, so it is placed by this measured visible box (ASSET_INVENTORY.md, "Logo").
+    logo: {
+      visibleBox: [743, 196, 2036, 1344] as const,
+      // TEMPORARY: width as a share of the portrait-equivalent screen width, and its
+      // top as a fraction of welcome-home.jpg (top cloud band, overlapping the
+      // tree's crown below it).
+      widthOfScreen: 0.66,
+      topAnchor: { x: 0.5, y: 0.02 },
+      // Drawn at this multiple of its on-screen width, for sharpness.
+      oversample: 2,
+    },
+    // Where the prompt sits, as a fraction of welcome-home.jpg (see ASSET_INVENTORY.md,
+    // "Empty interface space"): foreground grass (TEMPORARY).
     promptAnchor: { x: 0.5, y: 0.93 },
   },
   petSelect: {
@@ -33,10 +43,10 @@ export const OPENING = {
     // The pets are shown this much larger than in play.
     petScale: 1.5,
   },
-  // TEMPORARY typography; font, sizes, and colours are Open.
+  // TEMPORARY typography; font, sizes, and colours are Open. (The title colours are
+  // still used by the pet-selection heading and the run's banners and panel.)
   text: {
     fontFamily: '"Arial Rounded MT Bold", "Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif',
-    titleSizeOfWidth: 0.1,
     promptSizeOfWidth: 0.055,
     maxWidthOfScreen: 0.9,
     titleColor: '#fff6e6',

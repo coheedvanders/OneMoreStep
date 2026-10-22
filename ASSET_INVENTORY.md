@@ -16,7 +16,8 @@ Conventions used below:
 
 ## Summary
 
-- **22 image files** under `assets/`: 10 pet sheets, 2 welcome images, 5 backgrounds, 5 platform images. Total 33,117,251 bytes (~32 MB). (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21.)
+- **31 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 5 platform images, 4 ambient sheets, 4 effect sheets. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22, audited the same day: see "Logo" and "Ambient and effects" below.)
+- Also under `assets/`, not images: a `prompts.txt` (the generation prompts) in `pets/boba`, `pets/choco`, `welcome`, and each Sprout Trail folder, and `world/visual-art-direction-asset-style-guide.txt`. Read for context only; nothing in the game loads them.
 - Every PNG is RGBA with real transparency. Every JPG is RGB.
 - Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
 - **Every sprite sheet is one horizontal row of 6 frames, not an equal grid.** 2752 / 6 = 458.67 px is not a whole number, frame sizes and spacing vary, and no sheet's frames all fit inside equal 458.67 px cells. Frames need explicit per-frame rectangles.
@@ -154,6 +155,12 @@ Viewport fit, scaling to cover without stretching:
 - Tall phones around 9:19.5 (0.46): about 83% of the width is visible, roughly 8.6% cropped from each side. That cuts into zone B.
 - 3:4 tablets: about 74% of the height is visible.
 
+## Logo
+
+| File | Format | Size | Bytes | Visible bbox | Content |
+|---|---|---|---|---|---|
+| `logo.png` | PNG RGBA, alpha used (69% transparent) | 2752×1536 | 2,261,982 | 743,196 → 2036,1344 (1293×1148, aspect ≈ 1.13) | `ONE MORE STEP` stacked on three lines (cream / coral / cream) on a soft green rounded backing with leaves. Fully transparent around it, no border or watermark. The art sits roughly centred in a large transparent canvas, so it must be placed by its visible box, not by the canvas. |
+
 ## World backgrounds — The Sprout Trail
 
 All five: JPEG RGB, **2752 × 1536, landscape** (43:24 ≈ 1.79).
@@ -169,6 +176,27 @@ All five: JPEG RGB, **2752 × 1536, landscape** (43:24 ≈ 1.79).
 Notes:
 - All five share the same sky and cloud placement near the top centre, which should help blending between tiers.
 - Foliage frames the lower corners of starting, lower and mid. The lower-middle of lower and mid is busy treetop texture, not open space.
+
+## Ambient and effects — The Sprout Trail
+
+Added 2026-10-22. All PNG RGBA, 2752 × 1536, alpha used, one horizontal row. The prompts ask for **six equal frames**; only `falling` and `floating` come close (six poses, each inside its 458.67 px cell). The rest have fewer poses, packed toward the left, and some poses cross cell lines, so every sheet is cut from explicit rectangles (`src/game/effects/effectSheets.ts`).
+
+Frames below are **poses as cut for the game**: runs of visible columns (alpha > 16), with runs less than 12 px apart joined (a pose's detached specks). Every pose has at least 26 fully empty columns on each side, so plain rectangles cut them with no neighbour bleed. Boxes are `[x0, y0, x1, y1)`.
+
+| File | Bytes | Poses | Frame boxes (source px) | What the frames show (by eye) |
+|---|---|---|---|---|
+| `ambient/falling.png` | 824,989 | 6 | [149,577,433,954] [594,608,905,911] [1093,577,1259,959] [1451,592,1718,924] [1867,595,2159,917] [2320,577,2605,954] | One rounded green leaf turning as it falls. Frame 6 ≈ frame 1, so it loops. |
+| `ambient/falling-collide.png` | 867,313 | 6 | [177,547,420,905] [601,690,996,954] [1052,577,1333,959] [1442,566,1745,925] [1840,595,2223,918] [2319,576,2605,954] | The same leaf: descends, hits, tilts away, sheds tiny leaf bits, sparkles, settles. Frame 2's motion wisps cross the cell line. The last pose is a whole leaf, not a fade. |
+| `ambient/floating.png` | 605,488 | 6 | [187,788,358,954] [625,695,804,887] [1034,584,1264,917] [1445,439,1728,729] [1940,586,2126,758] [2363,786,2556,955] | A glowing golden-green pollen mote; it rises inside its cells (frame 4 highest, with sparkles) and returns, so it loops. |
+| `ambient/floating-collide.png` | 423,020 | 4 + a speck | [205,560,364,858] [657,673,796,840] [1013,622,1299,904] [1466,627,1729,883] [1971,816,1978,825] | Mote with a trail → small starburst → large soft flash → ring of scattered sparkles. Pose 5 is a single 7 × 9 px speck; frame 6 is empty. |
+| `effects/landing.png` | 496,714 | 4 | [174,777,312,892] [480,713,801,901] [884,673,1404,906] [1489,654,1914,884] | Cream dust puff: small → medium → wide with leaf bits → dispersing. The prompt's frames 4–6 overlap horizontally in the sheet; together they read as one dispersing cloud, so they are cut as one pose. |
+| `effects/walking.png` | 479,932 | 4 | [174,777,311,892] [480,713,801,903] [884,673,1403,906] [1488,655,1912,884] | **Near-copy of `landing.png`** (see discrepancy 13). |
+| `effects/landing-multiplier.png` | 841,024 | 5 | [125,665,463,901] [489,622,896,909] [985,529,1555,922] [1646,582,1979,908] [2091,625,2388,889] | Bright flash with golden flecks → mint and cream burst → largest bright burst → separating puffs → a few mint wisps. Frame 6 ("clean finish") is missing. |
+| `effects/running.png` | 478,875 | 3 | [186,745,383,894] [431,673,792,901] [828,643,1557,900] | Small burst → plume trailing left → long, wide plume trailing left. The densest part is at each pose's right edge, as the prompt asks. Frames 4–6 are missing; the right half of the sheet is empty. |
+
+Notes:
+- Pose bottoms sit within about 30 px of each other on every effect sheet (dust lies on one ground line).
+- `running.png` faces right: plume trails left from a right-hand origin. The game mirrors it for leftward running.
 
 ## Discrepancies and questions
 
@@ -186,4 +214,9 @@ Mismatches are reported, not fixed. The art is unchanged.
 
 Also found during Milestone 2: frame 6 is a near-copy of frame 1 (silhouette difference 1.5–4 out of 255) in boba-idle, boba-walk, boba-midair and choco-idle, so those loops play frames 1–5. choco-walk frame 6 is distinct.
 10. **Backgrounds are landscape (1.79) for a portrait-first game.** Covering a 9:16 portrait screen with one background shows only ~31% of its width. How tiers map onto a portrait view (cropping, fit-width with vertical stacking, parallax layers) belongs with the Open camera and logical-resolution decision. Portrait-first was **confirmed 2026-10-21**.
-11. **Texture memory and download size.** Each 2752 × 1536 image decodes to ~16.9 MB of RGBA; all 22 ≈ 372 MB if loaded at source size, and the download is ~29 MB. Mobile builds will likely need downscaled derivatives produced by a build step into a separate output folder. **Approved 2026-10-21** (TECH_STACK.md §4); not implemented yet.
+11. **Texture memory and download size.** Each 2752 × 1536 image decodes to ~16.9 MB of RGBA; all 22 ≈ 372 MB if loaded at source size, and the download is ~29 MB. Mobile builds will likely need downscaled derivatives produced by a build step into a separate output folder. **Approved 2026-10-21** (TECH_STACK.md §4); not implemented yet. The 2026-10-22 ambient and effect sheets are cut into one small runtime atlas and their sources freed, like the pet sheets.
+12. **Ambient and effect sheets are not six equal frames** (2026-10-22). Only `falling` and `floating` have six poses that fit equal cells. Pose counts: `falling-collide` 6, `floating-collide` 4 (plus a speck), `landing` 4, `walking` 4, `landing-multiplier` 5, `running` 3. The game plays the poses that exist; nothing was padded, duplicated, or redrawn. Shorter sheets play their poses at a slightly lower frame rate so the effect lasts about as long as intended.
+13. **`walking.png` is a near-copy of `landing.png`.** Same composition and frame positions; the files differ (re-encoded: mean difference ~3/255 per channel, ~2.6% of content pixels by more than 40). The prompts describe them as different effects. Until a distinct walking sheet exists, walking dust uses `walking.png` as delivered, drawn smaller and more transparent than the landing puff so the two still read differently. Question for the owner: is a separate walking sheet coming?
+14. **`running.png` has three poses, not six.** The plume never reaches the prompt's "stretched trail", "dispersal" and "disappearance" frames; it ends at its widest pose. The game fades the last pose out instead of cutting it off.
+15. **`landing.png` frames 4–6 overlap** in one column span, so they are one dispersing pose in the game.
+16. **`landing-multiplier.png` lacks frame 6** and **`floating-collide.png` lacks frames 5–6** (a single speck and an empty cell). Both end on a fade of their last pose.

@@ -6,6 +6,8 @@ import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { loadEffectSources } from '../effects/effectAtlas';
+import { EffectPlayer } from '../effects/EffectPlayer';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
@@ -19,6 +21,7 @@ import { getSelectedPet } from '../state/petSelectionStore';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
+import { PetEffects } from '../systems/PetEffects';
 import { WallBounce } from '../systems/WallBounce';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
@@ -49,6 +52,7 @@ export class PlaygroundScene extends Phaser.Scene {
   private touch!: TouchControls;
   private controls!: InputController;
   private wallBounce!: WallBounce;
+  private dust!: PetEffects;
   private mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private leaves: TemporaryLeaf[] = [];
   private movers: MovingPlatform[] = [];
@@ -80,6 +84,7 @@ export class PlaygroundScene extends Phaser.Scene {
     // Only the selected pet is needed. Usually its atlas already exists (built on
     // the pet-selection screen); this covers opening a test room directly.
     loadPetSources(this, [getSelectedPet()]);
+    loadEffectSources(this);
   }
 
   create(): void {
@@ -126,6 +131,7 @@ export class PlaygroundScene extends Phaser.Scene {
 
     preparePetVisuals(this, [getSelectedPet()]);
     this.pet = new Pet(this, room.spawnX, room.spawnY ?? floorY, getSelectedPet());
+    this.dust = new PetEffects(new EffectPlayer(this), this.pet);
 
     // Level progress for the background tiers: from the spawn height (0) up to the
     // highest platform (1).
@@ -177,6 +183,8 @@ export class PlaygroundScene extends Phaser.Scene {
     const dt = delta / 1000;
     const intent = this.controls.update();
 
+    // Dust reads the landing before the pet's move clears how its jump began.
+    this.dust.update(now, dt);
     // Platforms react to the physics step that just ran, then the pet moves.
     for (const mover of this.movers) mover.update(now);
     let support: GroundSupport | null = null;

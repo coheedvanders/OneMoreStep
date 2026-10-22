@@ -6,6 +6,8 @@ import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { loadEffectSources } from '../effects/effectAtlas';
+import { EffectPlayer } from '../effects/EffectPlayer';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, TIER_IDS, tierOf, type Climb } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
@@ -19,9 +21,11 @@ import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '.
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
+import { AmbientLife } from '../systems/AmbientLife';
 import { BACKGROUND, BACKGROUND_TIERS, BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
+import { PetEffects } from '../systems/PetEffects';
 import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
@@ -65,6 +69,8 @@ export class ClimbScene extends Phaser.Scene {
   private touch!: TouchControls;
   private controls!: InputController;
   private run!: { state: RunState; hud: RunHud };
+  private dust!: PetEffects;
+  private ambient!: AmbientLife;
   private standing = 0; // platform number last stood on
   private bestLineDrawn = false;
   private devButtons: Phaser.GameObjects.Text[] = [];
@@ -90,6 +96,7 @@ export class ClimbScene extends Phaser.Scene {
     this.load.image(TEXTURE_KEYS.platformTemporary, ASSETS.platforms.temporary);
     this.load.image(TEXTURE_KEYS.platformMoving, ASSETS.platforms.moving);
     loadPetSources(this, [getSelectedPet()]);
+    loadEffectSources(this);
   }
 
   create(): void {
@@ -105,6 +112,9 @@ export class ClimbScene extends Phaser.Scene {
     preparePetVisuals(this, [getSelectedPet()]);
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
+    // Dust and ambient objects get separate pools, so one can't crowd out the other.
+    this.dust = new PetEffects(new EffectPlayer(this), this.pet);
+    this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
 
     // The starting ground: three platforms side by side, one continuous solid surface.
     const floorWidth = LOGICAL_WIDTH / 3 + 20;
@@ -149,7 +159,7 @@ export class ClimbScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
 
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust };
   }
 
   update(_time: number, delta: number): void {
@@ -159,12 +169,16 @@ export class ClimbScene extends Phaser.Scene {
     // A finished run freezes the world until the player retries.
     if (this.run.state.status !== 'running') return;
 
+    // Dust reads the landing before the pet's move clears how its jump began.
+    this.dust.update(now, dt);
     const support = this.stream.updatePlatforms(intent, now, dt);
     this.pet.move(intent, dt);
     this.pet.syncVisual();
     this.stream.syncArt();
     this.cameraController.update();
     this.streamToView();
+    const view = this.cameras.main.worldView;
+    this.ambient.update(now, dt, { top: view.y, bottom: view.bottom });
 
     // Score, tiers, and backgrounds follow the platform the pet stands on.
     if (this.pet.grounded) {
@@ -183,7 +197,7 @@ export class ClimbScene extends Phaser.Scene {
       this.readout.setText(
         `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing))}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
-          `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}`,
+          `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}`,
       );
     }
   }
