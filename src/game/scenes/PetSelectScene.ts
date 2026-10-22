@@ -3,12 +3,13 @@ import { DEV_FLAGS } from '../config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { GAME, loadImage, textureKey } from '../content/content';
+import { allWorlds, GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { getPetVisual, loadPetSources, petAnimKey, preparePetVisuals } from '../pets/petAtlas';
 import { petIds, petName, type PetId } from '../pets/petIds';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
 import { coverImage, fitCamera } from '../ui/coverImage';
+import { createMenuButton } from '../ui/menuButton';
 import { safeAreaInsets } from '../ui/safeArea';
 
 // Pet selection (GAME_DESIGN.md §3, §10.3): its own screen between the home screen
@@ -111,26 +112,7 @@ export class PetSelectScene extends Phaser.Scene {
   }
 
   private createStartButton(): Phaser.GameObjects.Container {
-    const { text } = OPENING;
-    const w = 320;
-    const h = 110;
-    const bg = this.add.graphics();
-    bg.fillStyle(0x3f7a5a, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 40);
-    bg.lineStyle(6, 0xfff6e6, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 40);
-    const label = this.add
-      .text(0, 0, OPENING.petSelect.startButton, {
-        fontFamily: text.fontFamily,
-        fontStyle: 'bold',
-        fontSize: '52px',
-        color: '#ffffff',
-        stroke: text.promptStroke,
-        strokeThickness: 6,
-      })
-      .setOrigin(0.5);
-    const button = this.add.container(0, 0, [bg, label]);
-    button.setSize(w, h).setInteractive({ useHandCursor: true });
-    button.on(Phaser.Input.Events.POINTER_DOWN, () => this.start());
-    return button;
+    return createMenuButton(this, OPENING.petSelect.startButton, () => this.start());
   }
 
   private choose(pet: PetId): void {
@@ -145,7 +127,9 @@ export class PetSelectScene extends Phaser.Scene {
     this.ready = false;
     // Saving here too means a first-time player who keeps the default is remembered.
     setSelectedPet(this.selected);
-    this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : OPENING.petSelect.destination);
+    // World selection appears only when there is more than one world to choose.
+    const next = allWorlds().length > 1 ? OPENING.petSelect.destinationWithWorlds : OPENING.petSelect.destination;
+    this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : next);
   }
 
   // Show which pet is selected: a bold outline and slightly larger; the others are

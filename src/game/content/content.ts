@@ -11,6 +11,7 @@ import {
   type PetContent,
   type WorldContent,
 } from './schema';
+import { sortWorlds } from './worldOrder';
 
 // Loads every content file (content/**/*.json, bundled at build time) and resolves
 // asset paths to URLs. The only place the game turns a path from the JSON into an
@@ -18,7 +19,7 @@ import {
 // path no file matches fails at startup with the file and field that named it.
 
 const ASSET_URLS = import.meta.glob<string>('../../../assets/**/*.{png,jpg,jpeg,webp}', { eager: true, query: '?url', import: 'default' });
-const CONTENT_FILES = import.meta.glob<unknown>(['../../../content/**/*.json', '!../../../content/worlds/*/climbs/*.json'], { eager: true, import: 'default' });
+const CONTENT_FILES = import.meta.glob<unknown>(['../../../content/**/*.json', '!../../../content/worlds/*/climb/*.json'], { eager: true, import: 'default' });
 
 const ASSET_PREFIX = '../../../assets/';
 const CONTENT_PREFIX = '../../../content/';
@@ -75,16 +76,29 @@ const CONTENT = load();
 
 export const GAME: GameContent = CONTENT.game;
 
+// Every world, in world order (world.json `order`).
+export function allWorlds(): WorldContent[] {
+  return sortWorlds([...CONTENT.worlds.values()]);
+}
+
 export function worldContent(id: string = GAME.startWorld): WorldContent {
   const w = CONTENT.worlds.get(id);
   if (!w) throw new Error(`No world "${id}" in content/worlds`);
   return w;
 }
 
-// The world the game plays (content/game.json startWorld). No world-selection
-// screen exists (not approved), so this is the only world in play.
+// The world in play: a run makes the player's selected world active
+// (worldSelectionStore.ts); a test-play or the World Generator makes the world it
+// works on active, so its art, tiers, and effects are the ones drawn.
+let activeWorldId = GAME.startWorld;
+
 export function currentWorld(): WorldContent {
-  return worldContent(GAME.startWorld);
+  return worldContent(activeWorldId);
+}
+
+export function setActiveWorld(id: string): void {
+  worldContent(id); // throws for an unknown world
+  activeWorldId = id;
 }
 
 // Pets in selection order.

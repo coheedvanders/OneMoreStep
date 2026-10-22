@@ -1,5 +1,5 @@
-import { currentWorld } from '../content/content';
-import { defaultPlan, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbWall, type TierPlan } from '../levels/climb';
+import { allWorlds, GAME, setActiveWorld, worldContent } from '../content/content';
+import { climbFileId, CLIMBS_PER_WORLD, defaultPlan, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbWall, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { generateClimbPlatforms } from '../levels/generator';
 import { checkClimb, type ClimbIssue } from '../levels/reach';
@@ -8,12 +8,16 @@ import { reachParamsFromConfig } from '../levels/reachConfig';
 // State of the World Generator (dev only), shared by its panel and its scene. The
 // working climb is autosaved to localStorage as a draft, so a test-play or a page
 // reload never loses edits; "Save" writes it into the repo through the dev server.
-// It edits climbs of the current world (content/game.json startWorld).
+// It edits one world's climbs at a time (picked in the panel; up to CLIMBS_PER_WORLD
+// each).
 
 const DRAFT_KEY = 'one-more-step:editor-draft';
 
+// The world being edited (the start world until another is picked or a draft says so).
+let editingWorldId = GAME.startWorld;
+
 export function editorWorld() {
-  return currentWorld();
+  return worldContent(editingWorldId);
 }
 
 export type Selection = { type: 'platform' | 'wall'; index: number } | null;
@@ -62,18 +66,27 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000_000);
 }
 
-function nextClimbId(): string {
+// The first free climb01 … climb10 of the world, or null when it has all of them.
+function nextClimbId(): string | null {
   const taken = new Set(climbsFor(editorWorld().id).map((c) => c.id));
-  for (let n = 1; ; n++) {
-    const id = `climb-${String(n).padStart(2, '0')}`;
+  for (let n = 1; n <= CLIMBS_PER_WORLD; n++) {
+    const id = climbFileId(n);
     if (!taken.has(id)) return id;
   }
+  return null;
 }
 
-export function blankClimb(): Climb {
+export function blankClimb(): Climb | null {
   const id = nextClimbId();
+  if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, name: `${world.name} ${id.replace('climb-', 'climb ')}`, seed: randomSeed(), plan: defaultPlan(world.tiers), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, name: `${world.name} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: defaultPlan(world.tiers), platforms: [], walls: [] };
+}
+
+// What to show when nothing else is open: the world's first saved climb, else a new one.
+function startingClimb(): Climb {
+  const saved = climbsFor(editorWorld().id)[0];
+  return saved ? structuredClone(saved) : blankClimb()!;
 }
 
 class EditorModel {
@@ -90,7 +103,8 @@ class EditorModel {
   private readonly listeners = new Set<() => void>();
 
   constructor() {
-    this.climb = this.loadDraft() ?? blankClimb();
+    this.climb = this.loadDraft() ?? startingClimb();
+    setActiveWorld(editingWorldId);
     this.planIssues = planProblems(this.climb.plan);
     this.recheck();
   }
@@ -106,8 +120,30 @@ class EditorModel {
     for (const fn of this.listeners) fn();
   }
 
+  // Switch the World Generator to another world: its first saved climb, or a new one.
+  setWorld(id: string): void {
+    if (id === editingWorldId) return;
+    editingWorldId = id;
+    setActiveWorld(id);
+    this.tool = null;
+    this.notice = '';
+    const saved = climbsFor(id)[0];
+    if (saved) this.open(saved);
+    else this.newClimb();
+  }
+
+  get worlds() {
+    return allWorlds();
+  }
+
   newClimb(): void {
-    this.climb = blankClimb();
+    const blank = blankClimb();
+    if (!blank) {
+      this.notice = `${editorWorld().name} already has its ${CLIMBS_PER_WORLD} climbs. Open one to change it.`;
+      this.changed(false);
+      return;
+    }
+    this.climb = blank;
     this.selected = null;
     this.planIssues = planProblems(this.climb.plan);
     this.generate(true);
@@ -358,9 +394,11 @@ class EditorModel {
       if (!raw) return null;
       const draft = JSON.parse(raw) as { climb?: Climb; lastGeneratedPlan?: TierPlan[]; viewH?: number; zoom?: number };
       if (draft.climb?.version !== 1) return null;
-      // A draft of another world, or with tiers the world no longer has, is dropped.
-      const world = editorWorld();
-      if (draft.climb.world !== world.id || !draft.climb.plan.every((t) => world.tiers.some((w) => w.id === t.tier && !w.endless))) return null;
+      // A draft of a world that no longer exists, or with tiers its world no longer
+      // has, is dropped.
+      const world = allWorlds().find((w) => w.id === draft.climb!.world);
+      if (!world || !draft.climb.plan.every((t) => world.tiers.some((w) => w.id === t.tier && !w.endless))) return null;
+      editingWorldId = world.id;
       this.lastGeneratedPlan = draft.lastGeneratedPlan;
       if (typeof draft.viewH === 'number') this.viewH = draft.viewH;
       if (typeof draft.zoom === 'number') this.zoom = draft.zoom;

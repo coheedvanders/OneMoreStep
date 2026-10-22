@@ -26,15 +26,28 @@ export const OPENING = {
     },
   },
   petSelect: {
-    // Where START leads: the run, on a random saved climb (Confirmed, 2026-10-22).
-    // A ?room= URL flag opens that dev test room instead.
+    // Where START leads: world selection when content/ has two or more worlds, else
+    // the run, on a random saved climb (Confirmed, owner, 2026-10-22). A ?room= URL
+    // flag opens that dev test room instead.
     destination: SCENE_KEYS.climb as SceneKey,
+    destinationWithWorlds: SCENE_KEYS.worldSelect as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR PET',
     startButton: 'START',
     fadeInMs: 300,
     // The pets are shown this much larger than in play.
     petScale: 1.5,
+  },
+  worldSelect: {
+    // START opens the run in the selected world (Confirmed, owner, 2026-10-22).
+    destination: SCENE_KEYS.climb as SceneKey,
+    // TEMPORARY wording, look, and timing (Open).
+    title: 'CHOOSE YOUR WORLD',
+    startButton: 'START',
+    best: 'BEST',
+    // {platform} and {world} are filled in.
+    locked: 'Reach platform {platform} in {world}',
+    fadeInMs: 300,
   },
   // TEMPORARY typography; font, sizes, and colours are Open. (The title colours are
   // still used by the pet-selection heading and the run's banners and panel.)

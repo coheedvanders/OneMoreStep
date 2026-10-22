@@ -2,6 +2,7 @@
   "version": 1,
   "id": "the-sprout-trail",
   "name": "The Sprout Trail",
+  "order": 1,
   "tiers": [
     {
       "id": "starting",

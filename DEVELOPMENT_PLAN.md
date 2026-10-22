@@ -301,7 +301,7 @@ Game (implemented 2026-10-22, `ClimbScene`):
 - [x] Platforms are built as the pet climbs and removed below the screen (rolling window), so long climbs stay light. *(Verified: 16–27 platforms live at any time across 1,100 platforms; 60 fps throughout in the dev pane.)*
 - [x] The endless Peak (1000+) is generated during the run. *(Verified: 200 Peak platforms generated in four chunks of 50 during a climb to #1100, each ahead of the pet, with every hop landed.)*
 - [x] Tiers and banners go by platform number; the score and best are platform numbers (best-height storage moves to a best-platform value). *(Verified: banners once each, at the first platform of each tier: Lower Canopy, High Canopy, Cloudline, Vinebound Peak. The game-over panel shows `PLATFORM 697`, `BEST 697`, `NEW BEST!`, `REACHED: The Cloudline`. `bestPlatformStore.ts` is unit-tested like the old store.)*
-- [ ] Make the owner's climbs. *(`climb-01` is a generated test climb, regenerated 2026-10-22 with the fixed generator: 999 platforms, 0 errors, 12 warnings. Replace or delete it.)*
+- [ ] Make the owner's climbs. *(`climb01` (was `climb-01`) is a generated test climb, regenerated 2026-10-22 with the fixed generator: 999 platforms, 0 errors, 12 warnings. Replace or delete it. A world takes 10 climbs.)*
 
 Full climb test (2026-10-22, `climb-01`, Choco, 375 × 812 viewport, real flow from the splash, scripted keyboard input that runs and chains momentum jumps from the first platform):
 - **First attempt** (before the fixes below) ended at #635, waiting on a leaf for a mover. It also found jumps from below stopping dead under solid mushrooms. Both were fixed: mushrooms are jump-through, and the generator never puts a mover after a leaf or a mover.
@@ -414,6 +414,23 @@ Owner request, 2026-10-22: organise platforms during test-play, a toolbox of pla
 - [x] Platform numbers. *(Every platform in the editor view from zoom 0.12 up; a number tag on every platform during test-play.)*
 - [x] Editing during test-play. *(Play from #8, E: physics paused and the pet frozen. Leaf tool and a click added a leaf as #10, rebuilt in place with its tag; dragging #12 moved it by +30 sideways and +40 up; Delete removed the leaf. E resumed (the pet walked 141 px). Esc returned to the editor with the moved platform kept.)*
 - [ ] Owner trial of the toolbox and in-play editing on their own climbs.
+
+## Milestone 9h — Multiple Worlds
+
+Owner, 2026-10-22: more worlds will follow The Sprout Trail, each with 10 climbs picked at random per run. A world starts with the owner's art, then the audit, then its world.json (GAME_DESIGN §1, "Worlds").
+
+- [x] Layout `content/worlds/<id>/world.json` + `climb/climb01.json` … `climb10.json`. *(`climbs/climb-01.json` moved to `climb/climb01.json`. The editor, the run, and the save route all use the new folder; a run opened `climb01` from it.)*
+- [x] 10 climbs per world. *(With a temporary second world holding 10 climbs: New climb was disabled, the save route refused an 11th with "already has 10 climbs", and the content test checks the count.)*
+- [x] World list in the World Generator. *(A temporary copy of world.json as `zz-test-world` appeared in the list with no code change. Picking it opened a new `climb01`; Generate and Save wrote `content/worlds/zz-test-world/climb/climb01.json`; test-play ran with that world active and Esc returned to it. Switching back to The Sprout Trail made it active again. A run from the splash still played The Sprout Trail. After removing the test world, the editor dropped the draft that named it and opened The Sprout Trail.)*
+- [x] Effects built once per world, so switching worlds doesn't reuse another world's atlas.
+- [x] World-selection screen (owner, 2026-10-22): after pet selection, skipped with one world. *(375 × 812, real flow from the splash, with a temporary second world (order 2):*
+  - *With a best of 697 saved in the old version 1 format, The Sprout Trail showed `BEST 697` and the second world was greyed with "Reach platform 1000 in The Sprout Trail". Tapping it changed nothing.*
+  - *With a best of 1000 it opened; selecting it and pressing START ran that world (its own first background, and a generated climb since it has none saved).*
+  - *After a reload the screen opened with it pre-selected. With the best dropped to 10, the saved choice was locked again and the screen fell back to The Sprout Trail.*
+  - *With the test world removed, pet selection's START went straight to the run on `climb01`, with the BEST line at The Sprout Trail's record.)*
+- [x] Unlock in order, best per world, selected world remembered. *(`tests/worlds.test.ts`: order, default and overridden unlock platforms, a world opens only after the one before it, content checks for duplicate orders and a start world not first; selected-world storage round-trip, invalid values, blocked storage. `tests/bestPlatformStore.test.ts`: per-world bests, version 1 migration, invalid entries dropped. 52/52 tests pass.)*
+- [ ] Not done: retry after a game over in a second world (the code restarts with the same data, so it stays in that world, but this wasn't played); a real phone.
+- [ ] The second world's art (owner).
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -575,11 +592,13 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Climbs: a world has several hand-made climbs of 999 platforms, made in a dev World Generator with manual/auto ranges per tier; the Peak is generated during play (2026-10-22) | Confirmed |
 | Each run picks a climb at random (2026-10-22) | Confirmed |
 | Wall-bounce trunks are placed in manual ranges only (2026-10-22) | Confirmed |
-| Climbs are saved as JSON files in the repo through the dev server (2026-10-22) | Confirmed; since 2026-10-22 in `content/worlds/<world>/climbs/` |
+| Climbs are saved as JSON files in the repo through the dev server (2026-10-22) | Confirmed; since 2026-10-22 in `content/worlds/<world>/climb/climbNN.json` |
+| More worlds will be added; each world is `content/worlds/<id>/world.json` plus `climb/climb01.json` … `climb10.json`: 10 climbs, one picked at random per run; a world starts with the owner's art, then the audit, then world.json (2026-10-22) | Confirmed; implemented (Milestone 9h) |
+| World selection: its own screen after pet selection, skipped with one world; worlds unlock in order once the previous world's best reaches its Peak (world.json `order`, optional `unlockPlatform`); name + first background + best per card; choice remembered (2026-10-22) | Confirmed; implemented (Milestone 9h) |
 | Worlds, pets, and opening screens are content: JSON in `content/` names assets by path and carries all art-specific data; no asset hardcoded in code (2026-10-22) | Confirmed; Implemented |
 | Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
-| World selection screen | Not approved; the game plays content/game.json `startWorld` |
+| World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |
 | `tricks` animation purpose: the flip played on momentum jumps (2026-10-22) | Confirmed |

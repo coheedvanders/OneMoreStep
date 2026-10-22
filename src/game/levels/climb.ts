@@ -8,7 +8,7 @@
 // ground at h = 0), positive upward. The art is drawn from these surfaces.
 // No runtime imports, so the logic can be unit-tested outside the game.
 //
-// Tiers belong to the world (content/worlds/<id>/world.json, owner 2026-10-22): an
+// Tiers belong to the world (content/worlds/<world>/world.json, owner 2026-10-22): an
 // ordered list whose last tier is endless (generated during play, never planned).
 // Functions that need them take the world's tier list.
 
@@ -72,6 +72,14 @@ export interface Climb {
 }
 
 export const WORLD_WIDTH = 720;
+
+// Each world has up to this many climbs, one picked at random per run (owner,
+// 2026-10-22), saved as content/worlds/<world>/climb/climb01.json … climb10.json.
+export const CLIMBS_PER_WORLD = 10;
+
+export function climbFileId(n: number): string {
+  return `climb${String(n).padStart(2, '0')}`;
+}
 
 // The world's last tier: endless, generated during play.
 export function endlessTier(tiers: readonly WorldTier[]): WorldTier {

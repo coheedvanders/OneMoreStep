@@ -1,5 +1,6 @@
 import { endlessTier, planLength, type ClimbRange, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
+import { CLIMBS_PER_WORLD } from '../levels/climb';
 import { editorModel, editorWorld, TOOLS } from './editorModel';
 
 // World Generator side panel (DOM, dev only). Plan per tier (ranges, manual or
@@ -119,9 +120,13 @@ export class EditorPanel {
 
   private renderClimb(): void {
     const { climb } = editorModel;
-    const saved = climbsFor(editorWorld().id);
+    const world = editorWorld();
+    const saved = climbsFor(world.id);
+    const worldPicker = el('select', { title: 'World to edit (content/worlds)' });
+    for (const w of editorModel.worlds) worldPicker.append(el('option', { value: w.id, textContent: w.name, selected: w.id === world.id }));
+    worldPicker.addEventListener('change', () => editorModel.setWorld(worldPicker.value));
     const picker = el('select');
-    picker.append(el('option', { value: '', textContent: `Open a saved climb (${saved.length})…` }));
+    picker.append(el('option', { value: '', textContent: `Open a saved climb (${saved.length} of ${CLIMBS_PER_WORLD})…` }));
     for (const c of saved) picker.append(el('option', { value: c.id, textContent: `${c.id} — ${c.name}` }));
     picker.addEventListener('change', () => {
       const chosen = saved.find((c) => c.id === picker.value);
@@ -129,13 +134,14 @@ export class EditorPanel {
     });
     const name = el('input', { type: 'text', value: climb.name });
     name.addEventListener('change', () => editorModel.setMeta({ name: name.value.trim() || climb.name }));
-    const id = el('input', { type: 'text', value: climb.id, title: 'File name: lowercase letters, digits, dashes' });
+    const id = el('input', { type: 'text', value: climb.id, title: `File name: climb01 … climb${CLIMBS_PER_WORLD}` });
     id.addEventListener('change', () => editorModel.setMeta({ id: id.value.trim().toLowerCase() }));
     const seed = numberInput(climb.seed, (v) => editorModel.setMeta({ seed: Math.max(0, Math.floor(v)) }));
     seed.style.width = '120px';
     const reroll = el('button', { className: 'secondary', textContent: '🎲', title: 'New seed' });
     reroll.addEventListener('click', () => editorModel.setMeta({ seed: Math.floor(Math.random() * 1_000_000_000) }));
-    const newButton = el('button', { className: 'secondary', textContent: 'New climb' });
+    const newButton = el('button', { className: 'secondary', textContent: 'New climb', disabled: saved.length >= CLIMBS_PER_WORLD });
+    if (newButton.disabled) newButton.title = `${world.name} has all ${CLIMBS_PER_WORLD} climbs`;
     newButton.addEventListener('click', () => editorModel.newClimb());
     const save = el('button', { textContent: 'Save to repo' });
     save.addEventListener('click', async () => {
@@ -144,8 +150,9 @@ export class EditorPanel {
       this.setStatus(result.message);
     });
     this.sections.climb.replaceChildren(
+      el('div', { className: 'row' }, el('span', {}, 'World'), worldPicker),
       el('div', { className: 'row' }, picker, newButton),
-      el('div', { className: 'row' }, el('span', { className: 'muted', textContent: `World: ${climb.world}` })),
+      el('div', { className: 'muted', textContent: `${saved.length} of ${CLIMBS_PER_WORLD} climbs saved for ${world.name}; each run picks one at random.` }),
       el('label', {}, 'Name', name),
       el('div', { className: 'row' }, el('span', {}, 'File id'), id),
       el('div', { className: 'row' }, el('span', {}, 'Seed'), seed, reroll, save),

@@ -27,7 +27,8 @@ const atlasKey = () => `${currentWorld().id}:effects`;
 const CUT_PADDING = 3; // keep soft edge pixels just outside the measured box
 
 type Visuals = Partial<Record<EffectId, EffectVisual>>;
-let visuals: Visuals | null = null;
+// Built once per world (switching worlds in a test-play keeps both).
+const visualsByWorld = new Map<string, Visuals>();
 
 const sheetOf = (id: EffectId): EffectSheet => worldEffects()[id]!;
 
@@ -36,7 +37,7 @@ export function effectSourceKey(id: EffectId): string {
 }
 
 export function hasEffects(scene: Phaser.Scene): boolean {
-  return visuals !== null && scene.textures.exists(atlasKey());
+  return visualsByWorld.has(currentWorld().id) && scene.textures.exists(atlasKey());
 }
 
 // Queue the source sheets unless the atlas already exists (call in preload).
@@ -48,8 +49,10 @@ export function loadEffectSources(scene: Phaser.Scene): void {
 // Build the atlas and animations once per game (they live in the shared texture
 // and animation managers), then free the sources' GPU memory. Call in create.
 export function prepareEffects(scene: Phaser.Scene): Visuals {
-  if (visuals && scene.textures.exists(atlasKey())) return visuals;
-  visuals = buildAtlas(scene);
+  const cached = visualsByWorld.get(currentWorld().id);
+  if (cached && scene.textures.exists(atlasKey())) return cached;
+  const visuals = buildAtlas(scene);
+  visualsByWorld.set(currentWorld().id, visuals);
   for (const id of effectIds()) {
     const key = effectSourceKey(id);
     if (scene.textures.exists(key)) scene.textures.remove(key);

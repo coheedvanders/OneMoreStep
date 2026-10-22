@@ -1,16 +1,18 @@
-import { access, mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { access, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const WORLDS_DIR = resolve(root, 'content/worlds');
 const SAFE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// Each world has up to 10 climbs, one picked per run (src/game/levels/climb.ts).
+const CLIMBS_PER_WORLD = 10;
 
 // Dev server only: the World Generator saves climbs as JSON files in
-// content/worlds/<world>/climbs/<id>.json, so they are versioned and ship with the
+// content/worlds/<world>/climb/<id>.json, so they are versioned and ship with the
 // game. Accepts only safe world/id names, only for a world that exists (has a
-// world.json), and never writes outside content/worlds.
+// world.json) and has room (up to 10 climbs), and never writes outside content/worlds.
 function climbSaver(): Plugin {
   return {
     name: 'one-more-step-climb-saver',
@@ -41,7 +43,7 @@ function climbSaver(): Plugin {
             }
             if (!SAFE_NAME.test(climb.world) || !SAFE_NAME.test(climb.id)) return fail(400, 'world and id must be lowercase letters, digits, and dashes');
             const worldDir = resolve(WORLDS_DIR, climb.world);
-            const dir = resolve(worldDir, 'climbs');
+            const dir = resolve(worldDir, 'climb');
             const file = resolve(dir, `${climb.id}.json`);
             if (!file.startsWith(WORLDS_DIR + sep)) return fail(400, 'bad path');
             try {
@@ -49,10 +51,12 @@ function climbSaver(): Plugin {
             } catch {
               return fail(400, `no world "${climb.world}" (content/worlds/${climb.world}/world.json)`);
             }
+            const others = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith('.json') && f !== `${climb.id}.json`);
+            if (others.length >= CLIMBS_PER_WORLD) return fail(400, `${climb.world} already has ${CLIMBS_PER_WORLD} climbs; open one and save over it`);
             await mkdir(dir, { recursive: true });
             await writeFile(file, formatClimb(climb), 'utf8');
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ ok: true, path: join('content/worlds', climb.world, 'climbs', `${climb.id}.json`) }));
+            res.end(JSON.stringify({ ok: true, path: `content/worlds/${climb.world}/climb/${climb.id}.json` }));
           } catch (error) {
             fail(500, String(error));
           }

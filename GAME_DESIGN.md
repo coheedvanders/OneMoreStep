@@ -21,14 +21,44 @@ This document uses these labels where status matters:
 ### Content files: worlds, pets, opening screens (**Confirmed**, owner, 2026-10-22)
 
 The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
-- `content/game.json`: the world the game plays, the default pet, and the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image).
+- `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, and the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image).
 - `content/pets/<id>/pet.json`: a pet's name, selection order, visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
 - `content/worlds/<id>/world.json`: a world's tiers (name, background, background start, default platform count, hand-made intro, generator rules; the last tier is endless), its platform art measurements, and its effect sheets.
-- `content/worlds/<id>/climbs/`: the world's climbs, saved by the World Generator.
+- `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs, saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image.
 
-There is no world-selection screen (not approved): the game plays `game.json`'s `startWorld`. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
+The player picks a world on the world-selection screen (§10.3), shown once there are two or more worlds. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
+
+### Worlds (**Confirmed**, owner, 2026-10-22)
+
+The owner will add more worlds; The Sprout Trail is the first. Each world is one folder:
+
+```text
+content/worlds/the-sprout-trail/
+├── world.json
+└── climb/
+    ├── climb01.json
+    ├── climb02.json
+    └── …  up to climb10.json
+```
+
+- Each world has 10 climbs. Every run picks one of them at random.
+- The World Generator works on one world at a time, chosen from a list of every world folder. It numbers new climbs `climb01` to `climb10` and won't make or save an 11th.
+
+Adding a world, in the order used for World 1:
+1. The owner makes the art under `assets/world/<world-id>/` (backgrounds per tier, the five platform images, effect sheets).
+2. Run the audit (`python tools/asset_audit.py`) and record the measurements in `ASSET_INVENTORY.md`: sizes, frame boxes, walkable tops, discrepancies.
+3. Write `content/worlds/<world-id>/world.json` from those measurements: tiers, platform art, effects. `npm test` checks it, including that every asset exists and every frame box fits its image.
+4. In the World Generator, pick the world and build its 10 climbs.
+
+World selection and unlocking (**Confirmed**, owner, 2026-10-22):
+- A world-selection screen sits after pet selection: Home → Pet selection → World selection → run. With only one world in `content/` it is skipped, and pet selection's START opens the run as before.
+- Worlds unlock in order, set by each world.json's `order`. The first (`game.json` `startWorld`, which must have the lowest order) is always open.
+- Each later world opens once the world before it is open and the player's best there reaches that world's Peak: the first platform of its endless tier (The Sprout Trail: 1000, from its tiers' default sizes). A world.json can set `unlockPlatform` to ask for a different platform.
+- Best scores are kept per world. The best saved before worlds existed counts as The Sprout Trail's.
+- The selected world is remembered locally like the pet and pre-selected next time. A saved world that no longer exists, or is locked again, falls back to the start world.
+- Retries stay in the same world.
 
 ## 2. Core Experience
 
@@ -93,7 +123,7 @@ Implementation (Milestones 9b and 9c, 2026-10-22; the **temporary** defaults are
 - The best line is a dashed white line labelled `BEST` at the record platform's height from before the run.
 - Tier banners show the tier's name near the top of the screen for about 1.9 s, the first time the run stands in a tier (by platform number). The run's starting tier gets no banner.
 - There is no completion (the run is endless).
-- The best platform is saved locally under `one-more-step:best-platform`. The old best height in metres is not carried over: the two scores don't convert.
+- The best platform is saved locally under `one-more-step:best-platform`, one per world since 2026-10-22. The old best height in metres is not carried over: the two scores don't convert.
 - Values and copy are in `src/game/config/runConfig.ts` (`RUN`).
 
 Research basis:
@@ -248,7 +278,7 @@ Noticed while testing: building full speed takes about 400 px of running one way
 A world is played as a **climb**: one full layout of numbered platforms.
 - Platforms 1–999 are made in the World Generator, a development screen.
 - Platforms 1000 and up (the Peak) are generated randomly during each run.
-- A world has several climbs (the owner suggested about 10). Every run picks one at random.
+- A world has 10 climbs (Confirmed, owner, 2026-10-22). Every run picks one at random.
 
 In the World Generator (dev server, `?editor`):
 - For each tier (Starting, Lower, Mid, High) the owner sets platform ranges and marks each one **manual** or **auto**.
@@ -259,7 +289,8 @@ In the World Generator (dev server, `?editor`):
   - platforms sitting where a hop could land on them by accident (warnings);
   - trunks standing in a hop's way (warnings; trunks are solid, so the pet's head or side hits them).
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
-- **Save** writes the climb into the repo (`content/worlds/<world>/climbs/<id>.json`), so it is versioned and ships with the game.
+- **Save** writes the climb into the repo (`content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
+- A world list at the top picks which world's climbs are edited and test-played.
 - Toolbox (owner, 2026-10-22): standard platform, leaf, sideways mover, up-and-down mover, mushroom platform, and trunk can be added freely inside manual ranges: pick a type, click where it goes.
   - Selected platforms and trunks can be deleted (a range keeps at least one platform).
   - Numbers follow height inside a manual range, so adding, deleting, or moving a platform renumbers it, and every later number shifts. Auto ranges stay generated and locked (Confirmed: free editing in manual ranges only).
@@ -714,12 +745,21 @@ Pet-selection screen (implemented 2026-10-22; wording, look, and background are 
 - A retry after game over goes straight back into the run without this screen (§2).
 - ~~The initial default pet for a first-time player.~~ **Confirmed** 2026-10-22: Choco (§3).
 
+World-selection screen (owner, 2026-10-22; implemented the same day; wording, look, and background are **temporary**):
+- Title `CHOOSE YOUR WORLD`, then one card per world in world order, then START.
+- A card shows the world's name over its first tier's background, cropped to the card, and `BEST n` once the player has a best there.
+- A locked card is greyed, reads "Reach platform 1000 in The Sprout Trail" (from the unlock rule, §1 "Worlds"), and can't be picked.
+- Tapping an open world selects and saves it at once, outlined and slightly enlarged; START opens the run there.
+- Background: `welcome-home.jpg` under a soft green shade, like pet selection. No new art was made.
+- Not built (not approved): a way back to pet selection, a message when a world unlocks during a run.
+
 Do not invent a menu structure or add unapproved menu features. Keep navigation modular so the eventual placement decision does not require reworking the splash, home screen, or gameplay scene.
 
 ### 10.4 Screen-flow summary
 
 ```text
-Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> Gameplay (The Sprout Trail)
+Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> World selection ──(pick an open world, START)──> Gameplay (the selected world)
+(World selection is skipped while there is only one world: pet selection's START opens the run.)
 
 Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base, a climb picked at random)
 (No completion: the run is endless, §2.)
@@ -800,7 +840,7 @@ Do not build every special mechanic before basic movement feels reliable. The op
 - Collectibles and reward platforms.
 - Currency, upgrades, or progression economies.
 - Multiplayer or online features.
-- Additional worlds beyond The Sprout Trail.
+- ~~Additional worlds beyond The Sprout Trail.~~ Approved 2026-10-22 (owner): more worlds will follow (§1 "Worlds"); their art is the owner's to make.
 - Interactive cloud vines.
 - Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)

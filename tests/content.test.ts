@@ -13,7 +13,7 @@ import {
   type Rect,
   type WorldContent,
 } from '../src/game/content/schema.ts';
-import { planLength, planProblems, type Climb } from '../src/game/levels/climb.ts';
+import { CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../src/game/levels/climb.ts';
 
 // Every content file (content/**), checked the way the game loads it, plus what only
 // the files on disk can tell: the assets exist and frame boxes fit their images.
@@ -71,11 +71,13 @@ test('frame boxes fit inside their images', () => {
   }
 });
 
-test('saved climbs belong to their world and use its tiers', () => {
+test('saved climbs belong to their world, use its tiers, and number at most 10', () => {
   for (const w of worlds) {
-    const folder = `content/worlds/${w.id}/climbs/`;
+    const folder = `content/worlds/${w.id}/climb/`;
     if (!existsSync(new URL(folder, root))) continue;
-    for (const file of readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json'))) {
+    const files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json'));
+    assert.ok(files.length <= CLIMBS_PER_WORLD, `${folder}: ${files.length} climbs, at most ${CLIMBS_PER_WORLD}`);
+    for (const file of files) {
       const climb = read(folder + file) as Climb;
       const where = folder + file;
       assert.equal(climb.version, 1, where);

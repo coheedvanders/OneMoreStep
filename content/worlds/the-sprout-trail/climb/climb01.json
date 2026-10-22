@@ -1,7 +1,7 @@
 {
   "version": 1,
   "world": "the-sprout-trail",
-  "id": "climb-01",
+  "id": "climb01",
   "name": "World 1 climb 01",
   "seed": 829232826,
   "plan": [{"tier":"starting","from":1,"to":100,"ranges":[{"from":1,"to":20,"mode":"manual"},{"from":21,"to":100,"mode":"auto"}]},{"tier":"lower","from":101,"to":300,"ranges":[{"from":101,"to":115,"mode":"manual"},{"from":116,"to":300,"mode":"auto"}]},{"tier":"mid","from":301,"to":600,"ranges":[{"from":301,"to":315,"mode":"manual"},{"from":316,"to":600,"mode":"auto"}]},{"tier":"higher","from":601,"to":999,"ranges":[{"from":601,"to":620,"mode":"manual"},{"from":621,"to":999,"mode":"auto"}]}],

@@ -2,6 +2,7 @@ export const SCENE_KEYS = {
   splash: 'SplashScene',
   home: 'HomeScene',
   petSelect: 'PetSelectScene',
+  worldSelect: 'WorldSelectScene',
   playground: 'PlaygroundScene',
   climb: 'ClimbScene',
   editor: 'EditorScene',

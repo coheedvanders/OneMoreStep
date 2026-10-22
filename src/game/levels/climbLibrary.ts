@@ -1,8 +1,8 @@
 import type { Climb } from './climb';
 
-// Every saved climb, from content/worlds/<world>/climbs/<id>.json (written by the
+// Every saved climb, from content/worlds/<world>/climb/climbNN.json (written by the
 // World Generator through the dev server). Bundled with the game.
-const files = import.meta.glob<{ default: Climb }>('../../../content/worlds/*/climbs/*.json', { eager: true });
+const files = import.meta.glob<{ default: Climb }>('../../../content/worlds/*/climb/*.json', { eager: true });
 
 function collect(source: Record<string, { default: Climb }>): Climb[] {
   return Object.values(source)

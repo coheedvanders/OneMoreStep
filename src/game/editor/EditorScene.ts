@@ -6,6 +6,7 @@ import { reachParamsFromConfig } from '../levels/reachConfig';
 import { wallCoreWidth } from '../platforms/WallBounceSurface';
 import { fitCamera } from '../ui/coverImage';
 import { EditorPanel } from './EditorPanel';
+import { setActiveWorld } from '../content/content';
 import { editorModel, editorWorld } from './editorModel';
 import { attachPlayEditor } from './PlayEditor';
 
@@ -51,6 +52,7 @@ export class EditorScene extends Phaser.Scene {
     document.body.classList.add('editor-mode');
     document.body.classList.remove('editor-playing');
     this.cameras.main.setBackgroundColor('#eef5ef');
+    setActiveWorld(editorWorld().id);
     this.g = this.add.graphics();
     this.labels = [];
     this.panel = new EditorPanel({ goTo: (n) => this.goTo(n), playFrom: (n) => this.playFrom(n) });

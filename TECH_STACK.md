@@ -59,10 +59,10 @@ vite.config.ts              # base './', publicDir disabled (art comes from asse
 tsconfig.json               # strict TypeScript over src/
 src/main.ts                 # creates the Phaser.Game
 src/styles/main.css         # full-viewport canvas, no browser touch gestures
-content/game.json           # start world, default pet, opening screens (splash, home, logo, pet-select background)
+content/game.json           # start world (first in world order), default pet, opening screens (splash, home, logo, pet-select background)
 content/pets/<id>/pet.json  # a pet: sheets (image, anchor, frame boxes), animations, size scale, order
-content/worlds/<id>/world.json  # a world: tiers, platform art measurements, effect sheets
-content/worlds/<id>/climbs/ # the world's saved climbs (written by the World Generator)
+content/worlds/<id>/world.json  # a world: order (+ optional unlockPlatform), tiers, platform art measurements, effect sheets
+content/worlds/<id>/climb/  # the world's climbs, climb01.json … climb10.json (written by the World Generator)
 src/game/content/schema.ts  # content types + validators (pure, unit-tested)
 src/game/content/content.ts # loads and validates content; the only path → URL / texture key resolver
 src/game/loading.ts         # logs failed asset loads
@@ -90,7 +90,7 @@ src/game/levels/reachConfig.ts       # the jump model's inputs from the live gam
 src/game/levels/climbPlacements.ts   # climb surface → art and body placement per platform kind
 src/game/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
 src/game/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
-src/game/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climbs/*.json)
+src/game/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climb/*.json)
 src/game/platforms/platformArt.ts    # queues the world's platform images for loading
 src/game/editor/PlayEditor.ts        # in-play editing during test-play (dev only, passed to ClimbScene)
 tests/content.test.ts                # validates every content file; assets exist; frame boxes fit
@@ -124,6 +124,11 @@ src/game/config/effectsConfig.ts        # PET_DUST, AMBIENT, depths, atlas (TEMP
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
 src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
+src/game/scenes/WorldSelectScene.ts # world selection after pet selection (2+ worlds only): a card per world, locked ones greyed, START
+src/game/content/worldOrder.ts     # world order and unlocking (pure, unit-tested)
+src/game/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
+src/game/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
+src/game/ui/menuButton.ts          # the selection screens' START button
 src/game/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
@@ -141,7 +146,7 @@ Temporary development defaults (not decisions; revisit when the camera is protot
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
 - The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `ClimbScene`, the run on a random saved climb.
-  - START's destination is `OPENING.petSelect.destination`. With a valid `?room=` flag, START opens that playground room instead.
+  - START's destination is `OPENING.petSelect.destinationWithWorlds` (world selection) when there are two or more worlds, else `OPENING.petSelect.destination` (the run). With a valid `?room=` flag, START opens that playground room instead. World selection's START opens `OPENING.worldSelect.destination` (the run).
 - `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
   - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
@@ -380,8 +385,15 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
   - `climbPlacements.ts` turns a surface into art and body placement, deriving leaf art width and position from the measured walkable fraction (`leafSurface()`, from world.json).
   - Mushroom size comes from `mushroomShape()`, trunk width from `wallCoreWidth()` (both from world.json).
 - **Tiers are the world's** (world.json `tiers`, the last endless). `defaultPlan(tiers)`, `tierOf(plan, n, tiers)`, `progressForPlatform(plan, n, tiers)`, and `generateClimbPlatforms(plan, tiers, …)` take the list; generator rules are each tier's `generator`, a manual draft uses its `introWeights`.
-- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `content/worlds/<world>/climbs/<id>.json`.
-  - It accepts only lowercase names and only an existing world (one with a world.json), never writes outside `content/worlds`, and writes one platform per line.
+- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `content/worlds/<world>/climb/<id>.json`.
+  - It accepts only lowercase names and only an existing world (one with a world.json), refuses an 11th climb for a world, never writes outside `content/worlds`, and writes one platform per line.
+- **World selection (2026-10-22):** `worldAccess(worlds, best)` in `worldOrder.ts` sorts by `order` and marks each world open or locked with what opens it (`unlockPlatform`, else `endlessStart(previous)`: the previous world's planned tier sizes + 1). A world is open only if the one before it is. `crossCheck` requires unique orders and `startWorld` first.
+  - Selected world key: `one-more-step:selected-world`, value `{"v":1,"world":"<id>"}`. Kept in memory too, so it holds for the session if storage is blocked.
+  - The world screen loads each world's first background (2752 × 1536 in The Sprout Trail, ~17 MB of GPU memory each). Fine for a few worlds; many worlds would want the approved downscaling step.
+- **Worlds (2026-10-22):** `CLIMBS_PER_WORLD` (10) and `climbFileId(n)` (`climb01` …) live in `climb.ts`; the content test fails a world with more than 10 climbs.
+  - `content.ts` keeps an active world: `currentWorld()` is what art, tiers, and effects read; `setActiveWorld(id)` changes it; `allWorlds()` lists them.
+  - `ClimbScene.init` makes the climb's world active (a run: `GAME.startWorld`). The World Generator makes the world picked in its panel active (`editorModel.setWorld`); the draft remembers its world, and a draft of a removed world is dropped.
+  - The effect atlas is built once per world (`effectAtlas.ts`, keyed by world id).
   - `climbLibrary.ts` loads every climb with `import.meta.glob` and updates in place on hot reload, so saving doesn't reload the editor.
 - **Editor draft:** autosaved to `localStorage` (`one-more-step:editor-draft`), so test-play and reloads keep edits.
 - **Test-play:** `ClimbScene` accepts `{ climb, startAt, playtest: true }`: it plays that climb from platform `startAt`, keeps it on retry, saves no best, and returns to the editor on Esc. In editor mode only `EditorScene` and `ClimbScene` are registered.
@@ -413,7 +425,8 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
   - Rise-only mode pulls the camera bounds' bottom up to the view's bottom edge every frame.
   - `ClimbStream` keeps only platforms between 500 px below the view and 700 px above it (temporary, `STREAM`). When fewer than 40 platforms remain unbuilt, it generates 50 more Peak platforms with `generatePlatforms(…, 'peak', …)` from the last 20, using a random seed per run.
   - Each frame the scene feeds the run the platform number stood on (`stream.standingNumber()`, mushroom tops included), ends it on fall-out, pauses physics, saves a new best, and arms a one-tap `scene.restart`.
-  - Best platform key: `one-more-step:best-platform`, value `{"v":1,"platform":<int 1…10,000,000>}`. The old `one-more-step:best-height` key is no longer read.
+  - Best platform key: `one-more-step:best-platform`, value `{"v":2,"worlds":{"<world id>":<int 1…10,000,000>}}` since 2026-10-22 (worlds). A version 1 value (`{"v":1,"platform":n}`) is read as `startWorld`'s best and rewritten as version 2 on the next save. The old `one-more-step:best-height` key is no longer read.
+  - `ClimbScene.init` makes the selected world active (`getSelectedWorld()`); a test-play uses its climb's world. Retries (`scene.restart` with the same data) stay in that world.
   - Backgrounds: `progressForPlatform(plan, n, BACKGROUND.tierStarts)` maps platform numbers onto the existing tier blend points.
 - **Run state:** a small module owns this run's platform number, the furthest tier, and the run status (running / over). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
 - **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
@@ -598,7 +611,7 @@ Record these in the repository documentation once agreed:
 - Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
 - Pet-selection placement in the scene flow and the initial default pet. *(Recorded 2026-10-22: its own scene between home and the run; default Choco.)*
 - Local storage key and format for the selected pet. *(Recorded 2026-10-22: `one-more-step:selected-pet`, value `{"v":1,"pet":"boba"|"choco"}`.)*
-- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Revised 2026-10-22: endless, scored by platform number, no completion. *(Recorded: best platform key `one-more-step:best-platform`, value `{"v":1,"platform":n}`; fall-out at the screen's bottom edge; score = highest platform number stood on.)*
+- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Revised 2026-10-22: endless, scored by platform number, no completion. *(Recorded: best platform key `one-more-step:best-platform`, value `{"v":2,"worlds":{"<id>":n}}` (was `{"v":1,"platform":n}`); fall-out at the screen's bottom edge; score = highest platform number stood on.)*
 
 ## 18. Claude Code Instructions
 

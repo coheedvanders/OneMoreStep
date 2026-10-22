@@ -5,7 +5,8 @@
 //   content/game.json                      start world, default pet, opening screens
 //   content/pets/<id>/pet.json             a playable pet: sheets, frames, animations
 //   content/worlds/<id>/world.json         a world: tiers, platform art, effects
-//   content/worlds/<id>/climbs/<id>.json   its climbs (written by the World Generator)
+//   content/worlds/<id>/climb/climbNN.json its climbs, climb01 … climb10 (written by
+//                                          the World Generator; one picked per run)
 //
 // Asset paths are relative to assets/ (e.g. "pets/boba/boba-idle.png"). This module
 // is pure (no Phaser or Vite), so unit tests validate the real files with it.
@@ -157,6 +158,12 @@ export interface WorldContent {
   version: 1;
   id: string;
   name: string;
+  // Position on the world-selection screen and in the unlock order (the first is
+  // always open; content/game.json startWorld must be it).
+  order: number;
+  // The platform to reach in the previous world to open this one; by default the
+  // first platform of that world's endless tier (worldOrder.ts).
+  unlockPlatform?: number;
   tiers: WorldTier[];
   platforms: {
     standard: StandardArt;
@@ -361,6 +368,8 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
   if (w.version !== 1) p.add('version', 'should be 1');
   id(p, w, 'id', '');
   str(p, w, 'name', '');
+  num(p, w, 'order', '');
+  if (w.unlockPlatform !== undefined && !(Number.isInteger(w.unlockPlatform) && (w.unlockPlatform as number) >= 1)) p.add('unlockPlatform', 'should be a whole platform number ≥ 1 (or left out)');
   const tiers = w.tiers;
   if (!Array.isArray(tiers) || tiers.length < 2) p.add('tiers', 'should list at least two tiers (the last one endless)');
   else {
@@ -429,11 +438,20 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
   return raw as WorldContent;
 }
 
-// Cross-file checks: the start world and default pet exist, ids match folders.
+// Cross-file checks: the start world and default pet exist and the start world comes
+// first in the world order (it is always open), and no two worlds share an order.
 export function crossCheck(game: GameContent, worlds: readonly WorldContent[], pets: readonly PetContent[]): string[] {
   const problems: string[] = [];
   if (!worlds.some((w) => w.id === game.startWorld)) problems.push(`content/game.json: startWorld "${game.startWorld}" has no content/worlds/${game.startWorld}/world.json`);
   if (!pets.some((p) => p.id === game.defaultPet)) problems.push(`content/game.json: defaultPet "${game.defaultPet}" has no content/pets/${game.defaultPet}/pet.json`);
   if (pets.length === 0) problems.push('content/pets: no pets');
+  const orders = new Map<number, string>();
+  for (const w of worlds) {
+    const other = orders.get(w.order);
+    if (other) problems.push(`content/worlds/${w.id}/world.json: order ${w.order} is also used by "${other}"`);
+    orders.set(w.order, w.id);
+  }
+  const first = [...worlds].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))[0];
+  if (first && worlds.some((w) => w.id === game.startWorld) && first.id !== game.startWorld) problems.push(`content/game.json: startWorld "${game.startWorld}" should have the lowest world order (it is always open); "${first.id}" comes first`);
   return problems;
 }

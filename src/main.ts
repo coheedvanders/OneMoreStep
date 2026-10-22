@@ -4,13 +4,14 @@ import { DEV_FLAGS } from './game/config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './game/config/gameConfig';
 import { HomeScene } from './game/scenes/HomeScene';
 import { PetSelectScene } from './game/scenes/PetSelectScene';
+import { WorldSelectScene } from './game/scenes/WorldSelectScene';
 import { ClimbScene } from './game/scenes/ClimbScene';
 import { PlaygroundScene } from './game/scenes/PlaygroundScene';
 import { SplashScene } from './game/scenes/SplashScene';
 
 async function start(): Promise<void> {
   // The first scene listed starts automatically.
-  let scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, ClimbScene, PlaygroundScene];
+  let scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, WorldSelectScene, ClimbScene, PlaygroundScene];
   // ?editor on the dev server: the World Generator, with test-play in the climb scene.
   // Loaded only in development, so production builds don't contain it.
   if (import.meta.env.DEV && DEV_FLAGS.editor) {

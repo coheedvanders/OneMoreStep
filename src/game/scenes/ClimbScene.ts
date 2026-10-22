@@ -5,7 +5,7 @@ import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { currentWorld } from '../content/content';
+import { currentWorld, GAME, setActiveWorld } from '../content/content';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { Pet } from '../entities/Pet';
@@ -20,6 +20,7 @@ import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
+import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
 import { AmbientLife } from '../systems/AmbientLife';
@@ -99,6 +100,8 @@ export class ClimbScene extends Phaser.Scene {
 
   init(data: ClimbSceneData): void {
     this.data_ = data ?? {};
+    // A run plays the selected world; a test-play plays its climb's world.
+    setActiveWorld(this.data_.climb?.world ?? getSelectedWorld());
   }
 
   preload(): void {
@@ -137,7 +140,7 @@ export class ClimbScene extends Phaser.Scene {
 
     const playtest = !!this.data_.playtest;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
-    this.run = { state: new RunState(playtest ? null : loadBestPlatform(), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
+    this.run = { state: new RunState(playtest ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
@@ -290,7 +293,7 @@ export class ClimbScene extends Phaser.Scene {
     if (state.status !== 'running') return;
     state.end();
     this.physics.world.pause();
-    if (state.isNewBest && !this.data_.playtest) saveBestPlatform(state.platform);
+    if (state.isNewBest && !this.data_.playtest) saveBestPlatform(currentWorld().id, state.platform, GAME.startWorld);
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       hud.showSummary({
         title: RUN.copy.gameOver,
