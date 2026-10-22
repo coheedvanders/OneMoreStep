@@ -272,6 +272,56 @@ Confirmed 2026-10-21 (GAME_DESIGN §2 Core loop). Implemented 2026-10-22 in run 
 - Nothing beyond the current run is lost.
 - No unapproved screens, menus, ads, or popups are added.
 
+## Milestone 9c — Climbs and the World Generator
+
+Confirmed 2026-10-22 (GAME_DESIGN §2 revision, §6 "Climbs", §8):
+- The run is endless, the score is the platform number, and tiers go by platform number.
+- A world has several climbs, picked at random each run.
+- The owner builds climbs in a dev-only World Generator with manual and auto ranges per tier. The Peak is generated during play.
+- Trunks are manual only, and climbs are saved as repo files.
+
+World Generator (implemented 2026-10-22):
+- [x] Climb format and plan (`src/game/levels/climb.ts`): numbered platforms by walkable surface and height above the base; tiers and ranges with validation. *(Unit-tested.)*
+- [x] Jump model and checker (`reach.ts`): reachability from the real movement values, with mushroom launches, movers at their path ends, and hop arcs that could catch the pet. *(Unit-tested. The model gives 199 px and 389 px peaks, matching the game's measurements. Arc margins were widened twice after test-play landings: 40 px overshoot, 12 px above the peak.)*
+- [x] Generator (`generator.ts`): seeded, one random stream per range; tier rules; a systematic search when random tries fail. *(Unit-tested: full 999-platform climbs for several seeds have 0 errors, stay inside the world, keep climbing, and use only each tier's types. Across 8 seeds: 0 errors, about 8 warnings per climb.)*
+- [x] Editor screen (`?editor`, dev server): plan per tier, Generate / Regenerate all, schematic view with tier bands, range strips, numbers, and problem outlines; problem list; go to #. *(Verified in the browser.)*
+- [x] Manual editing: drag, arrow-key nudge, type, width, mushroom, mover path, trunks; auto ranges are locked. *(Verified: dragging #5 updated it, snapped it, re-checked it ("#4 → #5 is too high"), and saved the draft.)*
+- [x] Test-play from any platform and back. *(Verified: "Play from #20" spawned the pet on #20 and Esc returned to the editor with edits intact. Simulated input landed every hop from #21 to #100 on a freshly generated climb.)*
+- [x] Save to the repo. *(Verified: `src/game/levels/world1/climb-01.json`, 999 platforms, one per line. The editor's climb list updated without a page reload.)*
+
+Game (not started):
+- [ ] The run plays a saved climb picked at random, instead of the sample route.
+- [ ] Platforms are built as the pet climbs and removed below the screen (rolling window), so long climbs stay light.
+- [ ] The endless Peak (1000+) is generated during the run.
+- [ ] Tiers and banners go by platform number; the score and best are platform numbers (best-height storage moves to a best-platform value).
+- [ ] Make the owner's climbs. *(One test climb, `climb-01`, was saved while verifying the tool; replace or delete it.)*
+
+**Acceptance criteria**
+- Every auto range the generator produces has no reachability errors.
+- Manual ranges can be arranged freely, and every problem is shown.
+- Any climb can be test-played from any platform and back without losing edits.
+- Saved climbs load in the game, and each run picks one at random.
+- Runs continue past 999 into an endless generated Peak.
+
+## Milestone 9d — Momentum Jump
+
+Owner request, 2026-10-22, inspired by Icy Tower (GAME_DESIGN §5). Behaviour Confirmed; values temporary (`MOMENTUM`).
+
+- [x] Speed ramps from walking (400 px/s) to running (600 px/s) while holding one direction on the ground. *(Measured: 404 → 600 px/s over about 0.82 s, momentum rising evenly.)*
+- [x] Higher jump with momentum, up to +50% at full run; no momentum = the normal jump. *(Measured for both pets: 199 px standing, 252 px at half momentum, 301 px at full.)*
+- [x] Chaining: momentum carries through the air and survives a landing for about 0.2 s. *(Verified: momentum stayed at 100% through a landing, and the next jump was a tricks jump again.)*
+- [x] Resets: stopping, turning around, running into something. *(Verified: stop → 0 within 0.3 s; turn → 0 at once; the world's edge → 0.)*
+- [x] A wall bounce keeps the momentum from the grab (owner, 2026-10-22); letting go without bouncing loses it. *(Verified for both pets in room 8: 0.4 at the grab, while hanging, after the bounce, and on landing; the next jump rose 240 px vs 199. Pushing away → 0. Room 7 still completes for both pets.)*
+- [x] Tricks flip on jumps at 80%+ momentum: tricks frames 1–5 while rising, then the fall frame. *(Verified for both pets: frames 1 → 5 in order, then fall, then walk on landing. Half-momentum jumps keep the midair frames. Checked Choco mid-flip on screen.)*
+- [x] Tuning sliders for all momentum values in the Tune panel; momentum % in the `?debug` readout.
+- [ ] Owner playtest of the feel: speeds, ramp time, boost, keep window, tricks threshold.
+
+**Acceptance criteria**
+- A jump with no momentum is unchanged, so every generated climb stays reachable.
+- Running builds speed, and speed raises the jump smoothly.
+- Quick chained jumps keep momentum; stopping or turning loses it.
+- The tricks flip plays only on near-full-momentum jumps and never affects physics.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -428,8 +478,17 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Temporary (owner); `OPENING.petSelect.startRoom` |
 | Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
 | Fall recovery and checkpoints | Confirmed: a fall ends the run; no checkpoints within a run |
-| Level completion behavior | Confirmed: reaching the Vinebound Peak completes World 1 (completion screen Open) |
-| `tricks` animation purpose | Open |
+| The run is endless: no World 1 completion; the score is the platform number; tiers by platform number (Starting 1–100, Lower 101–300, Mid 301–600, High 601–999, Peak 1000+) (2026-10-22) | Confirmed; replaces completion at the Peak, metres, and percentage tiers |
+| Climbs: a world has several hand-made climbs of 999 platforms, made in a dev World Generator with manual/auto ranges per tier; the Peak is generated during play (2026-10-22) | Confirmed |
+| Each run picks a climb at random (2026-10-22) | Confirmed |
+| Wall-bounce trunks are placed in manual ranges only (2026-10-22) | Confirmed |
+| Climbs are saved as JSON files in the repo through the dev server (2026-10-22) | Confirmed |
+| Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
+| Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |
+| `tricks` animation purpose: the flip played on momentum jumps (2026-10-22) | Confirmed |
+| Momentum jump: walk → run builds speed, faster run = higher jump (up to +50%), quick re-jump keeps speed, tricks at 80%+ momentum (2026-10-22) | Confirmed; values tuning (`MOMENTUM`) |
+| No Icy Tower-style rebound off the world's edges; the trunk wall bounce (grab, press JUMP) is the game's wall mechanic (2026-10-22) | Confirmed |
+| A wall bounce keeps the momentum the pet had when it grabbed the trunk; letting go without bouncing loses it (2026-10-22) | Confirmed |
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |

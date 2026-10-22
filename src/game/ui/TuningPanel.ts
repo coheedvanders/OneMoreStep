@@ -1,26 +1,35 @@
 import type Phaser from 'phaser';
-import { JUMP_ASSIST, MOVEMENT, MOVEMENT_DEFAULTS, type MovementTuning } from '../config/petConfig';
+import { JUMP_ASSIST, MOMENTUM, MOMENTUM_DEFAULTS, MOVEMENT, MOVEMENT_DEFAULTS } from '../config/petConfig';
 
 // Development-only overlay for tuning movement live (Milestone 3 playtests).
-// Sliders write straight into MOVEMENT / JUMP_ASSIST, which the game reads every
+// Sliders write straight into MOVEMENT / MOMENTUM / JUMP_ASSIST, which the game reads every
 // frame; nothing is saved. "Copy values" puts the current numbers on the clipboard
 // so they can be written back into petConfig.ts.
 
 interface SliderSpec {
-  key: keyof MovementTuning;
+  group: Record<string, number>;
+  key: string;
   label: string;
   min: number;
   max: number;
   step: number;
 }
 
+const movement = MOVEMENT as unknown as Record<string, number>;
+const momentum = MOMENTUM as unknown as Record<string, number>;
+
 const SLIDERS: SliderSpec[] = [
-  { key: 'runSpeed', label: 'Run speed', min: 200, max: 700, step: 10 },
-  { key: 'jumpVelocity', label: 'Jump power', min: 600, max: 1600, step: 10 },
-  { key: 'gravity', label: 'Gravity', min: 1200, max: 4500, step: 50 },
-  { key: 'airAcceleration', label: 'Air control', min: 0, max: 5000, step: 100 },
-  { key: 'airBrake', label: 'Air brake (no input; 0 = keep momentum)', min: 0, max: 5000, step: 100 },
-  { key: 'maxFallSpeed', label: 'Max fall speed', min: 600, max: 2400, step: 50 },
+  { group: movement, key: 'runSpeed', label: 'Walk speed (no momentum)', min: 200, max: 700, step: 10 },
+  { group: movement, key: 'jumpVelocity', label: 'Jump power', min: 600, max: 1600, step: 10 },
+  { group: movement, key: 'gravity', label: 'Gravity', min: 1200, max: 4500, step: 50 },
+  { group: movement, key: 'airAcceleration', label: 'Air control', min: 0, max: 5000, step: 100 },
+  { group: movement, key: 'airBrake', label: 'Air brake (no input; 0 = keep momentum)', min: 0, max: 5000, step: 100 },
+  { group: movement, key: 'maxFallSpeed', label: 'Max fall speed', min: 600, max: 2400, step: 50 },
+  { group: momentum, key: 'runSpeed', label: 'Momentum: full run speed', min: 400, max: 900, step: 10 },
+  { group: momentum, key: 'rampMs', label: 'Momentum: walk → full run (ms)', min: 200, max: 2000, step: 50 },
+  { group: momentum, key: 'jumpBoost', label: 'Momentum: extra jump height at full run (× normal)', min: 0, max: 1.5, step: 0.05 },
+  { group: momentum, key: 'keepMs', label: 'Momentum: kept after landing (ms)', min: 0, max: 600, step: 25 },
+  { group: momentum, key: 'tricksAt', label: 'Tricks flip from momentum', min: 0, max: 1, step: 0.05 },
 ];
 
 let open = false; // remembered across scene restarts
@@ -48,11 +57,13 @@ export function mountTuningPanel(scene: Phaser.Scene): void {
     const { jumpVelocity: v, gravity: g, runSpeed: run } = MOVEMENT;
     const height = (v * v) / (2 * g);
     const air = (2 * v) / g;
-    derived.textContent = `Jump ≈ ${Math.round(height)} px high, ${air.toFixed(2)} s in the air, ≈ ${Math.round(run * air)} px across at full run`;
-    values.textContent = JSON.stringify({ ...MOVEMENT, coyote: JUMP_ASSIST.coyote, buffer: JUMP_ASSIST.buffer });
+    derived.textContent =
+      `Jump ≈ ${Math.round(height)} px high, ${air.toFixed(2)} s in the air, ≈ ${Math.round(run * air)} px across at walking speed. ` +
+      `Full momentum: ≈ ${Math.round(height * (1 + MOMENTUM.jumpBoost))} px high.`;
+    values.textContent = JSON.stringify({ ...MOVEMENT, momentum: { ...MOMENTUM }, coyote: JUMP_ASSIST.coyote, buffer: JUMP_ASSIST.buffer });
   };
 
-  const inputs: Partial<Record<keyof MovementTuning, HTMLInputElement>> = {};
+  const inputs: HTMLInputElement[] = [];
   for (const s of SLIDERS) {
     const row = document.createElement('label');
     row.style.cssText = 'display:block;margin:4px 0;';
@@ -62,19 +73,19 @@ export function mountTuningPanel(scene: Phaser.Scene): void {
     input.min = String(s.min);
     input.max = String(s.max);
     input.step = String(s.step);
-    input.value = String(MOVEMENT[s.key]);
+    input.value = String(s.group[s.key]);
     input.style.cssText = 'width:100%;';
-    const show = () => (caption.textContent = `${s.label}: ${MOVEMENT[s.key]}`);
+    const show = () => (caption.textContent = `${s.label}: ${s.group[s.key]}`);
     input.addEventListener('input', () => {
-      MOVEMENT[s.key] = Number(input.value);
-      if (s.key === 'gravity') scene.physics.world.gravity.y = MOVEMENT.gravity;
+      s.group[s.key] = Number(input.value);
+      if (s.group === movement && s.key === 'gravity') scene.physics.world.gravity.y = MOVEMENT.gravity;
       show();
       refresh();
     });
     show();
     row.append(caption, input);
     panel.append(row);
-    inputs[s.key] = input;
+    inputs.push(input);
   }
 
   const assistToggle = (flag: 'coyote' | 'buffer', text: string) => {
@@ -106,9 +117,10 @@ export function mountTuningPanel(scene: Phaser.Scene): void {
   };
   button('Reset', () => {
     Object.assign(MOVEMENT, MOVEMENT_DEFAULTS);
+    Object.assign(MOMENTUM, MOMENTUM_DEFAULTS);
     scene.physics.world.gravity.y = MOVEMENT.gravity;
-    for (const s of SLIDERS) inputs[s.key]!.value = String(MOVEMENT[s.key]);
-    panel.querySelectorAll('label > span').forEach((el, i) => (el.textContent = `${SLIDERS[i].label}: ${MOVEMENT[SLIDERS[i].key]}`));
+    SLIDERS.forEach((s, i) => (inputs[i].value = String(s.group[s.key])));
+    panel.querySelectorAll('label > span').forEach((el, i) => (el.textContent = `${SLIDERS[i].label}: ${SLIDERS[i].group[SLIDERS[i].key]}`));
     refresh();
   });
   const copy = button('Copy values', () => {

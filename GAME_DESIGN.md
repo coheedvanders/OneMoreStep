@@ -33,6 +33,13 @@ This document uses these labels where status matters:
 
 The owner approved this model after research into how climbing games and their developers handle failure (summary at the end of this section).
 
+**Revised 2026-10-22 (Confirmed): the run is endless.** These points replace the matching ones below:
+- World 1 has no completion. Past platform 999 the climb continues forever in the Vinebound Peak, which is generated randomly during each run.
+- The score is the **platform number** reached ("Platform 237", "Best 412"), not metres. A mushroom launch that skips platforms counts the platform landed on.
+- Background tiers follow the platform number (§8), not a percentage of the level.
+- Each world has several hand-made climbs (§6, "Climbs"); every run, retries included, picks one at random.
+- Not implemented yet: the game still runs on the dev sample route with a top platform, metres, and percentage tiers (see DEVELOPMENT_PLAN Milestone 9c).
+
 The run:
 - One run is one climb of World 1, starting from the base of the tree.
 - During a run the camera only goes up (§6). Falling below the bottom of the screen ends the run: game over.
@@ -50,8 +57,8 @@ Rewards:
 - Reaching a new background tier during a run shows a banner with the tier's name. The tiers (§8) are the milestones.
 - The best height is saved locally, with the same safe fallback rules as the selected pet (§3). This is an approved exception to §13.
 
-Completion:
-- World 1 is a fixed climb with a top. Reaching the Vinebound Peak completes it.
+Completion (superseded 2026-10-22, see the revision above):
+- ~~World 1 is a fixed climb with a top. Reaching the Vinebound Peak completes it.~~ The run is endless.
 
 **Recommended** (proposed, not approved):
 - Run time as a second score for replays.
@@ -59,7 +66,7 @@ Completion:
 
 **Open** (details to settle at implementation):
 - Whether the camera needs a small downward allowance, and exactly where the fall-out line is. Temporary default: no downward scrolling; the fall-out line is the screen's bottom edge.
-- What counts as "height": the highest point reached in the run, or the highest platform stood on. Also the unit shown (e.g. metres converted from pixels).
+- ~~What counts as "height"~~: decided 2026-10-22, the score is the highest platform number stood on.
 - Game-over screen layout, wording, and typography; tier banner look and timing.
 - What the completion screen shows, and what happens after it.
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
@@ -119,7 +126,7 @@ Important implementation rules:
 - Do not assume a particular number of rows or columns.
 - Use idle when stationary, walk when moving along a surface, and midair when airborne, according to the actual artwork.
 - Use wallgrab while holding a wall-bounce surface (owner instruction, 2026-10-21). The art faces right, with the wall on the pet's right; mirror it when the wall is on the left.
-- The purpose and activation conditions of the `tricks` assets remain undecided. Do not invent gameplay effects for them.
+- The `tricks` sheets are the flip played on momentum jumps (owner, 2026-10-22; §5). They have no other gameplay effect.
 - Flip or orient artwork only as appropriate to its actual layout and the game’s side-view movement.
 
 ### Pet animation states (**Confirmed**, 2026-10-21)
@@ -192,7 +199,67 @@ Milestone 3 status (2026-10-21):
 - Air braking (temporary): in a normal jump, letting go of the direction slows the pet so short hops can land precisely. Wall-bounce and mushroom launches keep their momentum.
 - Movement values are tunable live in the dev build's tuning panel for playtesting.
 
+### Momentum jump (**Confirmed**, 2026-10-22; inspired by Icy Tower)
+
+The owner asked for speed to build up and turn into higher jumps.
+- Holding a direction on the ground ramps the pet from walking (today's 400 px/s) to running (600 px/s) over about 0.8 s.
+- A faster run jumps higher: up to +50% at full speed (about 300 px instead of 199 px). A jump with no momentum is exactly the normal jump, so every climb the World Generator makes stays reachable without momentum.
+- Momentum carries through the air. After landing it survives for a moment (about 0.2 s), so jumping again right away keeps it: chained jumps keep their speed.
+- Stopping, turning around (on the ground or in the air), or running into something resets it to walking.
+- Wall bounce (**Confirmed**, owner, 2026-10-22): momentum is kept while holding a trunk, and a bounce carries it, now heading away from the wall, so the next jump after landing stays boosted. Letting go any other way (pushing away, or sliding down to land) loses it.
+- Jumps taken at 80% momentum or more play the `tricks` flip during the rise (frames 1–5: leap, tuck, spin, upside down, reaching to land), then the normal fall frame. Ordinary jumps and mushroom launches keep the midair frames.
+- Momentum jumps can rise past the next platform and land higher, skipping platforms. As in Icy Tower, that is the reward: the score is the platform landed on.
+- Values are tuning, in `MOMENTUM` in `src/game/config/petConfig.ts` and live in the tuning panel: run speed, ramp time, jump boost, how long it survives a landing, tricks threshold.
+
+Implemented 2026-10-22. Measured in the game, both pets:
+- **Standing jump:** 199 px, unchanged.
+- **Half momentum:** 252 px, no flip.
+- **Full momentum:** 301 px, tricks frames 1 → 5, then fall.
+- **Ramp:** 404 → 600 px/s over about 0.82 s.
+- **Chaining:** full momentum kept through a landing, and the next jump flipped again.
+- **Resets:** stopping (within 0.3 s), turning around, and running into the world's edge all reset it.
+- **Wall bounce:** momentum 0.4 at the grab stayed 0.4 while hanging, after the bounce, and on landing, for both pets (3/3 runs for Choco). The next jump rose 240 px (expected 238, normal 199). Pushing away without bouncing reset it to 0. The room 7 wall route still completes for both pets.
+
+Noticed while testing: building full speed takes about 400 px of running one way, most of the 720 px world, while climbs zig-zag between platforms about 150 px wide. Full momentum therefore mostly comes from several hops in the same direction. Icy Tower keeps speed by bouncing off the side walls. **Decided** (owner, 2026-10-22): no edge rebound. The game's own wall mechanic, grabbing a trunk and pressing JUMP (§7.5), plays that role.
+
 ## 6. Core Level Pattern — The Little Gap
+
+### Climbs and the World Generator (**Confirmed**, 2026-10-22)
+
+A world is played as a **climb**: one full layout of numbered platforms.
+- Platforms 1–999 are made in the World Generator, a development screen.
+- Platforms 1000 and up (the Peak) are generated randomly during each run.
+- A world has several climbs (the owner suggested about 10). Every run picks one at random.
+
+In the World Generator (dev server, `?editor`):
+- For each tier (Starting, Lower, Mid, High) the owner sets platform ranges and marks each one **manual** or **auto**.
+- **Generate** fills the plan. Auto ranges come from the generator, which only places reachable jumps. Manual ranges start with a draft the owner then arranges: move, change type, add mushrooms, set mover paths, add trunks.
+- Regenerating keeps manual ranges whose numbers haven't changed.
+- A checker runs on every platform, manual ones included. It flags unreachable jumps (errors) and platforms sitting where a hop could land on them by accident (warnings).
+- **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
+- **Save** writes the climb into the repo (`src/game/levels/<world>/<id>.json`), so it is versioned and ships with the game.
+- Wall-bounce trunks are placed by hand in manual ranges only (Confirmed). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
+
+Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):
+
+| Tier | Platforms | Manual | Auto | Introduces |
+|---|---|---|---|---|
+| Starting | 1–100 | 1–20 | 21–100 | standard only |
+| Lower | 101–300 | 101–115 | 116–300 | mushroom |
+| Mid | 301–600 | 301–315 | 316–600 | leaves |
+| High | 601–999 | 601–620 | 621–999 | movers, trunks |
+| Peak | 1000+ | — | endless, random each run | everything mixed |
+
+The generator and checker model the normal jump (no momentum), so every climb can be climbed at walking speed. Momentum jumps (§5) go higher and farther, and may skip platforms on purpose; the checker doesn't flag that.
+
+Generator rules (temporary tuning, `DEFAULT_TIER_RULES` in `src/game/levels/generator.ts`):
+- Each tier adds its platform type: mushrooms from Lower, leaves from Mid, movers from High.
+- Rises grow slowly: 70–110 px per hop in Starting, up to 100–150 px in the Peak.
+- The route zig-zags across the 720 px world.
+- After a mushroom, the launch target and the next platforms head toward the side with more room, so they clear the launch's tall arc.
+- Every kept platform must pass two checks. It must be reachable with comfortable margins: 85% of the jump height and 80% of the reach. And it must not sit in a recent hop's arc, measured with the margins found in play: a 40 px overshoot past the target's centre and 12 px above the peak.
+
+Implemented 2026-10-22: the World Generator, generator, checker, test-play, and saving. Verified in a test-play: a freshly generated climb, played from #20 with simulated input, landed every hop from #21 to #100.
 
 The primary level pattern is a sequence of short horizontal traversals connected by jumps. Platforms gradually rise through the world, producing a compact side-scrolling adventure that winds upward around a giant magical tree.
 
@@ -461,7 +528,12 @@ Tier progression (**Confirmed**, 2026-10-21):
 - No rapid switching when the pet moves up and down near a boundary (hysteresis).
 - Progression should feel rewarding, with Cloudline and Vinebound Peak increasingly special.
 - Backgrounds stay decorative and never affect collision or physics.
-- A level with no fixed endpoint would need a consistent height-based progression instead of 0–100% (not needed yet: current levels have a top).
+- ~~A level with no fixed endpoint would need a consistent height-based progression instead of 0–100%.~~ Now needed: the run is endless (§2).
+
+Tiers by platform number (**Confirmed**, 2026-10-22; replaces the percentage ranges above):
+- Starting Tree 1–100, Lower Canopy 101–300, High Canopy 301–600, Cloudline 601–999, Vinebound Peak 1000+, endless.
+- The ranges are set per climb in the World Generator plan. Blending, hysteresis, and parallax keep working as before.
+- Not implemented in the game yet (Milestone 9c). The sample route still uses percentages.
 
 Implementation (Milestone 4; values in `BACKGROUND` in `src/game/systems/BackgroundController.ts` are tuning):
 - Progress = height of the platform the pet last stood on, from the spawn height (0%) to the highest platform (100%). Jumps in place therefore never move it.
@@ -631,7 +703,7 @@ Do not build every special mechanic before basic movement feels reliable. The op
 - Multiplayer or online features.
 - Additional worlds beyond The Sprout Trail.
 - Interactive cloud vines.
-- Unspecified abilities for the `tricks` animations.
+- Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
 - Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3) and the best height (§2 Core loop). Starting a run from a reached tier is Recommended only.)
 - Ads, popups, or anything else between game over and the retry.
@@ -647,7 +719,8 @@ Opening experience and navigation:
 
 Gameplay and technical:
 - Project architecture beyond the confirmed engine (Phaser 3 + TypeScript + Vite; see `TECH_STACK.md`).
-- Level dimensions (World 1's height and layout). The camera behaviour, win condition, and fall result are decided (§2 Core loop, §6).
+- Level dimensions: decided as climbs of 999 numbered platforms plus the endless Peak (§6). The camera behaviour and fall result are decided (§2 Core loop, §6). The final climbs and their plans are the owner's to make in the World Generator.
+- Generator tuning: rises, widths, sideways steps, and type mix per tier (temporary values in `generator.ts`), and how strict "reachable" is (`reachConfig.ts`).
 - Run-loop details (§2):
   - camera downward allowance and fall-out line
   - what counts as height, and its unit
@@ -663,7 +736,7 @@ Gameplay and technical:
 - Moving-platform paths, speed, and pause behavior.
 - Background transition thresholds and parallax speeds.
 - Frame timing for every sprite sheet. (Frame layouts are measured; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).)
-- Whether and how the `tricks` assets will be used.
+- Momentum tuning: run speed, ramp time, jump boost, keep window, tricks threshold (temporary values in `MOMENTUM`).
 
 ## 15. Instructions for Development
 

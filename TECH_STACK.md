@@ -48,6 +48,7 @@ Pinned versions (exact, in `package.json` and `package-lock.json`): `phaser` 3.9
 | `npm run typecheck` | `tsc --noEmit` over `src/`. |
 | `npm run build` | Typecheck, then a production build into `dist/` (git-ignored) with fingerprinted asset copies. |
 | `npm run preview` | Serve the production build at `http://localhost:4173`. |
+| `npm run dev`, then open `http://localhost:5173/?editor` | The World Generator (dev server only): make, check, test-play, and save climbs. |
 | `npm test` | Unit tests in `tests/` with Node's built-in test runner and type stripping (no extra dependency). Files under test must avoid TypeScript-only runtime syntax (parameter properties, enums). |
 
 Project layout:
@@ -76,6 +77,16 @@ src/game/state/runState.ts           # one run: height, furthest tier, running /
 src/game/config/runConfig.ts         # RUN: run-loop timings, tier names, copy (TEMPORARY values)
 src/game/ui/RunHud.ts                # tier banner, best-height line, game-over / completion panel
 tests/                               # unit tests (npm test)
+src/game/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
+src/game/levels/reach.ts             # jump model + checker: reachability, hop arcs (pure, unit-tested)
+src/game/levels/generator.ts         # seeded platform generator for auto ranges and the Peak (pure, unit-tested)
+src/game/levels/reachConfig.ts       # the jump model's inputs from the live game config
+src/game/levels/climbRoom.ts         # climb → playground room, for test-play
+src/game/levels/climbLibrary.ts      # every saved climb (src/game/levels/<world>/*.json)
+src/game/levels/world1/              # saved World 1 climbs (written by the World Generator)
+src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
+src/game/editor/EditorPanel.ts       # World Generator side panel (DOM)
+src/game/editor/editorModel.ts       # World Generator state, draft autosave, save to repo
 src/game/pets/petIds.ts           # 'boba' | 'choco'
 src/game/pets/petSheets.ts        # measured frame rectangles per pet sheet
 src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump
@@ -104,6 +115,7 @@ tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), n
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet for this session without saving it (for opening a test room directly).
+- `?editor` opens the World Generator instead of the game. Dev server only: it is loaded with a dynamic import behind `import.meta.env.DEV`, so production builds don't contain it.
 - `?room=1`–`9` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top, 9 the Milestone 9 sample route through every platform type).
 - `?dev` shows the dev buttons in a production build.
 
@@ -139,6 +151,13 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - In the air, the pet steers toward a held direction. With none held, a normal jump slows by `airBrake`; a launch (wall bounce, mushroom) keeps its momentum until landing.
   - `MOVEMENT` is mutable (the tuning panel writes to it) and read every frame; defaults live in `MOVEMENT_DEFAULTS`.
   - Jump assists (`JUMP_ASSIST`): coyote time ON, 100 ms after leaving the ground without jumping; jump buffer OFF, 120 ms before landing when enabled; one jump per grounding.
+  - Momentum (`MOMENTUM`, Confirmed behaviour, temporary values; GAME_DESIGN §5):
+    - Run 600 px/s, ramp 800 ms, jump boost +50% height, kept 200 ms after landing, tricks from 0.8.
+    - `Pet.updateMomentum()` holds a 0–1 value. It ramps while grounded and holding one direction, is frozen in the air, and resets on stopping (after the keep window), turning, or being blocked.
+    - Walls: `setWallGrab(side)` stores the momentum (`wallMomentum`), and `updateMomentum` is skipped while holding, so pressing into the wall isn't "blocked". `launch()` (wall bounce only) restores it with the launch direction. A release without a bounce resets it.
+    - Ground and air target speed = walk + momentum × (run − walk). Jump velocity × √(1 + boost × momentum).
+    - A jump at or above `tricksAt` sets `trickJump`, and `syncVisual` plays `trick` while rising or at the apex, then `fall`.
+    - The tuning panel has sliders for all five values; `MOMENTUM` is mutable like `MOVEMENT`. The `?debug` readout shows momentum %.
 - One-way platforms (`ONE_WAY` in `platformConfig.ts`: standard, moving, temporary):
   - `makeOneWay()` keeps only the body's top face (`checkCollision.down/left/right = false`), for both static and moving bodies.
   - Arcade only separates when the feet cross the top within one frame's movement, so a pet already partway through is never snapped up.
@@ -163,7 +182,7 @@ Testing note: the in-app browser pane downscales emulated viewports larger than 
 
 Notes:
 - Because `src/game/assets.ts` references all 22 files, every build checks that they exist and copies all of them into `dist/` (~32 MB). In play, the game loads the two welcome images, the backgrounds and platforms a room uses, and both pets' four sheets (idle, walk, midair, wallgrab), because the pet-selection screen shows both pets.
-- Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab frames: Boba atlas 1920 × 1744, Choco 1984 × 1555).
+- Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab and tricks frames: Boba atlas 1872 × 1765, Choco 1784 × 2037; under the 2048 px cap).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
 
 ## 4. Asset Paths
@@ -317,6 +336,21 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
+### World Generator and climbs (Confirmed 2026-10-22; GAME_DESIGN §6; tool implemented, game use pending, Milestone 9c)
+- **Pure logic, unit-tested:** `climb.ts`, `reach.ts`, and `generator.ts` have no Phaser or runtime-config imports, so `npm test` runs them directly.
+  - They import each other with `.ts` extensions, which Node's type stripping needs; `tsconfig.json` sets `allowImportingTsExtensions`.
+  - The game passes in physics values through `reachParamsFromConfig()`.
+- **Climb data:** each platform is stored as `{ kind, left, right, h, mover?, mushroom? }`. That is the walkable surface and its height above the base (up = positive), not art positions.
+  - `climbRoom.ts` converts a climb to the playground's room format, deriving leaf art width and position from the measured walkable fraction (`LEAF_SURFACE`).
+  - Mushroom size comes from `MUSHROOM_SHAPE`, trunk width from `wallCoreWidth()`.
+- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `src/game/levels/<world>/<id>.json`.
+  - It accepts only lowercase names, never writes outside `src/game/levels`, and writes one platform per line.
+  - `climbLibrary.ts` loads every climb with `import.meta.glob` and updates in place on hot reload, so saving doesn't reload the editor.
+- **Editor draft:** autosaved to `localStorage` (`one-more-step:editor-draft`), so test-play and reloads keep edits.
+- **Test-play:** `PlaygroundScene` accepts `{ playtest: { climb, startAt } }`, builds the room from the climb, keeps the climb on retry, and returns to the editor on Esc.
+  - `progressFromY` makes progress and height count from the climb's base even when starting mid-climb.
+- **Generation speed:** about 0.1 s for a full 999-platform climb on a desktop dev machine.
+
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21; GAME_DESIGN §2; implemented 2026-10-22 in run mode, Milestone 9b)
 - As built:
   - Rooms with `run: true` (room 9) create a `RunState` and a `RunHud`, and give `CameraController` rise-only mode.
@@ -409,7 +443,7 @@ Animation selection should reflect actual gameplay state:
 - Idle when not moving and grounded.
 - Walk when moving horizontally and grounded.
 - Midair while jumping or falling, subject to the available frames.
-- Tricks only when a defined gameplay or presentation use is approved.
+- Tricks on momentum jumps (approved 2026-10-22): frames 1–5 while rising, `air` anchor like midair.
 
 Avoid rapid animation flicker when the pet switches between grounded and airborne states. Use stable state transitions and tune animation speed based on the real frame layout.
 

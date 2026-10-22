@@ -7,9 +7,9 @@ import type { PetId } from './petIds';
 // around visible pixels (alpha > 16); some neighbouring boxes overlap
 // (boba-walk 4/5 and 5/6), which the atlas builder cleans up.
 //
-// `tricks` sheets are not listed: their purpose is still Open (GAME_DESIGN.md §3).
+// `tricks`: the flip played on momentum jumps (owner, 2026-10-22; GAME_DESIGN.md §5).
 
-export type PetSheetName = 'idle' | 'walk' | 'midair' | 'wallgrab';
+export type PetSheetName = 'idle' | 'walk' | 'midair' | 'wallgrab' | 'tricks';
 
 export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 
@@ -72,6 +72,19 @@ export const PET_SHEETS: Record<PetId, Record<PetSheetName, PetSheetSpec>> = {
         [2274, 557, 2693, 1080],
       ],
     },
+    // 1 upright hop, 2 crouched tuck, 3 rotating (inverted sideways), 4 upside
+    // down, 5 upright reaching to land, 6 standing.
+    tricks: {
+      anchor: 'air',
+      frames: [
+        [147, 455, 454, 1019],
+        [531, 536, 893, 940],
+        [967, 567, 1404, 970],
+        [1433, 533, 1804, 1070],
+        [1905, 453, 2218, 1023],
+        [2283, 505, 2632, 1049],
+      ],
+    },
   },
   choco: {
     idle: {
@@ -117,6 +130,19 @@ export const PET_SHEETS: Record<PetId, Record<PetSheetName, PetSheetSpec>> = {
         [1480, 498, 1729, 940],
         [1805, 597, 2236, 949],
         [2257, 624, 2705, 939],
+      ],
+    },
+    // 1 upright leap, 2 curled into a ball, 3 rotating (inverted), 4 upside down,
+    // 5 front paws down, rear up (landing), 6 standing.
+    tricks: {
+      anchor: 'air',
+      frames: [
+        [86, 508, 525, 978],
+        [595, 547, 905, 898],
+        [1012, 523, 1360, 953],
+        [1410, 491, 1761, 919],
+        [1776, 534, 2217, 984],
+        [2245, 626, 2715, 989],
       ],
     },
   },

@@ -53,8 +53,8 @@ export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
   return built.has(pet) && scene.textures.exists(petAtlasKey(pet));
 }
 
-// Source sheets the atlas is cut from. Tricks is not used (its purpose is Open).
-export const PET_SOURCE_SHEETS: readonly PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab'];
+// Source sheets the atlas is cut from.
+export const PET_SOURCE_SHEETS: readonly PetSheetName[] = ['idle', 'walk', 'midair', 'wallgrab', 'tricks'];
 
 // Queue the source sheets of every pet whose atlas isn't built yet (call in preload).
 export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
@@ -291,4 +291,5 @@ function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string): 
   define('fall', [set.fall], 1, 0);
   define('grab', set.grab.frames, set.grab.fps, 0);
   define('wallJump', set.wallJump.frames, set.wallJump.fps, 0);
+  define('trick', set.trick.frames, set.trick.fps, 0);
 }

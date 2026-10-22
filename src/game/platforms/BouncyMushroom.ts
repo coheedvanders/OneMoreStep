@@ -23,6 +23,12 @@ const ART = {
 } as const;
 const ANIM_KEY = 'mushroom-bounce';
 
+// For level tools: solid height and body width as fractions of the cap width.
+export const MUSHROOM_SHAPE = {
+  heightPerCap: (ART.base - ART.collisionTop) / (ART.frames[0][2] - ART.frames[0][0]),
+  bodyOfCap: ART.bodyWidthOfCap,
+} as const;
+
 // Bouncy mushrooms only appear on top of standard or moving platforms (Confirmed,
 // 2026-10-21); the room data names the host instead of a free position.
 export interface MushroomPlacement {

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { JUMP_ASSIST, MOVEMENT, PET_BODY } from '../config/petConfig';
+import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { PET_ANIMATIONS } from '../pets/petAnimations';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
@@ -35,6 +35,16 @@ export class Pet {
   // until when the push-off frames play after a wall jump.
   private wallSide: 1 | -1 | null = null;
   private wallJumpUntil = 0;
+  // Momentum (MOMENTUM): 0 = walking, 1 = full run, built while running one way on
+  // the ground; the direction it was built in; until when it survives a landing
+  // without input; and whether the current jump is a tricks jump.
+  private momentum = 0;
+  private momentumDir: 1 | -1 | 0 = 0;
+  private keepUntil = 0;
+  private wasGrounded = true;
+  private trickJump = false;
+  // Momentum the pet had when it grabbed a wall; a wall bounce restores it.
+  private wallMomentum = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -62,6 +72,11 @@ export class Pet {
     return this.animState;
   }
 
+  // 0 (walking) to 1 (full run), for the debug readout and tests.
+  get momentumLevel(): number {
+    return this.momentum;
+  }
+
   get grounded(): boolean {
     if (this.support) return true;
     return this.body.blocked.down && this.body.velocity.y >= 0;
@@ -74,9 +89,18 @@ export class Pet {
 
   // Called by the wall-bounce system: the pet is holding a wall on this side (1 =
   // wall to its right, -1 = to its left), or has let go (null). Visual only.
+  // Momentum is kept while holding the wall (owner, 2026-10-22): a bounce restores it
+  // (see launch); letting go any other way (pushing away, landing) loses it.
   setWallGrab(side: 1 | -1 | null): void {
+    const wasHolding = this.wallSide !== null;
     this.wallSide = side;
-    if (side) this.wallJumpUntil = 0;
+    if (side) {
+      this.wallJumpUntil = 0;
+      this.trickJump = false;
+      if (!wasHolding) this.wallMomentum = this.momentum;
+    } else if (wasHolding) {
+      this.resetMomentum();
+    }
   }
 
   // Called after a wall bounce: show the push-off frames once, facing the launch.
@@ -99,9 +123,17 @@ export class Pet {
     const now = this.scene.time.now;
     const locked = now < this.horizontalLockUntil;
     body.setMaxVelocity(100000, MOVEMENT.maxFallSpeed);
-    if (this.grounded) this.launched = false;
+    if (this.grounded) {
+      this.launched = false;
+      this.trickJump = false;
+    }
+    // Momentum is frozen while holding a wall (pressing into it isn't "running into something").
+    if (!locked && !this.wallSide) this.updateMomentum(intent.move, dt, now);
     if (!locked) {
-      const target = intent.move * MOVEMENT.runSpeed;
+      // Walking speed plus momentum: up to MOMENTUM.runSpeed at full run. The speed
+      // carries through the air until the pet lands or turns around.
+      const speed = MOVEMENT.runSpeed + this.momentum * Math.max(0, MOMENTUM.runSpeed - MOVEMENT.runSpeed);
+      const target = intent.move * speed;
       if (this.grounded) {
         // On a moving platform, walk relative to it.
         body.setVelocityX(target + (support?.vx ?? 0));
@@ -126,8 +158,12 @@ export class Pet {
       (JUMP_ASSIST.coyote && !this.jumpedSinceGrounded && now - this.lastGroundedAt <= JUMP_ASSIST.coyoteMs);
 
     if (wantsJump && canJump) {
-      // Jumping off a rising platform keeps its upward speed.
-      body.setVelocityY(-MOVEMENT.jumpVelocity + Math.min(0, support?.vy ?? 0));
+      // Momentum raises the jump: height grows by up to MOMENTUM.jumpBoost (velocity
+      // by its square root). With no momentum the jump is unchanged. Jumping off a
+      // rising platform keeps its upward speed.
+      const boost = Math.sqrt(1 + MOMENTUM.jumpBoost * this.momentum);
+      body.setVelocityY(-MOVEMENT.jumpVelocity * boost + Math.min(0, support?.vy ?? 0));
+      this.trickJump = this.momentum >= MOMENTUM.tricksAt;
       this.support = null;
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
@@ -145,15 +181,52 @@ export class Pet {
     this.body.setVelocityY(-vy);
     this.support = null;
     this.launched = true;
+    // Launches keep the midair animation (GAME_DESIGN.md §3).
+    this.trickJump = false;
   }
 
   // Launch the pet (wall bounce) and keep the horizontal push from being
   // overridden by input for lockMs.
+  // A wall bounce keeps the momentum the pet had when it grabbed the wall, now
+  // heading away from it, so the next jump after landing stays boosted.
   launch(vx: number, vy: number, lockMs: number): void {
     this.body.setVelocity(vx, vy);
     if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
     this.horizontalLockUntil = this.scene.time.now + lockMs;
     this.launched = true;
+    this.trickJump = false;
+    this.momentum = this.wallMomentum;
+    this.momentumDir = vx > 0 ? 1 : vx < 0 ? -1 : 0;
+    this.wallMomentum = 0;
+  }
+
+  // Momentum builds while running one way on the ground, survives a landing for
+  // MOMENTUM.keepMs so a quick re-jump keeps it, and resets when the pet stops,
+  // turns around, or runs into something. A wall bounce carries it (see launch).
+  private updateMomentum(move: -1 | 0 | 1, dt: number, now: number): void {
+    const body = this.body;
+    const grounded = this.grounded;
+    if (grounded && !this.wasGrounded) this.keepUntil = now + MOMENTUM.keepMs;
+    this.wasGrounded = grounded;
+    const blocked = (move < 0 && body.blocked.left) || (move > 0 && body.blocked.right);
+    if (blocked || (move !== 0 && this.momentumDir !== 0 && move !== this.momentumDir)) {
+      // Ran into something, or turned around (on the ground or in the air).
+      this.resetMomentum();
+      this.momentumDir = move;
+      return;
+    }
+    if (!grounded) return; // in the air, momentum carries unchanged
+    if (move !== 0) {
+      this.momentumDir = move;
+      this.momentum = Math.min(1, this.momentum + (dt * 1000) / MOMENTUM.rampMs);
+    } else if (now > this.keepUntil) {
+      this.resetMomentum();
+    }
+  }
+
+  private resetMomentum(): void {
+    this.momentum = 0;
+    this.momentumDir = 0;
   }
 
   // Place the sprite on the body's feet and pick the animation from physics state.
@@ -180,7 +253,9 @@ export class Pet {
     const vx = body.velocity.x - (this.support?.vx ?? 0);
     const vy = body.velocity.y - (this.support?.vy ?? 0);
     const airborne = !this.grounded || vy < -1;
-    this.play(selectPetAnimState(!airborne, vx, vy));
+    // A tricks jump plays the flip while rising and at the apex, then the normal fall.
+    const state = selectPetAnimState(!airborne, vx, vy);
+    this.play(this.trickJump && airborne && state !== 'fall' ? 'trick' : state);
   }
 
   private play(state: PetAnimState): void {

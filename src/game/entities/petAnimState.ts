@@ -2,7 +2,7 @@ import { PET_ANIM_THRESHOLDS } from '../config/petConfig';
 
 // 'grab' and 'wallJump' come from the wall-bounce state (Pet.setWallGrab /
 // startWallJump), not from velocity.
-export type PetAnimState = 'idle' | 'walk' | 'rise' | 'apex' | 'fall' | 'grab' | 'wallJump';
+export type PetAnimState = 'idle' | 'walk' | 'rise' | 'apex' | 'fall' | 'grab' | 'wallJump' | 'trick';
 
 // Choose the animation purely from physics state: grounded flag and velocity
 // (y is positive downward). Never from the current animation frame.

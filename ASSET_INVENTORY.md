@@ -74,6 +74,7 @@ Negative gap = neighbouring frames overlap horizontally.
 
 Pet notes:
 - **Facing:** every frame of all 10 sheets faces right. Leftward movement needs a horizontal flip. In the wallgrab sheets the wall is on the pet's right (frames 3–4 press against it), so a wall on the left needs the flip.
+- **Tricks sheets:** used since 2026-10-22 for the momentum-jump flip. Frames 1–5 play (leap, tuck, spin, upside down, reaching to land); frame 6 (standing) is unused. Checked by eye against the measured boxes: both sheets show the same flip in the listed order.
 - **Wallgrab sheets** (added 2026-10-21, audited the same day): 6 separable frames each, no overlaps, no strays. Frames 3–4 have their front paws within ~3–7 source px of the frame's right edge, which is used as the wall-contact edge. The art has no wall drawn in it.
 - **Baselines:** idle and walk frames sit on a nearly constant baseline, except choco-idle frame 4 (the hop) and boba-walk frames 4–5 (≤ 8 px). Midair and tricks frames drift vertically by up to ~130 px. The art has motion baked into frame position, so frame origins must be chosen deliberately to avoid jitter.
 - **Relative size:** Boba frames are ~390 × 540–650 px. Choco frames are ~410–450 × 320–350 px. At equal scale Boba is about 1.7× taller than Choco.

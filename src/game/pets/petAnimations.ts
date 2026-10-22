@@ -12,6 +12,9 @@ import type { PetSheetName } from './petSheets';
 //   2 reaching, 3 paws hit the wall, 4 pressed flat (clinging), 5 push-off, 6 leaping.
 //   Grab plays 1 → 4 from the moment of contact (owner choice) and holds 4 while
 //   hanging and sliding; the wall jump plays 5 → 6 facing away from the wall.
+// - Tricks (both pets): a flip. 1 leap, 2 tuck, 3 spin, 4 upside down, 5 reaching
+//   to land; frame 6 (standing) is unused because landing goes to idle/walk. Plays
+//   1 → 5 once during the rise of a momentum jump, then the normal fall frame.
 // Frame rates are TEMPORARY tuning values (frame timing is Open).
 
 export interface FrameRef {
@@ -30,6 +33,8 @@ export interface PetAnimationSet {
   grab: { frames: readonly FrameRef[]; fps: number };
   // Plays once when the pet bounces off a wall.
   wallJump: { frames: readonly FrameRef[]; fps: number };
+  // Plays once during the rise of a momentum jump (GAME_DESIGN.md §5).
+  trick: { frames: readonly FrameRef[]; fps: number };
 }
 
 const range = (sheet: PetSheetName, from: number, to: number): FrameRef[] =>
@@ -44,6 +49,7 @@ export const PET_ANIMATIONS: Record<PetId, PetAnimationSet> = {
     fall: { sheet: 'midair', frame: 5 },
     grab: { frames: range('wallgrab', 1, 4), fps: 12 },
     wallJump: { frames: range('wallgrab', 5, 6), fps: 12 },
+    trick: { frames: range('tricks', 1, 5), fps: 11 },
   },
   choco: {
     idle: { frames: range('idle', 1, 5), fps: 6 },
@@ -53,6 +59,7 @@ export const PET_ANIMATIONS: Record<PetId, PetAnimationSet> = {
     fall: { sheet: 'midair', frame: 5 },
     grab: { frames: range('wallgrab', 1, 4), fps: 12 },
     wallJump: { frames: range('wallgrab', 5, 6), fps: 12 },
+    trick: { frames: range('tricks', 1, 5), fps: 11 },
   },
 };
 
@@ -65,6 +72,7 @@ export function allFrameRefs(set: PetAnimationSet): FrameRef[] {
     set.fall,
     ...set.grab.frames,
     ...set.wallJump.frames,
+    ...set.trick.frames,
   ];
   const seen = new Set<string>();
   return refs.filter((r) => {

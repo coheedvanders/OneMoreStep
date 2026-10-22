@@ -55,6 +55,30 @@ export const MOVEMENT_DEFAULTS: Readonly<MovementTuning> = Object.freeze({
 
 export const MOVEMENT: MovementTuning = { ...MOVEMENT_DEFAULTS };
 
+// Momentum jump (owner, 2026-10-22, inspired by Icy Tower; GAME_DESIGN.md §5).
+// Confirmed behaviour: holding a direction on the ground ramps the pet from walking
+// (MOVEMENT.runSpeed) to running; a faster run jumps higher; landing and jumping
+// again quickly keeps the speed; near-full momentum jumps play the tricks flip.
+// A jump with no momentum is unchanged, so every climb stays reachable. The numbers
+// are TEMPORARY tuning values (live in the tuning panel).
+export interface MomentumTuning {
+  runSpeed: number; // px/s at full momentum
+  rampMs: number; // holding one direction on the ground, walk → full run
+  jumpBoost: number; // extra jump HEIGHT at full momentum (0.5 = +50%)
+  keepMs: number; // after landing, momentum survives this long without input
+  tricksAt: number; // momentum (0–1) from which a jump plays the tricks flip
+}
+
+export const MOMENTUM_DEFAULTS: Readonly<MomentumTuning> = Object.freeze({
+  runSpeed: 600,
+  rampMs: 800,
+  jumpBoost: 0.5,
+  keepMs: 200,
+  tricksAt: 0.8,
+});
+
+export const MOMENTUM: MomentumTuning = { ...MOMENTUM_DEFAULTS };
+
 // Jump assists (GAME_DESIGN.md §5).
 // - Coyote time: a jump still works for a moment after walking off an edge.
 //   ON: the owner asked for a small grace period (2026-10-21); duration is tuning.

@@ -30,6 +30,9 @@ export interface RoomLayout {
   // screen is game over, one tap retries, and standing on the highest platform
   // completes the run. Needs backgroundProgress (tiers are the run's milestones).
   run?: boolean;
+  // World y that counts as 0 for level progress and run height; defaults to the
+  // spawn height. A test-play starting mid-climb sets it to the climb's base.
+  progressFromY?: number;
   ledges: PlatformPlacement[];
   walls: WallPlacement[];
   mushrooms: MushroomPlacement[];

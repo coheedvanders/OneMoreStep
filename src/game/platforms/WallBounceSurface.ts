@@ -15,6 +15,11 @@ const WALL = {
 } as const;
 const TRIM_FRAME = 'trimmed';
 
+// Width of a trunk's solid body for a trunk drawn this tall (for level tools).
+export function wallCoreWidth(heightPx: number): number {
+  return (WALL.straightEdgeX - WALL.backEdgeX) * (heightPx / (WALL.bbox[3] - WALL.bbox[1]));
+}
+
 export interface WallPlacement {
   // World x of the straight face (the art's clean edge).
   faceX: number;

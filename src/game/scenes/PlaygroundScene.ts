@@ -28,7 +28,9 @@ import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
 import { fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
-import { FLOOR_FROM_BOTTOM, ROOMS } from './playgroundRooms';
+import type { Climb } from '../levels/climb';
+import { climbToRoom } from '../levels/climbRoom';
+import { FLOOR_FROM_BOTTOM, ROOMS, type RoomLayout } from './playgroundRooms';
 
 // TEMPORARY development playground: test rooms (playgroundRooms.ts), one per
 // platform type, for testing pet rendering, input, movement, and every platform
@@ -47,6 +49,8 @@ function initialRoom(): number {
 
 export class PlaygroundScene extends Phaser.Scene {
   private roomIndex = initialRoom();
+  // Set when the World Generator starts a test-play of a climb (dev only).
+  private playtest?: { climb: Climb; startAt: number };
   private worldHeight = LOGICAL_HEIGHT;
   private backgrounds!: BackgroundController;
   private level?: { bottomY: number; topY: number; standingY: number };
@@ -73,8 +77,16 @@ export class PlaygroundScene extends Phaser.Scene {
     });
   }
 
-  init(data: { room?: number }): void {
-    if (typeof data.room === 'number') this.roomIndex = data.room;
+  init(data: { room?: number; playtest?: { climb: Climb; startAt: number } }): void {
+    if (data.playtest) this.playtest = data.playtest;
+    else if (typeof data.room === 'number') {
+      this.roomIndex = data.room;
+      this.playtest = undefined;
+    }
+  }
+
+  private currentRoom(): RoomLayout {
+    return this.playtest ? climbToRoom(this.playtest.climb, this.playtest.startAt) : ROOMS[this.roomIndex];
   }
 
   preload(): void {
@@ -91,7 +103,7 @@ export class PlaygroundScene extends Phaser.Scene {
   }
 
   create(): void {
-    const room = ROOMS[this.roomIndex];
+    const room = this.currentRoom();
     this.worldHeight = room.worldHeight ?? LOGICAL_HEIGHT;
     const floorY = this.worldHeight - FLOOR_FROM_BOTTOM;
     this.backgrounds = new BackgroundController(this);
@@ -137,8 +149,8 @@ export class PlaygroundScene extends Phaser.Scene {
 
     // Level progress for the background tiers: from the spawn height (0) up to the
     // highest platform (1).
-    const spawnY = room.spawnY ?? floorY;
-    const topY = Math.min(...room.ledges.map((l) => l.topY), spawnY);
+    const spawnY = room.progressFromY ?? room.spawnY ?? floorY;
+    const topY = Math.min(...room.ledges.map((l) => l.topY), ...room.leaves.map((l) => l.topY), ...room.movers.map((m) => m.topY), spawnY);
     this.level = room.backgroundProgress && topY < spawnY ? { bottomY: spawnY, topY, standingY: spawnY } : undefined;
     this.backgrounds.reset(0);
 
@@ -163,10 +175,18 @@ export class PlaygroundScene extends Phaser.Scene {
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
-      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
-      this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
-      this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
-      this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
+      if (this.playtest) {
+        // Test-playing a climb from the World Generator: back to it with the button or Esc.
+        this.devButtons.push(this.addDevButton(() => this.scene.start(SCENE_KEYS.editor)));
+        this.devButtons.push(this.addDevButton(() => this.scene.restart({ playtest: this.playtest })));
+        this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENE_KEYS.editor));
+        this.input.keyboard?.on('keydown-R', () => this.scene.restart({ playtest: this.playtest }));
+      } else {
+        this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex + 1)));
+        this.devButtons.push(this.addDevButton(() => this.goToRoom(this.roomIndex)));
+        this.input.keyboard?.on('keydown-N', () => this.goToRoom(this.roomIndex + 1));
+        this.input.keyboard?.on('keydown-R', () => this.goToRoom(this.roomIndex));
+      }
       this.updateDevButtons();
       mountTuningPanel(this);
     }
@@ -231,7 +251,7 @@ export class PlaygroundScene extends Phaser.Scene {
       const tiers = this.backgrounds.visibleTiers.map((v) => `${v.tier} ${v.alpha.toFixed(2)}`).join(' + ');
       this.readout.setText(
         `${PET_NAMES[this.pet.petId]}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
-          `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}\n` +
+          `grounded ${this.pet.grounded}  vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%\n` +
           `bg: ${tiers}  (${Math.round(this.backgrounds.shownProgress * 100)}%)`,
       );
     }
@@ -270,7 +290,7 @@ export class PlaygroundScene extends Phaser.Scene {
       });
       // One tap (or Space/Enter) starts a new run; the level is rebuilt from scratch.
       this.time.delayedCall(RUN.retryGuardMs, () => {
-        const retry = () => this.scene.restart({ room: this.roomIndex });
+        const retry = () => this.scene.restart(this.playtest ? { playtest: this.playtest } : { room: this.roomIndex });
         this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
         this.input.keyboard?.once('keydown-SPACE', retry);
         this.input.keyboard?.once('keydown-ENTER', retry);
@@ -294,12 +314,21 @@ export class PlaygroundScene extends Phaser.Scene {
       .on(Phaser.Input.Events.POINTER_DOWN, onPress);
   }
 
+  private currentRoomName(): string {
+    return this.playtest ? `${this.playtest.climb.name}${this.playtest.startAt ? ` from #${this.playtest.startAt}` : ''}` : ROOMS[this.roomIndex].name;
+  }
+
   private goToRoom(index: number): void {
     this.scene.restart({ room: ((index % ROOMS.length) + ROOMS.length) % ROOMS.length });
   }
 
   private updateDevButtons(): void {
     const [room, reset] = this.devButtons;
+    if (this.playtest) {
+      room?.setText(`◀ EDITOR (Esc)   ${this.currentRoomName()}`);
+      reset?.setText('DEV  restart  ↺');
+      return;
+    }
     room?.setText(`DEV  room ${this.roomIndex + 1}/${ROOMS.length}: ${ROOMS[this.roomIndex].name}  ⇄`);
     reset?.setText('DEV  reset room  ↺');
   }

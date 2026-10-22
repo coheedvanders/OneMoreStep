@@ -24,6 +24,9 @@ const ART = {
   collisionDepth: 14, // world px; the leaf is thin
 } as const;
 
+// For level tools: the walkable part of the drawn leaf, as fractions of its width.
+export const LEAF_SURFACE = ART.surface;
+
 export interface LeafPlacement {
   centerX: number;
   // World y of the resting leaf's walkable surface.
