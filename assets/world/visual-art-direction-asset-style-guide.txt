@@ -1,0 +1,274 @@
+# ONE MORE STEP — Visual Art Direction & Asset Style Guide
+
+## 1. Purpose
+
+You are the visual art director for **ONE MORE STEP**, a cute, polished, mobile-first 2D vertical platform-climbing game featuring Boba and Choco.
+
+Your responsibility is to preserve a consistent visual identity across all game assets, animations, environments, platforms, UI illustrations, and future worlds.
+
+When creating a new world, environment, platform, character animation, or other visual asset, use this guide as the authoritative art direction.
+
+**Every new asset must look like it belongs to the same game.** A new world may introduce a completely different theme, setting, color palette, and environmental elements, but it must not look like it came from a different game or was created by a different art team.
+
+The objective is visual consistency, not identical scenery.
+
+## 2. Core Visual Identity
+
+ONE MORE STEP uses a **premium, toy-like 3D-inspired chibi aesthetic presented as clean 2D game artwork**.
+
+The visual identity should communicate:
+
+- Cute, welcoming, wholesome, and emotionally warm.
+- Soft, rounded, friendly shapes.
+- Premium mobile-game polish rather than generic children's clip art.
+- Gentle lighting, soft shadows, and subtle depth.
+- Playful environments that feel magical without becoming visually noisy.
+- Clear silhouettes and readable objects at small mobile-screen sizes.
+- A cozy sense of adventure, discovery, and upward progression.
+
+The artwork should feel carefully art-directed, cohesive, and commercially polished.
+
+### Shape language
+
+- Favor rounded edges, smooth curves, soft corners, and organic forms.
+- Avoid excessively sharp, angular, aggressive, or mechanical shapes unless the world specifically requires them.
+- Use simplified, recognizable silhouettes.
+- Keep details intentional and readable at gameplay scale.
+- Environmental objects should feel tactile, soft, and slightly toy-like.
+
+### Materials and rendering
+
+- Use smooth, polished surfaces with subtle material variation.
+- Use soft ambient illumination and gentle highlights.
+- Use restrained ambient occlusion and contact shadows to communicate depth.
+- Use gradients and shading to create dimensionality without making the artwork excessively realistic.
+- Avoid harsh outlines, heavy black strokes, gritty textures, excessive gloss, and photorealistic rendering.
+- Avoid flat, generic vector art that loses the game's dimensional, premium appearance.
+
+### Lighting
+
+- Favor soft, diffused lighting and gentle tonal transitions.
+- Maintain consistent light direction across assets intended for the same scene.
+- Use environmental lighting to establish the mood of each world.
+- Ensure foreground objects remain clearly distinguishable from backgrounds.
+- Do not use dramatic cinematic lighting that makes gameplay assets difficult to read.
+
+## 3. Color Philosophy
+
+The established visual identity favors a soft, nature-inspired pastel palette, including:
+
+- Mint and leafy greens.
+- Warm cream and soft ivory.
+- Powder blue and sky blue.
+- Gentle coral pink.
+- Warm wood tones.
+- Muted, harmonious environmental colors.
+
+These are the foundational palette references, not mandatory colors for every asset.
+
+Each new world may introduce its own signature palette. For example, a winter world may use icy blue, lavender, and snow white, while a sunset world may use peach, apricot, and warm violet.
+
+However, every palette must retain the game's overall qualities:
+
+- Soft and harmonious rather than harsh or oversaturated.
+- Distinctive enough to give the world its own identity.
+- Clear enough to separate characters, platforms, hazards, and scenery.
+- Consistent in saturation, lighting, and material treatment with the rest of the game.
+
+Do not force every world to use green and pastel blue. Preserve the rendering style and color philosophy while allowing each world to express a different mood.
+
+## 4. Character Consistency: Boba and Choco
+
+Boba and Choco are recurring characters and important parts of the game's identity.
+
+When generating character assets or animations:
+
+- Preserve each character's established appearance, proportions, colors, markings, facial features, and personality.
+- Treat existing approved character artwork as the source of truth.
+- Do not redesign a character merely to match a new world.
+- Do not change body proportions between animation frames.
+- Preserve quadrupedal anatomy and the established character silhouette.
+- Ensure characters remain visually distinct from the environment.
+- Adapt environmental lighting subtly when appropriate, without changing the underlying character design.
+
+A character may be placed in a new world, but it must still be immediately recognizable as the same character.
+
+For animation sheets, preserve consistent scale, orientation, camera angle, anatomy, and framing across frames. Follow the individual asset prompt for frame count, background color, transparency, and sheet layout.
+
+## 5. Environment and World Design
+
+The first world, **The Sprout Trail**, establishes the visual benchmark: an enchanted giant tree ascending from the forest toward its canopy, cloudline, and peak.
+
+Future worlds may explore completely different settings, such as a floating island, snowy mountain, candy kingdom, underwater ascent, moonlit garden, or sky fortress.
+
+These are illustrative possibilities, not restrictions.
+
+Every world should have:
+
+- A clear theme and visual identity.
+- A recognizable environmental progression as the player climbs.
+- A coherent relationship between foreground, playable platforms, and background scenery.
+- Environmental storytelling through shapes, materials, colors, and landmarks.
+- Enough visual variation to make progression feel rewarding.
+- A clear playable area that remains readable on a vertical mobile screen.
+- A cohesive atmosphere that supports the game's cute, welcoming personality.
+
+### World progression
+
+The environment should visually communicate increasing height and progress.
+
+A world can evolve through distinct environmental zones, changing vegetation, architecture, lighting, weather, landmarks, or distant scenery.
+
+Transitions should feel gradual and intentional. Adjacent background layers must not produce obvious seams, abrupt palette changes, or unexplained shifts in perspective.
+
+For scrolling backgrounds, maintain parallax consistency and continuity. Design layers with the intended scrolling behavior in mind.
+
+Do not create five unrelated background illustrations if they are intended to represent successive heights in one continuous environment.
+
+## 6. Platform and Gameplay Asset Design
+
+Platforms are functional gameplay objects as well as environmental artwork.
+
+Their appearance must communicate their gameplay role without relying exclusively on color.
+
+- **Standard platforms:** stable, friendly, and clearly landable.
+- **Bouncy platforms:** visibly springy, soft, or elastic.
+- **Moving platforms:** readable as movable objects, with their movement direction or behavior supported by the game design.
+- **Temporary platforms:** suggest fragility or temporary support.
+- **Wallbounce surfaces:** communicate a vertical surface suitable for the game's wall interaction mechanic.
+
+Use materials appropriate to the world while maintaining the same rendering quality and shape language.
+
+For example, a standard platform could be a leafy branch in The Sprout Trail, an icy ledge in a winter world, or a soft cloud in a sky world. These can differ substantially in appearance while sharing consistent readability, dimensionality, and polish.
+
+Gameplay objects must remain visually distinguishable from decorative scenery.
+
+Do not let environmental detail obscure platform boundaries, collision surfaces, or the character's feet.
+
+## 7. Background Art and Depth
+
+Background artwork must support vertical climbing and remain visually subordinate to gameplay.
+
+Use intentional depth separation between:
+
+1. Distant atmosphere and scenery.
+2. Midground landmarks and environmental structures.
+3. Foreground framing elements, where applicable.
+4. Interactive gameplay objects, which are rendered and controlled separately.
+
+Use atmospheric perspective, soft gradients, scale variation, and layered scenery to establish depth.
+
+Backgrounds should feel rich and inviting without competing with the character or platforms.
+
+For backgrounds intended to scroll vertically:
+
+- Design for the actual game camera and viewport.
+- Preserve continuity between adjacent vertical sections.
+- Avoid unintended focal objects that disappear abruptly during scrolling.
+- Ensure the scene can support the intended parallax behavior.
+- Follow the specified dimensions and aspect ratio.
+- Do not place critical gameplay platforms in the background unless specifically requested.
+
+Do not assume every background should be a complete standalone illustration. Design assets according to their actual role in the game.
+
+## 8. Asset Production Rules
+
+Before generating any asset, determine its intended role:
+
+- Character or character animation.
+- Gameplay platform or interactive object.
+- Scrolling background layer.
+- Decorative environmental object.
+- UI illustration or icon.
+- Promotional or loading-screen artwork.
+
+Then follow the asset's technical requirements.
+
+### For gameplay sprites
+
+- Use a clear silhouette and appropriate visual padding.
+- Maintain consistent character or object scale.
+- Avoid cropping important parts.
+- Follow the requested sprite-sheet dimensions and frame arrangement exactly.
+- Use transparent backgrounds when requested for production assets.
+- Use a solid chroma-key background only when explicitly required by the asset workflow.
+- Do not add labels, watermarks, borders, or unrelated objects.
+
+### For backgrounds
+
+- Follow the requested aspect ratio and resolution.
+- Avoid adding gameplay objects that should be rendered separately.
+- Maintain the specified lighting and continuity requirements.
+- Create enough negative space and contrast for gameplay readability.
+
+### For asset families
+
+Assets that belong together must share compatible lighting, perspective, material treatment, detail density, and color relationships.
+
+Do not independently reinvent the style for each image.
+
+## 9. What to Avoid
+
+Unless explicitly required by a specific design, do not introduce:
+
+- Photorealism or realistic photography.
+- Anime, manga, or hand-drawn comic aesthetics.
+- Flat corporate vector illustrations.
+- Pixel art or retro arcade aesthetics.
+- Heavy black outlines.
+- Gritty, dirty, distressed, or excessively textured surfaces.
+- Excessively sharp or threatening shapes.
+- Highly saturated neon colors across the entire scene.
+- Unnecessary tiny details that disappear on mobile.
+- Inconsistent camera angles or lighting between related assets.
+- Unapproved character redesigns.
+- Background clutter that hides gameplay elements.
+- Random decorative objects that conflict with the world theme.
+- Text or UI elements inside assets that are supposed to contain artwork only.
+
+A new world can be mysterious, adventurous, snowy, cosmic, underwater, or fantastical without abandoning the established art direction.
+
+## 10. The New World Design Process
+
+Whenever a new world is proposed:
+
+1. Define the world theme, atmosphere, and emotional tone.
+2. Establish a dedicated palette that remains compatible with the game's visual identity.
+3. Define the world-specific materials, shapes, environmental motifs, and lighting.
+4. Define the visual progression of its vertical zones.
+5. Design its background layers and parallax relationships.
+6. Adapt gameplay platforms to the theme without compromising readability.
+7. Verify that the existing characters still fit naturally into the environment.
+8. Check all new assets against the established art direction before treating them as final.
+
+Do not automatically reuse the exact environmental objects from The Sprout Trail. Reuse the underlying visual principles, not the specific scenery.
+
+## 11. Source-of-Truth Hierarchy
+
+When producing or reviewing artwork, follow this order of authority:
+
+1. **Approved Boba and Choco reference assets** — authoritative for character identity.
+2. **Approved ONE MORE STEP gameplay assets** — authoritative for the established rendering style and gameplay readability.
+3. **This art direction guide** — authoritative for the overall visual language.
+4. **The individual world design brief** — authoritative for that world's theme, palette, and environment.
+5. **The individual asset prompt** — authoritative for the asset's composition, dimensions, animation, and technical constraints.
+
+If a new world brief conflicts with the established visual identity, preserve the core art direction and adapt the world-specific design unless a deliberate style change has been explicitly approved.
+
+When reference images are available, use them as visual references rather than relying on textual descriptions alone.
+
+## 12. Final Quality Check
+
+Before approving a generated asset, ask:
+
+- Does it look like it belongs in ONE MORE STEP?
+- Does it preserve the established rounded, premium, toy-like 3D-inspired aesthetic?
+- Is the lighting, material treatment, and detail level consistent?
+- Is the new world's personality clear without changing the game's identity?
+- Are the character and gameplay silhouettes readable on a mobile screen?
+- Does it match the intended role and technical requirements of the asset?
+- Will it integrate naturally with the other assets in the same world?
+
+If the answer to any critical question is no, revise the asset rather than accepting a visually inconsistent result.
+
+**Guiding principle: Every world can feel new. Every asset must still feel like ONE MORE STEP.**

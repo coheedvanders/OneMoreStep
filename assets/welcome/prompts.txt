@@ -1,0 +1,94 @@
+==============
+WELCOME
+==============
+
+Create the official welcome splash artwork for **ONE MORE STEP**, a cute, premium mobile platform-climbing game set in a magical pastel forest.
+
+**CORE VISUAL MESSAGE**
+
+At first glance, the image must communicate **climbing upward through a tall world of platforms toward a distant summit**. The environment itself should tell the story of vertical progression, even without showing the playable pets or any text explaining the gameplay.
+
+**SCENE DESIGN**
+
+- A gigantic enchanted tree rises vertically through the center of the composition, extending from the lower foreground toward a bright, cloud-covered summit.
+- A clear sequence of floating grassy platforms, broad tree branches, rounded ledges, and natural stepping points climbs upward in a winding path around the tree.
+- Show several platforms at different heights and depths, with visible gaps between them to suggest jumping from one platform to the next.
+- Make the lower part feel like the beginning of an adventure and the upper part feel distant, elevated, and exciting.
+- Soft clouds surround the higher platforms, reinforcing the sense of climbing into the sky.
+- Use subtle upward-leading curves, vertical tree roots, hanging vines, and layered treetops to guide the viewer's eyes from the bottom toward the summit.
+- Keep the composition magical and inviting, not dangerous, dark, or intimidating.
+
+**ART DIRECTION**
+
+Premium toy-like 3D rendering with smooth materials, rounded shapes, soft ambient occlusion, gentle depth, and warm cinematic lighting. Use a cohesive pastel palette of mint green, forest green, cream, powder blue, and soft coral pink. The world should feel handcrafted, charming, and polished enough for a commercial mobile game.
+
+**TITLE**
+
+Display the exact title:
+
+ONE MORE STEP
+
+Use large, playful, rounded typography that remains highly legible on a mobile screen. Position the title in the upper-middle area without hiding the climbing route or summit. The title should feel naturally integrated into the artwork.
+
+**CAMERA AND COMPOSITION**
+
+- Portrait 9:16 composition.
+- A slightly elevated side-on perspective with enough depth to reveal the vertical arrangement of platforms.
+- The climbing route must be immediately understandable from bottom to top.
+- The summit should be visible near the upper portion of the image.
+- Keep the lower section visually clean and readable.
+- Use atmospheric depth to make the world feel tall and expansive.
+
+**STRICT EXCLUSIONS**
+
+No pets, animals, characters, silhouettes, people, gameplay HUD, menus, buttons, mobile controls, coins, score indicators, text other than the exact game title, watermarks, borders, or device mockups. Do not make this look like a horizontal running game, a forest exploration game, or a generic fantasy landscape. The primary visual subject is the **vertical platform-climbing journey**.
+
+The final image should immediately communicate: *a charming world, platforms rising into the sky, and an adventure that keeps going one step higher.*
+
+
+==============
+HOME
+==============
+# ONE MORE STEP — Home Screen Background Prompt (No Text)
+
+Create a premium home screen background for **ONE MORE STEP**, a cute mobile vertical platform-climbing game set in a magical pastel forest.
+
+## Scene and Environment
+
+A gigantic enchanted tree rises vertically through the scene, surrounded by a beautiful world of floating grassy platforms, rounded branches, and natural stepping points that form a winding climbing route toward the clouds.
+
+The platforms should appear at clearly different heights, with visible gaps between them, making it immediately intuitive that players jump from one platform to another while ascending the giant tree.
+
+The lower part of the scene represents the beginning of the journey. Higher platforms gradually disappear into soft clouds, creating a sense of height, discovery, and an adventure that continues beyond the visible world.
+
+Include rounded treetops, tiny flowers, soft coral-pink mushrooms, hanging vines, and subtle magical particles. Add distant forest layers and powder-blue mountains for depth. Use gentle sunlight filtering through the canopy to create a warm, inviting atmosphere.
+
+## Art Direction
+
+- Premium toy-like 3D aesthetic.
+- Smooth materials, rounded shapes, soft ambient occlusion, and polished details.
+- Pastel mint green, forest green, cream, powder blue, and restrained coral pink.
+- Soft morning lighting with gentle atmospheric depth.
+- Cute, cozy, peaceful, and adventurous.
+- Consistent visual identity with a polished casual mobile game.
+- The vertical climbing route is the main visual focus.
+
+## Composition and Camera
+
+- Portrait 9:16 aspect ratio for mobile phones.
+- Slightly elevated side-on perspective that makes the vertical arrangement of platforms easy to understand.
+- A clear upward visual path from the lower foreground to a distant cloud-covered summit.
+- Keep the central area relatively uncluttered so game interface elements can be added later.
+- Leave generous negative space in the upper third for a future game title and in the lower-middle area for a future start interaction.
+- Important environmental details should remain visible across different mobile screen sizes.
+- Create a finished, high-quality game background, not a phone mockup or gameplay screenshot.
+
+## Strict Exclusions
+
+**Absolutely no text or lettering of any kind.** No game title, logos, words, symbols, labels, or typography.
+
+No pets, animals, people, characters, or silhouettes. No buttons, menus, settings, pet selection, shop interface, coins, score counters, gameplay HUD, or virtual controls. No watermarks, borders, or device mockups.
+
+Do not make this look like a horizontal running game or a generic forest landscape. The ascending platforms and giant tree must clearly communicate a vertical platform-climbing adventure.
+
+**Final goal:** A clean, enchanting, text-free home screen background with deliberate empty space for the game interface to be added separately.

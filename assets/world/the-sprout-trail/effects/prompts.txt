@@ -1,0 +1,277 @@
+==============
+LANDING
+==============
+Create a production-ready 2D particle-effect sprite sheet for ONE MORE STEP, showing a soft, natural landing puff when Boba or Choco lands on a platform in The Sprout Trail.
+
+Art direction: Premium, cute, toy-like 3D-inspired game artwork consistent with ONE MORE STEP. Use soft cream-colored dust, muted earthy tones, a hint of pale green, rounded particle shapes, gentle shading, and polished mobile-game rendering.
+
+Animation requirements:
+
+Exactly 6 frames arranged horizontally in a single row.
+
+Represent a small burst of dust and tiny leaf-like particles expanding from a central landing point.
+
+Frame 1: tiny compressed dust puff at the point of contact.
+
+Frame 2: dust begins expanding outward.
+
+Frame 3: the puff reaches its widest visible shape, with a few small particles.
+
+Frame 4: dust begins dispersing and becoming transparent.
+
+Frame 5: remaining particles drift outward and fade.
+
+Frame 6: the effect disappears completely.
+
+Keep the effect low, wide, and close to the platform surface.
+
+The effect should feel soft and satisfying, not explosive.
+
+Play once without looping.
+
+Composition and output:
+
+Exactly 6 equally sized frames in one horizontal sprite sheet.
+
+Transparent background.
+
+Do not include the pet, platform, tree, branch, or scenery.
+
+No visible floor or ground plane.
+
+No text, border, watermark, or motion-blur streaks.
+
+Keep the effect centered consistently around the intended contact point.
+
+The result must be a reusable landing particle effect that the game engine can position at the pet's feet.
+
+==============
+LANDING-MULTIPLIER
+==============
+Create a polished 6-frame horizontal sprite sheet for ONE MORE STEP, a cute vertical platform-climbing game. This effect plays when a pet lands on a platform while maintaining momentum, rewarding skilled movement with a noticeably more powerful and satisfying visual burst than a normal landing.
+
+Visual Style
+
+Premium toy-like 3D-inspired 2D game artwork.
+
+Soft, rounded particles with polished shapes, gentle highlights, and subtle depth.
+
+A vibrant but tasteful combination of warm cream, golden yellow, fresh mint green, and small white sparkles.
+
+A magical, celebratory feeling that fits the game's cute, premium, pastel aesthetic.
+
+Stronger contrast and brighter highlights than the regular effects/landing.png.
+
+Transparent background.
+
+Critical Difference from effects/landing.png
+
+This must feel like a special, high-impact reward, not an ordinary landing puff with a different color.
+
+Normal landing: Small, soft, low-intensity dust puff with minimal particles.
+
+Multiplier landing: A powerful radial burst with a broad dust cloud, outward-flying particles, bright sparkles, and a brief magical flash.
+
+Make the multiplier effect visibly larger, brighter, denser, and more energetic than the normal landing effect. Its silhouette should be recognizable even at small mobile screen sizes.
+
+Composition and Shape
+
+Center the effect around the point where the pet's feet would contact a platform.
+
+Create a broad, horizontally spread burst that expands outward in both directions.
+
+Combine a dense cream-colored dust core, rounded golden and mint particles, small glowing stars, and a few larger accent particles.
+
+Add a brief, soft, luminous impact flash behind the particles, using transparent layered shapes rather than a solid background.
+
+Let some particles shoot diagonally upward and outward to emphasize the force of the landing.
+
+Keep the overall composition balanced around the center, with a slightly wider horizontal silhouette than vertical.
+
+The effect must remain readable against both dark tree trunks and light-colored platforms.
+
+Six-Frame Animation
+
+Arrange exactly six equally sized frames in a single horizontal row, with consistent dimensions and spacing.
+
+Frame 1 — Impact flash: A sudden, concentrated burst of warm white and golden light appears at the center, accompanied by the beginning of a dense dust impact.
+
+Frame 2 — Explosive burst: Cream dust expands rapidly outward as golden and mint particles shoot in multiple directions. The silhouette becomes broad and powerful.
+
+Frame 3 — Maximum impact: The largest and brightest frame. A wide dust ring, a dense central burst, radiant sparkles, and scattered accent particles create the strongest visual payoff.
+
+Frame 4 — Magical expansion: The central dust cloud begins separating into soft rounded puffs while stars and particles continue traveling outward.
+
+Frame 5 — Reward dispersal: The dust fades while golden and mint sparkles drift outward and upward, communicating a successful momentum bonus.
+
+Frame 6 — Clean finish: Only a few faint sparkles and small particles remain before disappearing completely.
+
+The animation should have a sharp, satisfying impact followed by a smooth dispersal. The peak should be unmistakably stronger than the peak of the normal landing effect. Avoid six nearly identical frames.
+
+Technical Requirements
+
+Exactly 6 frames in one horizontal sprite sheet.
+
+Every frame must have identical width and height.
+
+Transparent background with clean alpha edges.
+
+No checkerboard pattern, background scenery, or baked-in platform.
+
+No pet, animal, character body parts, feet, platforms, or character silhouettes.
+
+No text, numbers, multiplier symbols, UI elements, or score indicators.
+
+No visible frame borders, gutters, or labels.
+
+Keep all particles within their frame boundaries.
+
+Use clean shapes that remain legible when rendered at mobile-game scale.
+
+Runtime Behavior
+
+The game engine spawns the effect at the pet's landing position when a momentum multiplier is triggered.
+
+The animation plays once and disappears; it must not loop.
+
+The effect is character-independent and must work with Boba, Choco, and future playable pets.
+
+The effect must not include a persistent glow or ground shadow that could interfere with gameplay readability.
+
+Final goal: Make a momentum landing feel like a mini celebration — a powerful, bright, satisfying burst that rewards the player and is immediately distinguishable from an ordinary landing, while remaining consistent with ONE MORE STEP's cute, polished visual identity.
+
+==============
+WALK
+==============
+Create a production-ready 2D particle-effect sprite sheet for ONE MORE STEP, showing tiny dust puffs produced by a pet walking along the branches and platforms of The Sprout Trail.
+
+Art direction: Premium, cute, toy-like 3D-inspired game artwork. Use soft cream-colored dust, muted warm brown accents, and a few subtle green flecks appropriate for an enchanted forest. Maintain smooth rounded forms, gentle shading, and the established ONE MORE STEP visual identity.
+
+Animation requirements:
+
+Exactly 6 frames arranged horizontally in a single row.
+
+Depict one small walking dust puff expanding and fading.
+
+Frame 1: a tiny compressed puff near the ground contact point.
+
+Frame 2: the puff expands slightly.
+
+Frame 3: a small rounded cloud forms with one or two tiny particles.
+
+Frame 4: the cloud disperses sideways.
+
+Frame 5: the remaining dust becomes smaller and more transparent.
+
+Frame 6: the effect fades completely.
+
+Keep the motion subtle, low, and lightweight.
+
+The effect must be suitable for repeated spawning during walking.
+
+Avoid large clouds that obscure the character's paws.
+
+Composition and output:
+
+Exactly 6 equally sized frames in one horizontal sprite sheet.
+
+Transparent background.
+
+No pet, legs, platform, ground plane, tree, scenery, text, border, or watermark.
+
+Keep the effect near the bottom of its frame.
+
+No motion-blur streaks or oversized particles.
+
+The sprite sheet represents a single dust-puff animation. The game engine will control when and where it spawns during walking.
+
+==============
+RUN
+==============
+Create a polished 6-frame horizontal sprite sheet for ONE MORE STEP, a cute vertical platform-climbing game. This asset represents the dust and particles generated when a pet runs across a platform.
+
+Visual Style
+
+Premium toy-like 3D-inspired 2D game artwork.
+
+Soft, rounded particle shapes with gentle lighting and subtle depth.
+
+Warm cream-colored dust, soft earthy tones, and occasional tiny green flecks to complement The Sprout Trail world.
+
+Clean, polished, friendly, and consistent with the game's pastel nature-inspired aesthetic.
+
+Transparent background.
+
+Critical Difference from effects/walk.png
+
+The running effect must be clearly and immediately distinguishable from the walking effect.
+
+Walk effect: A small, compact, subtle dust puff that rises gently near the pet's feet.
+
+Run effect: A larger, elongated, directional dust plume that stretches backward behind the moving pet, communicating speed and momentum.
+
+Do not create a simple enlarged version of the walking puff. The running effect must have a noticeably different silhouette, horizontal direction, particle distribution, and energy.
+
+Direction and Composition
+
+Design the sprite for a pet running to the right by default.
+
+Place the effect's origin and densest particle cluster near the right edge, where the pet's feet would be.
+
+Extend the dust plume predominantly toward the left, trailing behind the pet.
+
+Use a combination of a dense core near the origin, elongated wisps, scattered small particles, and progressively lighter particles farther behind.
+
+The plume should be horizontally stretched rather than round or vertically centered.
+
+Keep the entire effect compact enough to appear naturally attached to the pet's movement without obscuring the character or platform.
+
+Six-Frame Animation
+
+Arrange exactly six equally sized frames in a single horizontal row, with consistent dimensions and spacing.
+
+Frame 1 — Initial burst: A concentrated dust burst begins near the right-side origin, with a few particles ejecting backward to the left.
+
+Frame 2 — Trail forms: More dust and small particles spread leftward, creating a clearly directional shape.
+
+Frame 3 — Maximum intensity: The plume reaches its widest and most energetic state, with a dense core near the origin and an elongated trail extending left.
+
+Frame 4 — Stretched trail: The main dust shape stretches farther backward while individual particles separate from the plume.
+
+Frame 5 — Dispersal: The dust breaks into scattered, lighter particles that continue drifting backward and fading.
+
+Frame 6 — Disappearance: Only a few faint particles remain before the effect disappears cleanly.
+
+The animation should feel fast, energetic, and directional. Avoid six nearly identical frames.
+
+Technical Requirements
+
+Exactly 6 frames in one horizontal sprite sheet.
+
+Every frame must have identical width and height.
+
+Transparent background with clean alpha edges.
+
+No background color, checkerboard pattern, or baked-in ground shadow.
+
+No pet, animal, character body parts, feet, platforms, scenery, text, arrows, speed lines, or UI.
+
+No visible frame borders, gutters, or labels.
+
+Keep all particles inside their frame boundaries.
+
+Maintain a consistent origin near the right side across the animation.
+
+Ensure the animation loops or terminates cleanly without a sudden jump in particle position.
+
+Runtime Behavior
+
+The game engine spawns this effect near the pet's feet while running.
+
+The effect plays once per spawn; the game engine can spawn successive instances to sustain the running trail.
+
+When the pet runs left, the game engine horizontally flips the sprite so the plume trails to the right.
+
+The asset must work with Boba, Choco, and future playable pets without containing any character-specific features.
+
+Final goal: A distinctly directional, elongated running dust trail that communicates speed and momentum at a glance, visibly different from the compact and gentle walking dust puff.

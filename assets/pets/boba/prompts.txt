@@ -1,0 +1,187 @@
+==============
+WALK
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Boba**, the exact bunny character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Boba’s exact visual identity: cream-colored fur, long upright ears with pastel pink inner ears, warm brown eyes, compact body, short limbs, and premium 3D toy-like appearance. Maintain identical proportions, colors, facial features, materials, and silhouette across every frame.
+
+**ANIMATION: WALK CYCLE**
+
+Create exactly **6 sequential animation frames** of Boba walking toward the right, viewed from the exact same side profile.
+
+- Frame 1: one front paw reaches forward while the opposite hind paw moves backward.
+- Frame 2: body gently lowers as the paws move beneath the body.
+- Frame 3: paws pass under the torso during the walking transition.
+- Frame 4: opposite front paw reaches forward, with the hind legs switching positions.
+- Frame 5: body gently lowers during the opposite stride.
+- Frame 6: paws return toward the starting positions for a seamless loop.
+
+Animate the legs, subtle body bob, and gentle ear movement. Keep Boba’s head and torso visually stable. This must be a natural walking cycle, not running or jumping.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One Boba per frame, identical scale and camera angle, consistent baseline, equal spacing, full character visible, no cropping or overlapping. Maintain a fixed side-view camera.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth materials, clean silhouette readable at small mobile sizes. Plain uniform background easy to remove.
+
+No scenery, platforms, props, text, labels, borders, or watermarks. Prioritize animation consistency and clean, distinguishable paw positions.
+
+
+==============
+MID AIR
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Boba**, the exact bunny character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Boba’s exact visual identity: cream-colored fur, long upright ears with pastel pink inner ears, warm brown eyes, compact body, short limbs, and premium 3D toy-like appearance. Maintain identical proportions, colors, facial features, materials, and silhouette across every frame.
+
+**ANIMATION: NEUTRAL MID-AIR LOOP**
+
+Create exactly **6 sequential animation frames** of Boba floating naturally in mid-air, viewed from the exact same side profile facing right.
+
+- Frame 1: relaxed airborne pose, body slightly extended, front paws gently tucked, hind legs relaxed.
+- Frame 2: body curls slightly, paws draw closer to the torso, ears trail backward.
+- Frame 3: compact airborne pose with all paws clearly off the ground.
+- Frame 4: body extends slightly as upward motion slows, ears adjust naturally.
+- Frame 5: limbs relax into a natural falling pose, ears follow the movement.
+- Frame 6: returns close to Frame 1 to create a smooth looping animation.
+
+Animate subtle body movement, small paw adjustments, and gentle ear motion. Boba must remain visibly airborne in every frame.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One Boba per frame, identical scale and camera angle, equal spacing, full character visible, no cropping or overlapping. Keep the character’s center and size consistent.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth materials, clean silhouette readable at small mobile sizes. Plain uniform background easy to remove.
+
+No running poses, standing poses, landing poses, wall push-offs, scenery, ground, platforms, props, motion trails, text, labels, borders, or watermarks. Prioritize consistent character identity and clearly readable airborne poses.
+
+==============
+TRICKS
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Boba**, the exact bunny character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Boba’s exact visual identity: cream-colored fur, long upright ears with pastel pink inner ears, warm brown eyes, compact body, short limbs, and premium 3D toy-like appearance. Maintain the same proportions, colors, facial features, materials, and silhouette across every frame.
+
+**ANIMATION: AIRBORNE TRICK**
+
+Create exactly **6 sequential animation frames** showing Boba performing one playful aerial trick while airborne, viewed from the same side-profile camera.
+
+- **Frame 1:** Boba prepares for a trick, lifting her front paws and tucking her hind legs slightly.
+- **Frame 2:** Boba curls into a compact airborne tuck, bringing her paws closer to her body as her long ears trail behind.
+- **Frame 3:** Boba begins a playful aerial roll, rotating her body slightly while keeping her face recognizable.
+- **Frame 4:** Boba reaches the most expressive trick pose, with paws spread gently and ears flowing with the movement.
+- **Frame 5:** Boba untucks and rotates back toward her original upright airborne orientation, ears following naturally.
+- **Frame 6:** Boba returns to a stable neutral airborne pose, ready to transition back into the normal mid-air animation.
+
+Animate the paws, body rotation, and long ears naturally. Keep her bunny anatomy believable and preserve her characteristic upright ears, even as they bend and trail during movement. Make the trick cute, light, and energetic.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One complete Boba per frame, identical scale and camera distance, consistent spacing, full body and ears visible, no cropping or overlapping. Keep the camera fixed and maintain consistent character proportions.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth materials, clean silhouette readable at small mobile sizes. Match the attached reference image closely.
+
+Use a plain, uniform, solid-color background that is easy to remove.
+
+No scenery, ground, platforms, walls, props, motion trails, text, labels, grid lines, borders, watermarks, or extra characters. This is an animation sprite sheet, not a poster or storyboard.
+
+==============
+IDLE
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Boba**, the exact bunny character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Boba’s exact visual identity: cream-colored fur, long upright ears with pastel pink inner ears, warm brown eyes, compact body, short limbs, and premium 3D toy-like appearance. Maintain identical proportions, colors, facial features, and materials across all frames.
+
+**ANIMATION: HAPPY, ADORABLE IDLE**
+
+Create exactly **6 sequential animation frames** showing Boba standing in place and making irresistibly cute, happy facial expressions. This is a gentle character idle animation focused on her face, ears, and small body movements.
+
+- **Frame 1:** Boba stands in a relaxed pose with a gentle, happy smile and bright, warm eyes.
+- **Frame 2:** Her eyes become slightly crescent-shaped as she gives a delighted, cheeky smile.
+- **Frame 3:** Boba tilts her head slightly, raises her cheeks, and makes an extra-cute expression with sparkling eyes.
+- **Frame 4:** She briefly closes her eyes in a joyful expression, with a tiny open-mouth smile.
+- **Frame 5:** Boba opens her eyes wide again, tilts her head back toward center, and gives a playful happy look.
+- **Frame 6:** She returns to her original relaxed, smiling pose for a seamless loop.
+
+Animate subtle head tilts, blinking, tiny cheek and mouth changes, and gentle ear movements. Keep her body mostly stationary. Her long ears may sway slightly, but retain their characteristic shape and pink inner coloring.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One complete Boba per frame, identical scale and camera angle, consistent baseline, equal spacing, full body and ears visible. Fixed side-profile camera facing right. Facial expressions must remain readable from the side view.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth plush-like materials, clean silhouette readable at small mobile sizes. Match the attached reference image exactly.
+
+Use a plain, uniform, solid-color background easy to remove.
+
+No scenery, props, food, platforms, text, labels, borders, watermarks, or additional characters. Do not turn this into a talking animation or a sequence of exaggerated body movements. The focus is Boba’s cute, happy personality.
+
+==============
+WALL GRAB
+==============
+Create a 6-frame 3D character wall-grab animation sprite sheet for **Boba**, using the provided Boba character reference, idle sprite, and walking sprite as references.
+
+**CHARACTER LOCK — DO NOT CHANGE**
+
+Preserve Boba's exact original appearance from the references, including species, fur color, markings, facial features, eye shape, ears, tail, paws, body proportions, and premium 3D toy-like rendering. Do not redesign, simplify, or reinterpret Boba.
+
+**CRITICAL BODY STYLE — QUADRUPEDAL WALL CONTACT**
+
+Boba is a quadrupedal animal. Preserve the natural four-legged anatomy and horizontal torso.
+
+The central grab pose must show **all four paws pressed against an imaginary vertical wall**:
+- Both front paws reach forward and contact the wall.
+- Both hind paws also contact the wall, with the hind legs bent naturally.
+- The torso leans toward the wall, with the chest and belly oriented toward the surface.
+- The body remains approximately horizontal, with all four limbs supporting the wall-contact pose.
+- The tail, ears, and head retain their original shape and appearance.
+
+This is an animal clinging to a vertical surface on all fours, not a human climbing, standing, or hanging from the arms.
+
+**CRITICAL LIMB PRESERVATION**
+
+Exactly two front legs, two front paws, two hind legs, and two hind paws. Keep all four limbs anatomically correct and distinguishable. Both front paws and both hind paws must be visible in the main wall-contact pose. Do not hide the far-side paws behind the body, merge limbs into the torso, duplicate paws, or generate extra limbs.
+
+**ANIMATION — SIX FRAMES**
+
+1. **Approach:** Boba moves toward the imaginary wall, body horizontal, all four paws positioned naturally for forward movement.
+2. **Front-paw contact:** Both front paws extend forward and contact the imaginary wall while the hind paws remain behind, preparing to follow.
+3. **Full four-paw grab:** All four paws are pressed against the imaginary vertical wall. Boba's torso leans toward the surface, with both front legs extended and both hind legs bent naturally. This is the clearest and most important wall-grab pose.
+4. **Secure cling:** Boba maintains contact with all four paws, body held close to the imaginary wall, limbs slightly flexed to suggest a stable grip.
+5. **Push-off:** Boba pushes away from the imaginary wall with its hind legs as the front paws release, creating a springy, natural departure.
+6. **Airborne release:** Boba is fully separated from the wall, body horizontal, front paws extended for balance, hind legs tucked or extending naturally.
+
+Frames 2–4 must clearly communicate wall contact, with frame 3 explicitly showing all four paws touching the imaginary wall. Frames 5–6 must clearly communicate release and push-off.
+
+**CAMERA AND SPRITE SHEET**
+
+Fixed orthographic strict side profile, Boba facing right toward an imaginary vertical wall on the right. Maintain consistent character scale, proportions, lighting, and viewing angle across all frames.
+
+Arrange exactly six evenly spaced frames in one horizontal row. Show the complete character uncropped in every frame, with enough spacing to prevent overlap. Keep character scale consistent across frames.
+
+Use a plain, uniform solid magenta background for easy removal.
+
+**CHARACTER ONLY — NO OBJECTS**
+
+Do not include a wall, tree trunk, platform, prop, ground, scenery, or environmental object. The wall will be rendered separately in the game. Boba's poses must clearly communicate wall contact through body orientation and paw placement alone.
+
+**QUALITY REQUIREMENTS**
+
+Premium 3D toy-like rendering, smooth rounded forms, soft studio lighting, consistent character identity, natural quadrupedal anatomy, clearly visible four-paw contact, and readable silhouettes at small mobile-game sizes.
+
+No upright poses, no humanoid climbing, no missing or extra limbs, no hidden paws in the full-grab pose, no character redesign, no camera changes, no objects, no scenery, no text, no labels, and no watermarks.

@@ -1,0 +1,227 @@
+==============
+STANDARD
+==============
+Create one production-ready platform sprite for ONE MORE STEP, a cute premium mobile platformer.
+
+WORLD 1: THE SPROUT TRAIL — a cozy pastel forest at the base of a magical giant tree.
+
+ASSET:
+A single horizontal grassy platform with a flat walkable top and a thick rounded soil underside.
+
+DESIGN:
+- Fresh mint-green grass surface
+- Warm cocoa-brown soil with a softly rounded underside
+- Small tufts of grass along the outer edges, never obstructing the top surface
+- Subtle moss and a few tiny natural details
+- Smooth, premium toy-like 3D-rendered materials
+- Soft ambient occlusion and gentle warm lighting
+- Rounded, friendly shapes consistent with a cute stylized mobile game
+- Clean separation between grass and soil
+
+SHAPE AND CAMERA:
+- Perfect side view, orthographic appearance
+- Straight, perfectly horizontal top surface
+- No visible top-down perspective
+- Rectangular modular silhouette
+- Consistent soil thickness
+- Entire object visible and centered
+
+OUTPUT:
+- One platform only
+- Transparent background with genuine alpha transparency
+- No cast shadow extending far from the object
+- No character, flowers, mushrooms, trees, scenery or other platforms
+- No text, outlines, grid or checkerboard pattern
+
+The sprite must be suitable for a 2D platform game. The top edge will be used as the character's collision surface, so it must be visually flat and easy to identify. Prioritize clean geometry, consistent proportions and reusable modular construction over excessive detail.
+
+==============
+BOUNCY
+==============
+Create one production-ready **6-frame bouncy mushroom sprite sheet** for ONE MORE STEP, matching the exact visual style of World 1: THE SPROUT TRAIL.
+
+**ASSET:**  
+A giant springy forest mushroom used as a bouncing platform, with a six-frame squash-and-stretch animation.
+
+**DESIGN:**
+
+- Broad, rounded coral-pink mushroom cap with a soft pastel-pink highlight
+- Short, thick, warm cream-colored stem
+- Subtle peach shading underneath the cap
+- Smooth toy-like 3D materials with a soft, velvety finish
+- Rounded, friendly proportions
+- A few tiny cream-colored spots on the cap, used sparingly
+- Soft ambient occlusion and gentle warm forest lighting
+- Same lighting direction, rendering quality and material softness as the standard grass-and-soil platform from World 1
+- Maintain identical colors, materials, proportions and design across all six frames
+
+**ANIMATION — EXACTLY 6 FRAMES:**
+
+1. **Resting:** Mushroom at normal height, with a rounded cap and relaxed stem.
+2. **Initial compression:** Cap presses downward slightly; stem begins to squash.
+3. **Deep compression:** Cap becomes wider and flatter; stem is visibly compressed.
+4. **Maximum squash:** Mushroom reaches its lowest point, with the cap flattened but still sturdy and recognizable.
+5. **Rebound:** Cap springs upward as the stem stretches back toward its normal shape.
+6. **Recovery:** Mushroom returns to its original resting shape, matching Frame 1 for a seamless transition back to idle.
+
+The animation should communicate satisfying, elastic spring physics. Keep deformation smooth and consistent. Do not change the mushroom's position, camera angle or overall design between frames.
+
+**GAMEPLAY READABILITY:**
+
+- The top of the mushroom cap must be broad and nearly horizontal in the resting state
+- The cap must be visibly thick and sturdy enough to stand on
+- The stem must be compact and visually distinct
+- The silhouette must communicate a springy surface without looking sharp or dangerous
+- Preserve a clear landing surface throughout the animation
+- Do not add springs, mechanical parts or metallic elements
+
+**SPRITE SHEET LAYOUT:**
+
+- Exactly 6 frames arranged horizontally in one straight row
+- All frames must occupy equal-sized cells
+- Consistent scale, baseline and horizontal alignment
+- Each frame must be fully visible and individually separable
+- No overlapping frames, irregular spacing or cropped artwork
+- Keep the mushroom centered within each frame
+- The sheet must be suitable for slicing into six equal-width frames for a 2D game animation
+
+**CAMERA AND OUTPUT:**
+
+- Strict side view, orthographic appearance
+- No perspective distortion
+- Transparent background with genuine alpha transparency
+- No cast shadow extending far beyond the sprite
+- No characters, ground, grass platforms, scenery, text, labels, borders or checkerboard patterns
+
+This is a reusable gameplay sprite sheet, not an illustration or a scene. Prioritize consistent frame alignment, clean silhouettes, readable deformation and reliable slicing for animation in ONE MORE STEP.
+
+==============
+MOVING
+==============
+Create one production-ready moving platform sprite for ONE MORE STEP, World 1: THE SPROUT TRAIL.
+
+ASSET:
+A compact floating grassy forest ledge that can move horizontally or vertically during gameplay.
+
+VISUAL DESIGN:
+- Mint-green grass top
+- Warm cocoa-brown soil underside
+- Rounded natural silhouette with soft corners
+- A little moss and a few subtle grass tufts around the edges
+- Premium toy-like 3D-rendered materials
+- Soft ambient occlusion and gentle warm lighting
+- Match the exact grass color, soil color, material finish, lighting direction and soil thickness of the standard World 1 platform
+
+PROPORTIONS:
+- Shorter and more compact than the main ground platform
+- Flat, horizontal, unobstructed walkable top
+- Consistent thickness
+- Clean silhouette with no loose pieces
+
+CAMERA AND OUTPUT:
+- Perfect side view, orthographic appearance
+- No perspective distortion
+- One platform only, centered and fully visible
+- Transparent background with genuine alpha transparency
+- No character, background, trees, clouds, scenery or other platforms
+- No arrows, motion trails, mechanical components, text or symbols
+- No cast shadow extending far beyond the sprite
+- No checkerboard pattern
+
+The platform's movement will be implemented in the game engine. Do not depict movement in the artwork. The sprite must look like a natural, stable forest platform and remain consistent with the other World 1 assets.
+
+==============
+TEMPORARY
+==============
+Create one production-ready **6-frame temporary leaf platform sprite sheet** for ONE MORE STEP, matching the exact visual style of World 1: THE SPROUT TRAIL.
+
+**ASSET:**  
+A large, soft, springy-looking forest leaf used as a temporary platform. When a character lands on it, the leaf supports the character briefly, begins to shake as a warning, then bends downward and disappears.
+
+**DESIGN:**
+
+- Broad, elongated mint-green leaf with a gently curved oval shape
+- Fresh pastel-green surface with subtle lighter green highlights
+- Slightly darker green central vein with a few delicate branching veins
+- Thick, rounded edges and a soft, toy-like 3D appearance
+- Smooth materials with a soft, velvety finish
+- Friendly, natural proportions, consistent with the forest environment
+- Soft ambient occlusion and gentle warm forest lighting
+- Same lighting direction, rendering quality and material softness as the standard grass-and-soil platform from World 1
+- No stem or leaf tip should protrude into the character's landing area
+- Maintain identical colors, materials and overall design across all six frames
+
+**ANIMATION — EXACTLY 6 FRAMES:**
+
+1. **Resting:** Leaf is flat and stable, with a broad, nearly horizontal upper surface suitable for standing.
+2. **Initial bend:** After landing, the leaf dips slightly in the middle, with its edges bending gently downward.
+3. **Warning shake:** Leaf tilts slightly to one side, showing the beginning of instability.
+4. **Intense shake:** Leaf tilts in the opposite direction, visibly wobbling as it approaches collapse.
+5. **Collapse:** Leaf bends sharply downward and folds inward, clearly communicating that it is about to disappear.
+6. **Disappearing:** Leaf folds downward and becomes very small, representing the final moment before it vanishes.
+
+The animation should communicate a clear sequence: **stable platform → bending → shaking warning → intense shaking → collapse → disappearance**. The warning shake should be visually readable, while the collapse should feel quick and natural.
+
+**GAMEPLAY READABILITY:**
+
+- The top surface must be broad and nearly horizontal in the resting state
+- The leaf must look sturdy enough to support a small character initially
+- Keep the leaf's silhouette simple and recognizable at small mobile-screen sizes
+- Make the shaking and bending states visually distinct
+- Do not add mechanical parts, springs, flowers, fruits or collectibles
+- The leaf itself must remain the only object in every frame
+- The sprite animation is visual only; platform collision and disappearance timing will be controlled by game logic
+
+**SPRITE SHEET LAYOUT:**
+
+- Exactly 6 frames arranged horizontally in one straight row
+- All frames must occupy equal-sized cells
+- Consistent scale, baseline and horizontal alignment
+- Each frame must be fully visible and individually separable
+- No overlapping frames, irregular spacing or cropped artwork
+- Keep the leaf centered within each frame
+- Allow sufficient transparent space around the leaf for its bending and shaking motion
+- The sheet must be suitable for slicing into six equal-width frames for a 2D game animation
+
+**CAMERA AND OUTPUT:**
+
+- Strict side view, orthographic appearance
+- No perspective distortion
+- Transparent background with genuine alpha transparency
+- No ground, cast shadow extending far beyond the sprite, characters, scenery, grass platforms, text, labels, borders or checkerboard patterns
+
+This is a reusable gameplay sprite sheet, not an illustration or a scene. Prioritize clean silhouettes, consistent frame alignment, readable warning animation and reliable slicing for ONE MORE STEP.
+
+==============
+WALLBOUNCE
+==============
+Create one production-ready wall-bounce environment sprite for ONE MORE STEP, World 1: THE SPROUT TRAIL.
+
+ASSET:
+A vertical section of a large magical forest tree trunk, used as a wall that the player can bounce off.
+
+DESIGN:
+- Warm cocoa-brown bark
+- Rounded, soft bark contours with subtle vertical grooves
+- A few small mint-green moss patches
+- Small rounded roots near the base, kept outside the main vertical collision edge
+- Premium toy-like 3D-rendered materials
+- Soft ambient occlusion and gentle warm lighting
+- Same palette, material quality and lighting direction as the World 1 grass platforms
+
+SHAPE:
+- Tall, mostly vertical trunk section
+- One clearly defined, nearly straight vertical collision side
+- Natural rounded bark profile on the opposite side
+- Avoid branches protruding into the collision edge
+- No sharp spikes, thorny surfaces or dangerous-looking textures
+
+CAMERA AND OUTPUT:
+- Strict side view, orthographic appearance
+- No perspective distortion
+- One trunk section only, fully visible
+- Transparent background with genuine alpha transparency
+- No ground plane, platforms, characters, trees in the distance, scenery or other objects
+- No text, borders, checkerboard patterns or large cast shadows
+
+The result must work as a modular wall sprite in a 2D platformer. The vertical side must remain visually readable so players can understand where wall bouncing is possible.

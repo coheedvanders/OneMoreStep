@@ -1,0 +1,184 @@
+==============
+FALLING
+==============
+Create a production-ready 2D game sprite sheet for ONE MORE STEP, featuring a small enchanted tree leaf falling gently from above in the world of The Sprout Trail.
+
+Art direction: Premium, cute, toy-like 3D-inspired game artwork rendered as polished 2D sprites. Use smooth rounded shapes, soft dimensional shading, gentle highlights, subtle ambient occlusion, and a harmonious forest-inspired palette. Match the established ONE MORE STEP visual identity: charming, soft, wholesome, polished, and suitable for a mobile platform-climbing game.
+
+Animation requirements:
+
+Exactly 6 animation frames arranged horizontally in a single row.
+
+Show one small, rounded, stylized green tree leaf throughout the animation.
+
+Frame 1: leaf enters in a slightly tilted orientation.
+
+Frames 2–3: leaf drifts downward while gently rotating.
+
+Frames 4–5: leaf changes orientation and drifts slightly sideways.
+
+Frame 6: leaf continues downward in a pose that can transition smoothly back to frame 1.
+
+Communicate gentle falling motion through changes in leaf orientation and position, not through motion blur.
+
+The animation must loop seamlessly when played repeatedly.
+
+Keep the leaf's design, scale, lighting, and proportions consistent across all frames.
+
+Composition and output:
+
+One sprite per frame, 6 equally sized frames in one horizontal sprite sheet.
+
+Consistent frame dimensions and spacing.
+
+Entire leaf visible in every frame, with sufficient transparent padding.
+
+Transparent background.
+
+No ground, platform, tree, branch, character, environment, text, border, or watermark.
+
+No extra leaves or secondary objects.
+
+Do not merge the six poses into one illustration.
+
+Do not crop any part of the leaf.
+
+The result must be a clean, game-ready sprite sheet that can be sliced into six individual animation frames.
+
+==============
+FALLING-COLLIDE
+==============
+
+Create a production-ready 2D game sprite sheet for ONE MORE STEP, showing a small enchanted green leaf reacting when it collides with the player's invisible collision area in The Sprout Trail.
+
+Art direction: Follow the premium, cute, toy-like 3D-inspired visual identity of ONE MORE STEP. Use rounded forms, soft shading, gentle highlights, subtle depth, and natural forest greens. The effect should feel playful and harmless, never violent.
+
+Animation requirements:
+
+Exactly 6 frames arranged horizontally in a single row.
+
+Depict a single falling leaf making contact with an invisible object and being deflected.
+
+Frame 1: leaf is descending toward the collision point.
+
+Frame 2: leaf reaches the collision point.
+
+Frame 3: leaf abruptly tilts and starts bouncing away.
+
+Frame 4: leaf rotates while a few tiny green leaf fragments or soft magical specks appear.
+
+Frame 5: fragments disperse and the leaf moves away from the contact point.
+
+Frame 6: the final fragments fade, leaving a clean end pose.
+
+Make the contact and deflection visually clear even at small mobile-game sizes.
+
+Keep the motion quick, light, and playful.
+
+The sequence should play once, not loop.
+
+Composition and output:
+
+Exactly 6 equally sized frames in one horizontal sprite sheet.
+
+Transparent background.
+
+The invisible collision object and player must not be drawn.
+
+No character, tree, branch, platform, ground, scenery, text, border, or watermark.
+
+Keep all fragments inside the allocated frame boundaries.
+
+Maintain consistent rendering and visual scale.
+
+The collision point may be implied through the animation, but do not draw a visible impact target. The game will render the player separately.
+
+==============
+FLOATING
+==============
+Create a production-ready 2D game sprite sheet for ONE MORE STEP, featuring a tiny enchanted pollen mote drifting upward through the magical giant tree environment of The Sprout Trail.
+
+Art direction: Premium, cute, toy-like 3D-inspired game artwork. Use a tiny softly rounded golden-green glowing mote, subtle dimensional shading, gentle luminous highlights, and restrained magical sparkle. It must match the established polished, cozy, pastel-friendly ONE MORE STEP aesthetic.
+
+Animation requirements:
+
+Exactly 6 frames arranged horizontally in a single row.
+
+Show one small enchanted pollen mote moving upward from below.
+
+Frame 1: mote begins low in its frame with a soft glow.
+
+Frames 2–3: mote rises while drifting slightly sideways.
+
+Frame 4: glow gently intensifies and a tiny sparkle appears.
+
+Frame 5: mote continues upward with a subtle change in glow.
+
+Frame 6: mote returns to a pose that can transition smoothly into frame 1.
+
+Use small positional shifts and subtle glow changes to create a gentle floating sensation.
+
+Avoid fast movement, excessive blinking, or large particle bursts.
+
+The animation must loop seamlessly.
+
+Keep the mote's overall size and identity consistent across all frames.
+
+Composition and output:
+
+Exactly 6 equally sized frames in one horizontal sprite sheet.
+
+Transparent background.
+
+One primary pollen mote only, with no additional objects.
+
+No character, tree, branch, platform, ground, environment, text, border, or watermark.
+
+No cropping, overlapping frames, or motion blur.
+
+The sprite must work as a small ambient object spawned below the camera view and moved upward by the game engine.
+
+==============
+FLOATING-COLLIDE
+==============
+Create a production-ready 2D game sprite sheet for ONE MORE STEP, showing a tiny enchanted pollen mote reacting when it collides with the player's invisible collision area in The Sprout Trail.
+
+Art direction: Match ONE MORE STEP's premium, cute, toy-like 3D-inspired visual style. Use soft golden-green illumination, gentle highlights, rounded visual forms, and restrained magical particles. The effect should feel delightful and weightless.
+
+Animation requirements:
+
+Exactly 6 frames arranged horizontally in a single row.
+
+Frame 1: a glowing pollen mote rises toward an invisible collision point.
+
+Frame 2: the mote reaches the collision point.
+
+Frame 3: the mote flashes softly and begins dispersing.
+
+Frame 4: a small burst of golden-green sparkles radiates outward.
+
+Frame 5: the sparkles separate, shrink, and fade.
+
+Frame 6: the final specks disappear into transparency.
+
+Make the collision event clearly different from the ordinary floating animation.
+
+Keep the effect compact and lightweight, with no oversized explosion.
+
+The animation plays once and ends cleanly.
+
+Composition and output:
+
+Exactly 6 equally sized frames in one horizontal sprite sheet.
+
+Transparent background.
+
+Do not draw the player, collision target, or any environment.
+
+No tree, branch, platform, ground, text, border, or watermark.
+
+Keep all particles inside the frame boundaries.
+
+Do not include a persistent glow after the effect ends.
+
+The player will be rendered separately. This sprite sheet represents only the ambient object's collision reaction.

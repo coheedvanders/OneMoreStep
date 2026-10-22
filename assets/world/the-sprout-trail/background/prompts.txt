@@ -1,0 +1,194 @@
+==============
+STARTING
+==============
+Create a high-quality 2D side-scrolling game background for ONE MORE STEP, a cute premium mobile platformer.
+
+WORLD 1: THE SPROUT TRAIL
+BACKGROUND 1: THE STARTING TREE
+
+ART STYLE:
+- Premium toy-like 3D-rendered environment presented as a side-view game background
+- Smooth rounded forms, soft materials, gentle ambient occlusion
+- Pastel mint greens, warm cocoa browns, sky blue and creamy white
+- Warm morning sunlight, soft shadows, cozy magical atmosphere
+- Polished, appealing to both children and adults
+- Consistent with premium stylized 3D chibi animal game characters
+
+SCENE:
+The base of an enormous ancient magical tree in a peaceful pastel forest.
+Show a massive tree trunk extending beyond the top edge of the image, with thick rounded roots spreading across the distant forest floor.
+Include distant rounded trees, soft green hills, a few fluffy white clouds and a pastel-blue sky.
+Use gentle sunlight filtering through the distant forest.
+The enormous tree should suggest that a much larger world exists above the player.
+
+COMPOSITION:
+- Wide horizontal 16:9 composition
+- Designed for a 2D side-scrolling platform game
+- The giant tree is the main environmental landmark
+- Keep the center and lower-middle areas relatively uncluttered for gameplay visibility
+- Background elements should have clean, readable silhouettes
+- Use atmospheric depth to separate distant trees from the main tree
+- The scene should feel spacious rather than enclosed
+
+STRICT REQUIREMENTS:
+- Background scenery only
+- NO platforms, NO walkable ground, NO grass ledges, NO foreground collision surfaces
+- NO characters, animals, mushrooms, collectibles, text, UI or logos
+- Do not bake any playable level geometry into the illustration
+- Do not add a floor or horizontal surface that could be mistaken for a platform
+- No frame, border or checkerboard pattern
+
+The image will be used as a scrolling background behind independently placed gameplay sprites. Prioritize a coherent art style, soft lighting and a clear visual hierarchy.
+
+==============
+LOWER
+==============
+Create a high-quality 2D side-scrolling game background for ONE MORE STEP, a cute premium mobile platformer.
+
+WORLD 1: THE SPROUT TRAIL
+BACKGROUND 2: THE LOWER CANOPY
+
+REFERENCE CONSISTENCY:
+Match the visual identity of Background 1, THE STARTING TREE.
+Preserve the same premium toy-like 3D rendering, rounded shapes, soft ambient occlusion, gentle sunlight, pastel color palette and smooth materials.
+This is the SAME world viewed from a higher altitude, not a different biome.
+
+SCENE:
+The player has climbed above the forest floor and is now moving through the lower canopy of the enormous magical tree.
+Show distant rounded treetops at varying heights, a few enormous tree branches extending through the distant scenery, clusters of soft green foliage, and glimpses of the forest far below.
+The pastel-blue sky should be more visible than in Background 1.
+Add a few fluffy white clouds and subtle warm sunlight filtering between distant branches.
+The tree canopy should feel lush, peaceful and inviting.
+
+COMPOSITION:
+- Wide horizontal 16:9 composition
+- Strict side-view environmental composition
+- Distant branches and treetops should form layered scenery, not playable surfaces
+- Keep the center and lower-middle areas visually simple enough for the player and gameplay platforms to remain prominent
+- Use atmospheric perspective to create depth
+- Avoid one dominant tree trunk that fills the entire image
+- Scenery should feel continuous and suitable for horizontal scrolling
+
+STRICT REQUIREMENTS:
+- Background scenery only
+- NO platforms, NO walkable surfaces, NO ground, NO grass ledges
+- NO characters, animals, foreground mushrooms, collectibles, text, UI or logos
+- No objects resembling a deliberate row of platforms
+- Do not include the player or a playable level
+- No frame, border or checkerboard pattern
+
+The result must look like the next altitude zone of the same magical forest, with consistent art direction and a visibly higher viewpoint than Background 1.
+
+==============
+MID
+==============
+Create a high-quality 2D side-scrolling game background for ONE MORE STEP, a cute premium mobile platformer.
+
+WORLD 1: THE SPROUT TRAIL
+BACKGROUND 3: THE HIGH CANOPY
+
+REFERENCE CONSISTENCY:
+Match the art direction of Backgrounds 1 and 2.
+Use the same premium toy-like 3D rendering, soft rounded forms, pastel materials, gentle ambient occlusion and polished mobile-game aesthetic.
+This remains the same magical forest, but viewed from significantly higher above the ground.
+
+SCENE:
+The player has climbed above most of the giant tree's canopy.
+Show a broad sea of rounded green treetops far below, distant rolling hills on the horizon, a few tall branches rising into the frame from far away, and a large open pastel-blue sky.
+Soft sunlight illuminates the upper foliage.
+Add subtle floating pollen-like specks in the far distance only if they remain unobtrusive.
+A few fluffy clouds should sit at different distances, adding depth without dominating the scene.
+The forest should feel vast and peaceful, and the altitude should be immediately apparent.
+
+COMPOSITION:
+- Wide horizontal 16:9 composition
+- Side-view environmental panorama
+- Treetops sit lower in the composition than in Background 2
+- A large portion of the image is open sky
+- Use soft atmospheric haze to push distant hills into the background
+- Keep the center and lower-middle regions relatively uncluttered
+- Avoid strong foreground objects or high-contrast details that compete with the character
+- Suitable for seamless or repeated horizontal scrolling where practical
+
+STRICT REQUIREMENTS:
+- Background scenery only
+- NO platforms, NO ground, NO walkable ledges, NO gameplay geometry
+- NO characters, animals, mushrooms, collectibles, text, UI or logos
+- Do not draw floating islands or rows of platforms
+- Do not include a foreground floor
+- No frame, border or checkerboard pattern
+
+The image must clearly communicate that the player is high above the forest canopy, while preserving the same visual identity as the earlier Sprout Trail backgrounds.
+
+==============
+HIGHER
+==============
+Create a high-quality 2D side-scrolling game background for ONE MORE STEP, a cute premium mobile platformer.
+
+WORLD 1: THE SPROUT TRAIL
+BACKGROUND 4: THE CLOUDLINE
+
+REFERENCE CONSISTENCY:
+Maintain the same premium toy-like 3D art style as Backgrounds 1, 2 and 3.
+Use smooth rounded shapes, soft pastel materials, gentle ambient occlusion, subtle warm sunlight and polished mobile-game quality.
+This is the uppermost altitude zone of the same world, transitioning naturally from the high forest canopy into the sky.
+
+SCENE:
+The player has climbed above most of the forest and is approaching the clouds.
+Create a dreamy pastel-blue sky with large, soft, fluffy white clouds at different distances.
+Below the clouds, the forest canopy and distant green hills are now tiny and far beneath the player.
+A few subtle lavender and pale-mint atmospheric tones add depth without changing the world into a new biome.
+Gentle golden sunlight illuminates the cloud edges.
+The scene should feel open, peaceful, magical and rewarding, as though the player has reached a remarkable height.
+
+COMPOSITION:
+- Wide horizontal 16:9 composition
+- Side-view environmental panorama
+- Sky and clouds dominate the image
+- Distant forest is visible only near the bottom or far horizon
+- Clouds should have soft, rounded silhouettes
+- Leave substantial open space around the center for the player and gameplay
+- Avoid a single enormous cloud filling the entire image
+- Use layers of clouds at varying distances for depth
+- Suitable for horizontal scrolling and parallax use
+
+STRICT REQUIREMENTS:
+- Background scenery only
+- NO platforms, NO floating islands, NO walkable clouds, NO ground or ledges
+- NO characters, animals, mushrooms, collectibles, text, UI or logos
+- Clouds must look like distant scenery, not solid gameplay platforms
+- Do not add a floor or foreground collision surface
+- No frame, border or checkerboard pattern
+
+The result must feel like a natural continuation of the Sprout Trail as the player climbs into the sky, with consistent rendering, lighting and palette.
+
+==============
+PEAK
+==============
+# BG 5 — The Vinebound Peak
+
+Create a **16:9 wide horizontal background** for a 2D side-scrolling platformer, showing a dreamy, magical cloudscape filled with long, twisting green vines crawling through and across the clouds.
+
+**Environment and composition**
+- A vast, soft sea of fluffy white and pastel powder-blue clouds filling the entire scene.
+- Long, curling green vines weave horizontally and diagonally through the clouds, draping over cloud formations and disappearing into the mist.
+- Vines have smooth, rounded shapes with a fresh mint-green color and occasional small, rounded leaves.
+- Some vines emerge from behind clouds, while others curl gently around cloud edges, creating a sense of a living, magical environment.
+- Multiple layers of clouds and vines extend into the distance, creating atmospheric depth.
+- Soft, luminous powder-blue sky with gentle warm sunlight filtering through the clouds.
+- Dreamy, peaceful, elevated atmosphere that feels like the highest region of a cute fantasy world.
+- Keep the center and lower-middle areas relatively uncluttered so the player and gameplay platforms remain clearly visible when layered in front.
+
+**Visual style**
+- Premium toy-like 3D-rendered aesthetic.
+- Smooth materials, rounded forms, soft ambient occlusion, gentle lighting, subtle shadows.
+- Pastel palette: white, powder blue, pale lavender, mint green, and soft sage.
+- Consistent with the existing *ONE MORE STEP — The Sprout Trail* environment style.
+
+**Strict requirements**
+- **No trees, tree trunks, branches, forest, hills, or ground anywhere.**
+- Clouds and curling green vines are the only major environmental elements.
+- Vines are decorative background scenery only, not interactive gameplay objects.
+- No platforms, ledges, walkable surfaces, characters, animals, mushrooms, flowers, collectibles, UI, text, logos, borders, or checkerboard patterns.
+- Side-view environmental composition, suitable for seamless-feeling horizontal parallax scrolling.
+- Background scenery only; all collision geometry and gameplay objects will be added separately in the game engine.

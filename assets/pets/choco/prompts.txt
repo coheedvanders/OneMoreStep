@@ -1,0 +1,218 @@
+==============
+WALK
+==============
+
+Create a production-oriented 2D game animation sprite sheet featuring Choco, the exact Dachshund character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Choco's exact visual identity: long, low Dachshund body, short legs, chocolate-brown coat, caramel-colored muzzle and markings, long floppy ears, warm brown eyes, and premium 3D toy-like appearance. Maintain the same head-to-body ratio, colors, facial features, fur material, and silhouette in every frame.
+
+**ANIMATION: RUN CYCLE**
+
+Create six sequential animation frames of Choco running toward the right, viewed from the exact same side profile.
+
+Frame 1: legs extended into the running stride.
+Frame 2: body lowers as the legs pass beneath the body.
+Frame 3: compact airborne phase with all paws briefly off the ground.
+Frame 4: opposite running stride with the legs in the alternate position.
+Frame 5: body lowers again during the opposite stride.
+Frame 6: compact airborne phase transitioning naturally back to frame 1.
+
+The sequence must form a smooth, continuous, loopable running cycle. Animate the legs, subtle body bounce, floppy ears, and tail naturally while keeping the torso and head proportions stable.
+
+**SPRITE SHEET LAYOUT**
+
+- Exactly six frames.
+- One horizontal row, ordered from left to right.
+- One complete character per frame.
+- Identical character scale and camera angle in every frame.
+- Consistent baseline and ground level.
+- Equal spacing between frames.
+- Entire character visible, with no cropping or overlap.
+- Fixed side-view camera with no perspective or camera movement.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like character rendered consistently across all frames. Soft studio lighting, smooth materials, clear silhouette, and readable details at small mobile-game sizes.
+
+Use a plain, uniform background that is easy to remove during asset preparation. No scenery, floor decorations, platforms, props, text, labels, borders, or watermarks.
+
+The output is an animation production reference, not a promotional poster. Prioritize character consistency, clear leg positions, and correct animation sequence over decorative details.
+
+
+==============
+MID AIR
+==============
+
+Create a production-oriented 2D game animation sprite sheet featuring **Choco**, the exact Dachshund character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Choco’s exact visual identity: long, low sausage-shaped Dachshund body, short legs, chocolate-brown coat, caramel-colored muzzle and markings, long floppy ears, warm brown eyes, and premium 3D toy-like appearance. Maintain the same head-to-body ratio, colors, facial features, fur material, and silhouette in every frame.
+
+**ANIMATION: NEUTRAL MID-AIR LOOP**
+
+Create exactly **6 sequential animation frames** of Choco floating naturally in mid-air, viewed from the exact same side profile facing right.
+
+- **Frame 1:** Neutral airborne pose. Body slightly extended horizontally, all four paws tucked naturally, floppy ears and tail trailing gently behind.
+- **Frame 2:** Choco curls his body slightly, front paws draw closer to his chest, hind legs tuck inward, and ears trail backward.
+- **Frame 3:** Compact airborne pose with all four paws clearly lifted and separated from any ground. Body slightly compressed, ears flowing backward.
+- **Frame 4:** Choco extends his body slightly as upward momentum slows, front paws move forward a little, and ears settle naturally.
+- **Frame 5:** Choco begins descending, paws relax into a natural falling pose, body angles subtly downward, and ears follow the motion.
+- **Frame 6:** Choco returns close to the neutral pose from Frame 1, allowing the animation to loop smoothly.
+
+Animate subtle body compression and extension, small leg adjustments, gentle floppy-ear movement, and slight tail movement. Keep Choco’s head, muzzle, torso proportions, and recognizable Dachshund silhouette consistent. His expression should remain friendly and focused.
+
+**IMPORTANT ANIMATION REQUIREMENTS**
+
+This is a neutral mid-air animation for a platformer, not a running or jumping takeoff animation. Choco must remain airborne in all six frames. Do not show wall-bounce poses, tricks, spins, landing, or ground contact. The animation should feel light and natural without exaggerated deformation.
+
+**SPRITE SHEET LAYOUT**
+
+- Exactly six frames in one horizontal row.
+- One complete Choco character per frame.
+- Exact same side-profile viewing angle, facing right.
+- Identical character scale and camera distance in all frames.
+- Consistent character placement and center alignment.
+- Equal spacing between frames.
+- Entire character visible in every frame, including ears, paws, and tail.
+- No cropping, overlapping, extra characters, or inconsistent proportions.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth velvety materials, subtle highlights, clean silhouette readable at small mobile screen sizes. Match the attached reference image as closely as possible.
+
+Use a plain, uniform, solid-color background that is easy to remove.
+
+**DO NOT INCLUDE:** scenery, ground, platforms, walls, shadows resembling ground contact, props, motion trails, text, labels, grid lines, borders, watermarks, or additional frames.
+
+The final output must be a clean, production-oriented six-frame sprite sheet with consistent character identity and clearly distinguishable mid-air poses, suitable for preparing a 2D game animation atlas.
+
+
+==============
+TRICKS
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Choco**, the exact Dachshund character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Choco’s exact visual identity: long, low sausage-shaped Dachshund body, short legs, chocolate-brown coat, caramel-colored muzzle and markings, long floppy ears, warm brown eyes, and premium 3D toy-like appearance. Maintain the same head-to-body ratio, colors, facial features, materials, and silhouette across every frame.
+
+**ANIMATION: AIRBORNE TRICK**
+
+Create exactly **6 sequential animation frames** showing Choco performing one playful aerial trick while airborne, viewed from the same side-profile camera. The animation should be expressive and readable, suitable for a cute mobile platformer.
+
+- **Frame 1:** Choco enters a trick pose, lifting his front paws and slightly tucking his hind legs while airborne.
+- **Frame 2:** Choco curls his long body into a compact tuck, bringing his paws closer to his torso.
+- **Frame 3:** Choco begins a playful aerial roll, rotating his body slightly while keeping his face recognizable.
+- **Frame 4:** Choco reaches the most expressive trick pose, with paws spread slightly and floppy ears swinging with the motion.
+- **Frame 5:** Choco untucks and rotates back toward his original upright airborne orientation.
+- **Frame 6:** Choco returns to a stable neutral airborne pose, ready to transition back into the normal mid-air animation.
+
+Animate the paws, subtle body rotation, floppy ears, and tail naturally. Keep the Dachshund anatomy believable. Make the trick playful and charming rather than acrobatic or aggressive.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One complete Choco per frame, identical scale and camera distance, consistent spacing, full body visible including ears and tail, no cropping or overlapping. Keep the camera fixed. Preserve the character’s identity even as the body changes pose.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth velvety materials, clean silhouette readable at small mobile sizes. Match the attached reference image closely.
+
+Use a plain, uniform, solid-color background that is easy to remove.
+
+No scenery, ground, platforms, walls, props, motion trails, text, labels, grid lines, borders, watermarks, or extra characters. This is an animation sprite sheet, not a poster or storyboard.
+
+
+==============
+IDLE
+==============
+Create a production-oriented 2D game animation sprite sheet featuring **Choco**, the exact Dachshund character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
+
+**CHARACTER LOCK — DO NOT REDESIGN**
+
+Preserve Choco’s exact visual identity: long, low sausage-shaped Dachshund body, short legs, chocolate-brown coat, caramel-colored muzzle and markings, long floppy ears, warm brown eyes, and premium 3D toy-like appearance. Maintain identical proportions, colors, facial features, and materials across all frames.
+
+**ANIMATION: HAPPY TREAT-REACTION IDLE**
+
+Create exactly **6 sequential animation frames** showing Choco getting excited and bouncing with joy as if someone has just offered her a favorite treat.
+
+The key gesture is a happy little bounce where **Choco’s front paws and upper body remain planted on the ground while her hindquarters lift and bounce upward**. Her long Dachshund body should bend and tilt naturally, making the rear end pop up in excitement while the front stays down.
+
+- **Frame 1:** Choco stands in a relaxed four-paw stance, looking happy and expectant.
+- **Frame 2:** Her rear body begins lifting, hind legs bending slightly, with her tail starting to wag.
+- **Frame 3:** Her hindquarters pop upward in a joyful little bounce while her front paws stay firmly planted.
+- **Frame 4:** She reaches the peak of the excited pose, rear end raised, tail wagging, ears bouncing, and face looking delighted.
+- **Frame 5:** Her hindquarters lower back toward the starting position while her tail continues wagging.
+- **Frame 6:** She settles into her original happy stance, ready to repeat the animation smoothly.
+
+Animate subtle body movement, hind-leg motion, floppy-ear bounce, tail wagging, and a delighted facial expression. Keep the front paws grounded throughout the main bounce. Preserve her long, low Dachshund anatomy; do not make her stand upright on two legs or jump with all four paws off the ground.
+
+**SPRITE SHEET LAYOUT**
+
+Exactly six frames in one horizontal row. One complete Choco per frame, identical scale and camera angle, consistent ground baseline, equal spacing, full body visible including ears, paws, and tail. Fixed side-profile camera facing right.
+
+**VISUAL STYLE**
+
+Premium 3D toy-like render, soft studio lighting, smooth velvety materials, clean silhouette readable at small mobile sizes. Match the attached reference image exactly.
+
+Use a plain, uniform, solid-color background easy to remove.
+
+No treat, food bowl, human hands, scenery, platforms, text, labels, borders, watermarks, or additional characters. Focus entirely on Choco’s joyful treat-reaction animation.
+
+
+==============
+WALL GRAB
+==============
+Create a 6-frame 3D character wall-grab animation sprite sheet for **Choco**, using the provided Choco character reference, idle sprite, and walking sprite as references.
+
+**CHARACTER LOCK — DO NOT CHANGE**
+
+Preserve Choco's exact original appearance from the references, including species, fur color, markings, facial features, eye shape, ears, tail, paws, body proportions, and premium 3D toy-like rendering. Do not redesign, simplify, or reinterpret Choco. Choco must remain visually distinct from Boba.
+
+**CRITICAL BODY STYLE — QUADRUPEDAL WALL CONTACT**
+
+Choco is a quadrupedal animal. Preserve the natural four-legged anatomy and horizontal torso.
+
+The central grab pose must show **all four paws pressed against an imaginary vertical wall**:
+- Both front paws reach forward and contact the wall.
+- Both hind paws also contact the wall, with the hind legs bent naturally.
+- The torso leans toward the wall, with the chest and belly oriented toward the surface.
+- The body remains approximately horizontal, with all four limbs supporting the wall-contact pose.
+- The tail, ears, and head retain their original shape and appearance.
+
+This is an animal clinging to a vertical surface on all fours, not a human climbing, standing, or hanging from the arms.
+
+**CRITICAL LIMB PRESERVATION**
+
+Exactly two front legs, two front paws, two hind legs, and two hind paws. Keep all four limbs anatomically correct and distinguishable. Both front paws and both hind paws must be visible in the main wall-contact pose. Do not hide the far-side paws behind the body, merge limbs into the torso, duplicate paws, or generate extra limbs.
+
+**ANIMATION — SIX FRAMES**
+
+1. **Approach:** Choco moves toward the imaginary wall, body horizontal, all four paws positioned naturally for forward movement.
+2. **Front-paw contact:** Both front paws extend forward and contact the imaginary wall while the hind paws remain behind, preparing to follow.
+3. **Full four-paw grab:** All four paws are pressed against the imaginary vertical wall. Choco's torso leans toward the surface, with both front legs extended and both hind legs bent naturally. This is the clearest and most important wall-grab pose.
+4. **Secure cling:** Choco maintains contact with all four paws, body held close to the imaginary wall, limbs slightly flexed to suggest a stable grip.
+5. **Push-off:** Choco pushes away from the imaginary wall with its hind legs as the front paws release, creating a springy, natural departure.
+6. **Airborne release:** Choco is fully separated from the wall, body horizontal, front paws extended for balance, hind legs tucked or extending naturally.
+
+Frames 2–4 must clearly communicate wall contact, with frame 3 explicitly showing all four paws touching the imaginary wall. Frames 5–6 must clearly communicate release and push-off.
+
+**CAMERA AND SPRITE SHEET**
+
+Fixed orthographic strict side profile, Choco facing right toward an imaginary vertical wall on the right. Maintain consistent character scale, proportions, lighting, and viewing angle across all frames.
+
+Arrange exactly six evenly spaced frames in one horizontal row. Show the complete character uncropped in every frame, with enough spacing to prevent overlap. Keep character scale consistent across frames.
+
+Use a plain, uniform solid magenta background for easy removal.
+
+**CHARACTER ONLY — NO OBJECTS**
+
+Do not include a wall, tree trunk, platform, prop, ground, scenery, or environmental object. The wall will be rendered separately in the game. Choco's poses must clearly communicate wall contact through body orientation and paw placement alone.
+
+**QUALITY REQUIREMENTS**
+
+Premium 3D toy-like rendering, smooth rounded forms, soft studio lighting, consistent character identity, natural quadrupedal anatomy, clearly visible four-paw contact, and readable silhouettes at small mobile-game sizes.
+
+No upright poses, no humanoid climbing, no missing or extra limbs, no hidden paws in the full-grab pose, no character redesign, no camera changes, no objects, no scenery, no text, no labels, and no watermarks.
