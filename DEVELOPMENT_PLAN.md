@@ -4,9 +4,11 @@
 
 Track work in small, verifiable milestones. Do not start later mechanics until the current milestone meets its acceptance criteria. Update the checkboxes and record important implementation decisions as work progresses.
 
-The current asset inventory includes pet sprites, two welcome/home-screen backgrounds, five world background images, and five platform images. Measured dimensions, alpha bounds, sprite-sheet layouts, and discrepancies are recorded in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) (Milestone 0 audit, re-runnable with `tools/asset_audit.py`).
+This plan holds the milestones, how each item was verified, and the dated decision log. What the game is lives in `GAME_DESIGN.md`; how it is built and the temporary values in use live in `TECH_STACK.md`; art measurements live in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) (re-runnable with `tools/asset_audit.py`).
 
-No milestone below has been implemented. Checkboxes record verified work only; a plan or code draft is not completion.
+Checkboxes record verified work only; a plan or code draft is not completion. Verification notes are kept as written at the time, so older ones may name files, values, or behaviour that changed later (for example the best *height*, the sample route as START's destination, or `DEFAULT_PET`); the decision log and the other docs say what is current.
+
+Status on 2026-10-22: Milestones 0–10 are built, with their owner playtests and tuning still open (the unticked items). Nothing has been tested on a real phone yet (Milestone 11).
 
 ## Milestone 0 — Repository and Asset Audit
 
@@ -458,13 +460,13 @@ Parts that do **not** depend on open decisions can be built first (10a); the res
 
 ### 10b — Requires confirmed design decisions
 - [x] Implement the approved splash duration, skip behavior, and transition to the home screen. *(~2.5 s or tap, then 400 ms fade; a tap during the fade can't also start the game.)*
-- [x] Implement the approved start interaction (wording, tap target, destination). *(`TAP TO START`, tap anywhere, leading to the pet-selection screen (Confirmed 2026-10-22). Pet selection's START opens the run on the sample route, which is temporary until the real level exists.)*
+- [x] Implement the approved start interaction (wording, tap target, destination). *(`TAP TO START`, tap anywhere, leading to the pet-selection screen (Confirmed 2026-10-22). Pet selection's START opened the sample route at the time; since Milestone 9c it opens the run on a saved climb.)*
 - [x] Implement the player-facing pet-selection interface in its approved placement. *(`PetSelectScene`, its own screen between home and the run, Confirmed 2026-10-22. Verified in a 375 × 812 viewport:*
   - *Superseded the same day by the confirmed default: a first-time player now sees Choco selected with START ready.*
   - *Tapping Choco selected it and saved it at once; START then appeared.*
   - *START opened the run as Choco, reusing the atlases built on the selection screen.*
   - *Switching to Boba and starting played as Boba.)*
-- [x] Apply the approved initial default pet for first-time players. *(Choco, Confirmed 2026-10-22: `DEFAULT_PET` in `petConfig.ts`.*
+- [x] Apply the approved initial default pet for first-time players. *(Choco, Confirmed 2026-10-22: then `DEFAULT_PET` in `petConfig.ts`, since Milestone 9f `defaultPet` in `content/game.json`.*
   - *Verified with empty storage: the selection screen opened with Choco selected and START ready, and START played Choco and saved it.*
   - *With Boba saved, the screen opened with Boba selected.)*
 - [x] Replace the Milestone 2 development-only pet toggle with the real selection flow. *(Removed the dev pet button and P key, 2026-10-22. The `?pet=` URL flag stays for opening a test room directly.)*
@@ -526,7 +528,9 @@ A task is complete only when:
 
 Record decisions here as they are made. Status values: **Confirmed**, **Recommended**, **Open**, **Implemented** (verified in code only).
 
-### Confirmed decisions (not yet implemented)
+### Early decisions (2026-10-21)
+
+Most of these are implemented; later rows below revise some of them.
 
 | Decision | Status |
 |---|---|
@@ -545,12 +549,12 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | A build step may generate downscaled/repacked derivatives into a separate generated folder, never `assets/` (2026-10-21) | Confirmed |
 | Splash shows ~2.5 s or until a tap, then fades to the home screen (2026-10-21) | Confirmed |
 | Home screen shows the title and `TAP TO START`; title in the top cloud band of the empty interface space (2026-10-21) | Confirmed |
-| Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed |
+| Tap anywhere on the home screen starts; leads to the test scene until gameplay exists (2026-10-21) | Confirmed; destination revised 2026-10-22: the pet-selection screen |
 | Standard platforms are one-way: pass through from below, land from above, no side blocking (2026-10-21) | Confirmed |
 | Moving and temporary platforms are one-way too; the bouncy mushroom stays solid (2026-10-21) | Confirmed; revised 2026-10-22 (owner): the mushroom is jump-through too, because a solid one bumped the head of jumps from below |
 | Wall-bounce surface stays solid; jump-through applies to platforms only (2026-10-21) | Confirmed |
 | Camera: vertical smooth follow, pet in the lower part of the screen, no sideways scrolling (2026-10-21) | Confirmed; revised the same day: during a run it only goes up |
-| Run loop: falling off the bottom of the screen ends the run; game-over screen (height, best, tier) and one-tap retry from the base; best-height line; tier banners; best height saved locally; reaching the Peak completes World 1 (2026-10-21) | Confirmed |
+| Run loop: falling off the bottom of the screen ends the run; game-over screen (height, best, tier) and one-tap retry from the base; best-height line; tier banners; best height saved locally; reaching the Peak completes World 1 (2026-10-21) | Confirmed; revised 2026-10-22: endless (no completion), scored by platform number, best kept per world |
 | No temporary-leaf respawn during a run; every run rebuilds the level (2026-10-21) | Confirmed |
 | Bouncy mushrooms only appear on top of standard or moving platforms, scaled down to the host (2026-10-21) | Confirmed; temporary scale = half the host width |
 | Small coyote-time grace period is on (2026-10-21; 100 ms, duration is tuning) | Confirmed |
@@ -558,7 +562,7 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Overlapping sprite frames are handled with explicit frame metadata and frame extraction, not by editing art (2026-10-21) | Confirmed |
 | Pet standing height ≈ 12% of viewport height (range 10–15%), aspect preserved, both pets comparable; one shared logical collision size (2026-10-21) | Confirmed |
 
-### Open and recommended decisions
+### Later decisions and open items
 
 | Decision | Status |
 |---|---|
@@ -584,8 +588,9 @@ Record decisions here as they are made. Status values: **Confirmed**, **Recommen
 | Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
 | Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it) |
-| Run-loop details: camera downward allowance, what counts as height and its unit, game-over/banner/completion screen design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, height = highest platform stood on at 100 px = 1 m, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`) |
-| Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Temporary (owner); `OPENING.petSelect.startRoom` |
+| Run-loop details: camera downward allowance, game-over and banner design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`). (What counts as the score was decided 2026-10-22: the highest platform number stood on.) |
+| Run length and difficulty: how long a typical run should last and where a typical player falls; decides climb and tier sizes and the world-unlock platform | Open; not yet playtested (assessment, 2026-10-22: about 16 min of play without a fall to reach #1000) |
+| Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Superseded the same day: START opens the run on a saved climb (`ClimbScene`) |
 | Moving-platform paths and speed | Open; prototype 120 px/s, 0.5 s pauses |
 | Fall recovery and checkpoints | Confirmed: a fall ends the run; no checkpoints within a run |
 | The run is endless: no World 1 completion; the score is the platform number; tiers by platform number (Starting 1–100, Lower 101–300, Mid 301–600, High 601–999, Peak 1000+) (2026-10-22) | Confirmed; replaces completion at the Peak, metres, and percentage tiers |

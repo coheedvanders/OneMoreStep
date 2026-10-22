@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This document describes the implementation approach for ONE MORE STEP, a mobile-first 2D side-view platformer.
+This document describes how ONE MORE STEP, a mobile-first 2D side-view platformer, is built: tools, architecture, files, and the temporary tuning values in use (§3, "Temporary defaults"). What the game is and what is decided are in `GAME_DESIGN.md`; milestones and verification evidence are in `DEVELOPMENT_PLAN.md`.
 
 **Engine (Confirmed, 2026-10-21):** Phaser 3 + TypeScript + Vite. Do not switch or mix engines without a new decision. (Phaser 4 is now the `latest` tag on npm; Phaser 3 is pinned deliberately.)
 
@@ -80,7 +80,7 @@ src/game/state/petSelectionStore.ts  # the single selected-pet value; saved on s
 src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
 src/game/state/bestPlatformStore.ts  # best platform number: versioned localStorage value, validated, safe fallback
 src/game/state/runState.ts           # one run: platform number, furthest tier, running / over
-src/game/config/runConfig.ts         # RUN: run-loop timings, tier names, copy (TEMPORARY values)
+src/game/config/runConfig.ts         # RUN: run-loop timings and copy (TEMPORARY values; tier names come from world.json)
 src/game/ui/RunHud.ts                # tier banner, best line, game-over panel
 tests/                               # unit tests (npm test)
 src/game/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
@@ -97,9 +97,9 @@ tests/content.test.ts                # validates every content file; assets exis
 src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
 src/game/editor/EditorPanel.ts       # World Generator side panel (DOM)
 src/game/editor/editorModel.ts       # World Generator state, draft autosave, save to repo
-src/game/pets/petIds.ts           # 'boba' | 'choco'
+src/game/pets/petIds.ts           # pet ids = content/pets folder names
 src/game/pets/petSheets.ts        # a pet's sheets and frame rectangles, from its pet.json
-src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump
+src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump / trick, from its pet.json
 src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
 src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
 src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
@@ -142,29 +142,34 @@ Development URL switches:
 
 On the dev server the dev buttons are always shown: next room (N) and reset room (R). The dev pet toggle was retired on 2026-10-22, when the pet-selection screen replaced it. The Tune button (top right) opens live sliders for run speed, jump power, gravity, air control, air brake, and max fall speed, plus the coyote-time and jump-buffer switches. Nothing is saved; "Copy values" copies them for writing back into `petConfig.ts`. Also on the dev server only, `window.__playground` exposes the playground scene and pet for automated checks in the browser.
 
-Temporary development defaults (not decisions; revisit when the camera is prototyped):
+### Temporary defaults
+
+The values and behaviour in use while their decisions are Open (GAME_DESIGN §14). They are not decisions; change them in the files named.
 - Logical resolution 720 × 1280 (9:16 portrait) with `Phaser.Scale.EXPAND`: the whole 720 × 1280 area is always visible, and the canvas grows in one direction to fill the screen (e.g. 720 × 1559 on a 375 × 812 phone). Scenes lay out from `this.scale.width/height` and re-lay out on resize.
 - Each scene sets its camera to the current game size on every layout pass (`fitCamera`). Phaser only auto-resizes cameras that still match the previous game size.
-- The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `ClimbScene`, the run on a random saved climb.
+- The game starts at `SplashScene` → `HomeScene` → (tap) `PetSelectScene` → (START) `WorldSelectScene` (only with two or more worlds) → (START) `ClimbScene`, the run on a random saved climb of the selected world.
   - START's destination is `OPENING.petSelect.destinationWithWorlds` (world selection) when there are two or more worlds, else `OPENING.petSelect.destination` (the run). With a valid `?room=` flag, START opens that playground room instead. World selection's START opens `OPENING.worldSelect.destination` (the run).
 - `PlaygroundScene` builds one of nine test rooms: standard + wall, mushroom, leaf, moving platforms, the Little Gap route, the tall climb, the wall route, trunk sides, and the sample route.
   - The sample route (`sampleRoute()` in `playgroundRooms.ts`) places platforms in three lanes (x 110 / 360 / 610, 150 px wide) and zig-zags 110 px up per hop, so two platforms in one lane are ≥ 220 px apart (the one-way layout rule).
   - Rooms are 720 px wide and 1280 px tall unless `worldHeight` says otherwise; the tall climb is 6400 px.
 - Camera (behaviour Confirmed, values temporary; `CAMERA` in `CameraController.ts`): vertical-only follow.
-  - Revised 2026-10-21 with the run loop (GAME_DESIGN §2): during a run the camera only goes up. Not implemented yet (Milestone 9b). The current controller still follows both ways, which the dev test rooms may keep.
+  - In a run (`ClimbScene`) the camera only rises (rise-only mode); the dev test rooms follow both ways.
   - The pet sits 62% down the screen, with lerp 0.12 and a dead zone of 10% of the screen height.
   - Bounds are one screen wide, centred on the world, so it never scrolls sideways.
   - When the world is shorter than the screen, the bounds pin the world's floor to the screen's bottom edge, so one-screen rooms stay fixed as before.
 - Backgrounds (temporary values, `BACKGROUND` in `BackgroundController.ts`):
-  - Progress is 0 → 1 = height of the platform the pet last stood on, between the spawn height and the highest platform. Only rooms with `backgroundProgress: true` (the tall climb) use it; the rest show Starting.
-  - `tierStarts` [0, 0.15, 0.35, 0.55, 0.8]; the next tier blends in over `blendBefore` (0.06) ending at its boundary (smoothstep).
-  - `follow(target, dt)` applies hysteresis (`dropTolerance` 0.03: only drops once the pet is that far below what's shown), then eases at `easePerSecond` (3).
-  - Parallax: drift across 12% extra image size.
+  - Progress runs 0 → 1. Each tier starts at its world.json `backgroundStart` (The Sprout Trail: 0, 0.15, 0.35, 0.55, 0.8; the first distribution, Confirmed 2026-10-21, kept as the blend points).
+  - In a run, `progressForPlatform(plan, n, tiers)` maps the platform last stood on onto those points: each tier's platform range covers its stretch, and the endless tier's blend uses its first 100 platforms. Jumps in place never move it.
+  - In the tall-climb test room (`backgroundProgress: true`) progress is the height of the platform last stood on, from the spawn height to the highest platform; the other rooms show the first tier.
+  - The next tier blends in over `blendBefore` (0.06) ending at its boundary (smoothstep).
+  - `follow(target, dt)` applies hysteresis (`dropTolerance` 0.03: only drops once the pet is that far below what's shown, about two platforms in the tall room), then eases at `easePerSecond` (3) so each landing blends in.
+  - Parallax: each tier drifts slowly downward across its stretch, using 12% extra image size.
+  - The images are fixed to the screen and covered to its shape; the landscape art crops at the sides in portrait.
   - All five 2752 × 1536 images are loaded (~17 MB of GPU memory each, ~85 MB in total). The approved downscaling build step would cut this; not implemented yet.
-- Platform prototypes (`platformConfig.ts`):
-  - Mushroom: launch 1500 px/s (measured 389 px above the cap), 24 fps animation, 200 ms cooldown.
-  - Leaf: bend 250 ms, shake 750 ms (110 ms per frame), collapse 2 × 150 ms; collision off at collapse start.
-  - Movers: 120 px/s, 500 ms pauses.
+- Platforms as built (`platformConfig.ts`; first built early as prototypes at the owner's request, 2026-10-21):
+  - Mushroom: a valid top landing launches the pet straight up at once at 1500 px/s (389 px above the cap, about 2.3× a normal jump); no horizontal impulse. Frames 1 → 6 play once at launch, 24 fps. Collision is a flat top slightly below the dome's apex, fixed while the art squashes. One launch per landing, 200 ms cooldown.
+  - Leaf: landing starts the timer, which keeps running if the pet leaves. Bend (frame 2) 250 ms → warning shake alternating frames 3 and 4 for 750 ms (110 ms per frame) → collapse (frames 5, 6) 2 × 150 ms → gone. Collision switches off when the collapse starts, about 1 s after landing, and stays flat while the art bends. The dev rooms' reset (R) restores leaves for testing only.
+  - Movers: horizontal or vertical back-and-forth paths at 120 px/s, pausing 500 ms at each end; paths are per-instance level data. A standing pet is carried exactly and walks relative to the platform (see Riding). Jumping off a rising platform keeps its upward speed.
 - Riding: each frame after the physics step, a mover under the pet supplies a `GroundSupport`. The pet then counts as grounded, matches the mover's vertical speed, sits exactly on its top, and walks relative to it. Arcade's own friction carry is switched off. Upward motion more than 300 px/s faster than the mover counts as jumping off; this threshold absorbs the one-frame lag at a turnaround.
 - Home title and prompt use a system font stack with an outline, sized from the portrait-equivalent width, kept clear of device safe areas.
 - Pet tuning (all in `petConfig.ts`), raised after first owner playtest:
@@ -193,12 +198,27 @@ Temporary development defaults (not decisions; revisit when the camera is protot
   - On contact, gravity is switched off for the pet and it hangs for 250 ms.
   - It then slides, accelerating at 600 px/s² up to 220 px/s.
   - JUMP launches it away at 420 px/s and up at 980 px/s (≈ 177 px extra rise measured), with a 180 ms horizontal input lock and 250 ms cooldown.
-  - Contact tolerance 3 px; no second grab of the same wall before landing.
+  - Contact tolerance 3 px. No second grab of the same wall until the pet lands or touches another wall, so two facing trunks 220 px apart form a climbable shaft (about 176 px gained per bounce).
+  - Pushing away from the wall, or landing, lets go. Walking off a trunk's top drops past its side without grabbing when the pet keeps moving away; landing on the top counts as landing.
   - Each `WallBounceSurface` exposes two `faces` (straight front at source x 1572, back at the bulge median x 1141) and `surfaceY` (top at source y ≈ 176). `WallBounce` grabs whichever face the pet is flush with and bounces away from that face. The body is solid on every side, so its top is standable.
   - Visuals: `WallBounce` tells the pet which side the held wall is on (`Pet.setWallGrab`), and the sprite plays `grab` (wallgrab 1 → 4 from contact, then holds 4) facing the wall. After a bounce, `Pet.startWallJump` shows `wallJump` (wallgrab 5 → 6) once, facing the launch. Both at a temporary 12 fps.
   - Wallgrab frames use a `wall` anchor: centred vertically like midair, with the art's front (right) edge on the body's right edge, so mirrored or not, the paws meet the bounce face.
 - Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
+- Keyboard (desktop development): Left/Right or A/D to move, Space, Up or W to jump.
+- Generator rules (each world.json tier's `generator`; reach margins in `reachConfig.ts`):
+  - Each tier's `weights` give its platform types: The Sprout Trail adds mushrooms from Lower, leaves from Mid, movers from High.
+  - Rises per hop grow slowly: 70–110 px in Starting up to 100–150 px in the Peak. The route zig-zags across the 720 px world.
+  - After a mushroom, the launch target and the next platforms head toward the side with more room, so they clear the launch's tall arc.
+  - Every kept platform must be reachable with comfortable margins (`riseSafety` 0.85 of the jump height, `reachSafety` 0.8 of the reach) and must not sit in a recent hop's arc, measured with margins found in play: 40 px overshoot past the target's centre, 12 px above the peak.
+  - It never places trunks, vertical movers, or mushrooms on movers.
+- Effects (`effectsConfig.ts`; looks per sheet in world.json `effects`):
+  - Sizes at the widest pose: leaf ~43 px, mote ~30 px; landing puff ~104 px; walking puff ~57 px and slightly transparent; running plume ~124 px; momentum burst ~171 px at its fullest (~200 px in its last, wispy pose). The pet's body is 72 px wide.
+  - Frame rates: 8 fps for the ambient loops, 13–18 fps for one-shots. The last pose fades out over 0.1–0.2 s, because several sheets end before their "disappear" frame.
+  - Dust: a puff every 90 px walking, 70 px running, the first 30 px after starting to move. A landing raises dust only after at least 0.12 s in the air. Running dust starts at momentum 0.5 (`chainFrom`); with the 300 ms ramp, holding a direction reaches that within about 0.15 s, so walking puffs mostly show on short steps.
+  - Ambient: at most 2 leaves and 2 motes at once; a leaf every 4–8 s at 90–140 px/s, a mote every 5–9 s at 60–100 px/s; none for the first 1.5 s of a run, none within 140 px of the pet. Only in the run (`ClimbScene`); dust also in the dev rooms.
+  - Throw: away from the pet's centre at 420 px/s (leaf) or 340 px/s (mote), plus half the pet's velocity, capped at 900 px/s. Leaf gravity 520 px/s² and drag 2.2/s, so it falls at about 230 px/s once the throw is spent; mote lift −60 px/s² and drag 1.6/s.
+- Logo (`OPENING.home.logo`, `ui/logo.ts`): drawn top-centre in the home image's cloud band at about 66% of the portrait-equivalent width, below the safe area; its lower edge touches the top of the tree's crown. The game draws at 720 game pixels across, so on a high-density phone the logo is as sharp as the rest of the game, not sharper.
 
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
@@ -225,43 +245,7 @@ Notes:
 
 ## 4. Asset Paths
 
-Preserve the current asset paths:
-
-```text
-assets/
-├── pets/
-│   ├── boba/
-│   │   ├── boba-idle.png
-│   │   ├── boba-midair.png
-│   │   ├── boba-tricks.png
-│   │   ├── boba-walk.png
-│   │   └── boba-wallgrab.png
-│   └── choco/
-│       ├── choco-idle.png
-│       ├── choco-midair.png
-│       ├── choco-tricks.png
-│       ├── choco-walk.png
-│       └── choco-wallgrab.png
-├── welcome/
-│   ├── welcome-home.jpg
-│   └── welcome-splash.jpg
-└── world/
-    └── the-sprout-trail/
-        ├── background/
-        │   ├── background-higher.jpg
-        │   ├── background-lower.jpg
-        │   ├── background-mid.jpg
-        │   ├── background-peak.jpg
-        │   └── background-starting.jpg
-        └── platform/
-            ├── platform-bouncy.png
-            ├── platform-moving.png
-            ├── platform-standard.png
-            ├── platform-temporary.png
-            └── platform-wallbounce.png
-```
-
-The game build must be configured to serve these assets reliably. If the repository uses a different public-asset convention, inspect it and choose a consistent solution without duplicating or silently relocating files.
+Preserve the current asset paths. The full list, with measurements, is in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md): `assets/logo.png`, `assets/pets/<pet>/`, `assets/welcome/`, and per world `assets/world/<world>/` with `background/`, `platform/`, `ambient/` and `effects/`.
 
 Asset serving (**Confirmed**, 2026-10-21; content-driven since 2026-10-22):
 - Vite serves the art directly from `assets/`; no copies are kept in the repository. Production builds emit hashed copies into `dist/` (build output, git-ignored).
@@ -289,46 +273,7 @@ Create an asset inventory document or code-level constants after inspection. Kee
 
 ## 6. Suggested Source Organization
 
-Adapt this to the repository after inspection; do not overwrite an existing structure just to match this example.
-
-```text
-src/
-├── main.ts
-├── game/
-│   ├── config/
-│   │   └── gameConfig.ts
-│   ├── scenes/
-│   │   ├── BootScene.ts
-│   │   ├── PreloadScene.ts
-│   │   ├── SplashScene.ts
-│   │   ├── HomeScene.ts
-│   │   ├── PetSelectScene.ts    # placement in the flow is an open design decision
-│   │   └── SproutTrailScene.ts
-│   ├── state/
-│   │   └── petSelectionStore.ts # selected-pet value + local persistence
-│   ├── entities/
-│   │   └── Pet.ts
-│   ├── platforms/
-│   │   ├── StandardPlatform.ts
-│   │   ├── BouncyPlatform.ts
-│   │   ├── TemporaryPlatform.ts
-│   │   ├── MovingPlatform.ts
-│   │   └── WallBounceSurface.ts
-│   ├── systems/
-│   │   ├── InputController.ts
-│   │   ├── CameraController.ts
-│   │   └── BackgroundController.ts
-│   ├── levels/
-│   │   └── sproutTrailLevel.ts
-│   └── types/
-│       └── gameTypes.ts
-└── styles/
-    └── main.css
-```
-
-Use this as a guide, not a mandatory folder structure. Keep the first implementation small; do not create abstractions that do not yet solve a real problem.
-
-The earlier generic `MenuScene` has been replaced in this example by the screens that are actually confirmed (splash, home) plus a pet-selection scene whose position in the flow is still open. Do not add a `MenuScene` until a menu design is approved. If pet selection ends up inside a menu, it can become part of that scene or an overlay without changing the store.
+The actual layout is listed in §3. It grew from the original suggestion (folders `config`, `scenes`, `state`, `entities`, `platforms`, `systems`, `levels`) plus `content`, `pets`, `effects`, `editor`, and `ui`. Keep the first implementation small; do not create abstractions that do not yet solve a real problem. Do not add a `MenuScene` until a menu design is approved.
 
 ## 7. Runtime Responsibilities
 
@@ -363,17 +308,17 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 - Never use decorative background pixels as collision geometry.
 
 ### Opening screens (splash and home)
-- Splash and home are separate scenes (or equivalent separate screen units) so that the transition between them, which is still an open design decision, can be changed in one place.
-- The splash scene renders only `welcome-splash.jpg`; it adds no pets, buttons, menus, or gameplay UI.
-- The home scene renders `welcome-home.jpg` and draws the `ONE MORE STEP` title and start prompt as application UI (e.g., Phaser text/bitmap text or a DOM overlay; choose one after the engine is confirmed). Never bake text into the image or composite it into a new image file.
-- Keep UI copy (title, start prompt) in configuration so final wording can change without code changes.
-- The start interaction's destination (gameplay, pet selection, or a menu) is configured in one place, because it depends on the open pet-selection placement decision.
+- Splash, home, pet selection and world selection are separate scenes, so each transition can be changed in one place (`openingConfig.ts`).
+- The splash scene renders only its image from `content/game.json`; it adds no pets, buttons, menus, or gameplay UI.
+- The home scene renders its image and draws the logo (an image, `ui/logo.ts`) and the start prompt (Phaser text) as application UI. Never bake text into the image or composite it into a new image file.
+- UI copy (start prompt, selection screens, run panel) lives in configuration (`openingConfig.ts`, `runConfig.ts`) so wording can change without code changes.
 
 ### Pet selection state and persistence
-- Hold the selected pet (`'boba' | 'choco'`) in one small module that every screen reads; do not duplicate it in scene state.
+- Hold the selected pet (an id from `content/pets`) in one small module that every screen reads (`petSelectionStore.ts`); do not duplicate it in scene state.
 - Persist it locally (e.g., `localStorage` under a single namespaced key, with a version field if the stored shape may grow). No backend is involved.
 - On read, validate the stored value against the known pet IDs. Treat missing, invalid, or inaccessible storage (private mode, blocked storage, thrown exceptions) as "no previous selection" without crashing.
-- The initial default for a first-time player is Choco (Confirmed 2026-10-22). It is a single configuration value, `DEFAULT_PET` in `petConfig.ts`.
+- The initial default for a first-time player is Choco (Confirmed 2026-10-22): `defaultPet` in `content/game.json`.
+- The selected world works the same way (`worldSelectionStore.ts`, `worldSelectionStorage.ts`), validated against the known worlds and their unlock state; it falls back to `startWorld`.
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
 
@@ -392,7 +337,7 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
   - The world screen loads each world's first background (2752 × 1536 in The Sprout Trail, ~17 MB of GPU memory each). Fine for a few worlds; many worlds would want the approved downscaling step.
 - **Worlds (2026-10-22):** `CLIMBS_PER_WORLD` (10) and `climbFileId(n)` (`climb01` …) live in `climb.ts`; the content test fails a world with more than 10 climbs.
   - `content.ts` keeps an active world: `currentWorld()` is what art, tiers, and effects read; `setActiveWorld(id)` changes it; `allWorlds()` lists them.
-  - `ClimbScene.init` makes the climb's world active (a run: `GAME.startWorld`). The World Generator makes the world picked in its panel active (`editorModel.setWorld`); the draft remembers its world, and a draft of a removed world is dropped.
+  - `ClimbScene.init` makes the climb's world active (a run: the selected world). The World Generator makes the world picked in its panel active (`editorModel.setWorld`); the draft remembers its world, and a draft of a removed world is dropped.
   - The effect atlas is built once per world (`effectAtlas.ts`, keyed by world id).
   - `climbLibrary.ts` loads every climb with `import.meta.glob` and updates in place on hot reload, so saving doesn't reload the editor.
 - **Editor draft:** autosaved to `localStorage` (`one-more-step:editor-draft`), so test-play and reloads keep edits.
@@ -420,20 +365,26 @@ The earlier generic `MenuScene` has been replaced in this example by the screens
 
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2; implemented in `ClimbScene`, Milestones 9b and 9c)
 - As built:
-  - `ClimbScene` picks a random climb from `climbsFor('world1')` (falling back to a freshly generated one if none is saved) and creates a `RunState`, a `RunHud`, and a rise-only `CameraController`.
+  - `ClimbScene` picks a random climb from `climbsFor(currentWorld().id)` (falling back to a freshly generated one if none is saved) and creates a `RunState`, a `RunHud`, and a rise-only `CameraController`.
   - World y = 3,000,000 − h, so heights of any size stay positive and the camera's bounds never need to move the world.
   - Rise-only mode pulls the camera bounds' bottom up to the view's bottom edge every frame.
-  - `ClimbStream` keeps only platforms between 500 px below the view and 700 px above it (temporary, `STREAM`). When fewer than 40 platforms remain unbuilt, it generates 50 more Peak platforms with `generatePlatforms(…, 'peak', …)` from the last 20, using a random seed per run.
+  - `ClimbStream` keeps only platforms between 500 px below the view and 700 px above it (temporary, `STREAM`). About 20–27 platforms are live at a time. When fewer than 40 platforms remain unbuilt, it generates 50 more with `generatePlatforms` and the endless tier's rules, continuing from the last 20, using a random seed per run.
   - Each frame the scene feeds the run the platform number stood on (`stream.standingNumber()`, mushroom tops included), ends it on fall-out, pauses physics, saves a new best, and arms a one-tap `scene.restart`.
   - Best platform key: `one-more-step:best-platform`, value `{"v":2,"worlds":{"<world id>":<int 1…10,000,000>}}` since 2026-10-22 (worlds). A version 1 value (`{"v":1,"platform":n}`) is read as `startWorld`'s best and rewritten as version 2 on the next save. The old `one-more-step:best-height` key is no longer read.
   - `ClimbScene.init` makes the selected world active (`getSelectedWorld()`); a test-play uses its climb's world. Retries (`scene.restart` with the same data) stay in that world.
-  - Backgrounds: `progressForPlatform(plan, n, BACKGROUND.tierStarts)` maps platform numbers onto the existing tier blend points.
+  - Backgrounds: `progressForPlatform(plan, n, tiers)` maps platform numbers onto the tiers' blend points (see "Backgrounds" in §3).
+- Temporary values and copy (`RUN` in `runConfig.ts`):
+  - Fall-out at the screen's bottom edge (`fallOutMargin` 0), no downward allowance. A short drop onto a platform still on screen doesn't end the run.
+  - The game-over panel appears 350 ms after the fall; taps are ignored for 300 ms after it appears, so a jump tap can't skip it.
+  - The panel shows `GAME OVER`, `PLATFORM n`, `BEST n`, `NEW BEST!` when beaten, `REACHED: <tier>`, and `TAP TO RETRY` (Confirmed); the rest of the wording and the look are temporary.
+  - The best line is a dashed white line with a dark outline, labelled `BEST`, at the record platform's height from before the run.
+  - A tier banner shows the tier's name near the top for about 1.9 s (250 ms fade in, 1.4 s hold, 250 ms fade out) the first time a run stands in a tier. The run's starting tier gets no banner.
 - **Run state:** a small module owns this run's platform number, the furthest tier, and the run status (running / over). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
 - **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
 - **Game over:** an overlay (or small scene) appears within 1 s with the platform number, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.
 - **Retry:** rebuild the gameplay scene from level data (e.g. `scene.restart`), so leaves, movers and mushrooms all start fresh. No asset reloads: textures and pet atlases stay cached, which keeps the retry under a second.
 - **Best platform:** stored like the selected pet, under one namespaced `localStorage` key with a version field, validated on read. Missing, invalid or blocked storage means "no record" and never a crash. The best line and the game-over screen both read it from this one module.
-- **Tier banners:** shown when run state first records a new furthest tier, using the tier names from GAME_DESIGN §8. They are purely visual and never affect physics or input.
+- **Tier banners:** shown when run state first records a new furthest tier, using the tier names from the world's world.json. They are purely visual and never affect physics or input.
 - **Completion:** none; the run is endless (2026-10-22).
 - Keep tuning values (fall-out margin, banner timing, game-over delay) in configuration.
 
@@ -450,7 +401,7 @@ Requirements:
 - Make all major movement and platform timing values configurable.
 - Test edge cases: landing on platform edges, brushing a wall, leaving a platform, simultaneous direction+jump input, and rapid repeated collisions.
 
-Potential jump-buffer and coyote-time enhancements may be prototyped after the basic jump feels good. They are not mandatory until explicitly approved.
+Jump assists: coyote time is on (Confirmed 2026-10-21); the jump buffer is built but off until approved (Recommended). Both are switches in `JUMP_ASSIST` and the tuning panel.
 
 ## 9. Bouncy Platform Implementation
 
@@ -508,7 +459,7 @@ Asset: `assets/world/the-sprout-trail/platform/platform-moving.png`
 
 ## 12. Pet Animation
 
-Each pet has `idle`, `walk`, `midair`, and `tricks` assets. Their measured layouts are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md).
+Each pet has `idle`, `walk`, `midair`, `wallgrab`, and `tricks` sheets. Their measured layouts are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md), and the game reads them from the pet's `pet.json`.
 
 Animation selection should reflect actual gameplay state:
 - Idle when not moving and grounded.
@@ -519,13 +470,13 @@ Animation selection should reflect actual gameplay state:
 Avoid rapid animation flicker when the pet switches between grounded and airborne states. Use stable state transitions and tune animation speed based on the real frame layout.
 
 Implementation (Milestone 2):
-- **Frames:** cut from explicit source rectangles (`petSheets.ts`), never grid-sliced. A frame that overlaps a neighbour's rectangle keeps its largest blob plus any interior blobs; blobs touching the cut edge (intrusions from the neighbour) are cleared.
+- **Frames:** cut from explicit source rectangles (the pet.json `sheets`, read by `petSheets.ts`), never grid-sliced. A frame that overlaps a neighbour's rectangle keeps its largest blob plus any interior blobs; blobs touching the cut edge (intrusions from the neighbour) are cleared.
 - **Alignment:** frames are packed into one canvas atlas per pet, in equal cells around a shared foot anchor, so every frame uses the same origin and swapping frames cannot shift the pet.
   - Ground sheets (idle, walk) anchor on the sheet's lowest frame bottom, which keeps authored hops and bobs.
   - Midair frames are centred where the standing pose's centre would be.
   - Cells are horizontally symmetric, so `flipX` mirrors in place for leftward movement (all art faces right).
 - **Resolution:** the atlas is drawn at 2× on-screen size (capped at 2048 px per side) and the sprite is scaled by 0.5.
-- **Physics separation:** the pet's body is an invisible zone with a fixed 72 × 116 Arcade body shared by both pets. The sprite is positioned on the body's bottom-centre each frame. Animation state comes from `selectPetAnimState(grounded, vx, vy)`; a jump counts as airborne on the frame it starts.
+- **Physics separation:** the pet's body is an invisible zone with a fixed 72 × 116 Arcade body shared by every pet. The sprite is positioned on the body's bottom-centre each frame. Animation state comes from `selectPetAnimState(grounded, vx, vy)`; a jump counts as airborne on the frame it starts.
 
 ## 13. Responsive Canvas and Touch Input
 
@@ -538,11 +489,11 @@ Implementation (Milestone 2):
 - Test touch release, pointer cancellation, rapid taps, and switching between buttons.
 - Provide keyboard controls for desktop development if practical.
 
-The exact logical game resolution and scaling mode should be selected after the camera and level layout are prototyped.
+The logical resolution and scaling mode are Open; temporary: 720 × 1280 with `EXPAND` (§3).
 
 Full-screen opening artwork (`welcome-splash.jpg`, `welcome-home.jpg`):
 - Scale to cover the viewport while preserving aspect ratio; never stretch. Accept edge cropping on unusual aspect ratios, but check that the climbing route stays visible.
-- Position the home-screen title and start prompt relative to the image's empty interface space (measured during the asset audit; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md)) and inside device safe areas, so they do not cover the tree's platform route.
+- Position the home-screen logo and start prompt relative to the image's empty interface space (measured during the asset audit; see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md)) and inside device safe areas, so they do not cover the tree's platform route.
 - Test on several portrait aspect ratios (e.g., tall modern phones and older 16:9 devices).
 
 ## 14. Performance and Reliability
@@ -572,7 +523,7 @@ Before packaging:
 Minimum tests/manual checks:
 - Project installs, runs locally, and builds successfully.
 - All assets load without missing-file errors.
-- Boba and Choco can be selected and use equivalent physics.
+- Every pet can be selected and uses the same physics.
 - Idle, walking, and midair animations switch correctly.
 - Pet can walk, jump, land, and fall predictably.
 - Standard platforms have reliable collision.
@@ -586,13 +537,14 @@ Minimum tests/manual checks:
 - Splash and home backgrounds scale without distortion; the title and start prompt are application-rendered, readable, and inside safe areas.
 - The start interaction leads to the approved next screen.
 - The selected pet is restored after a reload and pre-selected when the selection interface opens.
-- Missing, invalid, or unavailable storage falls back safely (unit-test the pet-selection store's read/validate logic).
+- Missing, invalid, or unavailable storage falls back safely (unit-test the pet-selection, world-selection and best-platform storage).
+- Worlds: with two or more, world selection appears after pet selection; locked worlds can't be picked; the choice survives a reload; a run plays the selected world.
 - Run loop:
   - A fall below the screen ends the run every time, and only then.
   - Retry takes one tap and under ~1 s, and rebuilds every platform.
-  - The best height survives a reload, and bad storage falls back safely (unit-test its read/validate logic too).
+  - The best platform (per world) survives a reload, and bad storage falls back safely.
   - Each tier banner shows once per run.
-  - Reaching the Peak completes World 1.
+  - Past the climb's last platform the run continues into the generated endless tier.
 
 ## 17. Technical Decisions to Record
 
@@ -607,11 +559,12 @@ Record these in the repository documentation once agreed:
 - Sprite-sheet frame layouts and animation rates.
 - Background transition thresholds and parallax rates.
 - Browser support and packaging plan.
-- Splash-to-home transition and timing.
-- Rendering approach for the home-screen title and start prompt (engine text vs. DOM overlay) and font choice.
+- Splash-to-home transition and timing. *(Recorded 2026-10-21: ~2.5 s or a tap, then a 400 ms fade.)*
+- Rendering approach for the home-screen title and start prompt and font choice. *(Recorded: the title is the logo image; the prompt is Phaser text in a temporary system font.)*
 - Pet-selection placement in the scene flow and the initial default pet. *(Recorded 2026-10-22: its own scene between home and the run; default Choco.)*
-- Local storage key and format for the selected pet. *(Recorded 2026-10-22: `one-more-step:selected-pet`, value `{"v":1,"pet":"boba"|"choco"}`.)*
-- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best height saved locally; tier banners; completion at the Peak. Revised 2026-10-22: endless, scored by platform number, no completion. *(Recorded: best platform key `one-more-step:best-platform`, value `{"v":2,"worlds":{"<id>":n}}` (was `{"v":1,"platform":n}`); fall-out at the screen's bottom edge; score = highest platform number stood on.)*
+- Local storage key and format for the selected pet. *(Recorded 2026-10-22: `one-more-step:selected-pet`, value `{"v":1,"pet":"<pet id>"}`.)*
+- World selection (2026-10-22). *(Recorded: its own scene after pet selection, skipped with one world; selected world key `one-more-step:selected-world`, value `{"v":1,"world":"<id>"}`; unlock order from world.json `order`.)*
+- Run loop (Confirmed 2026-10-21): camera only rises during a run; fall off the screen = game over; one-tap retry rebuilds the level; best saved locally; tier banners. Revised 2026-10-22: endless, scored by platform number, no completion. *(Recorded: best platform key `one-more-step:best-platform`, value `{"v":2,"worlds":{"<id>":n}}` (was `{"v":1,"platform":n}`); fall-out at the screen's bottom edge; score = highest platform number stood on.)*
 
 ## 18. Claude Code Instructions
 
