@@ -33,7 +33,7 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 - Pin dependency versions exactly; run `npm run build` (typecheck + production build) and `npm test` (unit tests) before reporting work as done.
 - Prefer project-local dependencies; no global installs or system changes.
 - Keep tuning values (movement, bounce, timers, parallax, UI copy, default pet) in configuration, not scattered magic numbers.
-- All pets share identical physics, movement, collision, and the Nitro charge rules; they differ only in art and their signature skill (pet.json `skill`, behaviour in `Pet.ts`; owner, 2026-10-23).
+- All pets share identical physics, movement, collision, and the double-jump rules; they differ only in art and their signature skill (pet.json `skill`, behaviour in `Pet.ts`; owner, 2026-10-23).
 - Selected-pet state lives in one small module with safe local persistence (missing, invalid, or blocked storage falls back without crashing).
 - Keep input handling centralized; releasing or cancelling a touch must never leave movement stuck.
 - Keep the first implementation small; add abstractions only when they solve a real problem.

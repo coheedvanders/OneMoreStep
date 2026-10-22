@@ -4,6 +4,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
 import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
+import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
@@ -145,7 +146,8 @@ export class PlaygroundScene extends Phaser.Scene {
     ]);
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, this.worldHeight);
-    this.touch = new TouchControls(this);
+    const skill = this.pet.petSkill;
+    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined });
     this.controls = new InputController(this, this.touch);
 
     this.devButtons = [];
@@ -198,6 +200,7 @@ export class PlaygroundScene extends Phaser.Scene {
     this.wallBounce.update(this.pet, intent, now, dt);
 
     this.pet.move(intent, dt);
+    this.touch.setSkillReady(this.pet.skillUsable);
     this.pet.syncVisual();
     for (const mover of this.movers) mover.syncArt();
 

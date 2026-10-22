@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { NITRO, NITRO_POUNCE, PAW_BOUNCE } from '../config/abilityConfig';
+import { DOUBLE_JUMP, NITRO_POUNCE, PAW_BOUNCE } from '../config/abilityConfig';
 import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { petContent } from '../content/content';
 import type { PetSkill } from '../content/schema';
@@ -29,13 +29,13 @@ export interface GroundSupport {
 // (identical for every pet); the sprite only follows it. Animation reads the body's
 // state and can never change the body, its size, or its movement.
 //
-// Pets differ only by their signature skill (owner, 2026-10-22; pet.json `skill`):
-// - Nitro Pounce (Boba, active): JUMP in midair gives a burst up and toward the held
-//   direction, once per air time.
+// Pets differ only by their signature skill (owner, 2026-10-22/23; pet.json `skill`):
+// - Nitro Pounce (Boba, active): the skill button in midair gives a burst up and
+//   toward the held direction, once per air time.
 // - Paw Bounce (Choco, passive): landing from a momentum jump rebounds the pet. The
 //   rebound is not a jump: it neither extends nor breaks the momentum chain, and a
-//   JUMP pressed during it fires on the next landing.
-// The shared Nitro charge jump (nitroJump) is separate from both.
+//   JUMP pressed during it fires on the next landing (unless it is a double jump).
+// The earned double jump (doubleJump, JUMP in midair) is separate from both.
 export class Pet {
   readonly collider: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
@@ -85,6 +85,8 @@ export class Pet {
   // Whether the pet was airborne at the end of the last move(), and what happened in it.
   private airborneBefore = false;
   private groundedAtFrameStart = true;
+  // When a mushroom or wall bounce last launched the pet: no midair action on that frame.
+  private forcedAt = -Infinity;
   private frame: PetFrameEvents = { jumped: null, landed: null, skill: null };
 
   constructor(
@@ -151,12 +153,17 @@ export class Pet {
   // Whether a midair action may fire now: airborne for the whole frame (not leaving
   // the ground this frame) and not holding a wall.
   get airborneForAction(): boolean {
-    return !this.groundedAtFrameStart && !this.frame.jumped && !this.grounded && !this.wallSide;
+    return !this.groundedAtFrameStart && !this.frame.jumped && !this.grounded && !this.wallSide && this.scene.time.now !== this.forcedAt;
   }
 
   // Whether Nitro Pounce is ready (Boba): not used yet in this air time.
   get pounceReady(): boolean {
     return this.skill === 'nitroPounce' && !this.pouncedThisAir;
+  }
+
+  // Whether the active skill can fire right now (lights the skill button).
+  get skillUsable(): boolean {
+    return this.pounceReady && this.airborneForAction && this.scene.time.now >= this.horizontalLockUntil;
   }
 
   // Whether the current air time began with a momentum jump. Read it before move()
@@ -277,8 +284,6 @@ export class Pet {
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
       this.frame.jumped = { chain: this.chain };
-    } else if (intent.jumpPressed && !grounded && !this.wallSide && !locked && this.pounceReady) {
-      this.pounce(intent.move);
     } else if (intent.jumpPressed && !grounded && this.pawBouncing) {
       // JUMP during a Paw Bounce fires on the next landing.
       this.bounceJumpQueued = true;
@@ -291,6 +296,8 @@ export class Pet {
     }
     // Paw Bounce: a momentum landing that didn't jump straight on rebounds the pet.
     if (this.skill === 'pawBounce' && this.frame.landed?.momentum && !this.frame.jumped) this.pawBounce(support);
+    // Nitro Pounce: the skill button, airborne, once per air time.
+    if (intent.skillPressed && this.skillUsable) this.pounce(intent.move);
     this.airborneBefore = !this.grounded;
   }
 
@@ -323,13 +330,15 @@ export class Pet {
     this.frame.skill = 'pawBounce';
   }
 
-  // The shared Nitro charge jump: a fresh normal-height jump in midair. The caller
-  // checks and spends the charge; this refuses on the ground or on a wall.
-  nitroJump(): boolean {
+  // The earned double jump: a fresh normal-height jump in midair. The caller checks
+  // and spends the charges; this refuses on the ground, on a wall, or on the frame of
+  // a mushroom or wall-bounce launch. It replaces a JUMP queued during a Paw Bounce.
+  doubleJump(): boolean {
     if (!this.airborneForAction) return false;
-    this.body.setVelocityY(-NITRO.jumpVelocity);
+    this.body.setVelocityY(-DOUBLE_JUMP.jumpVelocity);
     this.support = null;
     this.trickJump = false;
+    this.bounceJumpQueued = false;
     return true;
   }
 
@@ -337,6 +346,7 @@ export class Pet {
   bounceUp(vy: number): void {
     this.body.setVelocityY(-vy);
     this.support = null;
+    this.forcedAt = this.scene.time.now;
     // Steers and brakes like a normal jump (letting go slows the pet), so landing on
     // the platform above stays easy at momentum speeds.
     this.launched = false;
@@ -351,6 +361,7 @@ export class Pet {
   // heading away from it, so the next jump after landing stays boosted.
   launch(vx: number, vy: number, lockMs: number): void {
     this.body.setVelocity(vx, vy);
+    this.forcedAt = this.scene.time.now;
     if (vx !== 0) this.facing = vx > 0 ? 1 : -1;
     this.horizontalLockUntil = this.scene.time.now + lockMs;
     this.launched = true;

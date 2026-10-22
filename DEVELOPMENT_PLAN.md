@@ -434,9 +434,11 @@ Owner, 2026-10-22: more worlds will follow The Sprout Trail, each with 10 climbs
 - [ ] Not done: retry after a game over in a second world (the code restarts with the same data, so it stays in that world, but this wasn't played); a real phone.
 - [ ] The second world's art (owner).
 
-## Milestone 9i — Treats, Signature Skills, and Nitro Charges
+## Milestone 9i — Treats, Signature Skills, and the Earned Double Jump
 
-Owner request, 2026-10-23 (GAME_DESIGN §2 "Treats", §3 "Signature skills", §5 "Nitro charges"). Owner's choices that day: a sequence earns a charge when its second chained momentum jump lands; Nitro Pounce is JUMP in midair, once per air time; Paw Bounce triggers on momentum landings and is chain-neutral; treats use a temporary drawn placeholder. Values temporary (`abilityConfig.ts`, world.json tier `nitro`).
+Revised the same day (owner, 2026-10-23): there is no NITRO button. "Nitro charges" named the charging of the double jump: JUMP in midair is the double jump, every 5 charges make one, no pet starts with one, JUMP turns green while it is allowed, a counter sits by the treat counter, and Boba's Pounce moved to a skill button left of JUMP. The checks of the revision are listed after the first ones below; items 5, 9–11, 16, 18 and 19 describe the first version.
+
+Owner request, 2026-10-23 (GAME_DESIGN §2 "Treats", §3 "Signature skills", §5 "The earned double jump"). Owner's choices that day: a sequence earns a charge when its second chained momentum jump lands; Nitro Pounce is JUMP in midair, once per air time; Paw Bounce triggers on momentum landings and is chain-neutral; treats use a temporary drawn placeholder. Values temporary (`abilityConfig.ts`, world.json tier `nitro`).
 
 Verified 2026-10-23 in a 375 × 812 view of the real run, with keyboard input scripted in the page, plus unit tests (`tests/abilities.test.ts`, 10 tests):
 - [x] 1. A treat collected → HUD 1, and `one-more-step:treats` saved as `{"v":1,"total":1}` at once.
@@ -461,6 +463,13 @@ Verified 2026-10-23 in a 375 × 812 view of the real run, with keyboard input sc
 - [x] World Generator: Treat tool adds hand-placed treats in manual ranges only (an auto-range click is refused); Generate keeps them and redoes generated ones (the same count twice in a row); Save writes treats one per line with `hand`. Testing found Generate duplicating generated bonus treats that floated into a manual band; fixed with the `hand` flag.
 - [x] Test-play: a treat collected counted for the run but not for the saved balance.
 - [x] `climb01` got 122 generated treats in its auto ranges (platforms unchanged).
+Revision checked 2026-10-23 (375 × 812 view, scripted keyboard input; unit tests rewritten for the new rules, 10 tests):
+- [x] Both pets start with 0 charges; the counter shows 0 with five empty dots. No NITRO button.
+- [x] Boba: a midair JUMP with no double jump ready did nothing; POUNCE (skill button left of JUMP) lit in the air, fired once (vy −900 px/s), dimmed after use, and did nothing on the ground.
+- [x] 5 charges showed as 1 double jump; JUMP stayed normal on the ground and turned green in the air; a midair JUMP double-jumped (vy −1040 px/s) and spent all 5 charges, and the colour went back.
+- [x] A clean two-jump chain earned 1 charge (one dot). A chain that used a double jump earned nothing (6 → 1, flagged); the next clean chain earned again.
+- [x] Choco: no skill button. JUMP during his Paw Bounce with no double jump ready waited and fired on landing as the chained jump; with one ready JUMP was green during the bounce and the press double-jumped, with nothing left queued.
+- [ ] Not verified: the double jump being blocked on the frame of a mushroom or wall-bounce launch (guarded in code, not exercised); the dev server's DEV buttons overlap the top counters (not in builds).
 - [ ] Not verified: Boba and Choco on a phone; whether the skills feel balanced; the in-play editor's Treat tool by click (same model call as the World Generator, not clicked through); treat art (none exists).
 - [ ] Owner playtest of the values.
 
@@ -634,8 +643,8 @@ Most of these are implemented; later rows below revise some of them.
 | Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
 | Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). What treats buy: Open. Art: temporary placeholder |
-| Signature skills: Boba Nitro Pounce (JUMP in midair, once per air time), Choco Paw Bounce (momentum landings, chain-neutral); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
-| Nitro charges: shared midair jump on its own button; earned when a momentum chain's second jump lands, never by a chain that spent one; capacity and reward per tier (2026-10-23) | Confirmed; implemented; values temporary (start 2; caps 5/5/4/3/3; reward 1) |
+| Signature skills: Boba Nitro Pounce (active: the skill button left of JUMP in midair, once per air time; was JUMP in midair until revised the same day), Choco Paw Bounce (passive: momentum landings, chain-neutral); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
+| Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands, never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |

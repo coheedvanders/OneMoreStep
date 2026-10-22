@@ -1,4 +1,4 @@
-// Unit tests for Nitro charges, the treat balance, and treat placement.
+// Unit tests for double-jump charges, the treat balance, and treat placement.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -7,10 +7,12 @@ import { defaultPlan, rangeOf, type ClimbPlatform } from '../src/game/levels/cli
 import { generateClimbPlatforms, mulberry32 } from '../src/game/levels/generator.ts';
 import { jumpRise, type ReachParams } from '../src/game/levels/reach.ts';
 import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../src/game/levels/treats.ts';
-import { NitroCharges } from '../src/game/state/nitroCharges.ts';
+import { DoubleJumpCharges } from '../src/game/state/doubleJumpCharges.ts';
 import { loadTreats, parseTreats, saveTreats, serializeTreats, TREATS_KEY } from '../src/game/state/treatStore.ts';
 
-const rules = { capacity: 5, reward: 1 };
+// Capacity in double jumps (3 = 15 charges); 1 charge per qualifying chain.
+const rules = { capacity: 3, reward: 1 };
+const PER_JUMP = 5;
 
 // The same physics values the game uses (reachConfig.ts), without Phaser.
 const P: ReachParams = {
@@ -21,70 +23,77 @@ const P: ReachParams = {
 const PLACEMENT: TreatPlacement = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
 
 // A chain: the first momentum jump (chain 0) starts a sequence; landing the second
-// (chain 1) qualifies.
-function qualifyingChain(n: NitroCharges, spendDuring = 0) {
+// (chain 1) qualifies. `useDuring` double jumps are used in its first jump.
+function qualifyingChain(n: DoubleJumpCharges, useDuring = 0, r = rules) {
   n.groundJump(0);
-  for (let i = 0; i < spendDuring; i++) n.use(true);
-  n.landing(true, 0, rules);
+  for (let i = 0; i < useDuring; i++) n.use(true);
+  n.landing(true, 0, r);
   n.groundJump(1);
-  return n.landing(true, 1, rules);
+  return n.landing(true, 1, r);
 }
 
-test('starts with the configured charges; a midair use spends exactly one', () => {
-  const n = new NitroCharges(2);
-  assert.equal(n.count, 2);
-  assert.equal(n.use(true), true);
-  assert.equal(n.count, 1);
-});
-
-test('never spends while grounded or empty', () => {
-  const n = new NitroCharges(1);
-  assert.equal(n.use(false), false);
-  assert.equal(n.count, 1);
-  n.use(true);
-  assert.equal(n.use(true), false);
-  assert.equal(n.count, 0);
+test('no free double jump: a run starts with the configured charges (0)', () => {
+  const n = new DoubleJumpCharges(0, PER_JUMP);
+  assert.equal(n.jumps, 0);
   assert.equal(n.canUse(true), false);
+  assert.equal(n.use(true), false);
 });
 
-test('a qualifying chain without spending earns the reward, once per chain', () => {
-  const n = new NitroCharges(2);
-  assert.equal(qualifyingChain(n), 'awarded');
-  assert.equal(n.count, 3);
-  // Carrying the same chain on earns nothing more.
-  n.groundJump(2);
-  assert.equal(n.landing(true, 2, rules), null);
-  assert.equal(n.count, 3);
+test('5 charges make one double jump, and using it spends all 5', () => {
+  const n = new DoubleJumpCharges(0, PER_JUMP);
+  for (let i = 1; i <= 4; i++) {
+    assert.equal(qualifyingChain(n), 'charge');
+    assert.equal(n.progress, i);
+    assert.equal(n.jumps, 0);
+  }
+  assert.equal(qualifyingChain(n), 'doubleJump');
+  assert.equal(n.jumps, 1);
+  assert.equal(n.progress, 0);
+  assert.equal(n.use(true), true);
+  assert.equal(n.charges, 0);
 });
 
-test('ordinary landings and single momentum jumps earn nothing', () => {
-  const n = new NitroCharges(2);
+test('never used while grounded or not ready', () => {
+  const n = new DoubleJumpCharges(9, PER_JUMP);
+  assert.equal(n.use(false), false);
+  assert.equal(n.charges, 9);
+  assert.equal(n.use(true), true);
+  assert.equal(n.charges, 4);
+  assert.equal(n.use(true), false, '4 charges are not a double jump');
+  assert.equal(n.charges, 4);
+});
+
+test('a qualifying chain earns once; ordinary landings and single momentum jumps earn nothing', () => {
+  const n = new DoubleJumpCharges(0, PER_JUMP);
   n.groundJump(0);
   assert.equal(n.landing(false, 0, rules), null);
   n.groundJump(0);
   assert.equal(n.landing(true, 0, rules), null);
-  assert.equal(n.count, 2);
+  assert.equal(n.charges, 0);
+  assert.equal(qualifyingChain(n), 'charge');
+  n.groundJump(2); // carrying the same chain on
+  assert.equal(n.landing(true, 2, rules), null);
+  assert.equal(n.charges, 1);
 });
 
-test('a chain that spent a charge earns nothing, even with several spends or a qualifying landing', () => {
-  const n = new NitroCharges(3);
+test('a chain that used a double jump earns nothing, however many and wherever', () => {
+  const n = new DoubleJumpCharges(10, PER_JUMP);
   assert.equal(qualifyingChain(n, 1), 'spent');
-  assert.equal(n.count, 2);
-  const m = new NitroCharges(3);
+  assert.equal(n.charges, 5);
+  const m = new DoubleJumpCharges(10, PER_JUMP);
   assert.equal(qualifyingChain(m, 2), 'spent');
-  assert.equal(m.count, 1);
-  // Spending during the second jump of the chain disqualifies it too.
-  const k = new NitroCharges(3);
+  assert.equal(m.charges, 0);
+  const k = new DoubleJumpCharges(5, PER_JUMP);
   k.groundJump(0);
   k.landing(true, 0, rules);
   k.groundJump(1);
-  k.use(true);
+  k.use(true); // in the chain's second jump
   assert.equal(k.landing(true, 1, rules), 'spent');
-  assert.equal(k.count, 2);
+  assert.equal(k.charges, 0);
 });
 
-test('the spent flag holds through the chain and clears only when a new chain starts', () => {
-  const n = new NitroCharges(3);
+test('the used flag holds through the chain and clears only when a new chain starts', () => {
+  const n = new DoubleJumpCharges(5, PER_JUMP);
   n.groundJump(0);
   n.use(true);
   assert.equal(n.sequenceSpent, true);
@@ -96,28 +105,22 @@ test('the spent flag holds through the chain and clears only when a new chain st
   assert.equal(n.sequenceSpent, false);
   n.landing(true, 0, rules);
   n.groundJump(1);
-  assert.equal(n.landing(true, 1, rules), 'awarded');
+  assert.equal(n.landing(true, 1, rules), 'charge');
 });
 
-test('charges stop at the capacity, and a lower capacity keeps what is held', () => {
-  const n = new NitroCharges(4);
-  assert.equal(qualifyingChain(n), 'awarded');
-  assert.equal(n.count, 5);
+test('charges stop at the capacity (in double jumps), and a lower capacity keeps what is held', () => {
+  const n = new DoubleJumpCharges(14, PER_JUMP);
+  assert.equal(qualifyingChain(n), 'doubleJump');
+  assert.equal(n.jumps, 3);
   assert.equal(qualifyingChain(n), 'capped');
-  assert.equal(n.count, 5);
-  // A later tier with capacity 3: the 5 held stay, nothing is added.
-  n.groundJump(0);
-  n.landing(true, 0, rules);
-  n.groundJump(1);
-  assert.equal(n.landing(true, 1, { capacity: 3, reward: 1 }), 'capped');
-  assert.equal(n.count, 5);
+  assert.equal(n.charges, 15);
+  // A later tier with capacity 1: the 3 double jumps held stay, nothing is added.
+  assert.equal(qualifyingChain(n, 0, { capacity: 1, reward: 1 }), 'capped');
+  assert.equal(n.jumps, 3);
   // A larger reward is clipped to the capacity.
-  const m = new NitroCharges(4);
-  m.groundJump(0);
-  m.landing(true, 0, rules);
-  m.groundJump(1);
-  m.landing(true, 1, { capacity: 5, reward: 3 });
-  assert.equal(m.count, 5);
+  const m = new DoubleJumpCharges(13, PER_JUMP);
+  qualifyingChain(m, 0, { capacity: 3, reward: 4 });
+  assert.equal(m.charges, 15);
 });
 
 test('the treat balance round-trips, falls back safely, and rejects nonsense', () => {

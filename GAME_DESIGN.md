@@ -27,7 +27,7 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
 - `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, and the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image).
 - `content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules, Nitro charge limits; the last tier is endless), its platform art measurements, its effect sheets, and optionally its treat art.
+- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules, double-jump limits; the last tier is endless), its platform art measurements, its effect sheets, and optionally its treat art.
 - `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
@@ -73,7 +73,7 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Encounter moving platforms whose movement is controlled by game logic.
 - Build speed into higher momentum jumps (§5).
 - Collect treats along the climb (§2, "Treats").
-- Spend Nitro charges for midair jumps, and earn them back with momentum chains (§5).
+- Earn a double jump with momentum chains, and spend it in the air (§5).
 - Play to your pet's signature skill: Boba's Nitro Pounce or Choco's Paw Bounce (§3).
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
@@ -116,7 +116,7 @@ Rewards:
 ### Treats — the collectible currency (**Confirmed**, owner, 2026-10-23)
 
 - Treats are collectibles placed in the climb, like coins in other platform games. Touching one collects it: it disappears for the rest of that run and adds 1 to the player's balance at once.
-- Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a Nitro charge, or Boba's Nitro Pounce.
+- Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a double jump, or Boba's Nitro Pounce.
 - The balance is saved on the device as soon as a treat is collected, and survives reloads, retries, falls, world changes and pet changes. It is separate from the treats placed in a climb.
 - The balance is shown at the top centre of the run's screen; the game-over panel shows how many this run collected.
 - Treats in a World Generator test-play count for that run but are not added to the balance.
@@ -133,7 +133,7 @@ Research basis:
 
 ## 3. Playable Pets
 
-Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, Nitro charges, and level access. They differ in their art and their **signature skill** (owner, 2026-10-23; replaces "differences are visual only"). Another pet needs only its art and a `content/pets/<id>/pet.json` (see "Content files"); its `skill` names one of the skills below, or none.
+Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, double-jump rules, and level access. They differ in their art and their **signature skill** (owner, 2026-10-23; replaces "differences are visual only"). Another pet needs only its art and a `content/pets/<id>/pet.json` (see "Content files"); its `skill` names one of the skills below, or none.
 
 ### Choco
 - A chocolate-brown dachshund.
@@ -147,16 +147,16 @@ Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics
 
 ### Signature skills (**Confirmed**, owner, 2026-10-23)
 
-Both pets must stay viable for the whole game; neither skill should make the other pet strictly better. Both skills are separate from the shared Nitro charges (§5): neither spends, earns, or refunds charges.
+Both pets must stay viable for the whole game; neither skill should make the other pet strictly better. Both skills are separate from the shared double jump (§5): neither spends, earns, or refunds charges.
 
 **Boba — Nitro Pounce (active).**
-- Pressing JUMP while airborne gives a short burst: upward lift and a push toward the held direction (or the way Boba is moving).
-- Once per air time; it is ready again after landing. A held wall keeps JUMP as the wall bounce, and a JUMP within the coyote window is still a normal jump.
+- Pressing the skill button (`POUNCE`, just left of JUMP; owner, 2026-10-23) while airborne gives a short burst: upward lift and a push toward the held direction (or the way Boba is moving).
+- Once per air time; it is ready again after landing. The button lights only while it can fire (airborne, not on a wall, not yet used this air time).
 - Meant for correcting a jump, reaching higher platforms, and reaching treats in harder places. It uses the normal physics and collision, so it can't pass through walls or platforms' rules.
 
 **Choco — Paw Bounce (passive).**
 - Landing from a momentum jump (the same landing that plays the big landing burst, §8) rebounds Choco upward automatically, with full air control. Ordinary landings, mushroom launches and the rebound's own landing don't trigger it, so it is predictable and never chains into repeated launches.
-- The rebound is not a jump: it neither extends nor breaks a momentum chain, and it never earns Nitro charges. A JUMP pressed during the rebound fires as soon as Choco lands, so chaining still works.
+- The rebound is not a jump: it neither extends nor breaks a momentum chain, and it never earns charges. A JUMP pressed during the rebound is a double jump if one is ready; otherwise it fires as soon as Choco lands, so chaining still works.
 - Meant for keeping climbing momentum and recovering from imperfect jumps.
 
 Values (lift, push, rebound height) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba's Pounce shows the running plume; Choco's Paw Bounce shows the mote sparkle at his feet (existing effects, no new art).
@@ -198,7 +198,7 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 ### Pet selection and persistence (**Confirmed**)
 
 - The player chooses a pet on its own screen between the home screen and the run (2026-10-22; §10.3).
-- The choice changes the art and the signature skill only; physics, collision, Nitro charges, treats and level access are shared.
+- The choice changes the art and the signature skill only; physics, collision, the double jump, treats and level access are shared.
 - The game remembers the player's previously selected pet, and the selection screen opens with it already selected.
 - A first-time player starts with Choco (2026-10-22). After that, the game keeps whatever the player last picked.
 
@@ -206,12 +206,12 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 
 Mobile touch controls:
 - Left (`<`) and right (`>`) directional controls in the lower-left area.
-- Jump control (`JUMP`) in the lower-right area. In the air, JUMP is Boba's Nitro Pounce (§3); for Choco it does nothing until the next landing.
-- Midair action control (`NITRO`) just above JUMP (owner, 2026-10-23): uses a Nitro charge (§5). It shows the number of charges, lights up only when airborne with at least one charge, and is dimmed otherwise. It is a separate button, so one tap can never be both a jump and a Nitro.
+- Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing (during Choco's Paw Bounce it waits for the landing).
+- Skill control just left of JUMP (owner, 2026-10-23), only for a pet with an active skill: Boba's `POUNCE` (§3). Lit while the skill can fire, dimmed otherwise. Choco's skill is passive, so he has no skill button.
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
-Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; Nitro on X or Shift).
+Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; the skill on X or Shift).
 
 Controls should be large enough for mobile use without obscuring the pet or the next landing area.
 
@@ -251,19 +251,20 @@ The owner asked for speed to build up and turn into higher jumps.
 
 Speeds, ramp time, boosts, the chain window and the tricks threshold are tuning (`TECH_STACK.md`, "Momentum").
 
-### Nitro charges — the rechargeable midair jump (**Confirmed**, owner, 2026-10-23)
-
-A shared, consumable resource for a second jump in the air. It is not a normal double jump: landing does not refill it.
-- Every run starts with a configured number of charges, up to a configured capacity.
-- Pressing NITRO in the air spends exactly one charge for a fresh jump of normal height. Several can be spent in one air time if the player has them. Nothing happens, and nothing is spent, on the ground, on a wall, or with no charges.
-- **Earning charges.** A momentum chain (§5) is a jump sequence: it starts with any jump from the ground that doesn't continue a chain, and goes on while momentum jumps are chained. A sequence earns its reward once, when its second momentum jump in a row lands (owner's choice, 2026-10-23). Nothing else earns charges: not ordinary landings, jumps, treats, skills, or landing effects.
-- **Anti-farming.** A sequence in which any charge was spent earns nothing, however well it lands, including with several spends. The flag clears only when the next independent sequence starts. Choco's Paw Bounce and Boba's Nitro Pounce don't change this.
-- **Capacity and progression.** Each tier can set its own capacity and reward (world.json tier `nitro`). A charge earned at the cap is lost (the screen shows NITRO MAX). Moving into a tier with a lower capacity keeps the charges already held; it only stops new ones until the count drops below the cap.
-- Feedback: +1 NITRO or NITRO MAX rises beside the button; using a charge puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
-
-**Temporary** values (`abilityConfig.ts`, world.json): 2 charges at the start of a run; capacity 5 in the Starting Tree and Lower Canopy, 4 in the High Canopy, 3 in the Cloudline and the Peak; reward 1 per qualifying chain. The intent is a reserve built up early and spent with care later.
-
 Known effect on play: building full speed takes most of the 720 px world's width, while climbs zig-zag between platforms about 150 px wide, so full momentum mostly comes from several hops in the same direction.
+
+### The earned double jump (**Confirmed**, owner, 2026-10-23)
+
+No pet has a free double jump: it is earned with charges. ("Nitro charges" in the first request was the name for this charging, not a separate button; revised the same day.) Landing never refills it.
+- **Charges.** Every 5 charges make one double jump (owner). A run starts with a configured number of charges.
+- **Using it.** Pressing JUMP in the air uses one double jump (5 charges) for a fresh jump of normal height, when one is ready. Several can be used in one air time if the player has them. Nothing happens, and nothing is spent, on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, or with none ready. JUMP turns green while it would be a double jump.
+- **Earning charges.** A momentum chain (§5) is a jump sequence: it starts with any jump from the ground that doesn't continue a chain, and goes on while momentum jumps are chained. A sequence earns 1 charge, once, when its second momentum jump in a row lands (owner's choice, 2026-10-23). Nothing else earns charges: not ordinary landings, jumps, treats, skills, or landing effects.
+- **Anti-farming.** A sequence in which a double jump was used earns nothing, however well it lands. The flag clears only when the next independent sequence starts. Choco's Paw Bounce and Boba's Nitro Pounce don't change this.
+- **Capacity and progression.** Each tier can set its capacity (in double jumps) and its reward (world.json tier `doubleJump`). A charge earned at the cap is lost (the screen shows MAX). Moving into a tier with a lower capacity keeps what is already held; it only stops new charges until below the cap.
+- **Display.** Next to the treat counter at the top: the number of double jumps ready, with five dots under it filling as charges come in. A completed double jump pops +1 there, and the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
+
+**Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; capacity 3 double jumps in the Starting Tree and Lower Canopy, 2 in the High Canopy, 1 in the Cloudline and the Peak (15 / 15 / 10 / 5 / 5 charges); 1 charge per qualifying chain. The intent is a reserve built up early and spent with care later. The double-jump icon is a temporary drawing.
+
 
 ## 6. Core Level Pattern — The Little Gap
 
@@ -670,7 +671,7 @@ Do not build every special mechanic before basic movement feels reliable: tuning
 - Menu screens or features beyond pet and world selection (settings, shop, credits, etc.) until a menu design is approved.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
 
-Approved since the first draft: additional worlds beyond The Sprout Trail (owner, 2026-10-22; §1 "Worlds"), whose art is the owner's to make; treats as a collectible currency, signature pet skills, and Nitro charges (owner, 2026-10-23; §2, §3, §5).
+Approved since the first draft: additional worlds beyond The Sprout Trail (owner, 2026-10-22; §1 "Worlds"), whose art is the owner's to make; treats as a collectible currency, signature pet skills, and the earned double jump (owner, 2026-10-23; §2, §3, §5).
 
 ## 14. Decisions Still Open
 
@@ -702,11 +703,11 @@ Look and feel:
 - Running dust barely shows in real climbs (§8). Keep it, lower the running line, or puff at a running take-off?
 - Whether a distinct walking-dust sheet is coming (`walking.png` is a near-copy of `landing.png`; ASSET_INVENTORY discrepancy 13), and whether the short sheets (`running` 3 poses, `landing-multiplier` 5, `floating-collide` 4) will be completed.
 
-Treats, skills, and Nitro charges:
+Treats, skills, and the double jump:
 - What treats are for (no shop or upgrades are approved).
 - Treat art (temporary: a drawn placeholder) and placement rates; whether hand-made climbs should place treats in their manual ranges (`climb01` has none there).
 - Whether Nitro Pounce and Paw Bounce are balanced against each other; their values.
-- Nitro charges: start, capacities per tier, reward, the qualifying chain length; the NITRO button's position (temporary: above JUMP).
+- Double jump: starting charges, capacities per tier, reward, the qualifying chain length; the icon (temporary drawing).
 - Sound for pickups and skills (no audio system exists).
 
 Screens and navigation:

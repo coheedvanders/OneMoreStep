@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { NITRO } from '../config/abilityConfig';
+import { DOUBLE_JUMP } from '../config/abilityConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
@@ -23,7 +23,7 @@ import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
-import { NitroCharges, type NitroRules } from '../state/nitroCharges';
+import { DoubleJumpCharges, type DoubleJumpRules } from '../state/doubleJumpCharges';
 import { addTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
@@ -83,11 +83,11 @@ export class ClimbScene extends Phaser.Scene {
   private run!: { state: RunState; hud: RunHud };
   private dust!: PetEffects;
   private ambient!: AmbientLife;
-  // Treats, Nitro charges, and the skill and pickup effects (owner, 2026-10-22).
+  // Treats, double-jump charges, and the skill and pickup effects (owner, 2026-10-22/23).
   private treats!: TreatField;
   private collectedTreats = new Set<string>();
   private treatsThisRun = 0;
-  private nitro!: NitroCharges;
+  private charges!: DoubleJumpCharges;
   private abilityHud!: AbilityHud;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
@@ -152,11 +152,11 @@ export class ClimbScene extends Phaser.Scene {
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
     this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest });
-    // Every run starts fresh: all treats back, the starting Nitro charges.
+    // Every run starts fresh: all treats back, the starting double-jump charges.
     this.collectedTreats = new Set();
     this.treatsThisRun = 0;
     this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats);
-    this.nitro = new NitroCharges(NITRO.start);
+    this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
 
     const playtest = !!this.data_.playtest;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
@@ -164,9 +164,10 @@ export class ClimbScene extends Phaser.Scene {
     this.backgrounds.reset(this.progressFor(startAt));
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
-    this.touch = new TouchControls(this, { nitro: true });
+    const skill = this.pet.petSkill;
+    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined });
     this.controls = new InputController(this, this.touch);
-    this.abilityHud = new AbilityHud(this, treatTexture(this), treatBalance());
+    this.abilityHud = new AbilityHud(this, treatTexture(this), treatBalance(), DOUBLE_JUMP.chargesPerJump);
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
@@ -209,7 +210,7 @@ export class ClimbScene extends Phaser.Scene {
     this.dust.update(now, dt);
     const support = this.stream.updatePlatforms(intent, now, dt);
     this.pet.move(intent, dt);
-    this.applyAbilities(intent.nitroPressed);
+    this.applyAbilities(intent.jumpPressed);
     this.pet.syncVisual();
     this.stream.syncArt();
     this.cameraController.update();
@@ -236,7 +237,7 @@ export class ClimbScene extends Phaser.Scene {
         `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
           `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}\n` +
-          `nitro ${this.nitro.count}/${this.nitroRules().capacity}${this.nitro.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.pounceReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
+          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump})${this.charges.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.pounceReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
       );
     }
   }
@@ -288,7 +289,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, nitro: this.nitro, treats: this.treats, touch: this.touch };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, treats: this.treats, touch: this.touch, hud: this.abilityHud };
   }
 
   private streamToView(): void {
@@ -297,38 +298,40 @@ export class ClimbScene extends Phaser.Scene {
     this.stream.update(viewTopH - this.scale.height, viewTopH);
   }
 
-  // Nitro charges and the pet's skill, from what happened in the pet's move this
-  // frame (owner, 2026-10-22). A landing is settled before a jump on the same frame:
-  // the chain that landed earns its reward, then the jump starts or continues one.
-  private applyAbilities(nitroPressed: boolean): void {
+  // Double-jump charges and the pet's skill, from what happened in the pet's move this
+  // frame (owner, 2026-10-22/23). A landing is settled before a jump on the same
+  // frame: the chain that landed earns its reward, then the jump starts or continues
+  // one. JUMP in midair is the double jump, when one is ready.
+  private applyAbilities(jumpPressed: boolean): void {
     const pet = this.pet;
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
     if (landed) {
-      const award = this.nitro.landing(landed.momentum, landed.chain, this.nitroRules());
-      const button = this.touch.rectOf('nitro');
-      const at = button ? { x: button.centerX, y: button.top - 24 } : { x: b.center.x, y: 120 };
-      if (award === 'awarded') this.abilityHud.pop(at.x, at.y, RUN.copy.nitroPlus, '#ffd34d', true);
-      else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.nitroMax, '#fff6e6', true);
+      const award = this.charges.landing(landed.momentum, landed.chain, this.doubleJumpRules());
+      const at = this.abilityHud.doubleJumpAnchor;
+      if (award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpPlus, '#ffd34d', true);
+      else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
-    if (jumped) this.nitro.groundJump(jumped.chain);
+    if (jumped) this.charges.groundJump(jumped.chain);
     if (skill === 'nitroPounce' && this.skillFx.has('running')) {
       this.skillFx.playOnce('running', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust, flipX: pet.facingDirection < 0 });
     } else if (skill === 'pawBounce' && this.skillFx.has('floatingCollide')) {
       this.skillFx.playOnce('floatingCollide', b.center.x, b.bottom - 10, { depth: EFFECT_DEPTH.collide });
     }
-    // The Nitro button: only in the air with a charge; one press, one charge.
-    if (nitroPressed && this.nitro.canUse(pet.airborneForAction) && pet.nitroJump()) {
-      this.nitro.use(true);
+    // JUMP in midair: a double jump, if one is ready (one press, one double jump).
+    if (jumpPressed && this.charges.canUse(pet.airborneForAction) && pet.doubleJump()) {
+      this.charges.use(true);
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
     }
-    this.touch.setNitro(this.nitro.count, this.nitro.canUse(pet.airborneForAction));
+    this.touch.setJumpBoost(this.charges.canUse(pet.airborneForAction));
+    this.touch.setSkillReady(pet.skillUsable);
+    this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
   }
 
-  // The current tier's Nitro rules (world.json tier `nitro`, else NITRO).
-  private nitroRules(): NitroRules {
+  // The current tier's double-jump rules (world.json tier `doubleJump`, else DOUBLE_JUMP).
+  private doubleJumpRules(): DoubleJumpRules {
     const tier = this.tiers[this.tierIndex(Math.max(1, this.standing))];
-    return { capacity: tier.nitro?.capacity ?? NITRO.capacity, reward: tier.nitro?.reward ?? NITRO.reward };
+    return { capacity: tier.doubleJump?.capacity ?? DOUBLE_JUMP.capacity, reward: tier.doubleJump?.reward ?? DOUBLE_JUMP.reward };
   }
 
   // Draw the treats near the view and collect those the pet touches: each adds to the

@@ -8,23 +8,23 @@ import type { TouchButtonId, TouchControls } from '../ui/TouchControls';
 // never leave movement stuck. After the page loses focus, touches are ignored until
 // every pointer is up, in case the browser never delivered their release.
 //
-// Keyboard (desktop testing): Left/Right or A/D move; Space, Up or W jump; X or Shift
-// uses a Nitro charge (the midair action button, owner 2026-10-22).
+// Keyboard (desktop testing): Left/Right or A/D move; Space, Up or W jump (in midair:
+// the earned double jump); X or Shift is the skill button (Boba's Nitro Pounce).
 
 export interface MoveIntent {
   move: -1 | 0 | 1;
   jumpHeld: boolean;
   // True only on the frame the jump input goes down.
   jumpPressed: boolean;
-  // True only on the frame the Nitro (midair action) input goes down. A separate
-  // button and keys, so one press can never be both a jump and a Nitro.
-  nitroPressed: boolean;
+  // True only on the frame the skill input goes down (a separate button and keys, so
+  // one press can never be both a jump and a skill).
+  skillPressed: boolean;
 }
 
 export class InputController {
   private readonly keys: Record<'left' | 'right' | 'a' | 'd' | 'up' | 'w' | 'space' | 'x' | 'shift', Phaser.Input.Keyboard.Key> | null;
   private wasJumpHeld = false;
-  private wasNitroHeld = false;
+  private wasSkillHeld = false;
   private ignorePointersUntilReleased = false;
   private readonly onFocusLost = () => {
     this.scene.input.keyboard?.resetKeys();
@@ -56,7 +56,7 @@ export class InputController {
   }
 
   update(): MoveIntent {
-    const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, nitro: false };
+    const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, skill: false };
     const pointers = this.scene.input.manager.pointers;
     const anyDown = pointers.some((p) => p.isDown);
     if (this.ignorePointersUntilReleased && !anyDown) this.ignorePointersUntilReleased = false;
@@ -75,11 +75,11 @@ export class InputController {
     const jumpHeld = touched.jump || !!(k && (k.space.isDown || k.up.isDown || k.w.isDown));
     const jumpPressed = jumpHeld && !this.wasJumpHeld;
     this.wasJumpHeld = jumpHeld;
-    const nitroHeld = touched.nitro || !!(k && (k.x.isDown || k.shift.isDown));
-    const nitroPressed = nitroHeld && !this.wasNitroHeld;
-    this.wasNitroHeld = nitroHeld;
+    const skillHeld = touched.skill || !!(k && (k.x.isDown || k.shift.isDown));
+    const skillPressed = skillHeld && !this.wasSkillHeld;
+    this.wasSkillHeld = skillHeld;
 
-    return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, nitroPressed };
+    return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, skillPressed };
   }
 
   destroy(): void {

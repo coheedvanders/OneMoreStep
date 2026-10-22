@@ -74,7 +74,7 @@ src/game/ui/logo.ts         # home-screen logo: cut to its visible box, downscal
 src/game/ui/safeArea.ts     # device safe-area insets in game pixels
 src/game/config/petConfig.ts      # pet size, shared body, movement, animation thresholds (TEMPORARY values)
 src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
-src/game/ui/TouchControls.ts      # < > JUMP buttons, and NITRO above JUMP in the run (drawing + hit-testing)
+src/game/ui/TouchControls.ts      # < > JUMP buttons (JUMP green while a double jump is ready), skill button left of JUMP (drawing + hit-testing)
 src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
 src/game/state/petSelectionStore.ts  # the single selected-pet value; saved on selection, restored on startup
 src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
@@ -129,12 +129,12 @@ src/game/content/worldOrder.ts     # world order and unlocking (pure, unit-teste
 src/game/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
 src/game/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
 src/game/ui/menuButton.ts          # the selection screens' START button
-src/game/config/abilityConfig.ts   # NITRO, NITRO_POUNCE, PAW_BOUNCE, TREATS (TEMPORARY values)
-src/game/state/nitroCharges.ts     # Nitro charge rules: use, sequences, rewards, anti-farming, cap (pure, unit-tested)
+src/game/config/abilityConfig.ts   # DOUBLE_JUMP, NITRO_POUNCE, PAW_BOUNCE, TREATS (TEMPORARY values)
+src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, sequences, rewards, anti-farming, cap (pure, unit-tested)
 src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup (pure parts unit-tested)
 src/game/levels/treats.ts          # treat placement: route and bonus treats, per auto range (pure, unit-tested)
 src/game/levels/TreatField.ts      # treats in the run: drawn near the view, picked up by the pet, Peak treats; placeholder art
-src/game/ui/AbilityHud.ts          # treat balance (top centre) and +1 / +1 NITRO / NITRO MAX pop-ups
+src/game/ui/AbilityHud.ts          # treat balance and double jumps (with charge dots) at the top centre; +1 / MAX pop-ups
 src/game/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
@@ -211,9 +211,9 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
   - Wallgrab frames use a `wall` anchor: centred vertically like midair, with the art's front (right) edge on the body's right edge, so mirrored or not, the paws meet the bounce face.
 - Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
-- Keyboard (desktop development): Left/Right or A/D to move, Space, Up or W to jump, X or Shift for Nitro.
-- NITRO button (`TOUCH_LAYOUT`): as wide as JUMP, 112 px tall, 36 px above it, so the two touch areas (12 px slop each) never overlap. Coral with the count when a charge can be used, faded otherwise.
-- Nitro charges (`NITRO` in `abilityConfig.ts`; tiers override in world.json `nitro`): start 2, capacity 5 (The Sprout Trail: 5 / 5 / 4 / 3 / 3 by tier), reward 1. A Nitro jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
+- Keyboard (desktop development): Left/Right or A/D to move, Space, Up or W to jump (in midair: the double jump), X or Shift for the skill button.
+- Skill button (`TOUCH_LAYOUT`): a 128 px square 32 px left of JUMP (more than two 12 px hit slops, so the touch areas never overlap), only for a pet with an active skill; labelled from `RUN.copy.skillButton` (`POUNCE`). Coral while the skill can fire, faded otherwise. JUMP turns green while a midair JUMP would be a double jump.
+- Double jump (`DOUBLE_JUMP` in `abilityConfig.ts`; tiers override in world.json `doubleJump`): runs start with 0 charges, 5 charges per double jump, capacity 3 double jumps (The Sprout Trail: 3 / 3 / 2 / 1 / 1 by tier), reward 1 charge. A double jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
 - Nitro Pounce (`NITRO_POUNCE`): upward speed set to 900 px/s (about 150 px of extra rise), sideways at least 520 px/s toward the held direction, carried for 150 ms before air steering resumes.
 - Paw Bounce (`PAW_BOUNCE`): rebound to 0.6 of a normal jump's height (about 120 px), plus a rising mover's speed.
 - Treats (`TREATS`): drawn 40 px wide, picked up within 24 px of the pet's body, a 5 px float over 1.6 s. Placement: per standard or leaf platform, a 15% chance of a route treat 48 px above its centre, a 4% chance of a bonus treat whose touch needs the feet to rise 1.4 normal jumps (skipped where a normal jump from a nearby platform could reach it). Movers and mushroom platforms get none. In the Peak, chunks get treats with the same rules and a random seed per run.
@@ -390,10 +390,10 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
   - The panel shows `GAME OVER`, `PLATFORM n`, `BEST n`, `NEW BEST!` when beaten, `REACHED: <tier>`, and `TAP TO RETRY` (Confirmed); the rest of the wording and the look are temporary.
   - The best line is a dashed white line with a dark outline, labelled `BEST`, at the record platform's height from before the run.
   - A tier banner shows the tier's name near the top for about 1.9 s (250 ms fade in, 1.4 s hold, 250 ms fade out) the first time a run stands in a tier. The run's starting tier gets no banner.
-- **Treats, skills, Nitro (2026-10-23):**
-  - `Pet.move()` records what happened in the frame (`pet.events`: a ground jump with its chain place, a landing with whether its air time began with a momentum jump, a skill). `ClimbScene.applyAbilities()` settles the landing first (`NitroCharges.landing`), then the jump (`groundJump`), plays skill effects, and handles the Nitro press (`nitro.canUse(pet.airborneForAction)` → `pet.nitroJump()` → `nitro.use`). It then updates the NITRO button.
-  - `pet.airborneForAction` is false on the frame the pet leaves the ground, on a wall, and on the ground, so a charge can't be spent there.
-  - Skills live in `Pet` (pet.json `skill`): `pounce()` on a midair JUMP when `pounceReady`; `pawBounce()` after a momentum landing that didn't jump. The rebound sets `jumpedSinceGrounded`, so no coyote jump fires out of it; a JUMP during it is queued for the landing.
+- **Treats, skills, double jump (2026-10-23):**
+  - `Pet.move()` records what happened in the frame (`pet.events`: a ground jump with its chain place, a landing with whether its air time began with a momentum jump, a skill). `ClimbScene.applyAbilities()` settles the landing first (`DoubleJumpCharges.landing`), then the jump (`groundJump`), plays skill effects, and handles a midair JUMP (`charges.canUse(pet.airborneForAction)` → `pet.doubleJump()` → `charges.use`). It then updates JUMP's colour, the skill button, and the counter.
+  - `pet.airborneForAction` is false on the ground, on the frame the pet leaves it (a coyote JUMP is a normal jump), on a wall, and on the frame of a mushroom or wall-bounce launch (`forcedAt`), so a double jump can't fire there.
+  - Skills live in `Pet` (pet.json `skill`): `pounce()` on the skill input (`intent.skillPressed`) when `skillUsable`; `pawBounce()` after a momentum landing that didn't jump. The rebound sets `jumpedSinceGrounded`, so no coyote jump fires out of it; a JUMP during it is queued for the landing, unless the scene turns it into a double jump (`doubleJump()` clears the queue).
   - `TreatField` keeps the run's treats (the climb's, plus Peak treats placed as chunks appear), draws those within 500 px below / 700 px above the view, and collects a treat when its circle touches the pet's body. Collected keys (`x,h`) are kept by the scene, so rebuilding the level while editing a test-play doesn't bring them back.
   - Treat balance key: `one-more-step:treats`, value `{"v":1,"total":<int>}`, saved on every pickup (`addTreats`), also kept in memory for the session. Not saved in test-play.
   - Climb files gain an optional `treats` list (`{x, h, hand?}`), written one per line by the save route. `hand` marks a hand-placed treat, which Generate keeps.
@@ -542,9 +542,9 @@ Before packaging:
 Minimum tests/manual checks:
 - Project installs, runs locally, and builds successfully.
 - All assets load without missing-file errors.
-- Every pet can be selected and uses the same physics; its signature skill (pet.json) applies and the shared treat balance and Nitro rules are unchanged by switching.
+- Every pet can be selected and uses the same physics; its signature skill (pet.json) applies and the shared treat balance and double-jump rules are unchanged by switching.
 - Treats: pickup updates the balance at once, it survives reloads and retries, and one treat can't be collected twice in a run.
-- Nitro charges: start and capacity from config, exactly one per use, only in the air, a qualifying chain earns the reward, a chain that spent a charge earns nothing, the cap holds (unit tests cover the rules).
+- Double jump: start charges and capacity from config, 5 charges per double jump, only in the air, a qualifying chain earns a charge, a chain that used a double jump earns nothing, the cap holds (unit tests cover the rules).
 - Idle, walking, and midair animations switch correctly.
 - Pet can walk, jump, land, and fall predictably.
 - Standard platforms have reliable collision.

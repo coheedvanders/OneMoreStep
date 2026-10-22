@@ -7,7 +7,7 @@ import { jumpRise, type ReachParams } from './reach.ts';
 //
 // - Route treats hover just above a platform's centre: walking across it collects them.
 // - Bonus treats float high above a platform, out of reach of a normal jump from it or
-//   from any platform near below: they need a momentum jump, a Nitro charge, or
+//   from any platform near below: they need a momentum jump, a double jump, or
 //   Boba's Nitro Pounce.
 // Movers and mushroom platforms get none (a moving or launching host makes the
 // placement unreliable).

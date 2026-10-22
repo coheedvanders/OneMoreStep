@@ -1,19 +1,22 @@
 import type { TreatPlacement } from '../levels/treats';
 
-// Treats, pet skills, and Nitro charges (owner, 2026-10-22; GAME_DESIGN.md §2, §3,
-// §5). Every value here is TEMPORARY tuning, to be set through playtesting.
+// Treats, pet skills, and double-jump charges (owner, 2026-10-22/23; GAME_DESIGN.md
+// §2, §3, §5). Every value here is TEMPORARY tuning, to be set through playtesting.
 
-// Nitro charges: the shared, consumable midair jump (state/nitroCharges.ts for the
-// rules). A world's tiers may override capacity and reward (world.json tier `nitro`).
-export const NITRO = {
-  start: 2, // charges at the start of every run
-  capacity: 5, // most a player can hold, unless the tier says otherwise
+// Double jump: earned, never free. Momentum chains earn charges; every
+// `chargesPerJump` charges make one double jump, used with JUMP in midair
+// (state/doubleJumpCharges.ts for the rules). A world's tiers may override capacity
+// and reward (world.json tier `doubleJump`).
+export const DOUBLE_JUMP = {
+  startCharges: 0, // no pet starts with a double jump
+  chargesPerJump: 5, // owner, 2026-10-23
+  capacity: 3, // most double jumps a player can hold, unless the tier says otherwise
   reward: 1, // charges a qualifying momentum chain earns, unless the tier says otherwise
-  // Upward speed of a Nitro jump: the normal jump (199 px), whatever the fall speed.
+  // Upward speed of a double jump: the normal jump (199 px), whatever the fall speed.
   jumpVelocity: 1040,
 };
 
-// Boba's Nitro Pounce (active): JUMP in midair, once per air time.
+// Boba's Nitro Pounce (active): the skill button in midair, once per air time.
 export const NITRO_POUNCE = {
   upSpeed: 900, // px/s, set (not added): about 150 px of extra rise
   sideSpeed: 520, // px/s at least, toward the held direction (or the current motion)

@@ -15,7 +15,7 @@ export const RUN = {
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
   bannerHoldMs: 1400,
-  // TEMPORARY: how long a pop-up (+1, +1 NITRO, NITRO MAX) takes to rise and fade.
+  // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
   popMs: 900,
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
@@ -29,7 +29,8 @@ export const RUN = {
     bestLine: 'BEST',
     treats: 'TREATS',
     treatPlus: '+1',
-    nitroPlus: '+1 NITRO',
-    nitroMax: 'NITRO MAX',
+    doubleJumpPlus: '+1',
+    doubleJumpMax: 'MAX',
+    skillButton: { nitroPounce: 'POUNCE' } as Record<string, string>,
   },
 } as const;

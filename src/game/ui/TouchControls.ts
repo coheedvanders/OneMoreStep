@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { OPENING } from '../config/openingConfig';
 
-// On-screen buttons: < and > lower-left, JUMP lower-right (GAME_DESIGN.md §4), and in
-// the run a NITRO button above JUMP for the midair Nitro charge (owner, 2026-10-22),
-// showing how many charges are held and dimmed when one can't be used.
-// Purely visual plus hit-testing; InputController decides what is pressed.
+// On-screen buttons: < and > lower-left, JUMP lower-right (GAME_DESIGN.md §4). JUMP
+// turns green while a double jump can be used (owner, 2026-10-23). A pet with an
+// active skill also gets a skill button just left of JUMP, lit while the skill can
+// fire. Purely visual plus hit-testing; InputController decides what is pressed.
 
-export type TouchButtonId = 'left' | 'right' | 'jump' | 'nitro';
+export type TouchButtonId = 'left' | 'right' | 'jump' | 'skill';
 
 export const TOUCH_LAYOUT = {
   size: 128, // game px, square buttons
@@ -14,8 +14,7 @@ export const TOUCH_LAYOUT = {
   gap: 20,
   margin: 28,
   hitSlop: 12, // extra touch area around each button
-  nitroHeight: 112,
-  nitroGap: 36, // above JUMP; more than two hit slops, so the touch areas never overlap
+  skillGap: 32, // left of JUMP; more than two hit slops, so the touch areas never overlap
   depth: 100,
 } as const;
 
@@ -28,9 +27,11 @@ interface Button {
 
 export class TouchControls {
   private readonly buttons: Partial<Record<TouchButtonId, Button>> & Record<'left' | 'right' | 'jump', Button>;
-  private nitro = { count: -1, available: false };
+  private skillReady = false;
+  private jumpBoost = false;
 
-  constructor(scene: Phaser.Scene, options: { nitro?: boolean } = {}) {
+  // `skillLabel`: the active skill's button text (no skill button without one).
+  constructor(scene: Phaser.Scene, options: { skillLabel?: string } = {}) {
     const make = (text: string): Button => ({
       rect: new Phaser.Geom.Rectangle(),
       bg: scene.add.graphics().setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth),
@@ -50,9 +51,9 @@ export class TouchControls {
     });
     this.buttons = { left: make('<'), right: make('>'), jump: make('JUMP') };
     this.buttons.jump.label.setFontSize(36);
-    if (options.nitro) {
-      this.buttons.nitro = make('NITRO');
-      this.buttons.nitro.label.setFontSize(30).setAlign('center').setLineSpacing(-6);
+    if (options.skillLabel) {
+      this.buttons.skill = make(options.skillLabel);
+      this.buttons.skill.label.setFontSize(28);
     }
   }
 
@@ -60,12 +61,18 @@ export class TouchControls {
     return Object.keys(this.buttons) as TouchButtonId[];
   }
 
-  // The Nitro button's charge count and whether a charge can be used right now.
-  setNitro(count: number, available: boolean): void {
-    if (!this.buttons.nitro || (count === this.nitro.count && available === this.nitro.available)) return;
-    this.nitro = { count, available };
-    this.buttons.nitro.label.setText(`NITRO\n${count}`);
-    this.redraw('nitro');
+  // Whether the skill can fire right now (lights the skill button).
+  setSkillReady(ready: boolean): void {
+    if (!this.buttons.skill || ready === this.skillReady) return;
+    this.skillReady = ready;
+    this.redraw('skill');
+  }
+
+  // Whether JUMP would be a double jump right now (turns JUMP green).
+  setJumpBoost(on: boolean): void {
+    if (on === this.jumpBoost) return;
+    this.jumpBoost = on;
+    this.redraw('jump');
   }
 
   // Screen rectangle of a button (for feedback placed next to it).
@@ -80,7 +87,7 @@ export class TouchControls {
     this.buttons.left.rect.setTo(margin, y, size, size);
     this.buttons.right.rect.setTo(margin + size + gap, y, size, size);
     this.buttons.jump.rect.setTo(width - margin - jumpWidth, y, jumpWidth, size);
-    this.buttons.nitro?.rect.setTo(width - margin - jumpWidth, y - TOUCH_LAYOUT.nitroGap - TOUCH_LAYOUT.nitroHeight, jumpWidth, TOUCH_LAYOUT.nitroHeight);
+    this.buttons.skill?.rect.setTo(width - margin - jumpWidth - TOUCH_LAYOUT.skillGap - size, y, size, size);
     for (const id of this.ids) this.redraw(id);
   }
 
@@ -106,16 +113,19 @@ export class TouchControls {
   private redraw(id: TouchButtonId): void {
     const { rect, bg, label, pressed } = this.buttons[id]!;
     bg.clear();
-    if (id === 'nitro') {
-      // Coral when a charge can be used, faded when not.
-      const on = this.nitro.available;
-      bg.fillStyle(on ? (pressed ? 0xc8574a : 0xf08a7a) : 0xffffff, on ? 0.75 : 0.18);
+    if (id === 'skill' || (id === 'jump' && this.jumpBoost)) {
+      // Skill: coral when it can fire, faded when not. JUMP: green while a double jump
+      // can be used.
+      const on = id === 'jump' || this.skillReady;
+      const color = id === 'jump' ? (pressed ? 0x2e9e57 : 0x46c06e) : pressed ? 0xc8574a : 0xf08a7a;
+      bg.fillStyle(on ? color : 0xffffff, on ? 0.78 : 0.18);
       bg.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, 28);
-      bg.lineStyle(4, 0xffffff, on ? 0.9 : 0.35);
+      bg.lineStyle(4, 0xffffff, on ? 0.95 : 0.35);
       bg.strokeRoundedRect(rect.x, rect.y, rect.width, rect.height, 28);
       label.setPosition(rect.centerX, rect.centerY).setAlpha(on ? 1 : 0.45);
       return;
     }
+    label.setAlpha(1);
     bg.fillStyle(pressed ? 0x3f7a5a : 0xffffff, pressed ? 0.55 : 0.32);
     bg.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, 28);
     bg.lineStyle(4, 0xffffff, 0.7);

@@ -109,9 +109,10 @@ export interface WorldTier {
   introWeights?: PlatformKindWeights;
   // The last tier is endless: generated during play, never planned.
   endless?: boolean;
-  // Nitro charges in this tier: the most a player can hold, and how many a qualifying
-  // momentum chain earns (defaults in abilityConfig.ts NITRO).
-  nitro?: { capacity: number; reward: number };
+  // Double jumps in this tier: the most a player can hold (in double jumps), and how
+  // many charges a qualifying momentum chain earns (defaults in abilityConfig.ts
+  // DOUBLE_JUMP).
+  doubleJump?: { capacity: number; reward: number };
 }
 
 export interface StandardArt {
@@ -419,11 +420,11 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
         for (const k of ['rise', 'width', 'side']) nums(p, t.generator[k], 2, `${path}.generator.${k}`);
       }
       if (t.introWeights !== undefined) weights(p, t.introWeights, `${path}.introWeights`);
-      if (t.nitro !== undefined) {
-        if (!isObj(t.nitro)) p.add(`${path}.nitro`, 'should be an object');
+      if (t.doubleJump !== undefined) {
+        if (!isObj(t.doubleJump)) p.add(`${path}.doubleJump`, 'should be an object');
         else {
-          num(p, t.nitro, 'capacity', `${path}.nitro`, 1, 99);
-          num(p, t.nitro, 'reward', `${path}.nitro`, 0, 99);
+          num(p, t.doubleJump, 'capacity', `${path}.doubleJump`, 1, 99);
+          num(p, t.doubleJump, 'reward', `${path}.doubleJump`, 0, 99);
         }
       }
     });
