@@ -130,6 +130,7 @@ class PlayEditor {
     const sel = editorModel.selected;
     if (!sel) return 'Nothing selected.';
     if (sel.type === 'wall') return `Trunk ${sel.index + 1} selected.`;
+    if (sel.type === 'treat') return 'Treat selected (move it in the World Generator).';
     const p = editorModel.climb.platforms[sel.index];
     if (!p) return 'Nothing selected.';
     const kind = p.kind === 'mover' ? `mover ${p.mover?.axis === 'y' ? '↕' : '↔'}` : p.kind;
@@ -161,6 +162,7 @@ class PlayEditor {
     const sel = editorModel.selected;
     if (sel?.type === 'platform') editorModel.removePlatform(sel.index);
     else if (sel?.type === 'wall') editorModel.removeWall(sel.index);
+    else if (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index)) editorModel.removeTreat(sel.index);
     else return;
     this.reload();
   }

@@ -3,6 +3,7 @@
   "id": "boba",
   "name": "Boba",
   "order": 1,
+  "skill": "nitroPounce",
   "sizeScale": 1.1,
   "sheets": {
     "idle": {

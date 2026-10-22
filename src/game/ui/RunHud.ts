@@ -29,6 +29,7 @@ export interface RunSummary {
   best: number;
   newBest: boolean;
   tierName: string;
+  treats: number; // collected this run
 }
 
 export class RunHud {
@@ -84,7 +85,8 @@ export class RunHud {
     lines.push(dark(-75, `${RUN.copy.platform}  ${summary.platform}`));
     lines.push(dark(-20, `${RUN.copy.best}  ${summary.best}`));
     if (summary.newBest) lines.push(scene.add.text(0, 32, RUN.copy.newBest, textStyle(34, '#ffd34d')).setOrigin(0.5));
-    lines.push(dark(90, `${RUN.copy.reached}: ${summary.tierName}`, 28));
+    lines.push(dark(80, `${RUN.copy.reached}: ${summary.tierName}`, 28));
+    lines.push(dark(118, `${RUN.copy.treats}  +${summary.treats}`, 26));
     const prompt = scene.add.text(0, 165, RUN.copy.retry, textStyle(40)).setOrigin(0.5);
     lines.push(prompt);
     scene.tweens.add({ targets: prompt, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });

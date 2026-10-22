@@ -434,6 +434,36 @@ Owner, 2026-10-22: more worlds will follow The Sprout Trail, each with 10 climbs
 - [ ] Not done: retry after a game over in a second world (the code restarts with the same data, so it stays in that world, but this wasn't played); a real phone.
 - [ ] The second world's art (owner).
 
+## Milestone 9i — Treats, Signature Skills, and Nitro Charges
+
+Owner request, 2026-10-23 (GAME_DESIGN §2 "Treats", §3 "Signature skills", §5 "Nitro charges"). Owner's choices that day: a sequence earns a charge when its second chained momentum jump lands; Nitro Pounce is JUMP in midair, once per air time; Paw Bounce triggers on momentum landings and is chain-neutral; treats use a temporary drawn placeholder. Values temporary (`abilityConfig.ts`, world.json tier `nitro`).
+
+Verified 2026-10-23 in a 375 × 812 view of the real run, with keyboard input scripted in the page, plus unit tests (`tests/abilities.test.ts`, 10 tests):
+- [x] 1. A treat collected → HUD 1, and `one-more-step:treats` saved as `{"v":1,"total":1}` at once.
+- [x] 2. After a reload the HUD still showed 1.
+- [x] 3. A fall → game over (panel: `TREATS +1`) → retry: the balance stayed 1, the run's count went back to 0.
+- [x] 4. Walking back over the collected treat's spot left the count at 1.
+- [x] 5. Boba: JUMP in the air pounced (vy −900 px/s, vx 520 px/s toward the held direction); Nitro charges unchanged.
+- [x] 6. Boba: a ground JUMP was a normal jump; a second JUMP in the same air time did nothing; the Pounce was ready again after landing.
+- [x] 7. Choco: Paw Bounce on both momentum landings of a chain, not on the rebound's own landing.
+- [x] 8. Choco: the rebound's landing earned nothing; the JUMP pressed during the rebound fired on landing as chain 1 (chain-neutral). Testing found a coyote jump firing out of the rebound; fixed.
+- [x] 9. Switching to Boba kept the balance and applied `nitroPounce`; a new run started at 2 charges.
+- [x] 10. A run starts with 2 charges, capacity 5 in the Starting Tree.
+- [x] 11. One Nitro press in the air: 1 → 0, vy −1040 px/s.
+- [x] 12. A clean two-jump momentum chain: 2 → 3.
+- [x] 13. Landing after spending didn't refill.
+- [x] 14. A chain with a charge spent in its first jump: its qualifying landing earned nothing (stayed 2). Unit tests also cover two spends and a spend in the second jump.
+- [x] 15. The next clean chain cleared the flag and earned +1.
+- [x] 16. At 5 of 5 a qualifying chain showed NITRO MAX and stayed at 5; a lower later capacity keeps what is held (unit test).
+- [x] 17. Capacity by tier read from world.json: 5, 5, 4, 3, 3.
+- [x] 18. The NITRO button: dimmed on the ground, lit with the count in the air, count updated on the frame of use.
+- [x] 19. The Nitro key on the ground did nothing; with no charges a press did nothing and the count never went below 0.
+- [x] World Generator: Treat tool adds hand-placed treats in manual ranges only (an auto-range click is refused); Generate keeps them and redoes generated ones (the same count twice in a row); Save writes treats one per line with `hand`. Testing found Generate duplicating generated bonus treats that floated into a manual band; fixed with the `hand` flag.
+- [x] Test-play: a treat collected counted for the run but not for the saved balance.
+- [x] `climb01` got 122 generated treats in its auto ranges (platforms unchanged).
+- [ ] Not verified: Boba and Choco on a phone; whether the skills feel balanced; the in-play editor's Treat tool by click (same model call as the World Generator, not clicked through); treat art (none exists).
+- [ ] Owner playtest of the values.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -603,6 +633,9 @@ Most of these are implemented; later rows below revise some of them.
 | Worlds, pets, and opening screens are content: JSON in `content/` names assets by path and carries all art-specific data; no asset hardcoded in code (2026-10-22) | Confirmed; Implemented |
 | Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
+| Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). What treats buy: Open. Art: temporary placeholder |
+| Signature skills: Boba Nitro Pounce (JUMP in midair, once per air time), Choco Paw Bounce (momentum landings, chain-neutral); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
+| Nitro charges: shared midair jump on its own button; earned when a momentum chain's second jump lands, never by a chain that spent one; capacity and reward per tier (2026-10-23) | Confirmed; implemented; values temporary (start 2; caps 5/5/4/3/3; reward 1) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |

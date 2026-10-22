@@ -58,6 +58,15 @@ export interface ClimbWall {
   topH: number;
 }
 
+// A treat, the collectible currency (owner, 2026-10-22): its centre, world px across
+// and height above the base. Visual and pickup only; it never collides. `hand` marks
+// one placed by hand in a manual range (Generate keeps it; generated ones are redone).
+export interface ClimbTreat {
+  x: number;
+  h: number;
+  hand?: boolean;
+}
+
 export interface Climb {
   version: 1;
   world: string; // the world's id (content/worlds/<id>)
@@ -69,6 +78,9 @@ export interface Climb {
   plan: TierPlan[];
   platforms: ClimbPlatform[];
   walls: ClimbWall[];
+  // Treats: generated in auto ranges, placed by hand in manual ranges. Optional, so
+  // climbs saved before treats existed still load.
+  treats?: ClimbTreat[];
 }
 
 export const WORLD_WIDTH = 720;

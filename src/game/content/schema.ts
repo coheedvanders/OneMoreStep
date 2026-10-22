@@ -69,11 +69,17 @@ export interface PetAnimations {
   trick: PetLoop; // plays once during the rise of a momentum jump
 }
 
+// A pet's signature skill (owner, 2026-10-22); the behaviour is in code (Pet.ts),
+// shared by any pet that names it. A pet without one plays with the shared moves only.
+export const PET_SKILLS = ['nitroPounce', 'pawBounce'] as const;
+export type PetSkill = (typeof PET_SKILLS)[number];
+
 export interface PetContent {
   version: 1;
   id: string;
   name: string;
   order: number; // position on the pet-selection screen
+  skill?: PetSkill;
   // Visual-only size multiplier, so pets read as comparable sizes; never physics.
   sizeScale: number;
   sheets: Record<string, PetSheet>;
@@ -103,6 +109,9 @@ export interface WorldTier {
   introWeights?: PlatformKindWeights;
   // The last tier is endless: generated during play, never planned.
   endless?: boolean;
+  // Nitro charges in this tier: the most a player can hold, and how many a qualifying
+  // momentum chain earns (defaults in abilityConfig.ts NITRO).
+  nitro?: { capacity: number; reward: number };
 }
 
 export interface StandardArt {
@@ -173,6 +182,9 @@ export interface WorldContent {
     wallbounce: WallArt;
   };
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
+  // The treat's art, cut to its visible box. Optional: without it the game draws a
+  // TEMPORARY placeholder biscuit (no treat art exists yet).
+  treat?: { image: string; visibleBox: Rect };
 }
 
 // Every asset path a content file refers to (for loading and for the tests).
@@ -194,6 +206,7 @@ export function worldAssetPaths(w: WorldContent): string[] {
     p.temporary.image,
     p.wallbounce.image,
     ...Object.values(w.effects).map((e) => e!.image),
+    ...(w.treat ? [w.treat.image] : []),
   ];
 }
 
@@ -293,6 +306,7 @@ export function validatePet(raw: unknown, file: string): PetContent {
   str(p, pet, 'name', '');
   num(p, pet, 'order', '');
   num(p, pet, 'sizeScale', '', 0.1, 10);
+  if (pet.skill !== undefined && !(PET_SKILLS as readonly unknown[]).includes(pet.skill)) p.add('skill', `should be one of ${PET_SKILLS.join(', ')} (or left out)`);
   const sheets = pet.sheets;
   if (!isObj(sheets) || Object.keys(sheets).length === 0) p.add('sheets', 'should name at least one sheet');
   else {
@@ -405,6 +419,13 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
         for (const k of ['rise', 'width', 'side']) nums(p, t.generator[k], 2, `${path}.generator.${k}`);
       }
       if (t.introWeights !== undefined) weights(p, t.introWeights, `${path}.introWeights`);
+      if (t.nitro !== undefined) {
+        if (!isObj(t.nitro)) p.add(`${path}.nitro`, 'should be an object');
+        else {
+          num(p, t.nitro, 'capacity', `${path}.nitro`, 1, 99);
+          num(p, t.nitro, 'reward', `${path}.nitro`, 0, 99);
+        }
+      }
     });
     const first = tiers[0] as Record<string, unknown>;
     if (isObj(first) && first.backgroundStart !== 0) p.add('tiers[0].backgroundStart', 'should be 0');
@@ -417,6 +438,13 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
     art(p, pl.bouncy, 'platforms.bouncy', { frames: 'rects', base: 'num', collisionTop: 'num', bodyWidthOfCap: 'num' });
     art(p, pl.temporary, 'platforms.temporary', { frames: 'rects', restTop: 'num', collisionTop: 'num', surface: 'range', collisionDepth: 'num' });
     art(p, pl.wallbounce, 'platforms.wallbounce', { bbox: 'rect', straightEdgeX: 'num', backEdgeX: 'num', topSurfaceY: 'num' });
+  }
+  if (w.treat !== undefined) {
+    if (!isObj(w.treat)) p.add('treat', 'should be an object (or left out)');
+    else {
+      asset(p, w.treat, 'image', 'treat');
+      rect(p, w.treat.visibleBox, 'treat.visibleBox');
+    }
   }
   const fx = w.effects;
   if (!isObj(fx)) p.add('effects', 'should be an object (it may be empty)');

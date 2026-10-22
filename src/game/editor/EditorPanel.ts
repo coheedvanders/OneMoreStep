@@ -260,6 +260,7 @@ export class EditorPanel {
       return;
     }
     if (sel.type === 'wall') return this.renderWall(sel.index);
+    if (sel.type === 'treat') return this.renderTreat(sel.index);
     const p = editorModel.climb.platforms[sel.index];
     if (!p) return box.replaceChildren();
     const n = sel.index + 1;
@@ -310,6 +311,22 @@ export class EditorPanel {
     rows.push(el('div', { className: 'row' }, play, playStart), el('div', { className: 'row' }, addWall, remove));
     box.replaceChildren(...rows);
     if (!editable) for (const input of box.querySelectorAll('input, select')) (input as HTMLInputElement).disabled = true;
+  }
+
+  private renderTreat(index: number): void {
+    const t = editorModel.climb.treats?.[index];
+    if (!t) return this.sections.selected.replaceChildren();
+    const editable = editorModel.isTreatEditable(index);
+    const update = (patch: Partial<typeof t>) => editorModel.updateTreat(index, patch);
+    const remove = el('button', { className: 'danger', textContent: 'Delete treat', disabled: !editable });
+    remove.addEventListener('click', () => editorModel.removeTreat(index));
+    const rows: Node[] = [
+      el('h2', {}, 'Treat'),
+      el('div', { className: 'muted' }, editable ? 'Hand-placed (manual range).' : 'Generated (auto range): Generate redoes it.'),
+    ];
+    if (editable) rows.push(el('div', { className: 'row' }, 'x', numberInput(t.x, (v) => update({ x: v }), 5), 'height', numberInput(t.h, (v) => update({ h: v }), 5)));
+    rows.push(el('div', { className: 'row' }, remove));
+    this.sections.selected.replaceChildren(...rows);
   }
 
   private renderWall(index: number): void {

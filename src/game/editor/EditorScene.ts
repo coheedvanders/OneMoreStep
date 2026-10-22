@@ -17,6 +17,7 @@ import { attachPlayEditor } from './PlayEditor';
 
 const PLATFORM_THICKNESS = 16;
 const SNAP = 5;
+const TREAT_RADIUS = 14; // drawn size of a treat in the schematic, world px
 // Every platform's number is shown from this zoom up; further out, every 5th.
 const NUMBERS_ALL_FROM_ZOOM = 0.12;
 // Tier band colours, by the tier's position in the world's list (the last, endless
@@ -34,7 +35,8 @@ const KIND_COLOR: Record<ClimbPlatform['kind'], number> = { standard: 0x5fae63, 
 type Drag =
   | { type: 'pan'; startY: number; startH: number }
   | { type: 'platform'; index: number; dx: number; dh: number; moved: boolean }
-  | { type: 'wall'; index: number; dx: number; dh: number; moved: boolean };
+  | { type: 'wall'; index: number; dx: number; dh: number; moved: boolean }
+  | { type: 'treat'; index: number; dx: number; dh: number; moved: boolean };
 
 export class EditorScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
@@ -181,6 +183,15 @@ export class EditorScene extends Phaser.Scene {
       if (zoom >= NUMBERS_ALL_FROM_ZOOM || (i + 1) % 5 === 0) text(pl.left - 6 * px, -pl.h + PLATFORM_THICKNESS / 2, `#${i + 1}`, editorModel.isEditable(i) ? '#7a5b00' : '#24382c', 13);
     });
 
+    // Treats: a biscuit dot (hand-placed ones outlined darker).
+    (climb.treats ?? []).forEach((t, i) => {
+      if (t.h < lo || t.h > hi) return;
+      const r = Math.max(TREAT_RADIUS, 5 * px);
+      g.fillStyle(0xf2c27b, 1).fillCircle(t.x, -t.h, r);
+      g.lineStyle(2 * px, editorModel.isTreatEditable(i) ? 0x7a5b00 : 0x9a6430, 1).strokeCircle(t.x, -t.h, r);
+      if (selected?.type === 'treat' && selected.index === i) g.lineStyle(3 * px, 0x111111, 1).strokeCircle(t.x, -t.h, r + 5 * px);
+    });
+
     for (let i = label; i < this.labels.length; i++) this.labels[i].setVisible(false);
   }
 
@@ -191,9 +202,14 @@ export class EditorScene extends Phaser.Scene {
     return { x: point.x, h: -point.y };
   }
 
-  private hit(x: number, h: number): { type: 'platform' | 'wall'; index: number } | null {
+  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'treat'; index: number } | null {
     const { climb } = editorModel;
     const pad = 8 / editorModel.zoom;
+    const treats = climb.treats ?? [];
+    for (let i = treats.length - 1; i >= 0; i--) {
+      const r = Math.max(TREAT_RADIUS, 5 / editorModel.zoom) + pad;
+      if ((treats[i].x - x) ** 2 + (treats[i].h - h) ** 2 <= r * r) return { type: 'treat', index: i };
+    }
     for (let i = climb.platforms.length - 1; i >= 0; i--) {
       const pl = climb.platforms[i];
       const top = pl.h + (pl.mushroom ? (pl.right - pl.left) * 0.5 : 0);
@@ -223,6 +239,9 @@ export class EditorScene extends Phaser.Scene {
     if (target.type === 'platform') {
       const pl = editorModel.climb.platforms[target.index];
       if (editorModel.isEditable(target.index)) this.drag = { type: 'platform', index: target.index, dx: x - (pl.left + pl.right) / 2, dh: h - pl.h, moved: false };
+    } else if (target.type === 'treat') {
+      const t = editorModel.climb.treats![target.index];
+      if (editorModel.isTreatEditable(target.index)) this.drag = { type: 'treat', index: target.index, dx: x - t.x, dh: h - t.h, moved: false };
     } else {
       const w = editorModel.climb.walls[target.index];
       this.drag = { type: 'wall', index: target.index, dx: x - w.faceX, dh: h - w.bottomH, moved: false };
@@ -245,6 +264,8 @@ export class EditorScene extends Phaser.Scene {
       const half = (pl.right - pl.left) / 2;
       const center = Math.min(WORLD_WIDTH - half, Math.max(half, snap(x - drag.dx)));
       editorModel.updatePlatform(drag.index, { left: Math.round(center - half), right: Math.round(center + half), h: snap(h - drag.dh) }, false);
+    } else if (drag.type === 'treat') {
+      editorModel.updateTreat(drag.index, { x: snap(x - drag.dx), h: snap(h - drag.dh) }, false);
     } else {
       const w = editorModel.climb.walls[drag.index];
       const bottom = snap(h - drag.dh);
@@ -287,6 +308,9 @@ export class EditorScene extends Phaser.Scene {
       } else if (sel?.type === 'wall') {
         const w = editorModel.climb.walls[sel.index];
         editorModel.updateWall(sel.index, { faceX: w.faceX + dx, bottomH: w.bottomH + dh, topH: w.topH + dh });
+      } else if (sel?.type === 'treat') {
+        const t = editorModel.climb.treats![sel.index];
+        editorModel.updateTreat(sel.index, { x: t.x + dx, h: t.h + dh });
       }
     };
     switch (event.key) {
@@ -297,6 +321,7 @@ export class EditorScene extends Phaser.Scene {
       case 'Backspace':
         if (sel?.type === 'platform') editorModel.removePlatform(sel.index);
         else if (sel?.type === 'wall') editorModel.removeWall(sel.index);
+        else if (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index)) editorModel.removeTreat(sel.index);
         return;
       case 'ArrowLeft': return nudge(-step, 0);
       case 'ArrowRight': return nudge(step, 0);

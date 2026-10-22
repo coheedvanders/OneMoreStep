@@ -1,5 +1,7 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../content/content';
-import { climbFileId, CLIMBS_PER_WORLD, defaultPlan, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbWall, type TierPlan } from '../levels/climb';
+import { climbFileId, CLIMBS_PER_WORLD, defaultPlan, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbTreat, type ClimbWall, type TierPlan } from '../levels/climb';
+import { TREATS } from '../config/abilityConfig';
+import { generateClimbTreats } from '../levels/treats';
 import { climbsFor } from '../levels/climbLibrary';
 import { generateClimbPlatforms } from '../levels/generator';
 import { checkClimb, type ClimbIssue } from '../levels/reach';
@@ -20,11 +22,11 @@ export function editorWorld() {
   return worldContent(editingWorldId);
 }
 
-export type Selection = { type: 'platform' | 'wall'; index: number } | null;
+export type Selection = { type: 'platform' | 'wall' | 'treat'; index: number } | null;
 
 // The toolbox (owner, 2026-10-22): platform types that can be added freely inside
 // manual ranges, in the World Generator and while test-playing.
-export type ToolKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'trunk';
+export type ToolKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'trunk' | 'treat';
 export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
   { kind: 'standard', label: 'Platform', title: 'Standard platform' },
   { kind: 'leaf', label: 'Leaf', title: 'Temporary leaf' },
@@ -32,10 +34,11 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'moverY', label: 'Mover ↕', title: 'Moving platform, up and down' },
   { kind: 'mushroom', label: 'Mushroom', title: 'Platform with a bouncy mushroom' },
   { kind: 'trunk', label: 'Trunk', title: 'Wall-bounce trunk' },
+  { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
 ];
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
-function makePlatform(tool: Exclude<ToolKind, 'trunk'>, x: number, h: number): ClimbPlatform {
+function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat'>, x: number, h: number): ClimbPlatform {
   const at = (w: number) => {
     const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
     return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
@@ -175,6 +178,8 @@ class EditorModel {
   // Auto ranges are regenerated from the seed.
   generate(resetManual = false): void {
     if (this.planIssues.length) return;
+    // Hand-placed treats are kept (and move with their range); the rest are generated.
+    const handTreats = resetManual ? [] : (this.climb.treats ?? []).filter((t) => t.hand).map((t) => ({ ...t }));
     const previous = resetManual ? undefined : { plan: this.lastGeneratedPlan ?? this.climb.plan, platforms: this.climb.platforms };
     const moves: { oldBelowH: number; oldAboveH: number; delta: number }[] = [];
     this.climb.platforms = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, reachParamsFromConfig(), previous, (m) => moves.push(m));
@@ -185,7 +190,9 @@ class EditorModel {
           w.topH += m.delta;
         }
       }
+      for (const t of handTreats) if (t.h > m.oldBelowH && t.h < m.oldAboveH + 400) t.h += m.delta;
     }
+    this.climb.treats = [...handTreats, ...generateClimbTreats(this.climb.plan, this.climb.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig())];
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
     if (this.selected?.type === 'platform' && this.selected.index >= this.climb.platforms.length) this.selected = null;
     this.recheck();
@@ -258,6 +265,13 @@ class EditorModel {
     const range = this.manualRangeAt(h);
     if (!range) return fail('Add inside a manual range (the yellow strips).');
     this.notice = '';
+    if (tool === 'treat') {
+      const treat: ClimbTreat = { x: Math.round(Math.min(WORLD_WIDTH - 20, Math.max(20, x))), h: Math.round(h), hand: true };
+      (this.climb.treats ??= []).push(treat);
+      this.selected = { type: 'treat', index: this.climb.treats.length - 1 };
+      this.changed();
+      return null;
+    }
     if (tool === 'trunk') {
       const wall: ClimbWall = { faceX: Math.round(x), faceDir: x > WORLD_WIDTH / 2 ? -1 : 1, bottomH: Math.round(h - 100), topH: Math.round(h + 500) };
       this.climb.walls.push(wall);
@@ -352,6 +366,29 @@ class EditorModel {
     this.climb.walls.splice(index, 1);
     this.selected = null;
     this.recheck();
+    this.changed();
+  }
+
+  // Treats: hand-placed ones (in manual ranges) can be moved and deleted; generated
+  // ones (auto ranges) are redone by Generate.
+  isTreatEditable(index: number): boolean {
+    return !!this.climb.treats?.[index]?.hand;
+  }
+
+  updateTreat(index: number, patch: Partial<ClimbTreat>, persist = true): void {
+    const treats = this.climb.treats;
+    if (!treats?.[index] || !this.isTreatEditable(index)) return;
+    const next = { ...treats[index], ...patch };
+    // Moving it out of the manual ranges isn't allowed (Generate would drop it).
+    if (this.manualRangeAt(next.h) === null) return;
+    treats[index] = { x: Math.round(Math.min(WORLD_WIDTH - 20, Math.max(20, next.x))), h: Math.round(next.h), hand: true };
+    this.changed(persist);
+  }
+
+  removeTreat(index: number): void {
+    if (!this.climb.treats?.[index]) return;
+    this.climb.treats.splice(index, 1);
+    this.selected = null;
     this.changed();
   }
 

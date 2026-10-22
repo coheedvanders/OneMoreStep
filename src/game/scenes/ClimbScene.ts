@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { NITRO } from '../config/abilityConfig';
 import { DEV_FLAGS } from '../config/devFlags';
+import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { MOVEMENT } from '../config/petConfig';
@@ -12,6 +14,7 @@ import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
+import { loadTreatArt, TreatField, treatTexture } from '../levels/TreatField';
 import { generateClimbPlatforms } from '../levels/generator';
 import { reachParamsFromConfig } from '../levels/reachConfig';
 import { reportLoadErrors } from '../loading';
@@ -20,6 +23,8 @@ import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
+import { NitroCharges, type NitroRules } from '../state/nitroCharges';
+import { addTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
@@ -28,6 +33,7 @@ import { BackgroundController, loadBackgrounds } from '../systems/BackgroundCont
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { PetEffects } from '../systems/PetEffects';
+import { AbilityHud } from '../ui/AbilityHud';
 import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
@@ -77,6 +83,13 @@ export class ClimbScene extends Phaser.Scene {
   private run!: { state: RunState; hud: RunHud };
   private dust!: PetEffects;
   private ambient!: AmbientLife;
+  // Treats, Nitro charges, and the skill and pickup effects (owner, 2026-10-22).
+  private treats!: TreatField;
+  private collectedTreats = new Set<string>();
+  private treatsThisRun = 0;
+  private nitro!: NitroCharges;
+  private abilityHud!: AbilityHud;
+  private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
   private bestLineDrawn = false;
   private devButtons: Phaser.GameObjects.Text[] = [];
@@ -110,6 +123,7 @@ export class ClimbScene extends Phaser.Scene {
     loadPlatformArt(this);
     loadPetSources(this, [getSelectedPet()]);
     loadEffectSources(this);
+    loadTreatArt(this);
   }
 
   create(): void {
@@ -128,6 +142,7 @@ export class ClimbScene extends Phaser.Scene {
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
+    this.skillFx = new EffectPlayer(this);
 
     // The starting ground: three platforms side by side, one continuous solid surface.
     const floorWidth = LOGICAL_WIDTH / 3 + 20;
@@ -137,6 +152,11 @@ export class ClimbScene extends Phaser.Scene {
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
     this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest });
+    // Every run starts fresh: all treats back, the starting Nitro charges.
+    this.collectedTreats = new Set();
+    this.treatsThisRun = 0;
+    this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats);
+    this.nitro = new NitroCharges(NITRO.start);
 
     const playtest = !!this.data_.playtest;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
@@ -144,8 +164,9 @@ export class ClimbScene extends Phaser.Scene {
     this.backgrounds.reset(this.progressFor(startAt));
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
-    this.touch = new TouchControls(this);
+    this.touch = new TouchControls(this, { nitro: true });
     this.controls = new InputController(this, this.touch);
+    this.abilityHud = new AbilityHud(this, treatTexture(this), treatBalance());
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
@@ -188,12 +209,14 @@ export class ClimbScene extends Phaser.Scene {
     this.dust.update(now, dt);
     const support = this.stream.updatePlatforms(intent, now, dt);
     this.pet.move(intent, dt);
+    this.applyAbilities(intent.nitroPressed);
     this.pet.syncVisual();
     this.stream.syncArt();
     this.cameraController.update();
     this.streamToView();
     const view = this.cameras.main.worldView;
     this.ambient.update(now, dt, { top: view.y, bottom: view.bottom });
+    this.updateTreats(now, view);
 
     // Score, tiers, and backgrounds follow the platform the pet stands on.
     if (this.pet.grounded) {
@@ -212,7 +235,8 @@ export class ClimbScene extends Phaser.Scene {
       this.readout.setText(
         `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
-          `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}`,
+          `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}\n` +
+          `nitro ${this.nitro.count}/${this.nitroRules().capacity}${this.nitro.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.pounceReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
       );
     }
   }
@@ -247,12 +271,16 @@ export class ClimbScene extends Phaser.Scene {
   // Rebuild the level from an edited climb around the paused pet. Retries use it too.
   reloadClimb(climb: Climb): void {
     this.stream.destroyAll();
+    this.treats.destroyAll();
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
     this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, { showNumbers: !!this.data_.playtest });
+    // Treats already collected this run stay collected.
+    this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats);
+    this.updateTreats(this.time.now, this.cameras.main.worldView);
     this.streamToView();
     this.stream.syncArt();
     this.exposeForChecks();
@@ -260,13 +288,60 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, nitro: this.nitro, treats: this.treats, touch: this.touch };
   }
 
   private streamToView(): void {
     const cam = this.cameras.main;
     const viewTopH = BASE_Y - cam.scrollY;
     this.stream.update(viewTopH - this.scale.height, viewTopH);
+  }
+
+  // Nitro charges and the pet's skill, from what happened in the pet's move this
+  // frame (owner, 2026-10-22). A landing is settled before a jump on the same frame:
+  // the chain that landed earns its reward, then the jump starts or continues one.
+  private applyAbilities(nitroPressed: boolean): void {
+    const pet = this.pet;
+    const b = pet.body;
+    const { landed, jumped, skill } = pet.events;
+    if (landed) {
+      const award = this.nitro.landing(landed.momentum, landed.chain, this.nitroRules());
+      const button = this.touch.rectOf('nitro');
+      const at = button ? { x: button.centerX, y: button.top - 24 } : { x: b.center.x, y: 120 };
+      if (award === 'awarded') this.abilityHud.pop(at.x, at.y, RUN.copy.nitroPlus, '#ffd34d', true);
+      else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.nitroMax, '#fff6e6', true);
+    }
+    if (jumped) this.nitro.groundJump(jumped.chain);
+    if (skill === 'nitroPounce' && this.skillFx.has('running')) {
+      this.skillFx.playOnce('running', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust, flipX: pet.facingDirection < 0 });
+    } else if (skill === 'pawBounce' && this.skillFx.has('floatingCollide')) {
+      this.skillFx.playOnce('floatingCollide', b.center.x, b.bottom - 10, { depth: EFFECT_DEPTH.collide });
+    }
+    // The Nitro button: only in the air with a charge; one press, one charge.
+    if (nitroPressed && this.nitro.canUse(pet.airborneForAction) && pet.nitroJump()) {
+      this.nitro.use(true);
+      if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
+    }
+    this.touch.setNitro(this.nitro.count, this.nitro.canUse(pet.airborneForAction));
+  }
+
+  // The current tier's Nitro rules (world.json tier `nitro`, else NITRO).
+  private nitroRules(): NitroRules {
+    const tier = this.tiers[this.tierIndex(Math.max(1, this.standing))];
+    return { capacity: tier.nitro?.capacity ?? NITRO.capacity, reward: tier.nitro?.reward ?? NITRO.reward };
+  }
+
+  // Draw the treats near the view and collect those the pet touches: each adds to the
+  // saved balance at once (not in a World Generator test-play).
+  private updateTreats(now: number, view: Phaser.Geom.Rectangle): void {
+    this.treats.update(BASE_Y - view.bottom, BASE_Y - view.y, now);
+    if (this.editing) return;
+    for (const at of this.treats.collect(this.pet)) {
+      this.treatsThisRun++;
+      if (!this.data_.playtest) this.abilityHud.setTreats(addTreats(1));
+      if (this.skillFx.has('floatingCollide')) this.skillFx.playOnce('floatingCollide', at.x, at.y, { depth: EFFECT_DEPTH.collide });
+      this.abilityHud.pop(at.x, at.y - 30, RUN.copy.treatPlus, '#ffd34d', false);
+    }
   }
 
   private tierIndex(n: number): number {
@@ -301,6 +376,7 @@ export class ClimbScene extends Phaser.Scene {
         best: Math.max(state.platform, state.bestAtStart ?? 0),
         newBest: state.isNewBest,
         tierName: this.tiers[state.furthestTier].name,
+        treats: this.treatsThisRun,
       });
       // One tap (or Space/Enter) starts a new run.
       this.time.delayedCall(RUN.retryGuardMs, () => {
@@ -353,6 +429,7 @@ export class ClimbScene extends Phaser.Scene {
     this.run.hud.layout(width, height);
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);
+    this.abilityHud.layout(width, insets.top + 16);
     let y = insets.top + 16;
     for (const button of this.devButtons) {
       button.setPosition(16, y);

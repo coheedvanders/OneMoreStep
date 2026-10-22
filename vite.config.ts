@@ -66,18 +66,19 @@ function climbSaver(): Plugin {
   };
 }
 
-// One platform or wall per line, so diffs of edited climbs stay readable.
+// One platform, wall, or treat per line, so diffs of edited climbs stay readable.
 function formatClimb(climb: Record<string, unknown>): string {
-  const { platforms, walls, ...head } = climb as { platforms: unknown[]; walls?: unknown[] };
+  const { platforms, walls, treats, ...head } = climb as { platforms: unknown[]; walls?: unknown[]; treats?: unknown[] };
   const list = (items: unknown[] = []) => (items.length ? `[\n${items.map((i) => `    ${JSON.stringify(i)}`).join(',\n')}\n  ]` : '[]');
   const headLines = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
-  return `{\n${[...headLines, `  "walls": ${list(walls)}`, `  "platforms": ${list(platforms)}`].join(',\n')}\n}\n`;
+  const lists = [`  "walls": ${list(walls)}`, ...(treats ? [`  "treats": ${list(treats)}`] : []), `  "platforms": ${list(platforms)}`];
+  return `{\n${[...headLines, ...lists].join(',\n')}\n}\n`;
 }
 
 export default defineConfig({
   // Relative URLs so the build works from any static host or a future native wrapper.
   base: './',
-  // Art is imported straight from assets/ through src/game/assets.ts; there is no public/ copy.
+  // Art is imported straight from assets/ (src/game/content/content.ts); there is no public/ copy.
   publicDir: false,
   plugins: [climbSaver()],
   build: {

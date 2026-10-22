@@ -6,6 +6,7 @@
   "tiers": [
     {
       "id": "starting",
+      "nitro": { "capacity": 5, "reward": 1 },
       "name": "The Starting Tree",
       "background": "world/the-sprout-trail/background/background-starting.jpg",
       "backgroundStart": 0,
@@ -20,6 +21,7 @@
     },
     {
       "id": "lower",
+      "nitro": { "capacity": 5, "reward": 1 },
       "name": "The Lower Canopy",
       "background": "world/the-sprout-trail/background/background-lower.jpg",
       "backgroundStart": 0.15,
@@ -35,6 +37,7 @@
     },
     {
       "id": "mid",
+      "nitro": { "capacity": 4, "reward": 1 },
       "name": "The High Canopy",
       "background": "world/the-sprout-trail/background/background-mid.jpg",
       "backgroundStart": 0.35,
@@ -50,6 +53,7 @@
     },
     {
       "id": "higher",
+      "nitro": { "capacity": 3, "reward": 1 },
       "name": "The Cloudline",
       "background": "world/the-sprout-trail/background/background-higher.jpg",
       "backgroundStart": 0.55,
@@ -65,6 +69,7 @@
     },
     {
       "id": "peak",
+      "nitro": { "capacity": 3, "reward": 1 },
       "name": "The Vinebound Peak",
       "background": "world/the-sprout-trail/background/background-peak.jpg",
       "backgroundStart": 0.8,
