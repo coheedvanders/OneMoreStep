@@ -12,6 +12,9 @@ export const DOUBLE_JUMP = {
   chargesPerJump: 5, // owner, 2026-10-23
   capacity: 3, // most double jumps a player can hold, unless the tier says otherwise
   reward: 1, // charges a qualifying momentum chain earns, unless the tier says otherwise
+  // A charge chain continues when the next momentum jump comes within this long of
+  // landing (turning doesn't break it). Looser than the jump-height chain's window.
+  chainWindowMs: 700,
   // Upward speed of a double jump: the normal jump (199 px), whatever the fall speed.
   jumpVelocity: 1040,
 };

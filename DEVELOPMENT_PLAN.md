@@ -487,6 +487,11 @@ Pawquake replaces Paw Bounce (owner, 2026-10-23): Choco's skill is now active, a
 - [ ] Not verified: Pawquake on the exact frame of a mushroom or wall-bounce launch (guarded in code; a press one frame later was checked); a real phone; balance between the two skills.
 - [ ] Pawquake art (owner): the burst sheet and a stomp pose (ASSET_INVENTORY.md, "Assets needed").
 
+Charge earning made easier (owner, 2026-10-23, after "not counting correctly / not earning"): charges started at 0 as designed, but the white dots read as five already earned, and the chain rule (a second momentum jump within 0.3 s of landing, no turning) almost never happened in normal play; a single charge also gave no feedback. A scripted climb that re-jumps instantly earned 15 charges in 100 platforms (22 qualifying chains), so the counting itself worked.
+- [x] Charge chain separate from the jump-height chain: a 700 ms window after each landing, and turning doesn't break it. *(Unit tests: exactly at the window counts, 1 ms late starts a new chain, a 450 ms gap with a turn counts; a non-momentum jump breaks the chain. In the run: momentum jump right, land, turn and run left 220 ms (momentum 0.72), jump 233 ms after landing → +1 charge.)*
+- [x] Empty dots are hollow rings, earned ones filled green; every charge pops +1. *(Seen in a 375 × 812 view with 2 of 5 earned; the turning chain above popped "+1".)*
+- [ ] Owner check on a phone: is earning now frequent enough?
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -658,7 +663,7 @@ Most of these are implemented; later rows below revise some of them.
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
 | Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). What treats buy: Open. Art: temporary placeholder |
 | Signature skills: Boba Nitro Pounce (active: the skill button left of JUMP in midair, once per air time; was JUMP in midair until revised the same day), Choco Pawquake (active: a vertical burst on the same button, once per air time; replaced the passive Paw Bounce the same day); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
-| Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands, never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1) |
+| Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands (charge chain: 700 ms window, turning allowed, revised the same day), never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |

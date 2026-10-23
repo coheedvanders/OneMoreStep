@@ -5,12 +5,14 @@
 //
 // - A run starts with a configured number of charges (default 0).
 // - A double jump (airborne only) spends `chargesPerJump` charges.
-// - A jump sequence is a momentum chain: it starts with any ground jump that doesn't
-//   continue a chain (chain 0) and goes on while momentum jumps are chained.
-// - A sequence earns its reward once, when its second momentum jump in a row lands
-//   (the landing of a jump with chain ≥ 1).
-// - Anti-farming: a sequence in which a double jump was used earns nothing, however
-//   well it lands. The flag clears only when the next sequence starts.
+// - A charge chain is a run of momentum jumps (momentum ≥ the momentum-jump line),
+//   each taken within `chainWindowMs` of landing the one before (owner, 2026-10-23:
+//   easier than the jump-height chain, and turning doesn't break it; the next jump
+//   only has to be a momentum jump again). Any other jump from the ground starts a
+//   new, independent chain.
+// - A chain earns its reward once, when its second momentum jump lands.
+// - Anti-farming: a chain in which a double jump was used earns nothing, however well
+//   it lands. The flag clears only when the next chain starts.
 // - Charges never go above the capacity (counted in double jumps); charges already
 //   held above a lower capacity (a later tier) are kept, but nothing is added until
 //   below it.
@@ -21,19 +23,24 @@ export interface DoubleJumpRules {
 }
 
 // What a landing did, for feedback: a charge was added, a charge completed a double
-// jump, the reward was lost to the cap, or the sequence was disqualified.
+// jump, the reward was lost to the cap, or the chain was disqualified.
 export type ChargeAward = 'charge' | 'doubleJump' | 'capped' | 'spent' | null;
 
 export class DoubleJumpCharges {
   charges: number;
   readonly chargesPerJump: number;
-  // Whether the current sequence has used a double jump, or already earned its reward.
+  private readonly chainWindowMs: number;
+  // The current chain: momentum jumps in it so far, whether it has used a double
+  // jump or already earned its reward, and whether the last landing was a momentum one.
+  private streak = 0;
   private spentThisSequence = false;
   private awardedThisSequence = false;
+  private lastLandingMomentum = false;
 
-  constructor(startCharges: number, chargesPerJump: number) {
+  constructor(startCharges: number, chargesPerJump: number, chainWindowMs: number) {
     this.charges = Math.max(0, Math.floor(startCharges));
     this.chargesPerJump = Math.max(1, Math.floor(chargesPerJump));
+    this.chainWindowMs = chainWindowMs;
   }
 
   // Double jumps ready to use.
@@ -50,6 +57,11 @@ export class DoubleJumpCharges {
     return this.spentThisSequence;
   }
 
+  // Momentum jumps in the current chain (for the readout).
+  get chainLength(): number {
+    return this.streak;
+  }
+
   canUse(airborne: boolean): boolean {
     return airborne && this.jumps > 0;
   }
@@ -62,18 +74,23 @@ export class DoubleJumpCharges {
     return true;
   }
 
-  // Every jump from the ground. One that doesn't continue a momentum chain starts a
-  // new, independent sequence.
-  groundJump(chain: number): void {
-    if (chain > 0) return;
+  // Every jump from the ground: whether it is a momentum jump, and how long after the
+  // last landing it was taken. A momentum jump soon after a momentum landing carries
+  // the chain on; any other jump starts a new chain.
+  groundJump(momentum: boolean, msSinceLanding: number): void {
+    if (momentum && this.lastLandingMomentum && this.streak > 0 && msSinceLanding <= this.chainWindowMs) {
+      this.streak++;
+      return;
+    }
+    this.streak = momentum ? 1 : 0;
     this.spentThisSequence = false;
     this.awardedThisSequence = false;
   }
 
-  // A landing. `momentum` is whether the air time began with a momentum jump, and
-  // `chain` that jump's place in its chain (0 = the first).
-  landing(momentum: boolean, chain: number, rules: DoubleJumpRules): ChargeAward {
-    if (!momentum || chain < 1 || this.awardedThisSequence) return null;
+  // A landing; `momentum` is whether its air time began with a momentum jump.
+  landing(momentum: boolean, rules: DoubleJumpRules): ChargeAward {
+    this.lastLandingMomentum = momentum;
+    if (!momentum || this.streak < 2 || this.awardedThisSequence) return null;
     this.awardedThisSequence = true;
     if (this.spentThisSequence) return 'spent';
     const max = rules.capacity * this.chargesPerJump;

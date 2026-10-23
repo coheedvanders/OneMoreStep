@@ -4,7 +4,8 @@ import { RUN } from '../config/runConfig';
 
 // Run UI for treats and double jumps (owner, 2026-10-22/23), at the top centre (clear
 // of the corner buttons): the treat balance, then the double jumps ready with a row of
-// dots under it for the charges towards the next one. Short pop-ups: a treat's +1
+// dots under it for the charges towards the next one (filled = earned, hollow = still to
+// earn). Short pop-ups: a treat's +1
 // where it was picked up, +1 or MAX by the double-jump counter. Visual only; it shows
 // numbers the run gives it. Look and wording are TEMPORARY; the double-jump icon is a
 // TEMPORARY drawing (no art for it exists).
@@ -116,14 +117,19 @@ export class AbilityHud {
     x += this.treatCount.width + between;
     this.jumpIcon.setPosition(x + ICON / 2, y);
     this.jumpCount.setPosition(x + ICON + gap, y);
-    // One dot per charge towards the next double jump, filled as they come in.
+    // One dot per charge towards the next double jump: filled green when earned,
+    // a hollow ring while still to earn.
     const dots = this.dots.clear();
-    const step = 12;
+    const step = 13;
     const first = x + ICON / 2 + (ICON + gap + this.jumpCount.width) / 2 - ICON / 2 - ((this.chargesPerJump - 1) * step) / 2;
     for (let i = 0; i < this.chargesPerJump; i++) {
-      const filled = i < this.progress;
-      dots.fillStyle(filled ? 0x46c06e : 0xffffff, filled ? 1 : 0.45).fillCircle(first + i * step, y + 32, 4.5);
-      dots.lineStyle(2, 0x2e5a3c, 0.8).strokeCircle(first + i * step, y + 32, 4.5);
+      const cx = first + i * step;
+      if (i < this.progress) {
+        dots.fillStyle(0x46c06e, 1).fillCircle(cx, y + 32, 5);
+        dots.lineStyle(2, 0xffffff, 0.95).strokeCircle(cx, y + 32, 5);
+      } else {
+        dots.lineStyle(2, 0xffffff, 0.8).strokeCircle(cx, y + 32, 4);
+      }
     }
   }
 }

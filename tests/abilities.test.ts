@@ -22,25 +22,27 @@ const P: ReachParams = {
 };
 const PLACEMENT: TreatPlacement = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
 
-// A chain: the first momentum jump (chain 0) starts a sequence; landing the second
-// (chain 1) qualifies. `useDuring` double jumps are used in its first jump.
-function qualifyingChain(n: DoubleJumpCharges, useDuring = 0, r = rules) {
-  n.groundJump(0);
+// A chain: two momentum jumps, the second taken `gapMs` after landing the first.
+// `useDuring` double jumps are used in its first jump. Returns the second landing's award.
+const WINDOW = 700;
+function qualifyingChain(n: DoubleJumpCharges, useDuring = 0, r = rules, gapMs = 100) {
+  n.groundJump(true, 5000);
   for (let i = 0; i < useDuring; i++) n.use(true);
-  n.landing(true, 0, r);
-  n.groundJump(1);
-  return n.landing(true, 1, r);
+  n.landing(true, r);
+  n.groundJump(true, gapMs);
+  return n.landing(true, r);
 }
+const fresh = (charges = 0) => new DoubleJumpCharges(charges, PER_JUMP, WINDOW);
 
 test('no free double jump: a run starts with the configured charges (0)', () => {
-  const n = new DoubleJumpCharges(0, PER_JUMP);
+  const n = fresh();
   assert.equal(n.jumps, 0);
   assert.equal(n.canUse(true), false);
   assert.equal(n.use(true), false);
 });
 
 test('5 charges make one double jump, and using it spends all 5', () => {
-  const n = new DoubleJumpCharges(0, PER_JUMP);
+  const n = fresh();
   for (let i = 1; i <= 4; i++) {
     assert.equal(qualifyingChain(n), 'charge');
     assert.equal(n.progress, i);
@@ -54,7 +56,7 @@ test('5 charges make one double jump, and using it spends all 5', () => {
 });
 
 test('never used while grounded or not ready', () => {
-  const n = new DoubleJumpCharges(9, PER_JUMP);
+  const n = fresh(9);
   assert.equal(n.use(false), false);
   assert.equal(n.charges, 9);
   assert.equal(n.use(true), true);
@@ -63,53 +65,66 @@ test('never used while grounded or not ready', () => {
   assert.equal(n.charges, 4);
 });
 
-test('a qualifying chain earns once; ordinary landings and single momentum jumps earn nothing', () => {
-  const n = new DoubleJumpCharges(0, PER_JUMP);
-  n.groundJump(0);
-  assert.equal(n.landing(false, 0, rules), null);
-  n.groundJump(0);
-  assert.equal(n.landing(true, 0, rules), null);
+test('the chain window: a momentum jump within it carries the chain on, a late one starts a new chain', () => {
+  const n = fresh();
+  assert.equal(qualifyingChain(n, 0, rules, WINDOW), 'charge', 'exactly at the window still counts');
+  const m = fresh();
+  assert.equal(qualifyingChain(m, 0, rules, WINDOW + 1), null, 'too late: a new chain of one');
+  // Turning resets momentum but not the chain: the next jump only has to be a momentum
+  // jump again, within the window (the time taken to turn and run is part of the gap).
+  const k = fresh();
+  assert.equal(qualifyingChain(k, 0, rules, 450), 'charge');
+});
+
+test('a qualifying chain earns once; ordinary landings, single momentum jumps and non-momentum jumps earn nothing', () => {
+  const n = fresh();
+  n.groundJump(false, 5000);
+  assert.equal(n.landing(false, rules), null);
+  n.groundJump(true, 100); // after an ordinary landing: a new chain of one
+  assert.equal(n.landing(true, rules), null);
+  n.groundJump(false, 100); // not a momentum jump: breaks the chain
+  assert.equal(n.landing(false, rules), null);
   assert.equal(n.charges, 0);
   assert.equal(qualifyingChain(n), 'charge');
-  n.groundJump(2); // carrying the same chain on
-  assert.equal(n.landing(true, 2, rules), null);
+  n.groundJump(true, 100); // a third momentum jump in the same chain
+  assert.equal(n.landing(true, rules), null);
   assert.equal(n.charges, 1);
 });
 
 test('a chain that used a double jump earns nothing, however many and wherever', () => {
-  const n = new DoubleJumpCharges(10, PER_JUMP);
+  const n = fresh(10);
   assert.equal(qualifyingChain(n, 1), 'spent');
   assert.equal(n.charges, 5);
-  const m = new DoubleJumpCharges(10, PER_JUMP);
+  const m = fresh(10);
   assert.equal(qualifyingChain(m, 2), 'spent');
   assert.equal(m.charges, 0);
-  const k = new DoubleJumpCharges(5, PER_JUMP);
-  k.groundJump(0);
-  k.landing(true, 0, rules);
-  k.groundJump(1);
+  const k = fresh(5);
+  k.groundJump(true, 5000);
+  k.landing(true, rules);
+  k.groundJump(true, 100);
   k.use(true); // in the chain's second jump
-  assert.equal(k.landing(true, 1, rules), 'spent');
+  assert.equal(k.landing(true, rules), 'spent');
   assert.equal(k.charges, 0);
 });
 
 test('the used flag holds through the chain and clears only when a new chain starts', () => {
-  const n = new DoubleJumpCharges(5, PER_JUMP);
-  n.groundJump(0);
+  const n = fresh(5);
+  n.groundJump(true, 5000);
   n.use(true);
   assert.equal(n.sequenceSpent, true);
-  n.landing(true, 0, rules); // an intermediate landing doesn't clear it
-  n.groundJump(1); // a chained jump doesn't either
+  n.landing(true, rules); // an intermediate landing doesn't clear it
+  n.groundJump(true, 100); // a chained jump doesn't either
   assert.equal(n.sequenceSpent, true);
-  n.landing(true, 1, rules);
-  n.groundJump(0); // the next independent sequence
+  n.landing(true, rules);
+  n.groundJump(true, 5000); // too late: the next independent chain
   assert.equal(n.sequenceSpent, false);
-  n.landing(true, 0, rules);
-  n.groundJump(1);
-  assert.equal(n.landing(true, 1, rules), 'charge');
+  n.landing(true, rules);
+  n.groundJump(true, 100);
+  assert.equal(n.landing(true, rules), 'charge');
 });
 
 test('charges stop at the capacity (in double jumps), and a lower capacity keeps what is held', () => {
-  const n = new DoubleJumpCharges(14, PER_JUMP);
+  const n = fresh(14);
   assert.equal(qualifyingChain(n), 'doubleJump');
   assert.equal(n.jumps, 3);
   assert.equal(qualifyingChain(n), 'capped');
@@ -118,7 +133,7 @@ test('charges stop at the capacity (in double jumps), and a lower capacity keeps
   assert.equal(qualifyingChain(n, 0, { capacity: 1, reward: 1 }), 'capped');
   assert.equal(n.jumps, 3);
   // A larger reward is clipped to the capacity.
-  const m = new DoubleJumpCharges(13, PER_JUMP);
+  const m = fresh(13);
   qualifyingChain(m, 0, { capacity: 3, reward: 4 });
   assert.equal(m.charges, 15);
 });

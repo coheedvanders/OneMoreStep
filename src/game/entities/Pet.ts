@@ -13,7 +13,7 @@ import { selectPetAnimState, type PetAnimState } from './petAnimState';
 // a jump from the ground (with its place in a momentum chain), a landing (whether its
 // air time began with a momentum jump, and that jump's chain place), and a skill.
 export interface PetFrameEvents {
-  jumped: { chain: number } | null;
+  jumped: { chain: number; momentum: boolean } | null;
   landed: { momentum: boolean; chain: number } | null;
   skill: PetSkill | null;
 }
@@ -277,7 +277,7 @@ export class Pet {
       this.support = null;
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
-      this.frame.jumped = { chain: this.chain };
+      this.frame.jumped = { chain: this.chain, momentum: isMomentumJump };
     } else if (support) {
       // Ride the platform: match its vertical speed and sit exactly on its top, so a
       // descending platform can't leave the pet briefly falling (and flickering).

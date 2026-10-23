@@ -29,7 +29,7 @@ export const RUN = {
     bestLine: 'BEST',
     treats: 'TREATS',
     treatPlus: '+1',
-    doubleJumpPlus: '+1',
+    chargePlus: '+1',
     doubleJumpMax: 'MAX',
     skillButton: { nitroPounce: 'POUNCE', pawquake: 'QUAKE' } as Record<string, string>,
   },

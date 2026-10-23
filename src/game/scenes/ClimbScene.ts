@@ -89,6 +89,7 @@ export class ClimbScene extends Phaser.Scene {
   private collectedTreats = new Set<string>();
   private treatsThisRun = 0;
   private charges!: DoubleJumpCharges;
+  private lastLandingAt = 0;
   private abilityHud!: AbilityHud;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
@@ -157,7 +158,8 @@ export class ClimbScene extends Phaser.Scene {
     this.collectedTreats = new Set();
     this.treatsThisRun = 0;
     this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats);
-    this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
+    this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump, DOUBLE_JUMP.chainWindowMs);
+    this.lastLandingAt = 0;
 
     const playtest = !!this.data_.playtest;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
@@ -238,7 +240,7 @@ export class ClimbScene extends Phaser.Scene {
         `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
           `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}\n` +
-          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump})${this.charges.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.skillReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
+          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump}) chain ${this.charges.chainLength}${this.charges.sequenceSpent ? ' (spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.skillReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
       );
     }
   }
@@ -308,12 +310,14 @@ export class ClimbScene extends Phaser.Scene {
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
     if (landed) {
-      const award = this.charges.landing(landed.momentum, landed.chain, this.doubleJumpRules());
+      this.lastLandingAt = this.time.now;
+      const award = this.charges.landing(landed.momentum, this.doubleJumpRules());
       const at = this.abilityHud.doubleJumpAnchor;
-      if (award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpPlus, '#ffd34d', true);
+      // Every charge pops +1 by the counter; a full double jump also bumps its number.
+      if (award === 'charge' || award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
-    if (jumped) this.charges.groundJump(jumped.chain);
+    if (jumped) this.charges.groundJump(jumped.momentum, this.time.now - this.lastLandingAt);
     if (skill === 'nitroPounce' && this.skillFx.has('running')) {
       this.skillFx.playOnce('running', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust, flipX: pet.facingDirection < 0 });
     } else if (skill === 'pawquake') {
