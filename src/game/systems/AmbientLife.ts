@@ -5,10 +5,12 @@ import { worldEffects, type EffectId } from '../effects/effectSheets';
 import type { Pet } from '../entities/Pet';
 
 // Ambient objects for The Sprout Trail (owner, 2026-10-22): leaves falling from
-// above and pollen motes rising from below, now and then. Decorative: no physics
-// bodies, never platforms, no effect on the pet. When one touches the pet it is
-// thrown away from it (AMBIENT.throw) while its reaction animation plays: a leaf
-// tumbles on until it leaves the view, a mote bursts along its path and fades.
+// above and pollen motes rising from below, now and then. No physics bodies, never
+// platforms, no effect on the pet's movement. When one touches the pet it is thrown
+// away from it (AMBIENT.throw) while its reaction animation plays: a leaf tumbles on
+// until it leaves the view, a mote bursts along its path and fades. Each object can
+// be touched once; update() reports the touches, and the run turns each into mana
+// (owner, 2026-10-23).
 // A world without a sheet for one of them simply has none of that kind; without a
 // reaction sheet, the thrown object keeps its own look (a mote fades at once).
 
@@ -64,7 +66,9 @@ export class AmbientLife {
   }
 
   // Call once per frame while the run is going; not calling it pauses everything.
-  update(now: number, dt: number, view: ViewBand): void {
+  // Returns where the pet touched an object this frame (world coordinates).
+  update(now: number, dt: number, view: ViewBand): { kind: Kind; x: number; y: number }[] {
+    const touched: { kind: Kind; x: number; y: number }[] = [];
     for (const kind of ['falling', 'floating'] as const) {
       if (now >= this.nextSpawnAt[kind]) {
         this.trySpawn(kind, now, view);
@@ -85,6 +89,7 @@ export class AmbientLife {
         o.sprite.setPosition(x, o.y);
         if (circleTouchesRect(x, o.y, o.hitRadius, body.x, body.y, body.width, body.height)) {
           this.throwFrom(o, x);
+          touched.push({ kind: o.kind, x, y: o.y });
           continue;
         }
         gone = o.y > view.bottom + AMBIENT.offscreenPx || o.y < view.top - AMBIENT.offscreenPx;
@@ -94,6 +99,7 @@ export class AmbientLife {
         this.objects.splice(i, 1);
       }
     }
+    return touched;
   }
 
   private trySpawn(kind: Kind, now: number, view: ViewBand): void {

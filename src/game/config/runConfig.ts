@@ -39,6 +39,7 @@ export const RUN = {
     doubleJumpMax: 'MAX',
     noMana: 'NO MANA',
     manaSpent: (cost: number) => `−${cost}`,
+    manaGained: (amount: number) => `+${amount} mana`,
     shopButton: 'SHOP',
     shop: {
       treats: 'Treats',

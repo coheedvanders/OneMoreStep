@@ -174,11 +174,11 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 
 - One mana pool, shared by every pet's active skill. Each skill has its own cost.
 - A skill that fires takes its cost once. Without enough mana it doesn't fire and nothing is taken; the mana counter flashes red with `NO MANA`. Mana spent pops by the counter.
-- No regeneration: only a store refills it (§7.6). It never goes below 0 or above its max.
+- No regeneration over time. A store refills it (§7.6), and touching a falling leaf or a floating mote restores a little (owner, 2026-10-23; §8). It never goes below 0 or above its max.
 - Separate from treats and double-jump charges.
 - Shown just above the skill button (owner, 2026-10-23: each reading over the button it is for): the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
-**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; +3 per leaf or mote touched; Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -574,7 +574,7 @@ Ambient objects, The Sprout Trail only (a world.json may leave any effect out):
 - When one touches the pet, it is thrown (owner, 2026-10-22: it should react like a real object, not vanish). It flies off away from where the pet hit it, carried further by the pet's own speed, while its reaction animation (`falling-collide.png`, `floating-collide.png`) plays.
   - A leaf spins with its sideways speed, slows in the air, falls back under gravity, then sways and straightens like a free leaf until it leaves the screen.
   - A mote, which is light, drifts on along its throw while it bursts into sparkles, then fades.
-- Purely decorative: no physics bodies, never platforms, no damage, knockback or other gameplay effect.
+- No physics bodies, never platforms, no damage or knockback. One gameplay effect (owner, 2026-10-23): each leaf or mote the pet touches restores mana (§3, "Mana"; temporary +3), shown as a small `+3 mana` where it was hit. Each object counts once; at full mana nothing is added.
 - They pause with the run (game over freezes them) and are rebuilt with each new run.
 
 Pet effects, for any pet (they read the shared body and movement state, not the art):

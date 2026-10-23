@@ -259,7 +259,13 @@ export class ClimbScene extends Phaser.Scene {
     this.cameraController.update();
     this.streamToView();
     const view = this.cameras.main.worldView;
-    this.ambient.update(now, dt, { top: view.y, bottom: view.bottom });
+    // Touching a falling leaf or a floating mote restores a little mana.
+    for (const at of this.ambient.update(now, dt, { top: view.y, bottom: view.bottom })) {
+      const added = this.mana.restore(MANA.ambientRestore);
+      if (added <= 0) continue;
+      this.abilityHud.setMana(this.mana.value);
+      this.abilityHud.pop(at.x, at.y - 20, RUN.copy.manaGained(added), '#9fd0ff', false);
+    }
     this.updateTreats(now, view);
 
     // Score, tiers, and backgrounds follow the platform the pet stands on.

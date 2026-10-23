@@ -120,7 +120,7 @@ src/game/effects/effectSheets.ts        # the world's effect sheets by role, fro
 src/game/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
 src/game/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
 src/game/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
-src/game/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin); decorative only
+src/game/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin) and is reported for mana
 src/game/config/effectsConfig.ts        # PET_DUST, AMBIENT, depths, atlas (TEMPORARY values; looks are in world.json)
 src/game/scenes/SplashScene.ts  # welcome splash → fades to home
 src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
@@ -223,7 +223,7 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
 - Double jump (`DOUBLE_JUMP` in `abilityConfig.ts`; tiers override in world.json `doubleJump`): runs start with 0 charges, 5 charges per double jump, capacity 3 double jumps (The Sprout Trail: 3 / 3 / 2 / 1 / 1 by tier), reward 1 charge. A landing earns when the jump left the ground from a different platform (by number; the starting ground and trunk tops by height) and the feet end at least `minRise` (8 px) higher, in world heights. A double jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
 - Nitro Pounce (`NITRO_POUNCE`): upward speed set to 900 px/s (about 150 px of extra rise), sideways at least 520 px/s toward the held direction, carried for 150 ms before air steering resumes.
 - Pawquake (`PAWQUAKE`): upward speed set to at least 1150 px/s (about 230 px of extra rise; a faster rise is kept), no change to the horizontal speed. Burst (`PAWQUAKE.burst`, `effects/pawBurst.ts`): a paw print growing to 90 px and a ring to 180 px, both fading over 420 ms, and 8 sparks flying 85 px in mint, cream and gold, spawned at the feet and left in place.
-- Mana (`MANA`): max 100, each run starts at 100, Nitro Pounce 5, Pawquake 5 (owner's values). No regeneration.
+- Mana (`MANA`): max 100, each run starts at 100, Nitro Pounce 5, Pawquake 5 (owner's values). No regeneration over time; +3 per falling leaf or floating mote touched (`ambientRestore`): `AmbientLife.update()` returns the frame's touches (each object once, when it is thrown) and `ClimbScene` restores mana, capped, with a `+n mana` pop where it was hit.
 - Store (world.json `store`; panel copy `RUN.copy.shop`): mana refill 10 treats → +50 mana, double jump 15 treats → +1 double jump (the world.json `amount` counts double jumps; `buyItem()` adds `amount × chargesPerJump` charges, keeping the charges towards the next one, capped at the tier's capacity); the full price even when capped. Counters: the double-jump and mana rows sit 64 px above the top of JUMP and the skill button (`TouchControls.rectOf`), dots and bar 32 px under each row; their pop-ups rise from just above them. A pet without a skill button would show mana beside the treats. SHOP prompt centred 330 px above the screen's bottom, clear of those counters (`RUN.shopButtonAboveBottom`); jump and skill presses ignored for 150 ms after closing (`RUN.storeResumeGuardMs`); BUY locked 250 ms after a purchase.
 - Store platforms: generated ones are 220–240 px wide (`STORE_WIDTH` in `generator.ts`) so the stall stands taller than the pet. Stall (`STORE_STALL` in `platformConfig.ts`): 0.85 of the platform's width, between 150 and 210 px, depth 2 (behind the pet), frames baked at 400 px tall. `climb01`'s three stores were widened to 220 px (centred) with no change in the checker's 12 warnings.
 - Treats (`TREATS`): drawn 40 px wide, picked up within 24 px of the pet's body, a 5 px float over 1.6 s. Placement: per standard or leaf platform, a 15% chance of a route treat 48 px above its centre, a 4% chance of a bonus treat whose touch needs the feet to rise 1.4 normal jumps (skipped where a normal jump from a nearby platform could reach it). Movers, mushroom platforms and stores get none. In the Peak, chunks get treats with the same rules and a random seed per run.
@@ -263,7 +263,7 @@ Notes:
   - `EffectPlayer.switchTo` swaps it to the reaction animation, then back to the falling loop for a leaf.
   - `AmbientLife` integrates its own velocity each frame: gravity, then exponential drag, then position. A leaf also spins with its sideways speed and, once coming down, sways and straightens.
   - It is removed once 120 px outside the view (sides included), or when a mote has faded.
-  - No Arcade bodies are involved; the pet is never affected.
+  - No Arcade bodies are involved; the pet's movement is never affected (the only effect is mana, above).
 
 ## 4. Asset Paths
 

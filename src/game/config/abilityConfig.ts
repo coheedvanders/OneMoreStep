@@ -10,7 +10,7 @@ import type { TreatPlacement } from '../levels/treats';
 export const DOUBLE_JUMP = {
   startCharges: 0, // no pet starts with a double jump
   chargesPerJump: 5, // owner, 2026-10-23
-  capacity: 3, // most double jumps a player can hold, unless the tier says otherwise
+  capacity: 50, // most double jumps a player can hold, unless the tier says otherwise
   reward: 1, // charges a qualifying landing earns, unless the tier says otherwise
   // A landing counts as higher when the feet end at least this far above where the
   // jump left the ground (and on a different platform).
@@ -22,12 +22,13 @@ export const DOUBLE_JUMP = {
 // Signature skills (pet.json `skill`) are active: the skill button in midair, once
 // per air time, paid for with mana.
 
-// Mana (owner, 2026-10-23): one pool for the skills, per run. No regeneration; the
-// store refills it.
+// Mana (owner, 2026-10-23): one pool for the skills, per run. No regeneration over
+// time; the store refills it, and so does touching a falling leaf or a floating mote.
 export const MANA = {
   max: 100,
   start: 100, // a run starts with this much
   costs: { nitroPounce: 5, pawquake: 5 } as Record<string, number>,
+  ambientRestore: 3, // per falling leaf or floating mote the pet touches
 };
 
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
