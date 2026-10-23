@@ -16,6 +16,7 @@ import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
+import { stageTints } from '../levels/stages';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
@@ -40,6 +41,7 @@ import { RunState } from '../state/runState';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { markTipSeen, tipSeen, type TipId } from '../state/tipsStore';
 import { TipBubble } from '../ui/TipBubble';
+import { BestBadge } from '../ui/BestBadge';
 import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
@@ -157,6 +159,8 @@ export class ClimbScene extends Phaser.Scene {
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
   private tips!: TipBubble;
+  // Floors left to the previous best, under the floor number.
+  private bestBadge!: BestBadge;
   private hudTop = 0;
   // The floor the pet last stood on (null: the starting ground or a trunk top).
   private lastGroundFloor: number | null = null;
@@ -254,6 +258,8 @@ export class ClimbScene extends Phaser.Scene {
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
     this.run = { state: new RunState(practice ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
+    this.backgrounds.followTint(stageTints(Math.max(1, startAt), currentWorld().stages).background, 0, true);
+    this.bestBadge = new BestBadge(this, this.run.state.bestAtStart);
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
     const skill = this.pet.petSkill;
@@ -308,7 +314,10 @@ export class ClimbScene extends Phaser.Scene {
     }
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
-    if (this.editing || this.storePanel || this.notesOpen || this.run.state.status !== 'running') return;
+    if (this.editing || this.storePanel || this.notesOpen || this.run.state.status !== 'running') {
+      this.bestBadge.update(now, this.run.state.platform, false);
+      return;
+    }
     if (now < this.resumeGuardUntil) {
       intent.jumpPressed = false;
       intent.skillPressed = false;
@@ -364,6 +373,8 @@ export class ClimbScene extends Phaser.Scene {
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
+    this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
+    this.bestBadge.update(now, this.run.state.platform, true);
     this.drawBestLine();
     if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
 
@@ -894,14 +905,15 @@ export class ClimbScene extends Phaser.Scene {
     const insets = safeAreaInsets(this.scale);
     this.run.hud.layout(width, height, insets.top + 16);
     this.hudTop = insets.top + 16;
+    this.bestBadge?.layout(20, this.run.hud.floorNumberBottom + RUN.bestBadge.belowNumberPx);
     this.tips.layout(width);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.
     this.shopButton.setPosition(width / 2, height - insets.bottom - RUN.shopButtonAboveBottom);
     this.storePanel?.layout(width, height);
-    // Below the floor counter, so they never cover it (dev server only).
-    let y = insets.top + 110;
+    // Below the floor counter and its best bubble, so they never cover them (dev server only).
+    let y = insets.top + 200;
     for (const button of this.devButtons) {
       button.setPosition(16, y);
       y += 60;

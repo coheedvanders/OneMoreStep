@@ -73,6 +73,11 @@ export class TemporaryLeaf {
 
   // Call after the physics step, before pet.move.
   // Remove the leaf (a climb streams platforms in and out around the camera).
+  // The visual sub-stage's tint (presentation only).
+  setTint(color: number): void {
+    this.sprite.setTint(color);
+  }
+
   destroy(): void {
     this.sprite.destroy();
     this.zone.destroy();

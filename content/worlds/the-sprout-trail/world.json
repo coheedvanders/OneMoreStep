@@ -3,6 +3,25 @@
   "id": "the-sprout-trail",
   "name": "The Sprout Trail",
   "order": 1,
+  "stages": {
+    "blendFloors": 20,
+    "repeatFrom": 1000,
+    "list": [
+      { "from": 1, "platform": "#ffffff", "background": "#ffffff" },
+      { "from": 101, "platform": "#ffe7ba", "background": "#fff2dd" },
+      { "from": 201, "platform": "#d4ffe9", "background": "#e4f9f1" },
+      { "from": 301, "platform": "#ffd5e4", "background": "#ffeaf1" },
+      { "from": 401, "platform": "#d7e7ff", "background": "#e4edff" },
+      { "from": 501, "platform": "#ffea9d", "background": "#fff4cc" },
+      { "from": 601, "platform": "#e4d7ff", "background": "#ede7ff" },
+      { "from": 701, "platform": "#c9f1ff", "background": "#ddf4ff" },
+      { "from": 801, "platform": "#ffd1ba", "background": "#ffe7dd" },
+      { "from": 901, "platform": "#d9ffe7", "background": "#e7ffed" },
+      { "from": 1000, "platform": "#ffefc7", "background": "#fff7e7" },
+      { "from": 1100, "platform": "#e5d9ff", "background": "#f1eaff" },
+      { "from": 1200, "platform": "#c9f1ff", "background": "#e4f5ff" }
+    ]
+  },
   "tiers": [
     {
       "id": "starting",

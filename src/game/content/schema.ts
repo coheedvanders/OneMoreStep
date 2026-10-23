@@ -1,3 +1,5 @@
+import type { WorldStages } from '../levels/stages.ts';
+
 // Content files (owner, 2026-10-22): the game's worlds, pets, and opening screens
 // are described by JSON under content/, which points at the art in assets/ by path.
 // Adding a world or a pet means adding a folder and a JSON file; no code changes.
@@ -203,6 +205,9 @@ export interface WorldContent {
   // The platform to reach in the previous world to open this one; by default the
   // first platform of that world's endless tier (worldOrder.ts).
   unlockPlatform?: number;
+  // Visual sub-stages about every 100 floors, inside the tiers (owner, 2026-10-24): the
+  // platform and background tints and how they blend (levels/stages.ts). Optional.
+  stages?: WorldStages;
   tiers: WorldTier[];
   platforms: {
     standard: StandardArt;
@@ -428,6 +433,24 @@ function art(p: Problems, v: unknown, path: string, fields: Record<string, 'rect
   }
 }
 
+// Sub-stages: a blend length, the floor the repeating part starts, and stages with
+// rising `from` floors (the first at floor 1) and #rrggbb tints.
+function stagesCheck(p: Problems, v: unknown): void {
+  if (!isObj(v)) return p.add('stages', 'should be an object (or left out)');
+  num(p, v, 'blendFloors', 'stages', 0);
+  num(p, v, 'repeatFrom', 'stages', 1);
+  if (!Array.isArray(v.list) || v.list.length === 0) return p.add('stages.list', 'should list at least one stage');
+  let last = 0;
+  v.list.forEach((s: unknown, i: number) => {
+    const path = `stages.list[${i}]`;
+    if (!isObj(s)) return p.add(path, 'should be an object');
+    if (!Number.isInteger(s.from) || (s.from as number) <= last) p.add(`${path}.from`, i === 0 ? 'should be a whole floor ≥ 1' : 'should be higher than the previous stage’s');
+    else last = s.from as number;
+    for (const k of ['platform', 'background']) if (typeof s[k] !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(s[k] as string)) p.add(`${path}.${k}`, 'should be a colour like #ffeedd');
+  });
+  if (isObj(v.list[0]) && v.list[0].from !== 1) p.add('stages.list[0].from', 'should be 1');
+}
+
 export function validateWorld(raw: unknown, file: string): WorldContent {
   const p = new Problems(file);
   if (!isObj(raw)) {
@@ -440,6 +463,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
   str(p, w, 'name', '');
   num(p, w, 'order', '');
   if (w.unlockPlatform !== undefined && !(Number.isInteger(w.unlockPlatform) && (w.unlockPlatform as number) >= 1)) p.add('unlockPlatform', 'should be a whole platform number ≥ 1 (or left out)');
+  if (w.stages !== undefined) stagesCheck(p, w.stages);
   const tiers = w.tiers;
   if (!Array.isArray(tiers) || tiers.length < 2) p.add('tiers', 'should list at least two tiers (the last one endless)');
   else {

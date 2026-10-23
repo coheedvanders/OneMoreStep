@@ -622,6 +622,21 @@ The owner (2026-10-23): Icy Tower was only a reference: the trail should be in O
 - [ ] Owner playtest of round 3.
 - [x] Round 4 (the owner, the same day): "keep the dust trail, don't use the floater". The trail is the world's dust puffs again, now along the whole jump (momentum jumps and jumps during a combo), gently tinted by the combo stage, bigger landing puffs mixed in from mid. *(A momentum jump: 10 puffs live in a trail from the take-off to the pet.)* Also: `PROJECT_OVERVIEW.md`, a snapshot of the whole game for outside review.
 
+## Milestone 9r — High-Floor Progression
+
+Owner's spec, 2026-10-24 ("High-Floor Progression, Punishment System, Wall Pushers, and Last-Best Progress Indicator"), audited first; the owner accepted all ten recommendations (GAME_DESIGN "High-floor progression"). Built in phases, each tested and committed before the next.
+
+Phase A — visual sub-stages and the "floors to best" badge:
+- [x] Art audit of the two new sheets. *(`ambient/punisher.png`: six cleanly separated poses of a still storm cloud with changing lightning, as prompted. `platform/platform-pusher-blocker.png`: the arm only; the wall base is missing (discrepancy 19) and the style has outlines (discrepancy 20). ASSET_INVENTORY "High-floor hazards".)*
+- [x] Sub-stages every 100 floors as content (world.json `stages`), platform and background tints blended over 20 floors, looping in the Peak. *(`tests/stages.test.ts`, 4 tests: a stage about every 100 floors including every tier boundary; tints hold, then blend gradually (no step bigger than 1/20); the Peak keeps cycling; tints stay light; no stages, no tint. Seen at #150, #350, #550, #650, #750; strengthened once after the first tints barely showed.)*
+- [x] The badge. *(`tests/bestProgress.test.ts`, 3 tests: 650 − 400 = 250, 649 → 1, tie, passing; no previous best → nothing; the target captured at the run start never moves during a record run; the next run counts toward the new record. In the run: as listed in TECH_STACK.)*
+- [ ] Not verified: on the iPhone; the stage blend watched across a boundary in play (unit-tested, seen per stage).
+- [x] The badge moved (owner, the same day): a bubble under the floor number, its arrow pointing up at it, reading "{floors left} best". *(400 best → 1 best → Best tied! → NEW BEST! → hidden; fixed to the screen; the DEV buttons moved below it.)*
+
+Phase B — falling and fading platforms (with the level rules and checker): not started.
+Phase C — the storm cloud and its traps: not started.
+Phase D — the wall pushers: not started (needs the wall base art; a drawn stand-in otherwise).
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -780,6 +795,7 @@ Most of these are implemented; later rows below revise some of them.
 | Random run dev room (`?random`): every platform random, all kinds equally likely, every hop reachable counting a double jump and the pet's skill, stores per tier, nothing saved (2026-10-23) | Confirmed (owner); implemented (Milestone 9l). Reworked the same day (owner: too punishing; next row) |
 | Random run, playable (after Icy Tower and Doodle Jump): easy normal-jump backbone with room for combos; occasional gates needing momentum, the skill, or rarely a double jump, each after a wide runway, never back to back, none early, double-jump gates only once one could be earned; ramp every 100 floors; breathers every 50; types unlocked by height (2026-10-23) | Confirmed (owner); implemented (Milestone 9l); all rates and sizes temporary (`RANDOM_RUN`) |
 | Refinements (2026-10-23): the timer starts at the first move or jump; one double-jump cap of 25 for the whole run (replaces per-tier caps); 1 treat per 50 combo floors; ambient mana +3 leaf / +2 mote; during a combo a mid-air turn is faster and keeps momentum | Confirmed (owner); implemented. Revised the same day: the turn boost grows with the combo to a max (temporary 1.5× → 3× at 50 floors) |
+| High-floor progression (2026-10-24): sub-stage tints every 100 floors; a "floors to best" badge; falling platforms from #100 (warning 1.2 → 0.6 s, crack-and-dust look until art); fading platforms from #500 (10%, fade even when stood on); a recurring storm cloud from #800 (targets 2+ floors ahead, visible trap that wears off in ~5 s, Hold 1.5 s / Lightning −20 mana and 1 s freeze, both pause the combo window); wall pushers from #1000 (arm art, base to come, top not standable); built in phases A–D | Confirmed (owner); phase A implemented (Milestone 9r); B–D to come; values temporary |
 | Playtest round 3 (2026-10-23): the jump trail in the world's own art (pollen motes and their twinkle); sunny gold instead of coral at max combo, `SKY HIGH!`; the combo number and finish shake (never the camera) | Confirmed (owner); implemented (Milestone 9q); values temporary |
 | Playtest round 2 (2026-10-23): taps latched at touchstart; changing HUD text in a bitmap font baked once (no GPU uploads during play); edge flash instead of the camera shake; an Icy Tower-like star trail on momentum and combo jumps | Confirmed (owner); implemented (Milestone 9p); values temporary |
 | Playtest round 1 (2026-10-23): lost touch releases fixed; pet 10.5% of the screen (visual only); one-time tutorial tips during play, saved per device; take-off dust and a momentum jump trail; combo "+n" floats, edge glow, stage shake, big finish; a banner every 100 floors and a bigger floor counter | Confirmed (owner); implemented (Milestone 9o); values and wording temporary |

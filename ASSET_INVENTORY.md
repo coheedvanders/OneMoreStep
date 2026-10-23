@@ -18,7 +18,7 @@ Conventions used below:
 
 ## Summary
 
-- **38 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 6 platform images (with the store sheet), 4 ambient sheets, 4 effect sheets, 3 item images, 3 combo aura sheets. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22; the item images and the store sheet on 2026-10-23, and the aura sheets later that day, each audited the same day: see "Logo", "Ambient and effects", "Items and the store" and "Combo aura" below.)
+- **40 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 7 platform images (with the store sheet and the pusher arm), 5 ambient sheets (with the storm cloud), 4 effect sheets, 3 item images, 3 combo aura sheets. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22; the item images and the store sheet on 2026-10-23, and the aura sheets later that day, each audited the same day: see "Logo", "Ambient and effects", "Items and the store" and "Combo aura" below.)
 - Also under `assets/`, not images: a `prompts.txt` (the generation prompts) in `pets/boba`, `pets/choco`, `welcome`, `item`, and each Sprout Trail folder, and `world/visual-art-direction-asset-style-guide.txt`. Read for context only; nothing in the game loads them.
 - Every PNG is RGBA with real transparency. Every JPG is RGB.
 - Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape), except the logo and two item icons (`mana-flask.png`, `double-jump.png`: **2048 × 2048**). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
@@ -225,12 +225,22 @@ Added 2026-10-23 in `assets/aura/` (the owner's names `aura-min`, `aura-mid`, `a
 
 The boxes are 458 px wide, the spacing between ring centres, so each box's sides are the midlines between neighbours. Each sheet is baked once into a small texture (at most the source's size: 2436 px wide, 355–815 px tall), each frame's sides faded over 14% of its width so a cut never shows as a hard line, and the source is freed. Played as a loop at 10 fps (temporary).
 
+## High-floor hazards (2026-10-24)
+
+Added 2026-10-24 for the high-floor progression (GAME_DESIGN "High-floor progression"); not used by the game yet (phases C and D). Both 2752 × 1536, PNG RGBA with real transparency (87% of the pixels clear). Measured with the Node PNG decoder (alpha ≥ 16 for visible); Python isn't installed.
+
+| File | Bytes | What it is | Measured (source px) |
+|---|---|---|---|
+| `world/the-sprout-trail/ambient/punisher.png` | 1,176,701 | One row of six poses of the same dark gray storm cloud (glossy, rounded puffs); only the lightning changes: a spark at the upper left → a small arc → a bright arc across the top → sparks at both sides → bolts all round, striking **down** below the cloud (pose 5) → a fading spark. Matches its prompt. | Poses (cleanly separated): [31, 603, 472, 889], [480, 603, 925, 889], [931, 589, 1379, 889], [1380, 603, 1821, 889], [1827, 603, 2272, 947], [2279, 603, 2721, 894]. The cloud is ~441 × 286 in every pose; pose 3's arc reaches 14 px higher and pose 5's bolts 58 px lower. |
+| `world/the-sprout-trail/platform/platform-pusher-blocker.png` | 1,114,277 | One horizontal **arm**: a long wooden beam with stone-gray bands and moss vines, a plain insertion end on the left and one rounded bumper head on the right (discrepancies 19 and 20). | Visible box [150, 484, 2602, 1050] (2452 × 566, about 4.3 : 1); the beam is about 130 px tall, the head about 400 px tall at the right end. |
+
 ## Assets needed (owner, 2026-10-23)
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.
 
 - **Pawquake burst** (Choco's skill effect). Suggested `assets/world/the-sprout-trail/effects/pawquake.png`, or under `assets/pets/choco/` if it should belong to the pet: a radial paw-print shockwave, 5–6 frames in one row on a transparent background, roughly the size of `landing-multiplier.png`'s poses. Soft mint, cream and warm gold, in the style guide's look. Stand-in: a paw print, ring and sparks drawn in code (`src/game/effects/pawBurst.ts`).
 - **Choco stomp pose** (optional). 2–4 frames of a midair paw stomp, like the other pet sheets. Stand-in: his midair frames (the `tricks` sheet is reserved for the momentum flip).
+- **Pusher wall base** (2026-10-24): the fixed wall-mounted base with an empty socket the arm slides out of (the spec's two-part pusher; only the arm exists, discrepancy 19). Suggested `assets/world/the-sprout-trail/platform/platform-pusher-base.png`, in the same style as the arm. Stand-in planned for phase D: a simple base drawn in code, replaceable without code changes.
 - ~~Double-jump icon~~ and ~~Treat~~: delivered 2026-10-23 (`assets/item/`, "Items and the store" above); the drawn stand-ins are gone.
 
 ## Discrepancies and questions
@@ -257,3 +267,5 @@ Also found during Milestone 2: frame 6 is a near-copy of frame 1 (silhouette dif
 16. **`landing-multiplier.png` lacks frame 6** and **`floating-collide.png` lacks frames 5–6** (a single speck and an empty cell). Both end on a fade of their last pose.
 17. **`platform-store.png` is not six self-contained frames** (2026-10-23). It is one continuous platform the width of the sheet with six stalls on it, so a frame can't be a platform with a stall. The game cuts the stalls only (equal boxes aligned on the stall's body, so swapping frames doesn't shift it) and stands them on the standard platform art, scaled to the store platform's width. The sheet's own platform strip is unused. Question for the owner: is that the intended use, or should a store platform look different from a standard one?
 18. **`aura-max.png`'s poses overlap** (2026-10-23). Its swirls and flames run into the neighbouring poses (up to 474 visible px on the midline between two), and pose 6 reaches the image's right edge. The game cuts each pose at the midlines and fades the cut, so each keeps its own flames up to the midline; tips of a neighbour's flames that cross into a pose's box still show faintly at its sides. `aura-min.png` touches lightly in two places; `aura-mid.png` is clean. Question for the owner: can the max poses be delivered with space between them (or as separate images)?
+19. **The pusher has no wall base** (2026-10-24). The high-floor spec's pusher is two parts, a fixed wall-mounted base with an empty socket and an arm that slides out of it; `platform-pusher-blocker.png` is only the arm (its prompt asks for the arm alone). Owner's answer: the base will be provided (see "Assets needed"); until then a simple drawn stand-in.
+20. **The pusher arm's style differs a little** (2026-10-24). It has clean dark outlines and cel shading (as its prompt asks), while the style guide asks to avoid heavy outlines and favours soft, dimensional shading, so it may read flatter than the rest of the art. Reported only; the art is unchanged.

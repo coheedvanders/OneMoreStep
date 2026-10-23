@@ -11,6 +11,8 @@ import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import type { Climb, ClimbPlatform, ClimbWall } from './climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
+import { worldContent } from '../content/content';
+import { stageTints, type WorldStages } from './stages';
 
 // Plays a climb (GAME_DESIGN.md §6, "Climbs"): platforms are created as they come
 // into view above the camera and destroyed once they are well below it. The camera
@@ -62,6 +64,8 @@ export class ClimbStream {
   private readonly leaves: TemporaryLeaf[] = [];
   private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private next = 0; // first platform index not spawned yet
+  // The world's visual sub-stages: each platform's art takes its floor's tint.
+  private readonly stages: WorldStages | undefined;
   private peakGenerated = 0;
   // The climb's trunks followed by the Peak's (a copy, so the saved climb is untouched).
   private readonly trunks: ClimbWall[];
@@ -78,6 +82,7 @@ export class ClimbStream {
   ) {
     this.platforms = climb.platforms.map((p) => structuredClone(p));
     this.trunks = climb.walls.map((w) => ({ ...w }));
+    this.stages = worldContent(climb.world).stages;
     this.wallBounce = new WallBounce(this.walls);
     this.next = firstIndex;
   }
@@ -198,6 +203,7 @@ export class ClimbStream {
     const top = heightRange(p)[1];
     if (p.kind === 'leaf') {
       const leaf = new TemporaryLeaf(scene, leafPlacement(p, baseY));
+      leaf.setTint(this.tintFor(index));
       const collider = this.collide(leaf.zone);
       this.leaves.push(leaf);
       const y = baseY - p.h;
@@ -215,6 +221,7 @@ export class ClimbStream {
     }
     if (p.kind === 'mover' && p.mover) {
       const mover = new MovingPlatform(scene, moverPlacement(p, baseY));
+      mover.setTint(this.tintFor(index));
       const collider = this.collide(mover.zone);
       const mushroom = p.mushroom ? this.addMushroom(mover.surface, p.mushroom.at, mover) : undefined;
       this.movers.push(mover);
@@ -233,7 +240,7 @@ export class ClimbStream {
       return;
     }
     const placement = ledgePlacement(p, baseY);
-    const art = addStandardPlatformArt(scene, placement);
+    const art = addStandardPlatformArt(scene, placement).setTint(this.tintFor(index));
     const zone = addSurfaceBody(scene, p.left, p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
     const collider = this.collide(zone);
     const surface = { left: p.left, right: p.right, top: placement.topY };
@@ -253,6 +260,11 @@ export class ClimbStream {
         stall?.destroy();
       },
     });
+  }
+
+  // Platform index → its floor's sub-stage tint (white without stages).
+  private tintFor(index: number): number {
+    return stageTints(index + 1, this.stages).platform;
   }
 
   // Mushrooms stand on their host, sized from its surface width (Confirmed).

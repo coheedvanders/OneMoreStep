@@ -101,6 +101,11 @@ export class RunHud {
     this.setFloor(0);
   }
 
+  // The floor number's bottom edge on the screen (the best bubble sits under it).
+  get floorNumberBottom(): number {
+    return this.floor.y + this.floor.height / 2;
+  }
+
   setFloor(n: number): void {
     this.floor.setText(String(n));
   }

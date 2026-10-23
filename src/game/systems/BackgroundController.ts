@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { currentWorld, loadImage, textureKey } from '../content/content';
 import type { WorldContent } from '../content/schema';
+import { mix } from '../levels/stages';
 
 // The world's background tiers (GAME_DESIGN.md §8), in the order of its world.json
 // tiers (The Sprout Trail: Starting → Lower → Mid → Higher → Peak). Decoration only;
@@ -26,6 +27,9 @@ export const BACKGROUND = {
   easePerSecond: 3,
   // Images are drawn this much larger than "cover" so they have room to drift.
   parallaxOversize: 1.12,
+  // How quickly the backgrounds' sub-stage tint eases toward the floor stood on (per
+  // second); the platforms carry their own floor's tint, so the climb shades gradually.
+  tintEasePerSecond: 1.5,
 };
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
@@ -40,6 +44,7 @@ export class BackgroundController {
   private width = 0;
   private height = 0;
   private progress = 0; // shown (eased) progress
+  private tint = 0xffffff; // the visual sub-stage's tint, eased (levels/stages.ts)
   private anchor = 0; // progress after hysteresis, before easing
 
   constructor(scene: Phaser.Scene, world: WorldContent = currentWorld()) {
@@ -60,6 +65,15 @@ export class BackgroundController {
     const t = clamp01(target);
     if (t > this.anchor || t < this.anchor - BACKGROUND.dropTolerance) this.anchor = t;
     this.setProgress(this.progress + (this.anchor - this.progress) * Math.min(1, dt * BACKGROUND.easePerSecond));
+  }
+
+  // Ease the backgrounds' tint toward `target` (the sub-stage of the floor stood on).
+  // `snap` jumps straight there (a run's start).
+  followTint(target: number, dt: number, snap = false): void {
+    const next = snap ? target : mix(this.tint, target, Math.min(1, dt * BACKGROUND.tintEasePerSecond));
+    if (next === this.tint) return;
+    this.tint = next;
+    for (const img of this.images) img.setTint(next);
   }
 
   // Jump straight to a progress value (initial state, tests).

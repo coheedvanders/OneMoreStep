@@ -74,6 +74,11 @@ export class MovingPlatform {
   }
 
   // Call after the physics step: turn around (with a pause) at the path ends.
+  // The visual sub-stage's tint (presentation only).
+  setTint(color: number): void {
+    this.image.setTint(color);
+  }
+
   destroy(): void {
     this.image.destroy();
     this.zone.destroy();

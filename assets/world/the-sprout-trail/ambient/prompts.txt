@@ -182,3 +182,42 @@ Keep all particles inside the frame boundaries.
 Do not include a persistent glow after the effect ends.
 
 The player will be rendered separately. This sprite sheet represents only the ambient object's collision reaction.
+
+==============
+PUNISHER
+==============
+Create a **6-frame animated 2D game sprite sheet** of a dark gray storm cloud for *One More Step*, a cute casual vertical platformer.
+
+### Cloud design
+- One compact, puffy, rounded storm cloud.
+- Dark charcoal-gray body, medium-gray highlights, and deep slate-gray shadows.
+- Small, bright white and pale-blue lightning bolts that arc around the outside of the cloud.
+- Cute but ominous cartoon style, clean dark outlines, soft cel shading, and polished mobile-game quality.
+- No purple or violet colors.
+- No face, eyes, text, symbols, or additional objects.
+
+### Animation — exactly 6 frames
+Arrange all frames horizontally in **one row, 6 columns × 1 row**.
+
+The cloud itself must remain **completely stationary and visually consistent across all six frames**. Only the lightning surrounding the cloud should animate.
+
+1. **Frame 1:** Cloud with a small lightning spark on its upper-left side.
+2. **Frame 2:** Lightning extends along the upper-left edge.
+3. **Frame 3:** A brighter lightning bolt arcs across the top of the cloud.
+4. **Frame 4:** Lightning shifts to the upper-right and right side.
+5. **Frame 5:** Multiple small electrical branches briefly surround the cloud, creating the strongest energy effect.
+6. **Frame 6:** Lightning returns to a subtle spark configuration similar to Frame 1, allowing a seamless loop.
+
+### Technical requirements
+- Exactly 6 frames, arranged horizontally in a single row.
+- Identical frame dimensions in every cell.
+- Keep the cloud's size, position, silhouette, and shading identical across all frames.
+- Animate only the lightning positions, shapes, branches, and brightness.
+- The lightning must remain close to the cloud's silhouette without obscuring the cloud.
+- Seamless looping from Frame 6 back to Frame 1.
+- Genuine transparent background with alpha channel.
+- No cloud appearing or disappearing, no fading, no scaling, no movement of the cloud itself.
+- No background, scenery, ground, platforms, UI, borders, labels, watermarks, or mockups.
+- Crisp, clean edges suitable for PNG export and Phaser 3 spritesheet animation.
+
+**Output:** One transparent PNG sprite sheet containing exactly 6 animation frames of the same stationary dark gray cloud, with only the surrounding lightning animated.

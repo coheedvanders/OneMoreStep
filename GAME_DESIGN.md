@@ -130,6 +130,14 @@ Rewards:
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 - How long a typical run should last, and so the size of a climb and its tiers. Not yet playtested: at about 1 s per platform, reaching #1000 takes 16 minutes or more of play without a fall.
 
+### "Floors to best" badge (**Confirmed**, owner, 2026-10-24)
+
+- A small bubble at the top left, just under the floor number, its arrow pointing up at it, shows how many floors are left to the previous best: "250 best", "1 best" (owner, 2026-10-24: moved there from above the pet, with that wording).
+- The target is the best saved before the run began, so it never moves up while this run sets a new record.
+- Standing exactly on it reads "Best tied!"; passing it shows "NEW BEST!" for about 2 s, then the badge hides for the rest of the run.
+- Hidden with no previous best (a first run), in a World Generator test-play and in the random run, while the store or notes are open, and after game over. A retry counts toward the newly saved best.
+- It is fixed to the screen with the rest of the HUD. Look and wording **Temporary**.
+
 ### Tutorial tips (**Confirmed**, owner, 2026-10-23)
 
 Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana, the double jump and its recharge). Approved: short tips during play, not a separate screen (no menu screens are approved).
@@ -611,6 +619,21 @@ Tier progression (**Confirmed**, 2026-10-21; by platform number since 2026-10-22
 - Progression should feel rewarding, with Cloudline and Vinebound Peak increasingly special. Today that is only their length (the longest stretches); any extra visual effect (e.g. lighting or sparkle) would be a new feature needing approval.
 - Backgrounds stay decorative and never affect collision or physics.
 
+### Visual sub-stages (**Confirmed**, owner, 2026-10-24)
+
+Inside the five tiers the look changes about every 100 floors, so climbing feels different more often. Each sub-stage tints the platforms and the backgrounds with a soft pastel (The Sprout Trail: natural, warm sunlit, fresh mint, blossom pink, morning blue, golden, lavender, icy sky, apricot dusk, dewy green; the Peak cycles sun, lavender and icy sky every 100 floors). Platforms take the tint of their own floor and the backgrounds ease toward the floor you stand on, and neighbouring stages blend over the last 20 floors, so changes are gradual. Tints only: no new art (foliage or material changes would need art), and never any effect on physics, input, collision or reachability. The stages are content (world.json `stages`); values **Temporary**.
+
+### High-floor progression (**Confirmed**, owner, 2026-10-24; phases B–D not built yet)
+
+The owner's high-floor spec, with the owner's answers to the open points (all ten recommendations accepted). Built in phases: A (sub-stages and the "floors to best" badge, above) is done; B, C and D follow, each tested before the next.
+
+- **B. Falling platforms from #100:** a platform that shakes after you land, then drops away; the warning shortens with height (temporary: 1.2 s at #100 to 0.6 s by #1000) and they grow more frequent, never every platform. Until art exists they look like the standard platform with a faint crack and a dusty tint, so they read differently before you land. The level rules treat them like leaves (no mover right after, never a gate's runway).
+- **B. Fading platforms from #500:** platforms that fade out and back in on a timer (temporary: 2.4 s there, 1.2 s gone), with a flicker before fading; collision exists only while they are visibly there; they fade even while you stand on them (landing in time is the challenge). A 10% chance per eligible platform at #500, rising gently. The rules keep a safe platform to wait on before one, and a way off within its visible window.
+- **C. The storm cloud from #800** (art: `ambient/punisher.png`): it comes back again and again. After a random wait (temporary 12–25 s) it appears over a platform at least two floors ahead, marks it, and after a warning (temporary 1.5 s) strikes, leaving a trap on that platform that shows plainly (a dark storm tint and crackle) and wears off after about 5 s; you can wait it out or skip past it. **Hold:** 1.5 s with no moving, jumping or skill. **Lightning:** −20 mana (never below 0) and a 1 s freeze that keeps momentum and the combo. Both pause the combo's window. Each trap triggers once; the cloud never targets a platform whose take-off is a leaf, a falling or fading platform, a store or a gate.
+- **D. Wall pushers from #1000** (art: `platform/platform-pusher-blocker.png`, the arm; the wall base is still to come): an arm slides out from the left or right screen edge and back on a cycle (temporary: out over 0.5 s, holds 1.2 s, back over 0.5 s, waits 1.5–2.5 s), pushing the pet away with a fixed, gentle force; its top can't be stood on. The level rules place it like a gate: the hop beside it works with the arm retracted, from a platform outside its reach where you can wait.
+- **From #800, more mixed challenges:** leaves, movers, wall-bounce routes, falling and fading platforms grow in share by per-floor curves, not all at once.
+- "Respawn" in the spec means a retry (falling ends the run); "pause" means the store or notes being open.
+
 ### Ambient objects and effects (**Confirmed**, owner, 2026-10-22)
 
 The owner added ambient and effect sprite sheets and specified how they behave. Art: `assets/world/the-sprout-trail/ambient/` and `effects/`. Measured frames and mismatches with the prompts are in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) ("Ambient and effects", discrepancies 12–16).
@@ -800,6 +823,7 @@ Look and feel:
 
 Playtest feedback round 1 (2026-10-23):
 - Whether the tips teach enough, their wording, and whether a way to see them again is wanted (it would need a menu).
+- Sub-stage tints (strength and colours) and the "floors to best" badge's look.
 - Pet size (temporary 10.5%), the jump dust and its trail, the combo edge glow, flash and finish, the 100-floor banner: look and strength.
 
 Treats, skills, and the double jump:

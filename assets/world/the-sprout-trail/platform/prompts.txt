@@ -255,3 +255,37 @@ Create a **6-frame horizontal sprite sheet** for ONE MORE STEP featuring an inte
 - No gaps, dividers, borders, or spacing between frames; maintain consistent alignment for easy sprite-sheet slicing.
 
 **Important:** This is one animated game asset, not six separate images or a collage. The six frames must depict the same Store Platform at successive animation moments. Keep the landing surface identical in every frame so gameplay collision remains stable. The animation should clearly communicate that the shop is interactive and ready to use without making the entire platform move.
+
+
+==============
+PUSHER BLOCKER
+==============
+Create a **single 2D game sprite of a horizontal wall-pusher extender arm** for a cute forest-fantasy platformer called *One More Step*.
+
+### Shape and orientation
+- The sprite must be **horizontal, extending from LEFT to RIGHT**.
+- Use a long, narrow rectangular beam with an approximate **6:1 width-to-height ratio**.
+- **Exactly one enlarged head at the RIGHT end** of the arm.
+- The head is a single, sturdy, rounded bumper designed to push the player.
+- The LEFT end must be a plain, narrow insertion end designed to slide into a separate wall-mounted base.
+- No head, cap, bumper, or enlargement at the left insertion end.
+- No second head, duplicate tips, forks, side protrusions, or extra components.
+
+### Art style
+- Cute, polished 2D cartoon fantasy game art.
+- Enchanted dark wood beam with warm brown timber, stone-gray reinforcement, and subtle moss-green vines.
+- Rounded corners, clean dark outlines, soft cel shading.
+- Consistent with a whimsical forest platformer featuring a cream-colored bunny and a chocolate-brown dachshund.
+- Strong, readable silhouette at mobile-game scale.
+
+### Technical requirements
+- Exactly one isolated sprite.
+- Genuine transparent background with alpha channel.
+- Entire sprite visible and uncropped, with transparent padding.
+- Front-facing 2D orthographic view, without perspective distortion.
+- No base, wall, background, scenery, floor, text, labels, UI, borders, watermarks, or shadows on the background.
+- No animation frames or sprite sheet.
+- Crisp edges suitable for transparent PNG export and Phaser 3.
+- Keep the beam geometrically simple so it can be animated horizontally by extending and retracting from the LEFT side.
+
+**Output:** One high-resolution transparent PNG containing only the horizontal extender arm, with exactly one head on the RIGHT and a plain insertion end on the LEFT.

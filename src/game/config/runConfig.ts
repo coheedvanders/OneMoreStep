@@ -18,6 +18,11 @@ export const RUN = {
   // The floor counter's number size, and the banner every `every` floors (2026-10-23
   // feedback: reaching a hundred floors went unnoticed). TEMPORARY.
   floorCounterSize: 48,
+  // The "floors to best" bubble under the floor number (owner, 2026-10-24): text size,
+  // padding, background alpha, the arrow's size and its distance from the bubble's left
+  // edge, where its tip sits against the number's text box bottom, and how long NEW BEST! shows
+  // once the old record is passed. TEMPORARY.
+  bestBadge: { size: 24, padX: 12, padY: 5, alpha: 0.82, arrowPx: 9, arrowInsetPx: 22, belowNumberPx: -4, newBestMs: 2000 },
   // Tutorial tips (playtest feedback, 2026-10-23), each shown once per device: how long a
   // bubble stays, its look, and when mana counts as low (share of the max). TEMPORARY.
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
@@ -58,6 +63,9 @@ export const RUN = {
     // Shown once when a combo reaches each aura stage (COMBO_FEEDBACK.stageFrom).
     comboStage: { min: 'NICE!', mid: 'MOMENTUM!', max: 'SKY HIGH!' },
     floorMilestone: (n: number) => `${n} FLOORS!`,
+    floorsToBest: (n: number) => `${n} best`,
+    bestTied: 'Best tied!',
+    newBestBadge: 'NEW BEST!',
     comboFinish: (floors: number) => `COMBO ${floors}!`,
     comboGain: (floors: number) => `+${floors}`,
     // Tutorial tips (TEMPORARY wording).
