@@ -18,10 +18,10 @@ Conventions used below:
 
 ## Summary
 
-- **31 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 5 platform images, 4 ambient sheets, 4 effect sheets. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22, audited the same day: see "Logo" and "Ambient and effects" below.)
-- Also under `assets/`, not images: a `prompts.txt` (the generation prompts) in `pets/boba`, `pets/choco`, `welcome`, and each Sprout Trail folder, and `world/visual-art-direction-asset-style-guide.txt`. Read for context only; nothing in the game loads them.
+- **35 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 6 platform images (with the store sheet), 4 ambient sheets, 4 effect sheets, 3 item images. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22; the item images and the store sheet on 2026-10-23, each audited the same day: see "Logo", "Ambient and effects" and "Items and the store" below.)
+- Also under `assets/`, not images: a `prompts.txt` (the generation prompts) in `pets/boba`, `pets/choco`, `welcome`, `item`, and each Sprout Trail folder, and `world/visual-art-direction-asset-style-guide.txt`. Read for context only; nothing in the game loads them.
 - Every PNG is RGBA with real transparency. Every JPG is RGB.
-- Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
+- Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape), except the logo and two item icons (`mana-flask.png`, `double-jump.png`: **2048 × 2048**). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
 - **Every sprite sheet is one horizontal row of 6 frames, not an equal grid.** 2752 / 6 = 458.67 px is not a whole number, frame sizes and spacing vary, and no sheet's frames all fit inside equal 458.67 px cells. Frames need explicit per-frame rectangles.
 - All pet frames face **right**.
 - The five moved background files are byte-identical to the previously committed copies (same git blob hashes). Only their folder changed: `the-sprout-trail/` → `the-sprout-trail/background/`.
@@ -200,14 +200,26 @@ Notes:
 - Pose bottoms sit within about 30 px of each other on every effect sheet (dust lies on one ground line).
 - `running.png` faces right: plume trails left from a right-hand origin. The game mirrors it for leftward running.
 
+## Items and the store (2026-10-23)
+
+Added 2026-10-23. All PNG RGBA with real transparency. Python isn't installed on the development machine, so these were measured in the browser (canvas pixel reads, alpha > 16 for visible) instead of with `tools/asset_audit.py`; re-run the audit when Python is available. The game reads the boxes from `content/game.json` `items` and world.json `platforms.store`; `npm test` checks they fit.
+
+| File | Size | Bytes | What it is | Boxes used by the game (source px) |
+|---|---|---|---|---|
+| `item/treats.png` | 2752 × 1536 | 1,277,011 | One row of six poses of a treat turning (a spin). | Six equal 400 × 380 boxes on y 552–932: x from 113, 555, 984, 1394, 1805, 2244. Played as a loop at 9 fps (temporary). |
+| `item/mana-flask.png` | 2048 × 2048 | 2,313,217 | One icon: a mana flask. | Visible box [451, 215, 1598, 1816]. |
+| `item/double-jump.png` | 2048 × 2048 | 1,618,475 | One icon: the double-jump badge. | Visible box [493, 371, 1559, 1713]. |
+| `world/the-sprout-trail/platform/platform-store.png` | 2752 × 1536 | 2,188,900 | One long grass-and-soil platform across the sheet with six shop stalls standing on it (discrepancy 17). Stalls by eye: closed doors → shutter opening → open, dark → open and lit with potions → shutter closing → closed. | Six equal 400 × 370 stall boxes on y 470–840: x from 91, 529, 966, 1404, 1840, 2278. The stalls' floor (the grass line) is at y 838 (`base`). Opening plays 1 → 4 and holds 4; closing plays 5 → 6 (10 fps, temporary). |
+
+Each image is cut to these boxes and baked once into a small texture (96 px tall for the items, 400 px for the stalls), and the 2752 × 1536 or 2048 × 2048 source is freed.
+
 ## Assets needed (owner, 2026-10-23)
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.
 
 - **Pawquake burst** (Choco's skill effect). Suggested `assets/world/the-sprout-trail/effects/pawquake.png`, or under `assets/pets/choco/` if it should belong to the pet: a radial paw-print shockwave, 5–6 frames in one row on a transparent background, roughly the size of `landing-multiplier.png`'s poses. Soft mint, cream and warm gold, in the style guide's look. Stand-in: a paw print, ring and sparks drawn in code (`src/game/effects/pawBurst.ts`).
 - **Choco stomp pose** (optional). 2–4 frames of a midair paw stomp, like the other pet sheets. Stand-in: his midair frames (the `tricks` sheet is reserved for the momentum flip).
-- **Double-jump icon** for the HUD counter. Stand-in: a green badge with two chevrons drawn in code (`src/game/ui/AbilityHud.ts`).
-- **Treat** (the collectible). A single image (or a few idle frames). Stand-in: a biscuit with a paw print drawn in code (`src/game/levels/TreatField.ts`); world.json `treat` takes the real art.
+- ~~Double-jump icon~~ and ~~Treat~~: delivered 2026-10-23 (`assets/item/`, "Items and the store" above); the drawn stand-ins are gone.
 
 ## Discrepancies and questions
 
@@ -231,3 +243,4 @@ Also found during Milestone 2: frame 6 is a near-copy of frame 1 (silhouette dif
 14. **`running.png` has three poses, not six.** The plume never reaches the prompt's "stretched trail", "dispersal" and "disappearance" frames; it ends at its widest pose. The game fades the last pose out instead of cutting it off.
 15. **`landing.png` frames 4–6 overlap** in one column span, so they are one dispersing pose in the game.
 16. **`landing-multiplier.png` lacks frame 6** and **`floating-collide.png` lacks frames 5–6** (a single speck and an empty cell). Both end on a fade of their last pose.
+17. **`platform-store.png` is not six self-contained frames** (2026-10-23). It is one continuous platform the width of the sheet with six stalls on it, so a frame can't be a platform with a stall. The game cuts the stalls only (equal boxes aligned on the stall's body, so swapping frames doesn't shift it) and stands them on the standard platform art, scaled to the store platform's width. The sheet's own platform strip is unused. Question for the owner: is that the intended use, or should a store platform look different from a standard one?

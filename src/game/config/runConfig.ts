@@ -17,6 +17,12 @@ export const RUN = {
   bannerHoldMs: 1400,
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
   popMs: 900,
+  // TEMPORARY: after the store closes, jump and skill presses are ignored this long,
+  // so the tap that closed it can't fire one.
+  storeResumeGuardMs: 150,
+  // TEMPORARY: the SHOP prompt's centre, this far above the screen's bottom (over the
+  // control row).
+  shopButtonAboveBottom: 240,
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
@@ -31,6 +37,20 @@ export const RUN = {
     treatPlus: '+1',
     chargePlus: '+1',
     doubleJumpMax: 'MAX',
+    noMana: 'NO MANA',
+    manaSpent: (cost: number) => `−${cost}`,
+    shopButton: 'SHOP',
+    shop: {
+      treats: 'Treats',
+      mana: 'Mana',
+      doubleJumps: 'Double jumps',
+      buy: 'BUY',
+      close: 'CLOSE',
+      full: 'FULL',
+      tooPoor: 'NEED',
+      items: { mana: 'Mana refill', doubleJump: 'Double-jump refill' } as Record<string, string>,
+      restores: { mana: (n: number) => `+${n} mana`, doubleJump: (n: number) => `+${n} charges` } as Record<string, (n: number) => string>,
+    },
     skillButton: { nitroPounce: 'POUNCE', pawquake: 'QUAKE' } as Record<string, string>,
   },
 } as const;

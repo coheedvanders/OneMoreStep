@@ -4,6 +4,7 @@ import type { GroundSupport, Pet } from '../entities/Pet';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
 import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
+import { StoreStall, type StallArt } from '../platforms/StoreStall';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import type { MoveIntent } from '../systems/InputController';
@@ -12,7 +13,7 @@ import type { Climb, ClimbPlatform } from './climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
 import { worldContent } from '../content/content';
 import { endlessTier } from './climb';
-import { generatePlatforms, mulberry32, tierRules } from './generator';
+import { generatePlatforms, mulberry32, storeRules, tierRules } from './generator';
 import { reachParamsFromConfig } from './reachConfig';
 
 // Plays a climb (GAME_DESIGN.md §6, "Climbs"): platforms are created as they come
@@ -36,6 +37,7 @@ interface Spawned {
   top: number; // highest walkable height along its path (for despawning)
   surface(): { left: number; right: number; top: number };
   mushroom?: BouncyMushroom;
+  stall?: StoreStall;
   label?: Phaser.GameObjects.Text;
   destroy(): void;
 }
@@ -43,6 +45,8 @@ interface Spawned {
 export interface ClimbStreamOptions {
   // Show each platform's number beside it (test-play from the World Generator).
   showNumbers?: boolean;
+  // The world's shop stall art; without it store platforms are plain platforms.
+  stall?: StallArt | null;
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
@@ -162,10 +166,27 @@ export class ClimbStream {
     return this.platforms[n - 1]?.h;
   }
 
+  // The number of the store platform the grounded pet stands on, or null (also in a
+  // world without a store).
+  storeUnderPet(): number | null {
+    if (!this.options.stall || !this.pet.grounded) return null;
+    const n = this.standingNumber();
+    return n !== null && this.platforms[n - 1]?.store ? n : null;
+  }
+
+  // Open the stall on store platform n (null: close them all).
+  setOpenStore(n: number | null): void {
+    for (const s of this.spawned.values()) s.stall?.setOpen(s.index + 1 === n);
+  }
+
   private generatePeak(): void {
     const context = this.platforms.slice(-STREAM.peakContext);
     const rules = tierRules(endlessTier(worldContent(this.climb.world).tiers));
-    const made = generatePlatforms(context, STREAM.peakChunk, rules, this.peakRng, reachParamsFromConfig());
+    const p = reachParamsFromConfig();
+    // The Peak is a new tier too: its first platform is a store.
+    const opener = this.peakGenerated === 0 ? generatePlatforms(context, 1, storeRules(rules), this.peakRng, p) : [];
+    for (const pl of opener) pl.store = true;
+    const made = [...opener, ...generatePlatforms([...context, ...opener], STREAM.peakChunk - opener.length, rules, this.peakRng, p)];
     this.platforms.push(...made);
     this.peakGenerated += made.length;
   }
@@ -220,16 +241,19 @@ export class ClimbStream {
     const collider = this.collide(zone);
     const surface = { left: p.left, right: p.right, top: placement.topY };
     const mushroom = p.mushroom ? this.addMushroom(surface, p.mushroom.at) : undefined;
+    const stall = p.store && this.options.stall ? new StoreStall(scene, this.options.stall, placement.centerX, placement.topY, placement.surfaceWidth) : undefined;
     this.spawned.set(index, {
       index,
       top,
       surface: () => surface,
       mushroom: mushroom?.mushroom,
+      stall,
       destroy: () => {
         collider.destroy();
         art.destroy();
         zone.destroy();
         mushroom?.destroy();
+        stall?.destroy();
       },
     });
   }

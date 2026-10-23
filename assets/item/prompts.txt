@@ -1,0 +1,78 @@
+==============
+TREATS
+==============
+Create a **6-frame horizontal sprite sheet** for a collectible treat currency item in ONE MORE STEP, a cute vertical climbing platformer.
+
+**Design:** A single adorable golden honey-biscuit treat shaped like a small rounded paw print. Warm golden-brown baked surface, soft cream highlights, subtle baked texture, rounded edges, and a gentle magical golden shimmer. It should look valuable, delicious, friendly, and instantly recognizable as an in-game collectible.
+
+**Animation — 6 frames, left to right:**
+1. Treat facing forward, neutral floating pose.
+2. Slight clockwise rotation, highlights shift.
+3. Three-quarter rotation with a subtle golden sparkle.
+4. Maximum rotation, showing its rounded thickness.
+5. Rotating back toward the front, shimmer fading slightly.
+6. Return to the initial pose, seamlessly matching frame 1.
+
+**Technical requirements:**
+- Exactly 6 equally sized frames in one horizontal row.
+- One treat only; the same treat in every frame.
+- Consistent scale, center position, and alignment.
+- Seamless looping rotation animation.
+- Fully transparent background with a clean alpha channel.
+- No text, numbers, coins, bags, characters, scenery, shadows detached from the treat, or additional objects.
+- Premium toy-like 3D rendering, soft lighting, smooth rounded forms, crisp silhouette, polished mobile-game quality.
+- Strong readability at small sizes; avoid excessive tiny details.
+- No borders, dividers, or gaps between frames.
+
+This must be a game-ready sprite sheet, not a collage or six separate objects. The treat should remain centered so it can be collected using a simple circular or rounded collision area.
+
+**Suggested filename:** `treat.png`
+
+==============
+DOUBLE JUMP
+==============
+Create a **single square game UI icon** for the double-jump ability in ONE MORE STEP.
+
+**Concept:** A cute, powerful upward jump represented by two stacked, rounded paw-shaped impact marks or two upward-curving motion trails, with a clear upward arrow suggesting a second jump in midair. Use soft mint green, cream, and warm golden accents. The symbol should communicate an extra jump instantly, even at small mobile-screen sizes.
+
+**Art direction:** Premium toy-like 3D icon, rounded and friendly shapes, soft ambient lighting, polished materials, subtle highlights, gentle depth, and the cute magical aesthetic of ONE MORE STEP's Sprout Trail world.
+
+**Technical requirements:**
+- Square 1:1 composition.
+- One centered, self-contained icon.
+- Transparent background with a clean alpha channel.
+- Strong silhouette and high contrast against both light and dark HUD backgrounds.
+- Keep the design simple and recognizable at approximately 32–64 pixels.
+- No text, letters, numbers, UI buttons, frames, badges, scenery, characters, or watermarks.
+- No excessive particles or decorative details that obscure the main symbol.
+- Crisp edges suitable for direct use in a mobile game's HUD.
+
+The icon must communicate **an additional midair jump**, not a generic speed boost, mana ability, or landing effect.
+
+**Suggested filename:** `double-jump.png`
+
+==============
+MANA FLASK
+==============
+Create a **single square game UI and store inventory icon** for a mana replenishment item in ONE MORE STEP.
+
+**Concept:** A small, adorable magical glass flask filled with glowing mint-green mana liquid. The flask has a rounded body, a short neck, a natural cork stopper, and a tiny luminous magical droplet or subtle sparkle suspended inside. The liquid emits a soft mint and pale-aqua glow, with a few delicate golden highlights.
+
+The flask should look like a replenishable magical resource in a cozy enchanted woodland world, not a dangerous potion or scientific laboratory container.
+
+**Art direction:** Premium toy-like 3D rendering, cute rounded silhouette, clear glass with polished highlights, soft lighting, gentle depth, and a refined mobile-game inventory icon aesthetic. Use mint green, pale aqua, cream, and restrained gold to match ONE MORE STEP's Sprout Trail palette.
+
+**Technical requirements:**
+- Square 1:1 composition.
+- One flask centered and fully visible.
+- Transparent background with a clean alpha channel.
+- Readable at approximately 32–64 pixels.
+- Clear separation between the glass, cork, and glowing liquid.
+- Moderate glow that does not wash out the flask's silhouette.
+- No text, letters, numbers, UI panels, borders, hands, characters, scenery, or watermarks.
+- No extra flasks or detached decorative objects.
+- Crisp edges and production-ready quality for a mobile game's HUD and store interface.
+
+The icon must clearly communicate **mana replenishment**, not health healing, currency, or double-jump charges.
+
+**Suggested filename:** `mana-flask.png`

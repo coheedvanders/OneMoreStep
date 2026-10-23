@@ -26,13 +26,14 @@ export type Selection = { type: 'platform' | 'wall' | 'treat'; index: number } |
 
 // The toolbox (owner, 2026-10-22): platform types that can be added freely inside
 // manual ranges, in the World Generator and while test-playing.
-export type ToolKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'trunk' | 'treat';
+export type ToolKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'store' | 'trunk' | 'treat';
 export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
   { kind: 'standard', label: 'Platform', title: 'Standard platform' },
   { kind: 'leaf', label: 'Leaf', title: 'Temporary leaf' },
   { kind: 'moverX', label: 'Mover ↔', title: 'Moving platform, sideways' },
   { kind: 'moverY', label: 'Mover ↕', title: 'Moving platform, up and down' },
   { kind: 'mushroom', label: 'Mushroom', title: 'Platform with a bouncy mushroom' },
+  { kind: 'store', label: 'Store', title: 'Store platform (the world\'s shop)' },
   { kind: 'trunk', label: 'Trunk', title: 'Wall-bounce trunk' },
   { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
 ];
@@ -57,6 +58,8 @@ function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat'>, x: number, h: 
       return { kind: 'mover', ...at(150), mover: { axis: 'y', range: 200 } };
     case 'mushroom':
       return { kind: 'standard', ...at(260), mushroom: { at: 0.5 } };
+    case 'store':
+      return { kind: 'standard', ...at(220), store: true };
   }
 }
 
@@ -216,6 +219,8 @@ class EditorModel {
     if (platform.kind === 'leaf') delete platform.mushroom;
     if (platform.kind !== 'mover') delete platform.mover;
     else platform.mover ??= { axis: 'x', range: 150 };
+    // A store is a plain static standard platform.
+    if (!platform.store || platform.kind !== 'standard' || platform.mushroom) delete platform.store;
     this.climb.platforms[index] = platform;
     // A finished height change keeps the range ordered by height.
     if (recheck && patch.h !== undefined) this.settle(index);

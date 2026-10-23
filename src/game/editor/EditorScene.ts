@@ -177,6 +177,13 @@ export class EditorScene extends Phaser.Scene {
         const cap = mushroomCap(p, pl, pl.mushroom.at);
         g.fillStyle(0xf28b9b, 1).fillRect(cap.left, -cap.top, cap.right - cap.left, mushroomHeight(p, pl));
       }
+      if (pl.store) {
+        // The shop stall: a little brown hut with a green roof on the platform.
+        const sw = Math.min(w * 0.6, 90);
+        const cx = pl.left + w / 2;
+        g.fillStyle(0x8a5a32, 1).fillRect(cx - sw / 2, -pl.h - sw * 0.55, sw, sw * 0.55);
+        g.fillStyle(0x5fae6e, 1).fillTriangle(cx - sw * 0.65, -pl.h - sw * 0.5, cx + sw * 0.65, -pl.h - sw * 0.5, cx, -pl.h - sw * 0.95);
+      }
       const issue = issueBy.get(i + 1);
       if (issue) g.lineStyle(4 * px, issue === 'error' ? 0xe53935 : 0xf39c12, 1).strokeRect(pl.left - 3 * px, -pl.h - 3 * px, w + 6 * px, PLATFORM_THICKNESS + 6 * px);
       if (selected?.type === 'platform' && selected.index === i) g.lineStyle(4 * px, 0x111111, 1).strokeRect(pl.left - 6 * px, -pl.h - 6 * px, w + 12 * px, PLATFORM_THICKNESS + 12 * px);

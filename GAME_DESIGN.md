@@ -25,9 +25,9 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 ### Content files: worlds, pets, opening screens (**Confirmed**, owner, 2026-10-22)
 
 The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
-- `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, and the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image).
+- `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
 - `content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules, double-jump limits; the last tier is endless), its platform art measurements, its effect sheets, and optionally its treat art.
+- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules, double-jump limits; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
 - `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
@@ -73,8 +73,9 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Encounter moving platforms whose movement is controlled by game logic.
 - Build speed into higher momentum jumps (§5).
 - Collect treats along the climb (§2, "Treats").
-- Earn a double jump with momentum chains, and spend it in the air (§5).
-- Play to your pet's signature skill: Boba's Nitro Pounce or Choco's Pawquake (§3).
+- Earn a double jump by landing higher, and spend it in the air (§5).
+- Play to your pet's signature skill, Boba's Nitro Pounce or Choco's Pawquake, paid for with mana (§3).
+- Spend treats at store platforms on mana and double-jump refills (§7.6).
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
 ### Core loop: runs, game over, and rewards (**Confirmed**, 2026-10-21; endless since 2026-10-22)
@@ -121,8 +122,9 @@ Rewards:
 - The balance is shown at the top centre of the run's screen; the game-over panel shows how many this run collected.
 - Treats in a World Generator test-play count for that run but are not added to the balance.
 - Treat placement works with the World Generator: generated in auto ranges, placed by hand in manual ranges (§6).
-- Not part of this (owner): no shop, no online accounts or cloud sync, no real-money purchases. What treats will buy is **Open**.
-- **Temporary:** there is no treat art yet, so treats are drawn as a placeholder biscuit with a paw print. A world.json `treat` entry with the owner's art replaces it without code changes. There is no sound: the game has no audio system.
+- Treats buy mana and double-jump refills at store platforms (owner, 2026-10-23; §7.6). The store takes the price once per purchase and saves the new balance at once; the balance never goes below 0.
+- Not part of this (owner): no online accounts or cloud sync, no real-money purchases, no other shop or menu.
+- Art: the owner's treat sheet (`assets/item/treats.png`, 2026-10-23), a spinning treat, used in the climb, the HUD and the store. There is no sound: the game has no audio system.
 
 Research basis:
 - **Genre classics:** in Icy Tower and Doodle Jump, falling off the bottom ends the run, and the score is height. Players come back for "one more metre" and to beat records, helped by score markers in the world.
@@ -147,7 +149,7 @@ Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics
 
 ### Signature skills (**Confirmed**, owner, 2026-10-23)
 
-Both pets must stay viable for the whole game; neither skill should make the other pet strictly better. Both skills are separate from the shared double jump (§5): neither spends, earns, or refunds charges.
+Both pets must stay viable for the whole game; neither skill should make the other pet strictly better. Both skills are separate from the shared double jump (§5): neither spends, earns, or refunds charges. Both are paid for with mana (below).
 
 **Boba — Nitro Pounce (active).**
 - Pressing the skill button (`POUNCE`, just left of JUMP; owner, 2026-10-23) while airborne gives a short burst: upward lift and a push toward the held direction (or the way Boba is moving).
@@ -167,6 +169,16 @@ Neither skill is a jump: they don't extend or break a momentum chain, and they n
 Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba's Pounce shows the running plume (an existing effect). Pawquake shows a paw-print shockwave with mint, cream and gold sparks where Choco stomped: a **temporary drawing in code**, because no art for it exists (the sheet needed is listed in `ASSET_INVENTORY.md`). Choco keeps his midair animation during it: there are no stomp frames, and the `tricks` sheet stays reserved for the momentum flip (§13). No sound (no audio system) and no reduced-motion handling (no such setting exists).
 
 **Open:** whether the two skills are balanced, which needs playtests.
+
+### Mana (**Confirmed**, owner, 2026-10-23)
+
+- One mana pool, shared by every pet's active skill. Each skill has its own cost.
+- A skill that fires takes its cost once. Without enough mana it doesn't fire and nothing is taken; the mana counter flashes red with `NO MANA`. Mana spent pops by the counter.
+- No regeneration: only a store refills it (§7.6). It never goes below 0 or above its max.
+- Separate from treats and double-jump charges.
+- Shown at the top with the other counters: the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
+
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce costs 25, Pawquake 35. Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -212,11 +224,12 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 Mobile touch controls:
 - Left (`<`) and right (`>`) directional controls in the lower-left area.
 - Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing.
-- Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire, dimmed otherwise.
+- Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire and there is mana for it, dimmed otherwise.
+- `SHOP` (2026-10-23): shown above the control row only while the pet stands on a store platform (§7.6). Tapping it opens the store; landing alone never does.
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
-Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; the skill on X or Shift).
+Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; the skill on X or Shift; the store on Down or S).
 
 Controls should be large enough for mobile use without obscuring the pet or the next landing area.
 
@@ -263,12 +276,12 @@ Known effect on play: building full speed takes most of the 720 px world's width
 No pet has a free double jump: it is earned with charges. ("Nitro charges" in the first request was the name for this charging, not a separate button; revised the same day.) Landing never refills it.
 - **Charges.** Every 5 charges make one double jump (owner). A run starts with a configured number of charges.
 - **Using it.** Pressing JUMP in the air uses one double jump (5 charges) for a fresh jump of normal height, when one is ready. Several can be used in one air time if the player has them. Nothing happens, and nothing is spent, on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, or with none ready. JUMP turns green while it would be a double jump.
-- **Earning charges.** A charge chain is a run of momentum jumps (§5), each taken soon after landing the one before. It earns 1 charge, once, when its second momentum jump lands (owner's choice, 2026-10-23). Made easier the same day (owner): the chain has its own, longer window after each landing, and turning doesn't break it, because the next jump only has to be a momentum jump again (a short run builds that back up). It is separate from the jump-height chain (§5), whose rules don't change. Any other jump from the ground starts a new chain. Nothing else earns charges: not ordinary landings, jumps, treats, skills, or landing effects.
-- **Anti-farming.** A sequence in which a double jump was used earns nothing, however well it lands. The flag clears only when the next independent sequence starts. Neither pet's skill changes this.
+- **Earning charges: momentum landing** (owner, 2026-10-23, replacing the momentum-chain rule). A jump from the ground that lands on a different platform whose top is higher earns the tier's reward (1 charge). Heights are the world's, not the screen's. Landing back on the same platform, or lower, earns nothing; so does a landing without a jump from the ground (walking off an edge). Nothing else earns charges: not treats, skills, or landing effects. The store sells refills (§7.6).
+- **Anti-farming.** A jump in which a double jump was used earns nothing, however well it lands. The flag clears at the next jump from the ground. The skills don't change this.
 - **Capacity and progression.** Each tier can set its capacity (in double jumps) and its reward (world.json tier `doubleJump`). A charge earned at the cap is lost (the screen shows MAX). Moving into a tier with a lower capacity keeps what is already held; it only stops new charges until below the cap.
 - **Display.** Next to the treat counter at the top: the number of double jumps ready, with five dots under it: filled green for each charge earned, hollow rings for the ones still to earn (revised 2026-10-23: white dots read as already full). Every charge pops +1 there, and a completed double jump also bumps the number; the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
 
-**Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; capacity 3 double jumps in the Starting Tree and Lower Canopy, 2 in the High Canopy, 1 in the Cloudline and the Peak (15 / 15 / 10 / 5 / 5 charges); 1 charge per qualifying chain. The intent is a reserve built up early and spent with care later. The double-jump icon is a temporary drawing.
+**Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; capacity 3 double jumps in the Starting Tree and Lower Canopy, 2 in the High Canopy, 1 in the Cloudline and the Peak (15 / 15 / 10 / 5 / 5 charges); 1 charge per higher landing (counted when the feet end at least 8 px higher). The intent is a reserve built up early and spent with care later. The icon is the owner's art (`assets/item/double-jump.png`, 2026-10-23).
 
 
 ## 6. Core Level Pattern — The Little Gap
@@ -293,7 +306,7 @@ In the World Generator (dev server, `?editor`):
   - trunks standing in a hop's way (warnings; trunks are solid, so the pet's head or side hits them).
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
 - **Save** writes the climb into the repo (`content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
-- Toolbox (owner, 2026-10-22): standard platform, leaf, sideways mover, up-and-down mover, mushroom platform, trunk, and treat (2026-10-23) can be added freely inside manual ranges: pick a type, click where it goes.
+- Toolbox (owner, 2026-10-22): standard platform, leaf, sideways mover, up-and-down mover, mushroom platform, store platform (2026-10-23), trunk, and treat (2026-10-23) can be added freely inside manual ranges: pick a type, click where it goes. A selected standard platform can be made a store, or not, with its Store box.
   - Selected platforms, trunks and hand-placed treats can be deleted (a range keeps at least one platform).
   - Treats: Generate places treats in auto ranges and keeps hand-placed ones (they move with their range like trunks). Generated treats are redone by Generate and can't be moved by hand.
   - Numbers follow height inside a manual range, so adding, deleting, or moving a platform renumbers it, and every later number shifts. Auto ranges stay generated and locked (Confirmed: free editing in manual ranges only).
@@ -319,6 +332,7 @@ The generator and checker model the normal jump (no momentum), so every climb ca
 
 Level rules found in testing (the generator follows them; the checker reports them):
 - Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so they are kept out of hop arcs like any platform.
+- Store platforms (owner, 2026-10-23: one after every new tier): every planned tier after the first opens with a store platform, and so does the Peak (its first platform, generated during the run). They are plain, wide standard platforms with no treats on them. A kept hand-made range keeps whatever opens it.
 - No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing. A leaf followed by a mover that is out of reach anywhere along its path is a checker error.
 - Trunks in the way (owner, 2026-10-22): the checker warns when a trunk's solid body overlaps the space a reachable hop sweeps (across: from the take-off's centre to the target's, plus half a body; up: from just above the take-off to the head at the peak). The box is deliberately cautious: it flags a trunk a straight jump from any part of the take-off could reach, even when the usual hop direction would miss it.
 
@@ -349,6 +363,7 @@ Platform roles stay distinct:
 - Moving: adds timing and positioning challenges.
 - Temporary: light urgency without being excessively punishing.
 - Wall-bounce: a special vertical movement mechanic; its sides are for grabbing, not walking (its top can be stood on).
+- Store: a standard platform with a shop stall, where treats buy refills.
 
 The current temporary behaviour and values of each type are in `TECH_STACK.md`, "Platforms as built".
 
@@ -493,6 +508,29 @@ Momentum on walls: see §5.
 Two facing trunks form a climbable shaft: the pet can't re-grab the same wall before landing, but can grab the other one, so bouncing back and forth climbs.
 
 **Open:** hold time, slide speed, bounce strength, and cooldown (tuning).
+
+### 7.6 Store platform (**Confirmed**, owner, 2026-10-23)
+
+**Asset (World 1):** `assets/world/the-sprout-trail/platform/platform-store.png`
+
+Purpose: a safe stop where the player spends treats on mana and double jumps.
+
+Behaviour:
+- A static standard platform: same landing, one-way collision and standing as §7.1. The stall on it is decoration; it has no body.
+- The stall opens (and lights) while the pet stands on the platform, and closes when it leaves.
+- While the pet is grounded on it, `SHOP` appears. The store opens only when the player taps it (or presses Down / S), never just by landing.
+- The run pauses while the store is open. Closing it resumes exactly where the pet stood; a press made while it was open, or the tap that closed it, never fires a jump or a skill.
+- Placement: §6 (one opens every new tier, including the Peak; the owner can add more in manual ranges).
+
+The store panel:
+- The world's store title (The Sprout Trail: "Sprout Trail Shop"), the treat balance, mana against its max, and double jumps with charges against the tier's capacity.
+- One card per item with its icon, price and what it restores, and a BUY button; CLOSE.
+- Items: a mana refill and a double-jump refill. A purchase takes the price once and adds up to the item's amount, never past capacity. An item can't be bought without enough treats (its price turns red) or when there is no room (`FULL`). A double tap buys once.
+- A World Generator test-play buys with a copy of the balance; the saved balance is untouched.
+
+**Temporary** (world.json `store`, `runConfig.ts`): mana refill 10 treats for +50 mana; double-jump refill 15 treats for +5 charges (one double jump). The full price is paid even when the capacity cuts the restore short; the card shows what it will actually add. Panel and SHOP look and wording.
+
+Art: the sheet is one long platform with six stalls standing on it (closed → opening → open → lit → closing → closed), not six self-contained frames (`ASSET_INVENTORY.md`). The game cuts the stalls only and stands them on the standard platform art.
 
 ## 8. World 1 — The Sprout Trail
 
@@ -653,7 +691,7 @@ Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)─�
 
 ## 11. Asset Inventory
 
-The full list of art, with measured sizes, frame layouts, walkable tops, the welcome images' empty interface space, the §10 content checks, and every mismatch with this document, is in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md). It covers 31 images: the 20 confirmed complete on 2026-10-21, the two `-wallgrab` sheets added the same day, and the logo, ambient and effect sheets added 2026-10-22. `prompts.txt` files with the generation prompts sit in the pet, welcome, and Sprout Trail folders.
+The full list of art, with measured sizes, frame layouts, walkable tops, the welcome images' empty interface space, the §10 content checks, and every mismatch with this document, is in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md). It covers 35 images: the 20 confirmed complete on 2026-10-21, the two `-wallgrab` sheets added the same day, the logo, ambient and effect sheets added 2026-10-22, and the three item images and the store sheet added 2026-10-23. `prompts.txt` files with the generation prompts sit in the pet, welcome, and Sprout Trail folders.
 
 Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission.
 
@@ -666,17 +704,17 @@ Do not build every special mechanic before basic movement feels reliable: tuning
 ## 13. Out of Scope Unless Later Approved
 
 - Reward platforms, and collectibles other than treats.
-- Upgrades, a shop, real-money purchases, or online accounts and sync. (Treats as a saved currency are approved, §2; what they buy is Open.)
+- Upgrades, real-money purchases, or online accounts and sync. (Treats as a saved currency are approved, §2, and the store platform's refills, §7.6; any other shop is not.)
 - Multiplayer or online features.
 - Interactive cloud vines.
 - Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
 - Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
 - Ads, popups, or anything else between game over and the retry.
-- Menu screens or features beyond pet and world selection (settings, shop, credits, etc.) until a menu design is approved.
+- Menu screens or features beyond pet and world selection and the in-run store panel (settings, a shop menu, credits, etc.) until a menu design is approved.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
 
-Approved since the first draft: additional worlds beyond The Sprout Trail (owner, 2026-10-22; §1 "Worlds"), whose art is the owner's to make; treats as a collectible currency, signature pet skills, and the earned double jump (owner, 2026-10-23; §2, §3, §5).
+Approved since the first draft: additional worlds beyond The Sprout Trail (owner, 2026-10-22; §1 "Worlds"), whose art is the owner's to make; treats as a collectible currency, signature pet skills, and the earned double jump (owner, 2026-10-23; §2, §3, §5); mana and the store platform (owner, 2026-10-23; §3, §7.6).
 
 ## 14. Decisions Still Open
 
@@ -709,11 +747,13 @@ Look and feel:
 - Whether a distinct walking-dust sheet is coming (`walking.png` is a near-copy of `landing.png`; ASSET_INVENTORY discrepancy 13), and whether the short sheets (`running` 3 poses, `landing-multiplier` 5, `floating-collide` 4) will be completed.
 
 Treats, skills, and the double jump:
-- What treats are for (no shop or upgrades are approved).
-- Treat art (temporary: a drawn placeholder) and placement rates; whether hand-made climbs should place treats in their manual ranges (`climb01` has none there).
+- Store prices and amounts, whether a capped purchase should cost less, and whether anything else should be sold.
+- Mana: max, starting amount, skill costs, and whether it should carry between runs.
+- Treat placement rates; whether hand-made climbs should place treats in their manual ranges (`climb01` has none there).
 - Whether Nitro Pounce and Pawquake are balanced against each other; their values.
 - Pawquake's effect art and a stomp pose for Choco (temporary: a drawn burst, the midair frames).
-- Double jump: starting charges, capacities per tier, reward, the qualifying chain length; the icon (temporary drawing).
+- Double jump: starting charges, capacities per tier, reward, the minimum rise.
+- Store stall size next to the pet, and the SHOP and panel look.
 - Sound for pickups and skills (no audio system exists).
 
 Screens and navigation:

@@ -287,6 +287,8 @@ export class EditorPanel {
     const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable || p.kind === 'leaf' });
     mushroom.addEventListener('change', () => update({ mushroom: mushroom.checked ? { at: 0.65 } : undefined }));
     const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
+    const store = el('input', { type: 'checkbox', checked: !!p.store, disabled: !editable || p.kind !== 'standard' || !!p.mushroom });
+    store.addEventListener('change', () => update({ store: store.checked ? true : undefined }));
     const rows: Node[] = [
       el('h2', {}, `Selected  #${n}`),
       el('div', {}, `${where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
@@ -295,6 +297,7 @@ export class EditorPanel {
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
       el('div', { className: 'row' }, 'Width', width),
       el('div', { className: 'row' }, el('label', {}, mushroom, ' Mushroom'), p.mushroom ? el('span', {}, 'at %', at) : ''),
+      el('div', { className: 'row' }, el('label', { title: 'A plain standard platform with the world\'s shop on it' }, store, ' Store')),
     ];
     if (p.kind === 'mover' && p.mover) {
       const axis = el('select', { disabled: !editable });

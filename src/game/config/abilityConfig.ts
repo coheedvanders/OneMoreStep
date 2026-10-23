@@ -3,7 +3,7 @@ import type { TreatPlacement } from '../levels/treats';
 // Treats, pet skills, and double-jump charges (owner, 2026-10-22/23; GAME_DESIGN.md
 // §2, §3, §5). Every value here is TEMPORARY tuning, to be set through playtesting.
 
-// Double jump: earned, never free. Momentum chains earn charges; every
+// Double jump: earned, never free. Landing higher earns charges; every
 // `chargesPerJump` charges make one double jump, used with JUMP in midair
 // (state/doubleJumpCharges.ts for the rules). A world's tiers may override capacity
 // and reward (world.json tier `doubleJump`).
@@ -11,16 +11,24 @@ export const DOUBLE_JUMP = {
   startCharges: 0, // no pet starts with a double jump
   chargesPerJump: 5, // owner, 2026-10-23
   capacity: 3, // most double jumps a player can hold, unless the tier says otherwise
-  reward: 1, // charges a qualifying momentum chain earns, unless the tier says otherwise
-  // A charge chain continues when the next momentum jump comes within this long of
-  // landing (turning doesn't break it). Looser than the jump-height chain's window.
-  chainWindowMs: 700,
+  reward: 1, // charges a qualifying landing earns, unless the tier says otherwise
+  // A landing counts as higher when the feet end at least this far above where the
+  // jump left the ground (and on a different platform).
+  minRise: 8, // px
   // Upward speed of a double jump: the normal jump (199 px), whatever the fall speed.
   jumpVelocity: 1040,
 };
 
 // Signature skills (pet.json `skill`) are active: the skill button in midair, once
-// per air time.
+// per air time, paid for with mana.
+
+// Mana (owner, 2026-10-23): one pool for the skills, per run. No regeneration; the
+// store refills it.
+export const MANA = {
+  max: 100,
+  start: 100, // a run starts with this much
+  costs: { nitroPounce: 25, pawquake: 35 } as Record<string, number>,
+};
 
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
 export const NITRO_POUNCE = {

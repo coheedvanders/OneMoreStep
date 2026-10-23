@@ -18,5 +18,14 @@
     "petSelect": {
       "background": "welcome/welcome-home.jpg"
     }
+  },
+  "items": {
+    "treat": {
+      "image": "item/treats.png",
+      "frames": [[113, 552, 513, 932], [555, 552, 955, 932], [984, 552, 1384, 932], [1394, 552, 1794, 932], [1805, 552, 2205, 932], [2244, 552, 2644, 932]],
+      "fps": 9
+    },
+    "manaFlask": { "image": "item/mana-flask.png", "visibleBox": [451, 215, 1598, 1816] },
+    "doubleJump": { "image": "item/double-jump.png", "visibleBox": [493, 371, 1559, 1713] }
   }
 }

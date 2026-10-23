@@ -1,63 +1,29 @@
 import Phaser from 'phaser';
 import { TREATS } from '../config/abilityConfig';
-import { currentWorld, loadImage, textureKey } from '../content/content';
 import type { Pet } from '../entities/Pet';
 import type { Climb, ClimbTreat } from './climb';
 import type { ClimbStream } from './ClimbStream';
 import { mulberry32 } from './generator';
 import { reachParamsFromConfig } from './reachConfig';
 import { placeTreats } from './treats';
+import type { ItemArt } from '../ui/itemArt';
 
 // Treats in the run (owner, 2026-10-22): the climb's treats plus treats for the Peak
 // as it is generated, drawn near the view only, and collected when they touch the
 // pet's body. Pickup is game logic (a circle against the body), never physics: treats
 // don't collide. Each treat is collected once per run; `collected` (kept by the
-// scene) survives rebuilding the level while editing a test-play.
+// scene) survives rebuilding the level while editing a test-play. They spin with the
+// treat art (content/game.json items.treat), each starting at its own point.
 
-const PLACEHOLDER_KEY = 'treat:placeholder';
-const ART_FRAME = 'treat';
 const STREAM = { spawnAbove: 700, despawnBelow: 500 } as const;
 
 export function treatKey(t: ClimbTreat): string {
   return `${t.x},${t.h}`;
 }
 
-// Queue the world's treat art, if it has any (call in preload).
-export function loadTreatArt(scene: Phaser.Scene): void {
-  const art = currentWorld().treat;
-  if (art) loadImage(scene, art.image);
-}
-
-// The texture and frame to draw a treat with: the world's art cut to its visible box,
-// or a TEMPORARY placeholder biscuit with a paw print (no treat art exists yet).
-export function treatTexture(scene: Phaser.Scene): { key: string; frame?: string; width: number } {
-  const art = currentWorld().treat;
-  if (art) {
-    const key = textureKey(art.image);
-    const texture = scene.textures.get(key);
-    const [x0, y0, x1, y1] = art.visibleBox;
-    if (!texture.has(ART_FRAME)) texture.add(ART_FRAME, 0, x0, y0, x1 - x0, y1 - y0);
-    return { key, frame: ART_FRAME, width: x1 - x0 };
-  }
-  if (!scene.textures.exists(PLACEHOLDER_KEY)) {
-    const s = 80; // drawn at 2× for sharpness
-    const g = scene.make.graphics({}, false);
-    g.fillStyle(0xf2c27b, 1).fillCircle(s / 2, s / 2, 34);
-    g.fillStyle(0xf8dca8, 1).fillCircle(s / 2 - 6, s / 2 - 8, 20);
-    g.lineStyle(5, 0x9a6430, 1).strokeCircle(s / 2, s / 2, 34);
-    g.fillStyle(0x9a6430, 1);
-    g.fillEllipse(s / 2, s / 2 + 9, 22, 17);
-    for (const [dx, dy] of [[-13, -7], [0, -13], [13, -7]]) g.fillCircle(s / 2 + dx, s / 2 + dy, 5);
-    g.generateTexture(PLACEHOLDER_KEY, s, s);
-    g.destroy();
-  }
-  return { key: PLACEHOLDER_KEY, width: 80 };
-}
-
 export class TreatField {
   private readonly treats: ClimbTreat[];
-  private readonly sprites = new Map<string, Phaser.GameObjects.Image>();
-  private readonly look: { key: string; frame?: string; width: number };
+  private readonly sprites = new Map<string, Phaser.GameObjects.Sprite>();
   private placedUpTo: number;
   private readonly peakRng = mulberry32(Math.floor(Math.random() * 2 ** 31));
 
@@ -67,10 +33,10 @@ export class TreatField {
     private readonly baseY: number,
     private readonly stream: ClimbStream,
     private readonly collected: Set<string>,
+    private readonly art: ItemArt['treat'],
   ) {
     this.treats = (climb.treats ?? []).map((t) => ({ ...t }));
     this.placedUpTo = climb.platforms.length;
-    this.look = treatTexture(scene);
   }
 
   get liveCount(): number {
@@ -133,11 +99,14 @@ export class TreatField {
     this.sprites.clear();
   }
 
-  private makeSprite(t: ClimbTreat): Phaser.GameObjects.Image {
-    return this.scene.add
-      .image(t.x, this.baseY - t.h, this.look.key, this.look.frame)
-      .setScale(TREATS.size / this.look.width)
+  private makeSprite(t: ClimbTreat): Phaser.GameObjects.Sprite {
+    const sprite = this.scene.add
+      .sprite(t.x, this.baseY - t.h, this.art.key, this.art.frames[0])
+      .setScale(TREATS.size / this.art.width)
       .setDepth(3)
       .setData('treat', t);
+    sprite.play(this.art.anim);
+    sprite.anims.setProgress(((t.x * 13 + t.h) % 997) / 997);
+    return sprite;
   }
 }

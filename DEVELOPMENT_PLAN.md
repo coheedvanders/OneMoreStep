@@ -490,7 +490,30 @@ Pawquake replaces Paw Bounce (owner, 2026-10-23): Choco's skill is now active, a
 Charge earning made easier (owner, 2026-10-23, after "not counting correctly / not earning"): charges started at 0 as designed, but the white dots read as five already earned, and the chain rule (a second momentum jump within 0.3 s of landing, no turning) almost never happened in normal play; a single charge also gave no feedback. A scripted climb that re-jumps instantly earned 15 charges in 100 platforms (22 qualifying chains), so the counting itself worked.
 - [x] Charge chain separate from the jump-height chain: a 700 ms window after each landing, and turning doesn't break it. *(Unit tests: exactly at the window counts, 1 ms late starts a new chain, a 450 ms gap with a turn counts; a non-momentum jump breaks the chain. In the run: momentum jump right, land, turn and run left 220 ms (momentum 0.72), jump 233 ms after landing → +1 charge.)*
 - [x] Empty dots are hollow rings, earned ones filled green; every charge pops +1. *(Seen in a 375 × 812 view with 2 of 5 earned; the turning chain above popped "+1".)*
-- [ ] Owner check on a phone: is earning now frequent enough?
+- [ ] Owner check on a phone: is earning now frequent enough? *(Superseded by Milestone 9j: charges now come from landing higher.)*
+
+## Milestone 9j — Momentum Landing, Mana, and the Store Platform
+
+Owner request, 2026-10-23 ("Gameplay Refinement"; GAME_DESIGN §3 "Mana", §5 "The earned double jump", §6, §7.6): charges come from landing higher instead of chains; skills cost mana; store platforms sell refills for treats, one opening every new tier (owner: "store platform appears every after new floor tier"); the owner's item art in `assets/item` for the HUD, treats and store. Values temporary (`abilityConfig.ts` `MANA`, `DOUBLE_JUMP.minRise`; world.json `store`; `STORE_STALL`).
+
+Unit tests (`tests/abilities.test.ts`, `tests/content.test.ts`; 64 pass):
+- [x] Charges: 5 per double jump; a jump from the ground that lands higher earns 1; same or lower, or a landing with no ground jump, earns nothing; one landing per jump; a sequence with a double jump earns `spent` and the flag clears at the next ground jump; the cap holds, a lower capacity keeps what is held, the store refill stops at the cap.
+- [x] Mana: spend once if affordable, nothing taken otherwise, restore clipped to the max, start clamped.
+- [x] Store: offer (restore, affordable, full), buy takes the price once, refuses when full or too poor (balances unchanged).
+- [x] Generated climbs (3 seeds): stores exactly at #101, #301, #601, plain standard, no treats on them; a kept opener that isn't plain is left alone. Saved climbs: store platforms must be plain (content test). Item and store boxes fit their images.
+
+In the browser (375 × 812 view of the real run, Boba, scripted keyboard input and canvas taps):
+- [x] HUD shows the treat, double-jump and mana art with counts; dots and the mana bar under them.
+- [x] Recharge: six hops up #1 → #6 gave 1, 2 … 6 charges; a jump in place on #6 gave nothing; hops down (#9 → #8, #7 → #6) gave nothing; a hop with a double jump (7 → 2 charges) landed higher and earned nothing; the next clean higher hop earned again.
+- [x] Mana: four Pounces took 100 → 75 → 50 → 25 → 0. At 0 a press did nothing (still ready, no lift), the button stayed dimmed, the counter flashed red with NO MANA. With 25 mana the button lit in the air.
+- [x] Store platform #101: the stall stood on the platform, opened and lit while Boba stood there, and closed after he left. SHOP showed only while grounded on it; Down in the air and Down off the store did nothing.
+- [x] Store panel (SHOP tap): "Sprout Trail Shop", treats 40, mana 100/100, double jumps 0 with 2/15 charges; mana refill FULL. A double tap on BUY bought once (40 → 25 treats, 2 → 7 charges, saved at once); again 25 → 10, 7 → 12; then 10 treats: price red, BUY grey, nothing taken; the card showed +3 charges (capped). With mana at 70 the mana refill took 10 treats and restored +30 (to 100).
+- [x] Pause and resume: physics paused while open; closing with JUMP held through the close didn't jump (grounded, vy 0 for 20 frames); Down opens and closes.
+- [x] Peak: from #997, the first generated Peak platform (#1000) was a store, with SHOP.
+- [x] World Generator: Store tool in the toolbox; #101 drawn with a hut; its Store box unchecked and checked again changed the draft (`store` removed, then back); Play from #101 opened the store, and a purchase took 15 from the test-play copy (40 → 25) while the saved balance stayed 40.
+- [x] `climb01`: #101, #301, #601 marked as stores and widened from 143/135/131 px to 220 px (centred), so the stall stands taller than the pet; the checker still reports 0 errors and the same 12 warnings.
+- [ ] Not verified: Choco's Pawquake cost (35) in the browser (same code path, unit-level only); a retry after buying (the run rebuilds mana and charges from config, so purchases last one run, by design); a real phone; the SHOP tap while another finger holds a direction.
+- [ ] Owner review: prices and amounts, mana values, stall size next to the pet, panel look, and discrepancy 17 (how the store sheet is used).
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -661,9 +684,13 @@ Most of these are implemented; later rows below revise some of them.
 | Worlds, pets, and opening screens are content: JSON in `content/` names assets by path and carries all art-specific data; no asset hardcoded in code (2026-10-22) | Confirmed; Implemented |
 | Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
-| Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). What treats buy: Open. Art: temporary placeholder |
+| Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). Revised the same day: they buy store refills (below); art delivered (`assets/item/treats.png`) |
 | Signature skills: Boba Nitro Pounce (active: the skill button left of JUMP in midair, once per air time; was JUMP in midair until revised the same day), Choco Pawquake (active: a vertical burst on the same button, once per air time; replaced the passive Paw Bounce the same day); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
-| Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands (charge chain: 700 ms window, turning allowed, revised the same day), never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1) |
+| Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands (charge chain: 700 ms window, turning allowed, revised the same day), never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1). Earning revised the same day (next row) |
+| Momentum landing: a jump from the ground that lands on a different, higher platform (world heights) earns the tier's reward; a sequence with a double jump earns nothing, flag reset at the next ground jump (2026-10-23; replaces the charge chain) | Confirmed; implemented (Milestone 9j); minimum rise 8 px temporary |
+| Mana: one pool for the active skills, a cost per skill, taken once per activation, nothing taken when short, no regeneration, refilled only at stores; HUD counter and bar, NO MANA flash (2026-10-23) | Confirmed; implemented (Milestone 9j); values temporary (max 100, start 100 per run, Pounce 25, Pawquake 35) |
+| Store platform: a standard platform with a shop stall; SHOP while grounded on it, opened only on a tap (or Down/S); the run pauses; mana and double-jump refills for treats, capped, one purchase per tap; one opens every new tier including the Peak; World Generator tool (2026-10-23) | Confirmed; implemented (Milestone 9j); prices, amounts, stall size and panel look temporary |
+| Store purchases capped by capacity still cost the full price | Temporary; Open (owner's call) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |

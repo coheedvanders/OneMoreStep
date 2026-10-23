@@ -1,16 +1,19 @@
-// Unit tests for double-jump charges, the treat balance, and treat placement.
+// Unit tests for double-jump charges, mana, the store, the treat balance, treat
+// placement, and store platforms in generated climbs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { validateWorld } from '../src/game/content/schema.ts';
 import { defaultPlan, rangeOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { generateClimbPlatforms, mulberry32 } from '../src/game/levels/generator.ts';
+import { generateClimbPlatforms, markTierStores, mulberry32 } from '../src/game/levels/generator.ts';
 import { jumpRise, type ReachParams } from '../src/game/levels/reach.ts';
 import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../src/game/levels/treats.ts';
 import { DoubleJumpCharges } from '../src/game/state/doubleJumpCharges.ts';
+import { ManaPool } from '../src/game/state/manaPool.ts';
+import { buyItem, storeOffer, type StoreBalances } from '../src/game/state/store.ts';
 import { loadTreats, parseTreats, saveTreats, serializeTreats, TREATS_KEY } from '../src/game/state/treatStore.ts';
 
-// Capacity in double jumps (3 = 15 charges); 1 charge per qualifying chain.
+// Capacity in double jumps (3 = 15 charges); 1 charge per qualifying landing.
 const rules = { capacity: 3, reward: 1 };
 const PER_JUMP = 5;
 
@@ -22,17 +25,14 @@ const P: ReachParams = {
 };
 const PLACEMENT: TreatPlacement = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
 
-// A chain: two momentum jumps, the second taken `gapMs` after landing the first.
-// `useDuring` double jumps are used in its first jump. Returns the second landing's award.
-const WINDOW = 700;
-function qualifyingChain(n: DoubleJumpCharges, useDuring = 0, r = rules, gapMs = 100) {
-  n.groundJump(true, 5000);
+// One jump sequence: a jump from the ground, `useDuring` double jumps in the air,
+// then a landing (`rose`: on a different, higher platform). Returns the award.
+function hop(n: DoubleJumpCharges, rose = true, useDuring = 0, r = rules) {
+  n.groundJump();
   for (let i = 0; i < useDuring; i++) n.use(true);
-  n.landing(true, r);
-  n.groundJump(true, gapMs);
-  return n.landing(true, r);
+  return n.landing(rose, r);
 }
-const fresh = (charges = 0) => new DoubleJumpCharges(charges, PER_JUMP, WINDOW);
+const fresh = (charges = 0) => new DoubleJumpCharges(charges, PER_JUMP);
 
 test('no free double jump: a run starts with the configured charges (0)', () => {
   const n = fresh();
@@ -44,11 +44,11 @@ test('no free double jump: a run starts with the configured charges (0)', () => 
 test('5 charges make one double jump, and using it spends all 5', () => {
   const n = fresh();
   for (let i = 1; i <= 4; i++) {
-    assert.equal(qualifyingChain(n), 'charge');
+    assert.equal(hop(n), 'charge');
     assert.equal(n.progress, i);
     assert.equal(n.jumps, 0);
   }
-  assert.equal(qualifyingChain(n), 'doubleJump');
+  assert.equal(hop(n), 'doubleJump');
   assert.equal(n.jumps, 1);
   assert.equal(n.progress, 0);
   assert.equal(n.use(true), true);
@@ -65,77 +65,100 @@ test('never used while grounded or not ready', () => {
   assert.equal(n.charges, 4);
 });
 
-test('the chain window: a momentum jump within it carries the chain on, a late one starts a new chain', () => {
+test('a jump from the ground landing higher on another platform earns; anything else earns nothing', () => {
   const n = fresh();
-  assert.equal(qualifyingChain(n, 0, rules, WINDOW), 'charge', 'exactly at the window still counts');
-  const m = fresh();
-  assert.equal(qualifyingChain(m, 0, rules, WINDOW + 1), null, 'too late: a new chain of one');
-  // Turning resets momentum but not the chain: the next jump only has to be a momentum
-  // jump again, within the window (the time taken to turn and run is part of the gap).
-  const k = fresh();
-  assert.equal(qualifyingChain(k, 0, rules, 450), 'charge');
-});
-
-test('a qualifying chain earns once; ordinary landings, single momentum jumps and non-momentum jumps earn nothing', () => {
-  const n = fresh();
-  n.groundJump(false, 5000);
-  assert.equal(n.landing(false, rules), null);
-  n.groundJump(true, 100); // after an ordinary landing: a new chain of one
-  assert.equal(n.landing(true, rules), null);
-  n.groundJump(false, 100); // not a momentum jump: breaks the chain
-  assert.equal(n.landing(false, rules), null);
-  assert.equal(n.charges, 0);
-  assert.equal(qualifyingChain(n), 'charge');
-  n.groundJump(true, 100); // a third momentum jump in the same chain
-  assert.equal(n.landing(true, rules), null);
+  assert.equal(hop(n, false), null, 'same platform, or not higher');
+  assert.equal(n.landing(true, rules), null, 'a landing without a jump from the ground (walked off, fell)');
+  assert.equal(hop(n, true), 'charge');
+  assert.equal(n.landing(true, rules), null, 'one landing per jump: a second landing (a bounce) earns nothing');
   assert.equal(n.charges, 1);
 });
 
-test('a chain that used a double jump earns nothing, however many and wherever', () => {
+test('a sequence that used a double jump earns nothing; the flag clears at the next ground jump', () => {
   const n = fresh(10);
-  assert.equal(qualifyingChain(n, 1), 'spent');
+  assert.equal(hop(n, true, 1), 'spent');
   assert.equal(n.charges, 5);
   const m = fresh(10);
-  assert.equal(qualifyingChain(m, 2), 'spent');
+  assert.equal(hop(m, true, 2), 'spent');
   assert.equal(m.charges, 0);
   const k = fresh(5);
-  k.groundJump(true, 5000);
-  k.landing(true, rules);
-  k.groundJump(true, 100);
-  k.use(true); // in the chain's second jump
+  k.groundJump();
+  k.use(true);
+  assert.equal(k.sequenceSpent, true);
   assert.equal(k.landing(true, rules), 'spent');
-  assert.equal(k.charges, 0);
-});
-
-test('the used flag holds through the chain and clears only when a new chain starts', () => {
-  const n = fresh(5);
-  n.groundJump(true, 5000);
-  n.use(true);
-  assert.equal(n.sequenceSpent, true);
-  n.landing(true, rules); // an intermediate landing doesn't clear it
-  n.groundJump(true, 100); // a chained jump doesn't either
-  assert.equal(n.sequenceSpent, true);
-  n.landing(true, rules);
-  n.groundJump(true, 5000); // too late: the next independent chain
-  assert.equal(n.sequenceSpent, false);
-  n.landing(true, rules);
-  n.groundJump(true, 100);
-  assert.equal(n.landing(true, rules), 'charge');
+  k.groundJump();
+  assert.equal(k.sequenceSpent, false, 'the next jump from the ground clears it');
+  assert.equal(k.landing(true, rules), 'charge');
 });
 
 test('charges stop at the capacity (in double jumps), and a lower capacity keeps what is held', () => {
   const n = fresh(14);
-  assert.equal(qualifyingChain(n), 'doubleJump');
+  assert.equal(hop(n), 'doubleJump');
   assert.equal(n.jumps, 3);
-  assert.equal(qualifyingChain(n), 'capped');
+  assert.equal(hop(n), 'capped');
   assert.equal(n.charges, 15);
   // A later tier with capacity 1: the 3 double jumps held stay, nothing is added.
-  assert.equal(qualifyingChain(n, 0, { capacity: 1, reward: 1 }), 'capped');
+  assert.equal(hop(n, true, 0, { capacity: 1, reward: 1 }), 'capped');
   assert.equal(n.jumps, 3);
   // A larger reward is clipped to the capacity.
   const m = fresh(13);
-  qualifyingChain(m, 0, { capacity: 3, reward: 4 });
+  hop(m, true, 0, { capacity: 3, reward: 4 });
   assert.equal(m.charges, 15);
+  // The store's refill never passes the capacity either.
+  const k = fresh(12);
+  assert.equal(k.restore(5, rules), 3);
+  assert.equal(k.charges, 15);
+  assert.equal(k.restore(5, rules), 0);
+});
+
+test('mana: a skill is paid once when affordable; never below 0 or above the max', () => {
+  const m = new ManaPool(100, 100);
+  assert.equal(m.spend(35), true);
+  assert.equal(m.value, 65);
+  assert.equal(m.spend(35), true);
+  assert.equal(m.spend(35), false, 'not enough: nothing taken');
+  assert.equal(m.value, 30);
+  assert.equal(m.canAfford(25), true);
+  assert.equal(m.restore(50), 50);
+  assert.equal(m.restore(50), 20, 'clipped to the max');
+  assert.equal(m.value, 100);
+  assert.equal(new ManaPool(150, 100).value, 100);
+  assert.equal(new ManaPool(-5, 100).value, 0);
+});
+
+test('store: buys only when affordable and not full, takes the price once, restores up to capacity', () => {
+  const mana = { id: 'mana' as const, price: 10, amount: 50 };
+  const dj = { id: 'doubleJump' as const, price: 15, amount: 5 };
+  const b: StoreBalances = { treats: 30, mana: 70, manaMax: 100, charges: 13, chargesMax: 15 };
+  assert.deepEqual(storeOffer(mana, b), { item: mana, restores: 30, affordable: true, full: false, canBuy: true });
+  const after = buyItem(mana, b);
+  assert.deepEqual(after, { ...b, treats: 20, mana: 100 });
+  assert.equal(storeOffer(mana, after!).full, true);
+  assert.equal(buyItem(mana, after!), null, 'full: nothing taken');
+  const after2 = buyItem(dj, after!);
+  assert.deepEqual(after2, { ...after!, treats: 5, charges: 15 });
+  const poor = { ...b, treats: 9 };
+  assert.equal(storeOffer(mana, poor).affordable, false);
+  assert.equal(buyItem(mana, poor), null, 'too few treats: balances unchanged, never negative');
+});
+
+test('every tier after the first opens with a store platform, a plain standard one', () => {
+  const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+  const plan = defaultPlan(world.tiers);
+  for (const seed of [1, 42, 977]) {
+    const platforms = generateClimbPlatforms(plan, world.tiers, seed, P);
+    const stores = platforms.flatMap((p, i) => (p.store ? [i + 1] : []));
+    assert.deepEqual(stores, plan.slice(1).map((t) => t.from), `seed ${seed}`);
+    for (const n of stores) {
+      const p = platforms[n - 1];
+      assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `#${n} is plain`);
+    }
+    assert.equal(generateClimbTreats(plan, platforms, seed, PLACEMENT, P).filter((t) => stores.some((n) => Math.round((platforms[n - 1].left + platforms[n - 1].right) / 2) === t.x && t.h - platforms[n - 1].h < 400)).length, 0, 'no treats on stores');
+  }
+  // A kept hand-made opener that isn't a plain platform is left as it is.
+  const platforms: ClimbPlatform[] = [{ kind: 'standard', left: 0, right: 100, h: 100 }, { kind: 'leaf', left: 0, right: 100, h: 200 }];
+  markTierStores([{ tier: 'starting', from: 1, to: 1, ranges: [] }, { tier: 'lower', from: 2, to: 2, ranges: [] }], platforms);
+  assert.equal(platforms[1].store, undefined);
 });
 
 test('the treat balance round-trips, falls back safely, and rejects nonsense', () => {

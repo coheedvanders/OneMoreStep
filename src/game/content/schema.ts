@@ -29,6 +29,14 @@ export interface GameContent {
     };
     petSelect: { background: string };
   };
+  // Item art shared by every world (assets/item, owner 2026-10-23): the treat's spin
+  // sheet (measured frame boxes, 1-based in animations), and two icons cut to their
+  // visible boxes.
+  items: {
+    treat: { image: string; frames: Rect[]; fps: number };
+    manaFlask: { image: string; visibleBox: Rect };
+    doubleJump: { image: string; visibleBox: Rect };
+  };
 }
 
 // 'ground': frames stand on a shared floor line (the sheet's lowest frame bottom).
@@ -123,6 +131,28 @@ export interface StandardArt {
   surfaceX: Range;
 }
 
+// The store platform's shop stall (owner, 2026-10-23). The sheet is one long platform
+// with six stalls on it, not six self-contained frames, so only the stalls are cut
+// out (equal boxes aligned on the stall's body) and drawn on the standard platform
+// art. `base` is the source y of the stall's floor (the grass line). `open` plays when
+// the pet steps on and holds its last frame; `close` plays when it steps off.
+export interface StoreArt {
+  image: string;
+  frames: Rect[];
+  base: number;
+  open: number[];
+  close: number[];
+  fps: number;
+}
+
+// A store's title and what it sells; item ids are the purchases the game knows.
+export const STORE_ITEMS = ['mana', 'doubleJump'] as const;
+export type StoreItemId = (typeof STORE_ITEMS)[number];
+export interface StoreContent {
+  title: string;
+  items: { id: StoreItemId; price: number; amount: number }[];
+}
+
 export interface BouncyArt {
   image: string;
   frames: Rect[];
@@ -182,16 +212,16 @@ export interface WorldContent {
     bouncy: BouncyArt;
     temporary: TemporaryArt;
     wallbounce: WallArt;
+    store?: StoreArt;
   };
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
-  // The treat's art, cut to its visible box. Optional: without it the game draws a
-  // TEMPORARY placeholder biscuit (no treat art exists yet).
-  treat?: { image: string; visibleBox: Rect };
+  // The world's shop (store platforms). Without it the world places no stores.
+  store?: StoreContent;
 }
 
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
-  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background];
+  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image];
 }
 
 export function petAssetPaths(p: PetContent): string[] {
@@ -208,7 +238,7 @@ export function worldAssetPaths(w: WorldContent): string[] {
     p.temporary.image,
     p.wallbounce.image,
     ...Object.values(w.effects).map((e) => e!.image),
-    ...(w.treat ? [w.treat.image] : []),
+    ...(p.store ? [p.store.image] : []),
   ];
 }
 
@@ -291,6 +321,24 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
     }
     if (!isObj(o.petSelect)) p.add('opening.petSelect', 'should be an object');
     else asset(p, o.petSelect, 'background', 'opening.petSelect');
+  }
+  const it = g.items;
+  if (!isObj(it)) p.add('items', 'should be an object');
+  else {
+    if (!isObj(it.treat)) p.add('items.treat', 'should be an object');
+    else {
+      asset(p, it.treat, 'image', 'items.treat');
+      rects(p, it.treat.frames, 'items.treat.frames');
+      num(p, it.treat, 'fps', 'items.treat', 1, 60);
+    }
+    for (const key of ['manaFlask', 'doubleJump']) {
+      const icon = it[key];
+      if (!isObj(icon)) p.add(`items.${key}`, 'should be an object');
+      else {
+        asset(p, icon, 'image', `items.${key}`);
+        rect(p, icon.visibleBox, `items.${key}.visibleBox`);
+      }
+    }
   }
   p.throwIfAny();
   return raw as GameContent;
@@ -441,11 +489,30 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
     art(p, pl.temporary, 'platforms.temporary', { frames: 'rects', restTop: 'num', collisionTop: 'num', surface: 'range', collisionDepth: 'num' });
     art(p, pl.wallbounce, 'platforms.wallbounce', { bbox: 'rect', straightEdgeX: 'num', backEdgeX: 'num', topSurfaceY: 'num' });
   }
-  if (w.treat !== undefined) {
-    if (!isObj(w.treat)) p.add('treat', 'should be an object (or left out)');
+  if (isObj(pl) && pl.store !== undefined) {
+    art(p, pl.store, 'platforms.store', { frames: 'rects', base: 'num', fps: 'num' });
+    if (isObj(pl.store)) {
+      const count = Array.isArray(pl.store.frames) ? pl.store.frames.length : 0;
+      for (const key of ['open', 'close']) {
+        const list = pl.store[key];
+        if (!Array.isArray(list) || list.length === 0 || !list.every((n) => Number.isInteger(n) && n >= 1 && n <= count)) p.add(`platforms.store.${key}`, `should list frame numbers 1–${count}`);
+      }
+    }
+  }
+  const store = w.store;
+  if (store !== undefined) {
+    if (!isObj(store)) p.add('store', 'should be an object (or left out)');
     else {
-      asset(p, w.treat, 'image', 'treat');
-      rect(p, w.treat.visibleBox, 'treat.visibleBox');
+      str(p, store, 'title', 'store');
+      if (!Array.isArray(store.items) || store.items.length === 0) p.add('store.items', 'should list at least one item');
+      else
+        store.items.forEach((item, i) => {
+          const path = `store.items[${i}]`;
+          if (!isObj(item)) return p.add(path, 'should be an object');
+          if (!(STORE_ITEMS as readonly unknown[]).includes(item.id)) p.add(`${path}.id`, `should be one of ${STORE_ITEMS.join(', ')}`);
+          num(p, item, 'price', path, 1, 1_000_000);
+          num(p, item, 'amount', path, 1, 1_000_000);
+        });
     }
   }
   const fx = w.effects;

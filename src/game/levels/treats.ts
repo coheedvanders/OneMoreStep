@@ -10,7 +10,7 @@ import { jumpRise, type ReachParams } from './reach.ts';
 //   from any platform near below: they need a momentum jump, a double jump, or
 //   Boba's Nitro Pounce.
 // Movers and mushroom platforms get none (a moving or launching host makes the
-// placement unreliable).
+// placement unreliable), and store platforms neither (the stall stands there).
 
 export interface TreatPlacement {
   route: number; // chance per platform of a route treat
@@ -44,7 +44,7 @@ export function placeTreats(platforms: readonly ClimbPlatform[], from: number, t
   for (let i = from; i < to && i < platforms.length; i++) {
     const pl = platforms[i];
     const roll = rng();
-    if (pl.kind === 'mover' || pl.mushroom) continue;
+    if (pl.kind === 'mover' || pl.mushroom || pl.store) continue;
     const x = Math.round(centerOf(pl));
     if (roll < rules.bonus) {
       const treat = { x, h: Math.round(pl.h + bonusHeight(rules, p)) };

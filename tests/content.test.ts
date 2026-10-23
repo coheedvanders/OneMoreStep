@@ -68,8 +68,12 @@ test('frame boxes fit inside their images', () => {
     assertBoxesFit(pl.temporary.image, pl.temporary.frames, `${w.id} temporary`);
     assertBoxesFit(pl.wallbounce.image, [pl.wallbounce.bbox], `${w.id} wallbounce`);
     for (const [role, e] of Object.entries(w.effects)) assertBoxesFit(e!.image, e!.frames, `${w.id} ${role}`);
-    if (w.treat) assertBoxesFit(w.treat.image, [w.treat.visibleBox], `${w.id} treat`);
+    if (pl.store) assertBoxesFit(pl.store.image, pl.store.frames, `${w.id} store`);
   }
+  const { treat, manaFlask, doubleJump } = game.items;
+  assertBoxesFit(treat.image, treat.frames, 'items.treat');
+  assertBoxesFit(manaFlask.image, [manaFlask.visibleBox], 'items.manaFlask');
+  assertBoxesFit(doubleJump.image, [doubleJump.visibleBox], 'items.doubleJump');
 });
 
 test('saved climbs belong to their world, use its tiers, and number at most 10', () => {
@@ -88,6 +92,7 @@ test('saved climbs belong to their world, use its tiers, and number at most 10',
       for (const t of climb.plan) assert.ok(planned.includes(t.tier), `${where}: tier "${t.tier}" is not one of ${w.id}'s planned tiers`);
       assert.deepEqual(planProblems(climb.plan), [], where);
       assert.equal(climb.platforms.length, planLength(climb.plan), `${where}: platform count should match the plan`);
+      for (const [i, p] of climb.platforms.entries()) if (p.store) assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `${where}: store platform #${i + 1} should be a plain standard platform`);
       for (const [i, t] of (climb.treats ?? []).entries()) assert.ok(Number.isFinite(t.x) && t.x >= 0 && t.x <= 720 && Number.isFinite(t.h), `${where}: treats[${i}] should have x in 0–720 and a height`);
     }
   }

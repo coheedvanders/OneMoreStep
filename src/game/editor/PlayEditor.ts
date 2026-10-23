@@ -135,7 +135,7 @@ class PlayEditor {
     if (!p) return 'Nothing selected.';
     const kind = p.kind === 'mover' ? `mover ${p.mover?.axis === 'y' ? '↕' : '↔'}` : p.kind;
     const mode = editorModel.isEditable(sel.index) ? 'manual' : 'auto: regenerate to change';
-    return `#${sel.index + 1} ${kind}${p.mushroom ? ' + mushroom' : ''} (${mode})`;
+    return `#${sel.index + 1} ${kind}${p.mushroom ? ' + mushroom' : ''}${p.store ? ' + store' : ''} (${mode})`;
   }
 
   // ---- editing ----

@@ -70,3 +70,13 @@ export function addTreats(count: number): number {
   saveTreats(balance);
   return balance;
 }
+
+// Spend treats at the store and save the new balance straight away. Returns the new
+// balance, or null (spending nothing) if the balance is too small.
+export function spendTreats(count: number): number | null {
+  const cost = Math.max(0, Math.floor(count));
+  if (cost > treatBalance()) return null;
+  balance = treatBalance() - cost;
+  saveTreats(balance);
+  return balance;
+}

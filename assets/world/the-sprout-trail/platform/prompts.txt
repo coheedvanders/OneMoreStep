@@ -225,3 +225,33 @@ CAMERA AND OUTPUT:
 - No text, borders, checkerboard patterns or large cast shadows
 
 The result must work as a modular wall sprite in a 2D platformer. The vertical side must remain visually readable so players can understand where wall bouncing is possible.
+
+
+==============
+PLATFORM
+==============
+Create a **6-frame horizontal sprite sheet** for ONE MORE STEP featuring an interactive **Store Platform** for World 1: The Sprout Trail.
+
+**Concept:** A cute enchanted woodland shop built into a wide, sturdy tree-branch platform. It has a tiny wooden stall, a leafy canopy, a hanging sign with a golden paw or leaf emblem, subtle moss, small mushrooms, and delicate glowing accents. The platform has a wide, flat, unobstructed landing surface in front of the shop.
+
+**Animation — 6 sequential frames, left to right:**
+1. **Idle:** Shop rests naturally, canopy and leaves still.
+2. **Wake-up:** Canopy gently lifts and leaves begin to sway.
+3. **Open:** Shop awning unfolds slightly; warm golden light begins glowing inside.
+4. **Active:** Shop reaches its welcoming state, with a soft golden glow and a few tiny sparkles.
+5. **Close:** Glow gently fades and the canopy starts returning to its resting position.
+6. **Return to idle:** Shop returns to its original appearance, seamlessly ready to repeat the animation.
+
+**Sprite sheet requirements:**
+- Exactly 6 equally sized frames arranged horizontally in one row.
+- Every frame has identical canvas dimensions and consistent object positioning, scale, perspective, and anchor point.
+- Smooth, subtle animation with a clear idle-to-active-to-idle cycle.
+- Keep the platform base perfectly stationary across all frames; animate only the canopy, leaves, light, and small decorative details.
+- Premium toy-like 3D rendering, cute rounded forms, soft lighting, polished materials.
+- Color palette: warm wood brown, leaf green, soft mint, cream, and restrained golden accents.
+- Fully transparent background with a clean alpha channel.
+- No characters, pets, scenery, text, UI, watermarks, or extra objects outside the sprite.
+- Crisp silhouette, readable at small mobile-game sizes.
+- No gaps, dividers, borders, or spacing between frames; maintain consistent alignment for easy sprite-sheet slicing.
+
+**Important:** This is one animated game asset, not six separate images or a collage. The six frames must depict the same Store Platform at successive animation moments. Keep the landing surface identical in every frame so gameplay collision remains stable. The animation should clearly communicate that the shop is interactive and ready to use without making the entire platform move.

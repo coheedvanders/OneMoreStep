@@ -268,10 +268,36 @@ export function generateClimbPlatforms(
       }
       const rng = mulberry32(rangeSeed(seed, tierIndex, rangeIndex));
       const rules = range.mode === 'manual' ? introRules(worldTier) : tierRules(worldTier);
-      platforms.push(...generatePlatforms(platforms, count, rules, rng, p));
+      // A tier after the first opens with a store platform: a plain standard one.
+      const opensTier = tierIndex > 0 && rangeIndex === 0;
+      if (opensTier) platforms.push(...generatePlatforms(platforms, 1, storeRules(rules), rng, p));
+      platforms.push(...generatePlatforms(platforms, opensTier ? count - 1 : count, rules, rng, p));
     });
   });
-  return platforms.slice(0, planLength(plan));
+  const made = platforms.slice(0, planLength(plan));
+  markTierStores(plan, made);
+  return made;
+}
+
+// Rules for a store platform: standard platforms only, wide enough for the stall to
+// stand taller than the pet.
+export const STORE_WIDTH: [number, number] = [220, 240];
+export function storeRules(rules: TierRules): TierRules {
+  return {
+    ...rules,
+    weights: { standard: 1, leaf: 0, mover: 0, mushroom: 0 },
+    width: [Math.max(rules.width[0], STORE_WIDTH[0]), Math.max(rules.width[1], STORE_WIDTH[1])],
+  };
+}
+
+// Store platforms (owner, 2026-10-23: one after every new tier): the first platform
+// of every planned tier after the first, when it is a plain static standard platform
+// (a kept hand-made range may open with something else; it is left as it is).
+export function markTierStores(plan: readonly TierPlan[], platforms: ClimbPlatform[]): void {
+  plan.forEach((tier, tierIndex) => {
+    const pl = platforms[tier.from - 1];
+    if (tierIndex > 0 && pl && pl.kind === 'standard' && !pl.mover && !pl.mushroom) pl.store = true;
+  });
 }
 
 function keptManual(

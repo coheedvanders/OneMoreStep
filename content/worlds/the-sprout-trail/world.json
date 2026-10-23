@@ -130,7 +130,22 @@
       "straightEdgeX": 1572,
       "backEdgeX": 1141,
       "topSurfaceY": 176
+    },
+    "store": {
+      "image": "world/the-sprout-trail/platform/platform-store.png",
+      "frames": [[91, 470, 491, 840], [529, 470, 929, 840], [966, 470, 1366, 840], [1404, 470, 1804, 840], [1840, 470, 2240, 840], [2278, 470, 2678, 840]],
+      "base": 838,
+      "open": [1, 2, 3, 4],
+      "close": [5, 6],
+      "fps": 10
     }
+  },
+  "store": {
+    "title": "Sprout Trail Shop",
+    "items": [
+      { "id": "mana", "price": 10, "amount": 50 },
+      { "id": "doubleJump", "price": 15, "amount": 5 }
+    ]
   },
   "effects": {
     "falling": {

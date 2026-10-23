@@ -47,6 +47,11 @@ export interface ClimbPlatform {
   // A bouncy mushroom standing on this platform (standard or mover only), at a
   // fraction along its surface (0 = left end, 1 = right end).
   mushroom?: { at: number };
+  // A store platform (owner, 2026-10-23): a static standard platform with the world's
+  // shop stall on it. Every planned tier after the first opens with one; the owner
+  // can add more in manual ranges. Shown as a plain platform in a world without a
+  // store (world.json `store` and `platforms.store`).
+  store?: true;
 }
 
 // A wall-bounce trunk (manual ranges only). faceX/faceDir describe the straight

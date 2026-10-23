@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, PAWQUAKE } from '../config/abilityConfig';
+import { DOUBLE_JUMP, MANA, PAWQUAKE } from '../config/abilityConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
@@ -15,7 +15,7 @@ import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
-import { loadTreatArt, TreatField, treatTexture } from '../levels/TreatField';
+import { TreatField } from '../levels/TreatField';
 import { generateClimbPlatforms } from '../levels/generator';
 import { reachParamsFromConfig } from '../levels/reachConfig';
 import { reportLoadErrors } from '../loading';
@@ -23,9 +23,12 @@ import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
 import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
+import { loadStoreStall, prepareStoreStall, type StallArt } from '../platforms/StoreStall';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
 import { DoubleJumpCharges, type DoubleJumpRules } from '../state/doubleJumpCharges';
-import { addTreats, treatBalance } from '../state/treatStore';
+import { ManaPool } from '../state/manaPool';
+import { buyItem, type StoreBalances, type StoreItem } from '../state/store';
+import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
@@ -35,6 +38,8 @@ import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { PetEffects } from '../systems/PetEffects';
 import { AbilityHud } from '../ui/AbilityHud';
+import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
+import { StorePanel } from '../ui/StorePanel';
 import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
@@ -89,8 +94,21 @@ export class ClimbScene extends Phaser.Scene {
   private collectedTreats = new Set<string>();
   private treatsThisRun = 0;
   private charges!: DoubleJumpCharges;
-  private lastLandingAt = 0;
+  // Where the current jump left the ground, and the ground the pet last stood on: a
+  // platform's number, or the height for the starting ground and trunk tops.
+  private takeoff: { key: string; feetH: number } | null = null;
+  private lastGround: { key: string; feetH: number } | null = null;
+  private mana!: ManaPool;
   private abilityHud!: AbilityHud;
+  private itemArt!: ItemArt;
+  private stallArt: StallArt | null = null;
+  // The store (owner, 2026-10-23): the SHOP prompt while standing on a store platform,
+  // and the panel while it is open (the run is paused). A test-play buys with a copy
+  // of the balance, never the saved one.
+  private shopButton!: Phaser.GameObjects.Text;
+  private storePanel?: StorePanel;
+  private resumeGuardUntil = 0;
+  private playtestTreats = 0;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
   private bestLineDrawn = false;
@@ -125,7 +143,8 @@ export class ClimbScene extends Phaser.Scene {
     loadPlatformArt(this);
     loadPetSources(this, [getSelectedPet()]);
     loadEffectSources(this);
-    loadTreatArt(this);
+    loadItemArt(this);
+    loadStoreStall(this);
   }
 
   create(): void {
@@ -139,6 +158,8 @@ export class ClimbScene extends Phaser.Scene {
     this.bestLineDrawn = false;
 
     preparePetVisuals(this, [getSelectedPet()]);
+    this.itemArt = prepareItemArt(this);
+    this.stallArt = prepareStoreStall(this);
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
@@ -153,13 +174,18 @@ export class ClimbScene extends Phaser.Scene {
 
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
-    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest });
-    // Every run starts fresh: all treats back, the starting double-jump charges.
+    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest, stall: this.stallArt });
+    // Every run starts fresh: all treats back, the starting double-jump charges and mana.
     this.collectedTreats = new Set();
     this.treatsThisRun = 0;
-    this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats);
-    this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump, DOUBLE_JUMP.chainWindowMs);
-    this.lastLandingAt = 0;
+    this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
+    this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
+    this.mana = new ManaPool(MANA.start, MANA.max);
+    this.takeoff = null;
+    this.lastGround = null;
+    this.storePanel = undefined;
+    this.resumeGuardUntil = 0;
+    this.playtestTreats = treatBalance();
 
     const playtest = !!this.data_.playtest;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
@@ -170,7 +196,11 @@ export class ClimbScene extends Phaser.Scene {
     const skill = this.pet.petSkill;
     this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined });
     this.controls = new InputController(this, this.touch);
-    this.abilityHud = new AbilityHud(this, treatTexture(this), treatBalance(), DOUBLE_JUMP.chargesPerJump);
+    this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
+    this.shopButton = this.addShopButton();
+    // Keyboard: Down or S opens the store on a store platform, and closes it.
+    this.input.keyboard?.on('keydown-DOWN', () => this.toggleStore());
+    this.input.keyboard?.on('keydown-S', () => this.toggleStore());
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
@@ -206,8 +236,18 @@ export class ClimbScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
-    // A finished run freezes the world until the player retries.
-    if (this.editing || this.run.state.status !== 'running') return;
+    // A finished run freezes the world until the player retries; an open store pauses
+    // it (input is still read, so presses made meanwhile don't fire on closing).
+    if (this.editing || this.storePanel || this.run.state.status !== 'running') return;
+    if (now < this.resumeGuardUntil) {
+      intent.jumpPressed = false;
+      intent.skillPressed = false;
+    }
+    // A skill without enough mana doesn't fire, and nothing is taken.
+    if (intent.skillPressed && this.pet.skillUsable && !this.mana.canAfford(this.skillCost())) {
+      intent.skillPressed = false;
+      this.abilityHud.flashNoMana();
+    }
 
     // Dust reads the landing before the pet's move clears how its jump began.
     this.dust.update(now, dt);
@@ -226,9 +266,11 @@ export class ClimbScene extends Phaser.Scene {
     if (this.pet.grounded) {
       const n = this.stream.standingNumber();
       if (n !== null) this.standing = n;
+      this.lastGround = this.groundHere(n);
       const newTier = this.run.state.stand(this.standing, this.tierIndex(this.standing));
       if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
     }
+    this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.drawBestLine();
     if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
@@ -240,7 +282,7 @@ export class ClimbScene extends Phaser.Scene {
         `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
           `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}\n` +
-          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump}) chain ${this.charges.chainLength}${this.charges.sequenceSpent ? ' (spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.skillReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
+          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump}) ${this.charges.sequenceSpent ? ' (spent)' : ''}  mana ${this.mana.value}/${this.mana.max}  skill ${this.pet.petSkill ?? '-'}${this.pet.skillReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
       );
     }
   }
@@ -281,9 +323,9 @@ export class ClimbScene extends Phaser.Scene {
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
-    this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, { showNumbers: !!this.data_.playtest });
+    this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, { showNumbers: !!this.data_.playtest, stall: this.stallArt });
     // Treats already collected this run stay collected.
-    this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats);
+    this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.updateTreats(this.time.now, this.cameras.main.worldView);
     this.streamToView();
     this.stream.syncArt();
@@ -292,7 +334,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, treats: this.treats, touch: this.touch, hud: this.abilityHud };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, mana: this.mana, treats: this.treats, touch: this.touch, hud: this.abilityHud };
   }
 
   private streamToView(): void {
@@ -301,23 +343,31 @@ export class ClimbScene extends Phaser.Scene {
     this.stream.update(viewTopH - this.scale.height, viewTopH);
   }
 
-  // Double-jump charges and the pet's skill, from what happened in the pet's move this
-  // frame (owner, 2026-10-22/23). A landing is settled before a jump on the same
-  // frame: the chain that landed earns its reward, then the jump starts or continues
-  // one. JUMP in midair is the double jump, when one is ready.
+  // Double-jump charges, mana and the pet's skill, from what happened in the pet's move
+  // this frame (owner, 2026-10-22/23). A landing is settled before a jump on the same
+  // frame: a jump from the ground that landed on a different, higher platform earns
+  // its reward, then the new jump starts a new sequence. JUMP in midair is the double
+  // jump, when one is ready. A skill that fired is paid for in mana.
   private applyAbilities(jumpPressed: boolean): void {
     const pet = this.pet;
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
     if (landed) {
-      this.lastLandingAt = this.time.now;
-      const award = this.charges.landing(landed.momentum, this.doubleJumpRules());
+      const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
+      this.takeoff = null;
       const at = this.abilityHud.doubleJumpAnchor;
       // Every charge pops +1 by the counter; a full double jump also bumps its number.
       if (award === 'charge' || award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
-    if (jumped) this.charges.groundJump(jumped.momentum, this.time.now - this.lastLandingAt);
+    if (jumped) {
+      this.charges.groundJump();
+      this.takeoff = this.lastGround;
+    }
+    if (skill && this.mana.spend(this.skillCost())) {
+      const at = this.abilityHud.manaAnchor;
+      this.abilityHud.pop(at.x, at.y, RUN.copy.manaSpent(this.skillCost()), '#9fd0ff', true);
+    }
     if (skill === 'nitroPounce' && this.skillFx.has('running')) {
       this.skillFx.playOnce('running', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust, flipX: pet.facingDirection < 0 });
     } else if (skill === 'pawquake') {
@@ -330,8 +380,109 @@ export class ClimbScene extends Phaser.Scene {
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
     }
     this.touch.setJumpBoost(this.charges.canUse(pet.airborneForAction));
-    this.touch.setSkillReady(pet.skillUsable);
+    this.touch.setSkillReady(pet.skillUsable && this.mana.canAfford(this.skillCost()));
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
+    this.abilityHud.setMana(this.mana.value);
+  }
+
+  // The selected pet's skill's mana cost (0 for a pet without one).
+  private skillCost(): number {
+    const skill = this.pet.petSkill;
+    return skill ? (MANA.costs[skill] ?? 0) : 0;
+  }
+
+  // The ground under the grounded pet: its platform number, or (the starting ground, a
+  // trunk top) its height.
+  private groundHere(n: number | null): { key: string; feetH: number } {
+    const feetH = BASE_Y - this.pet.body.bottom;
+    return { key: n !== null ? `#${n}` : `ground@${Math.round(feetH)}`, feetH };
+  }
+
+  // Whether the landing is on a different platform, higher than the take-off (world
+  // heights, so the camera plays no part).
+  private roseSinceTakeoff(): boolean {
+    if (!this.takeoff) return false;
+    const here = this.groundHere(this.stream.standingNumber());
+    return here.key !== this.takeoff.key && here.feetH >= this.takeoff.feetH + DOUBLE_JUMP.minRise;
+  }
+
+  // ---- The store ----
+
+  private treatTotal(): number {
+    return this.data_.playtest ? this.playtestTreats : treatBalance();
+  }
+
+  // The stall opens and SHOP shows while the pet stands on a store platform.
+  private updateStore(): void {
+    const n = this.stream.storeUnderPet();
+    this.stream.setOpenStore(n);
+    this.shopButton.setVisible(n !== null && !!currentWorld().store);
+  }
+
+  private toggleStore(): void {
+    if (this.storePanel) this.closeStore();
+    else this.openStore();
+  }
+
+  private openStore(): void {
+    const store = currentWorld().store;
+    if (this.storePanel || !store || this.editing || this.run.state.status !== 'running' || this.stream.storeUnderPet() === null) return;
+    this.physics.pause();
+    this.shopButton.setVisible(false);
+    this.storePanel = new StorePanel(this, this.itemArt, store.title, store.items, DOUBLE_JUMP.chargesPerJump, {
+      balances: () => this.storeBalances(),
+      buy: (item) => this.buy(item),
+      close: () => this.closeStore(),
+    });
+    this.storePanel.layout(this.scale.width, this.scale.height);
+  }
+
+  private closeStore(): void {
+    if (!this.storePanel) return;
+    this.storePanel.destroy();
+    this.storePanel = undefined;
+    // A press still held from closing can't jump or use the skill.
+    this.resumeGuardUntil = this.time.now + RUN.storeResumeGuardMs;
+    this.physics.resume();
+  }
+
+  private storeBalances(): StoreBalances {
+    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()) };
+  }
+
+  // Buy one item: the treats are taken once, the restore never goes past capacity.
+  private buy(item: StoreItem): void {
+    const before = this.storeBalances();
+    const after = buyItem(item, before);
+    if (!after) return;
+    if (this.data_.playtest) this.playtestTreats -= item.price;
+    else if (spendTreats(item.price) === null) return;
+    this.mana.restore(after.mana - before.mana);
+    this.charges.restore(after.charges - before.charges, this.doubleJumpRules());
+    this.abilityHud.setTreats(this.treatTotal());
+    this.abilityHud.setMana(this.mana.value);
+    this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
+  }
+
+  private addShopButton(): Phaser.GameObjects.Text {
+    const size = 40;
+    return this.add
+      .text(0, 0, RUN.copy.shopButton, {
+        fontFamily: OPENING.text.fontFamily,
+        fontStyle: 'bold',
+        fontSize: `${size}px`,
+        color: '#ffffff',
+        stroke: OPENING.text.promptStroke,
+        strokeThickness: 6,
+        backgroundColor: 'rgba(63, 122, 90, 0.92)',
+        padding: { x: 44, y: 16 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(115)
+      .setVisible(false)
+      .setInteractive({ useHandCursor: true })
+      .on(Phaser.Input.Events.POINTER_DOWN, () => this.openStore());
   }
 
   // The current tier's double-jump rules (world.json tier `doubleJump`, else DOUBLE_JUMP).
@@ -347,7 +498,9 @@ export class ClimbScene extends Phaser.Scene {
     if (this.editing) return;
     for (const at of this.treats.collect(this.pet)) {
       this.treatsThisRun++;
-      if (!this.data_.playtest) this.abilityHud.setTreats(addTreats(1));
+      if (this.data_.playtest) this.playtestTreats++;
+      else addTreats(1);
+      this.abilityHud.setTreats(this.treatTotal());
       if (this.skillFx.has('floatingCollide')) this.skillFx.playOnce('floatingCollide', at.x, at.y, { depth: EFFECT_DEPTH.collide });
       this.abilityHud.pop(at.x, at.y - 30, RUN.copy.treatPlus, '#ffd34d', false);
     }
@@ -439,6 +592,9 @@ export class ClimbScene extends Phaser.Scene {
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, insets.top + 16);
+    // SHOP: centred just above the control row.
+    this.shopButton.setPosition(width / 2, height - insets.bottom - RUN.shopButtonAboveBottom);
+    this.storePanel?.layout(width, height);
     let y = insets.top + 16;
     for (const button of this.devButtons) {
       button.setPosition(16, y);

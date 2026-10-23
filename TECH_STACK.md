@@ -91,7 +91,8 @@ src/game/levels/climbPlacements.ts   # climb surface → art and body placement 
 src/game/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
 src/game/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
 src/game/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climb/*.json)
-src/game/platforms/platformArt.ts    # queues the world's platform images for loading
+src/game/platforms/platformArt.ts    # queues the world's platform images for loading (not the store stall)
+src/game/platforms/StoreStall.ts     # store stall: frames cut from the store sheet, baked small, open/close animations; visual only
 src/game/editor/PlayEditor.ts        # in-play editing during test-play (dev only, passed to ClimbScene)
 tests/content.test.ts                # validates every content file; assets exist; frame boxes fit
 src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
@@ -129,13 +130,18 @@ src/game/content/worldOrder.ts     # world order and unlocking (pure, unit-teste
 src/game/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
 src/game/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
 src/game/ui/menuButton.ts          # the selection screens' START button
-src/game/config/abilityConfig.ts   # DOUBLE_JUMP, NITRO_POUNCE, PAWQUAKE, TREATS (TEMPORARY values)
+src/game/config/abilityConfig.ts   # DOUBLE_JUMP, MANA, NITRO_POUNCE, PAWQUAKE, TREATS (TEMPORARY values)
+src/game/state/manaPool.ts         # mana: spend once if affordable, restore up to max (pure, unit-tested)
+src/game/state/store.ts            # store purchases: offer (restore, affordable, full), buy (pure, unit-tested)
+src/game/ui/StorePanel.ts          # the store's panel: balances, item cards with BUY, CLOSE; double-tap lock
+src/game/ui/itemArt.ts             # item art (treat spin, mana flask, double jump) from game.json, baked small once
+src/game/ui/bakeFrames.ts          # cut boxes out of a large image into one small canvas texture
 src/game/effects/pawBurst.ts       # TEMPORARY drawn paw-print shockwave (Pawquake), reusable by any skill
-src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, sequences, rewards, anti-farming, cap (pure, unit-tested)
-src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup (pure parts unit-tested)
+src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, higher-landing rewards, anti-farming, cap, store refill (pure, unit-tested)
+src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup and per purchase (pure parts unit-tested)
 src/game/levels/treats.ts          # treat placement: route and bonus treats, per auto range (pure, unit-tested)
-src/game/levels/TreatField.ts      # treats in the run: drawn near the view, picked up by the pet, Peak treats; placeholder art
-src/game/ui/AbilityHud.ts          # treat balance and double jumps (with charge dots) at the top centre; +1 / MAX pop-ups
+src/game/levels/TreatField.ts      # treats in the run: drawn near the view (spinning treat art), picked up by the pet, Peak treats
+src/game/ui/AbilityHud.ts          # treats, double jumps (charge dots) and mana (bar) at the top centre; +1 / MAX / mana pop-ups, NO MANA flash
 src/game/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
@@ -212,12 +218,15 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
   - Wallgrab frames use a `wall` anchor: centred vertically like midair, with the art's front (right) edge on the body's right edge, so mirrored or not, the paws meet the bounce face.
 - Playground layout: the area in front of the wall is open so a bounce can land on ledge 1. Room 5 follows the one-way layout rule: no platform within one jump height above a hop's path (GAME_DESIGN §6).
 - Touch buttons: 128 px squares (JUMP 168 × 128), 28 px margin, 12 px extra hit area, above the bottom safe-area inset. Up to 3 simultaneous touches.
-- Keyboard (desktop development): Left/Right or A/D to move, Space, Up or W to jump (in midair: the double jump), X or Shift for the skill button.
-- Skill button (`TOUCH_LAYOUT`): a 128 px square 32 px left of JUMP (more than two 12 px hit slops, so the touch areas never overlap), only for a pet with an active skill; labelled from `RUN.copy.skillButton` (`POUNCE`). Coral while the skill can fire, faded otherwise. JUMP turns green while a midair JUMP would be a double jump.
-- Double jump (`DOUBLE_JUMP` in `abilityConfig.ts`; tiers override in world.json `doubleJump`): runs start with 0 charges, 5 charges per double jump, capacity 3 double jumps (The Sprout Trail: 3 / 3 / 2 / 1 / 1 by tier), reward 1 charge. The charge chain continues when the next momentum jump (momentum ≥ `chainFrom`, 0.5) comes within `chainWindowMs` (700) of landing; turning doesn't break it. It is tracked in `DoubleJumpCharges` itself, separate from the jump-height chain (`MOMENTUM.chainWindowMs` 300, reset by turning). A double jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
+- Keyboard (desktop development): Left/Right or A/D to move, Space, Up or W to jump (in midair: the double jump), X or Shift for the skill button, Down or S to open and close the store on a store platform.
+- Skill button (`TOUCH_LAYOUT`): a 128 px square 32 px left of JUMP (more than two 12 px hit slops, so the touch areas never overlap), only for a pet with an active skill; labelled from `RUN.copy.skillButton` (`POUNCE`, `QUAKE`). Coral while the skill can fire and its mana cost is affordable, faded otherwise. JUMP turns green while a midair JUMP would be a double jump.
+- Double jump (`DOUBLE_JUMP` in `abilityConfig.ts`; tiers override in world.json `doubleJump`): runs start with 0 charges, 5 charges per double jump, capacity 3 double jumps (The Sprout Trail: 3 / 3 / 2 / 1 / 1 by tier), reward 1 charge. A landing earns when the jump left the ground from a different platform (by number; the starting ground and trunk tops by height) and the feet end at least `minRise` (8 px) higher, in world heights. A double jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
 - Nitro Pounce (`NITRO_POUNCE`): upward speed set to 900 px/s (about 150 px of extra rise), sideways at least 520 px/s toward the held direction, carried for 150 ms before air steering resumes.
 - Pawquake (`PAWQUAKE`): upward speed set to at least 1150 px/s (about 230 px of extra rise; a faster rise is kept), no change to the horizontal speed. Burst (`PAWQUAKE.burst`, `effects/pawBurst.ts`): a paw print growing to 90 px and a ring to 180 px, both fading over 420 ms, and 8 sparks flying 85 px in mint, cream and gold, spawned at the feet and left in place.
-- Treats (`TREATS`): drawn 40 px wide, picked up within 24 px of the pet's body, a 5 px float over 1.6 s. Placement: per standard or leaf platform, a 15% chance of a route treat 48 px above its centre, a 4% chance of a bonus treat whose touch needs the feet to rise 1.4 normal jumps (skipped where a normal jump from a nearby platform could reach it). Movers and mushroom platforms get none. In the Peak, chunks get treats with the same rules and a random seed per run.
+- Mana (`MANA`): max 100, each run starts at 100, Nitro Pounce 25, Pawquake 35. No regeneration.
+- Store (world.json `store`; panel copy `RUN.copy.shop`): mana refill 10 treats → +50 mana, double-jump refill 15 treats → +5 charges; the full price even when capped. SHOP prompt centred 240 px above the screen's bottom (`RUN.shopButtonAboveBottom`); jump and skill presses ignored for 150 ms after closing (`RUN.storeResumeGuardMs`); BUY locked 250 ms after a purchase.
+- Store platforms: generated ones are 220–240 px wide (`STORE_WIDTH` in `generator.ts`) so the stall stands taller than the pet. Stall (`STORE_STALL` in `platformConfig.ts`): 0.85 of the platform's width, between 150 and 210 px, depth 2 (behind the pet), frames baked at 400 px tall. `climb01`'s three stores were widened to 220 px (centred) with no change in the checker's 12 warnings.
+- Treats (`TREATS`): drawn 40 px wide, picked up within 24 px of the pet's body, a 5 px float over 1.6 s. Placement: per standard or leaf platform, a 15% chance of a route treat 48 px above its centre, a 4% chance of a bonus treat whose touch needs the feet to rise 1.4 normal jumps (skipped where a normal jump from a nearby platform could reach it). Movers, mushroom platforms and stores get none. In the Peak, chunks get treats with the same rules and a random seed per run.
 - Generator rules (each world.json tier's `generator`; reach margins in `reachConfig.ts`):
   - Each tier's `weights` give its platform types: The Sprout Trail adds mushrooms from Lower, leaves from Mid, movers from High.
   - Rises per hop grow slowly: 70–110 px in Starting up to 100–150 px in the Peak. The route zig-zags across the 720 px world.
@@ -235,10 +244,11 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- `content.ts` bundles every image under `assets/` (`import.meta.glob`), so every build copies all 31 into `dist/` (~40 MB). A content path that names no file fails at startup and in `npm test`. In play, the game loads:
+- `content.ts` bundles every image under `assets/` (`import.meta.glob`), so every build copies all 35 into `dist/` (~47 MB). A content path that names no file fails at startup and in `npm test`. In play, the game loads:
   - the two welcome images and the logo
   - the backgrounds and platforms a room uses
   - the 8 ambient and effect sheets
+  - in the run, the three item images (baked to small textures and freed, `itemArt.ts`) and the world's store sheet (`StoreStall.ts`, the same)
   - both pets' sheets, because the pet-selection screen shows both pets
 - Pet atlases are built at runtime when the pet-selection screen opens (`preparePetVisuals` in `petAtlas.ts`): about 0.4 s for both pets on a desktop dev machine. The run reuses them; opening a test room directly builds only the selected pet. Not yet measured on a phone. The source sheets are freed from GPU memory once the atlas exists (with the wallgrab and tricks frames: Boba atlas 1872 × 1765, Choco 1784 × 2037; under the 2048 px cap).
 - The main JS chunk is ~1.2 MB (~320 KB gzipped), almost all Phaser.
@@ -392,13 +402,19 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
   - The best line is a dashed white line with a dark outline, labelled `BEST`, at the record platform's height from before the run.
   - A tier banner shows the tier's name near the top for about 1.9 s (250 ms fade in, 1.4 s hold, 250 ms fade out) the first time a run stands in a tier. The run's starting tier gets no banner.
 - **Treats, skills, double jump (2026-10-23):**
-  - `Pet.move()` records what happened in the frame (`pet.events`: a ground jump with its chain place, a landing with whether its air time began with a momentum jump, a skill). `ClimbScene.applyAbilities()` settles the landing first (`DoubleJumpCharges.landing(momentum)`, noting the time), then the jump (`groundJump(momentum, msSinceLanding)`), plays skill effects, and handles a midair JUMP (`charges.canUse(pet.airborneForAction)` → `pet.doubleJump()` → `charges.use`). It then updates JUMP's colour, the skill button, and the counter.
+  - `Pet.move()` records what happened in the frame (`pet.events`: a ground jump with its chain place, a landing with whether its air time began with a momentum jump, a skill). `ClimbScene.applyAbilities()` settles the landing first (`DoubleJumpCharges.landing(rose)`, rose = a different platform and higher than the take-off the scene recorded), then the jump (`groundJump()`, recording the take-off), takes the skill's mana if one fired, plays skill effects, and handles a midair JUMP (`charges.canUse(pet.airborneForAction)` → `pet.doubleJump()` → `charges.use`). It then updates JUMP's colour, the skill button, and the counter.
   - `pet.airborneForAction` is false on the ground, on the frame the pet leaves it (a coyote JUMP is a normal jump), on a wall, and on the frame of a mushroom or wall-bounce launch (`forcedAt`), so a double jump can't fire there.
+  - Mana gate: before `pet.move()`, a skill press the pet could fire but mana can't pay for is cleared (`intent.skillPressed = false`) and the HUD flashes NO MANA, so the skill never fires and nothing is taken. Playground rooms have no mana: skills are free there.
   - Skills live in `Pet` (pet.json `skill`): on the skill input (`intent.skillPressed`) when `skillUsable` (`skillReady`: not used this air time; airborne for the whole frame; off walls; not on a launch frame; not during a wall bounce's push), `pounce()` or `pawquake()` by the pet's skill. `applyAbilities()` skips the double jump on a frame a skill fired.
   - `TreatField` keeps the run's treats (the climb's, plus Peak treats placed as chunks appear), draws those within 500 px below / 700 px above the view, and collects a treat when its circle touches the pet's body. Collected keys (`x,h`) are kept by the scene, so rebuilding the level while editing a test-play doesn't bring them back.
   - Treat balance key: `one-more-step:treats`, value `{"v":1,"total":<int>}`, saved on every pickup (`addTreats`), also kept in memory for the session. Not saved in test-play.
   - Climb files gain an optional `treats` list (`{x, h, hand?}`), written one per line by the save route. `hand` marks a hand-placed treat, which Generate keeps.
-  - world.json may add `treat: { image, visibleBox }`; without it `TreatField` draws the placeholder texture `treat:placeholder` in code.
+  - Treat art: `content/game.json` `items.treat` (six measured frames of `assets/item/treats.png`), baked to 96 px cells and played as `item:treat-spin`, each treat starting at its own point.
+- **Store platforms (2026-10-23):**
+  - Climb platforms may carry `store: true` (a plain standard platform). `generateClimbPlatforms` makes the first platform of every planned tier after the first with `storeRules()` (standard only, wider), and `markTierStores()` flags it; `ClimbStream.generatePeak()` does the same for the Peak's first platform. Kept hand-made ranges are left as they are. The save route writes the flag like any field.
+  - `ClimbStream` stands a `StoreStall` on each store platform it builds (only when the world has `platforms.store` and `store`), `storeUnderPet()` gives the store the grounded pet stands on, and `setOpenStore(n)` opens that stall and closes the rest each frame.
+  - `ClimbScene` shows SHOP while `storeUnderPet()` isn't null. Opening pauses physics and returns from `update()` after `controls.update()`, like editing, so presses made meanwhile are read and dropped. `buy()` checks `buyItem()`, takes the treats (`spendTreats`, or the test-play copy `playtestTreats`), then restores mana or charges (capacity: the current tier's `doubleJump.capacity` × 5).
+  - World Generator: a Store tool (a 220 px store platform in a manual range), a Store box on a selected standard platform, and a hut drawn on store platforms in the schematic.
 - **Run state:** a small module owns this run's platform number, the furthest tier, and the run status (running / over). It reads physics and level data only, never sprites, and scenes don't keep their own copies.
 - **Camera:** in run mode it only rises. Its lowest edge is the fall-out line: when the pet's body drops entirely below it, the run ends. The check runs in game logic, not in the camera or the art.
 - **Game over:** an overlay (or small scene) appears within 1 s with the platform number, best, tier, and `TAP TO RETRY`. Copy lives in configuration, like the home screen's.

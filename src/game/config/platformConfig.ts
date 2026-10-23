@@ -50,3 +50,14 @@ export const MOVER = {
   speed: 120, // px/s along the path
   pauseMs: 500, // at each end
 } as const;
+
+// The store platform's shop stall (TEMPORARY sizes): drawn across most of its
+// platform, between a floor and a ceiling so it reads next to the pet, behind the pet
+// and above the platform art.
+export const STORE_STALL = {
+  widthOfSurface: 0.85,
+  minWidth: 150, // px
+  maxWidth: 210, // px
+  bakeHeight: 400, // px: about twice its tallest drawn height
+  depth: 2,
+} as const;
