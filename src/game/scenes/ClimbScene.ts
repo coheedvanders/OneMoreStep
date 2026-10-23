@@ -12,13 +12,15 @@ import { currentWorld, GAME, petContent, setActiveWorld } from '../content/conte
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { ComboAura, loadAuraArt } from '../effects/ComboAura';
+import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
-import { stageTints } from '../levels/stages';
+import { mix, stageTints } from '../levels/stages';
+import { canTarget, StormScheduler } from '../levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../levels/collapse';
-import { COLLAPSE_WAVE } from '../config/platformConfig';
+import { COLLAPSE_WAVE, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
@@ -128,6 +130,9 @@ export class ClimbScene extends Phaser.Scene {
   private abilityHud!: AbilityHud;
   private itemArt!: ItemArt;
   private stallArt: StallArt | null = null;
+  // The storm cloud from #800 (levels/storm.ts); no cloud in a world without its art.
+  private storm = new StormScheduler(STORM_CLOUD, Math.random);
+  private stormCloud: StormCloud | null = null;
   // The store (owner, 2026-10-23): the SHOP prompt while standing on a store platform,
   // and the panel while it is open (the run is paused). A test-play buys with a copy
   // of the balance, never the saved one.
@@ -202,6 +207,7 @@ export class ClimbScene extends Phaser.Scene {
     loadEffectSources(this);
     loadItemArt(this);
     loadStoreStall(this);
+    loadStormCloud(this);
     loadAuraArt(this);
   }
 
@@ -220,6 +226,9 @@ export class ClimbScene extends Phaser.Scene {
     preparePetVisuals(this, [getSelectedPet()]);
     this.itemArt = prepareItemArt(this);
     this.stallArt = prepareStoreStall(this);
+    const stormArt = prepareStormCloud(this);
+    this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random);
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
     this.aura = ComboAura.create(this);
@@ -327,6 +336,12 @@ export class ClimbScene extends Phaser.Scene {
       intent.jumpPressed = false;
       intent.skillPressed = false;
     }
+    // Caught by a storm trap: no moving, jumping or skill until it ends.
+    if (this.pet.stunned) {
+      intent.move = 0;
+      intent.jumpPressed = false;
+      intent.skillPressed = false;
+    }
     // A skill without enough mana doesn't fire, and nothing is taken.
     if (intent.skillPressed && this.pet.skillUsable && !this.mana.canAfford(this.skillCost())) {
       intent.skillPressed = false;
@@ -354,6 +369,7 @@ export class ClimbScene extends Phaser.Scene {
     this.updateTreats(now, view);
     const collapse = this.collapseWave.step(delta, this.standing, (n) => this.stream.canCollapse(n, view.bottom));
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
+    this.updateStorm(delta, view);
 
     // Score, tiers, and backgrounds follow the platform the pet stands on.
     if (this.pet.grounded) {
@@ -374,7 +390,8 @@ export class ClimbScene extends Phaser.Scene {
         this.nextFloorMilestone = hundred + RUN.floorMilestone.every;
       }
     }
-    this.showCombo(this.combo.update(delta, this.pet.grounded));
+    // A storm trap pauses the combo's window while it holds the pet.
+    this.showCombo(this.combo.update(this.pet.stunned ? 0 : delta, this.pet.grounded));
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
     const b = this.pet.body;
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
@@ -426,6 +443,8 @@ export class ClimbScene extends Phaser.Scene {
 
   // Rebuild the level from an edited climb around the paused pet. Retries use it too.
   reloadClimb(climb: Climb): void {
+    this.stormCloud?.clear();
+    this.storm.cancel();
     this.stream.destroyAll();
     this.treats.destroyAll();
     this.climb = climb;
@@ -442,9 +461,62 @@ export class ClimbScene extends Phaser.Scene {
     this.exposeForChecks();
   }
 
+  // The storm cloud (high-floor progression, phase C; levels/storm.ts): from #800 it
+  // comes now and then, marks a platform a few floors ahead, strikes, and leaves a trap
+  // there for a few seconds. It runs with the run, so it pauses with the store.
+  private updateStorm(dtMs: number, view: Phaser.Geom.Rectangle): void {
+    const cloud = this.stormCloud;
+    if (!cloud) return;
+    const s = this.storm;
+    if ((s.phase === 'warning' || s.phase === 'trap') && !this.stream.liveSurface(s.target)) {
+      cloud.clear();
+      s.cancel();
+    }
+    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view));
+    const surface = event ? this.stream.liveSurface(event.target) : null;
+    if (event?.type === 'warn' && surface) cloud.warn(surface);
+    else if (event?.type === 'strike' && surface) {
+      cloud.strike(event.trap, surface);
+      this.stream.setHighlight(event.target, STORM_CLOUD.trapTint);
+    } else if (event?.type === 'expire') {
+      cloud.clearTrap();
+      this.stream.setHighlight(event.target, null);
+    }
+    // The marked platform breathes toward a stormy grey while the cloud gathers.
+    if (s.phase === 'warning') this.stream.setHighlight(s.target, mix(0xffffff, STORM_CLOUD.warnTint, 0.5 + 0.5 * Math.sin(this.time.now / 120)));
+    cloud.update(dtMs);
+  }
+
+  // Whether the cloud can hang over platform n where the player sees it: the platform
+  // is built and on screen, and the cloud above it is inside the view.
+  private stormFits(n: number, view: Phaser.Geom.Rectangle): boolean {
+    const surface = this.stream.liveSurface(n);
+    return !!surface && surface.top < view.bottom && surface.top - STORM_CLOUD.hoverPx - STORM_CLOUD.width / 3 > view.top;
+  }
+
+  // The pet landed on platform n: a trap there springs (once).
+  private springTrap(n: number | null): void {
+    if (n === null || !this.stormCloud) return;
+    const kind = this.storm.land(n);
+    if (!kind) return;
+    const C = STORM_CLOUD;
+    this.stormCloud.clearTrap();
+    this.stream.setHighlight(n, null);
+    const b = this.pet.body;
+    if (kind === 'hold') {
+      this.pet.stun(C.holdMs, { keepMomentum: false, tint: C.petTint.hold });
+      this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.storm.held, '#9fe8ff', false);
+    } else {
+      const taken = this.mana.drain(C.manaLoss);
+      this.abilityHud.setMana(this.mana.value);
+      this.pet.stun(C.freezeMs, { keepMomentum: true, tint: C.petTint.lightning, flickerMs: C.flickerMs });
+      this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.storm.zapped(taken), '#ffe066', false);
+    }
+  }
+
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, trail: this.trail, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, trail: this.trail, charges: this.charges, mana: this.mana, combo: this.combo, storm: this.storm, stormCloud: this.stormCloud, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
   }
 
   private streamToView(): void {
@@ -466,6 +538,7 @@ export class ClimbScene extends Phaser.Scene {
       const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
       this.takeoff = null;
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
+      this.springTrap(this.stream.standingNumber());
       const at = this.abilityHud.doubleJumpAnchor;
       // Every charge pops +1 by the counter; a full double jump also bumps its number.
       if (award === 'charge' || award === 'doubleJump') {

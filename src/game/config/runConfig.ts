@@ -57,6 +57,8 @@ export const RUN = {
     noMana: 'NO MANA',
     manaSpent: (cost: number) => `−${cost}`,
     manaGained: (amount: number) => `+${amount} mana`,
+    // The storm cloud's traps (phase C): the label over a trap, and what pops when one is sprung.
+    storm: { hold: 'HOLD', lightning: 'ZAP', held: 'HELD!', zapped: (mana: number) => (mana > 0 ? `ZAP! -${mana} mana` : 'ZAP!') },
     floor: 'FLOOR',
     combo: 'COMBO',
     comboEnded: (floors: number) => `${floors}!`,

@@ -70,6 +70,7 @@ test('frame boxes fit inside their images', () => {
     assertBoxesFit(pl.wallbounce.image, [pl.wallbounce.bbox], `${w.id} wallbounce`);
     for (const [role, e] of Object.entries(w.effects)) assertBoxesFit(e!.image, e!.frames, `${w.id} ${role}`);
     if (pl.store) assertBoxesFit(pl.store.image, pl.store.frames, `${w.id} store`);
+    if (w.storm) assertBoxesFit(w.storm.image, w.storm.frames, `${w.id} storm`);
   }
   const { treat, manaFlask, doubleJump } = game.items;
   assertBoxesFit(treat.image, treat.frames, 'items.treat');

@@ -60,6 +60,13 @@ export class Pet {
   // the ground; the direction it was built in; until when it survives a landing
   // without input; and whether the current jump is a tricks jump.
   private momentum = 0;
+  // A storm trap's stun (phase C): the time left, whether it keeps the momentum, and
+  // the tint shown meanwhile (flickering when flickerMs > 0).
+  private stunLeftMs = 0;
+  private stunKeepsMomentum = false;
+  private stunTint: number | null = null;
+  private stunFlickerMs = 0;
+  private tinted = false;
   private momentumDir: 1 | -1 | 0 = 0;
   private keepUntil = 0;
   private wasGrounded = true;
@@ -184,6 +191,20 @@ export class Pet {
     this.support = support;
   }
 
+  // Caught by a storm trap (high-floor progression, phase C): no moving, jumping or skill
+  // for `ms` (the scene clears the intent while `stunned`). A lightning freeze keeps the
+  // momentum and its chain through it, so a quick jump afterwards is still boosted.
+  stun(ms: number, opts: { keepMomentum: boolean; tint: number | null; flickerMs?: number }): void {
+    this.stunLeftMs = Math.max(this.stunLeftMs, ms);
+    this.stunKeepsMomentum = opts.keepMomentum;
+    this.stunTint = opts.tint;
+    this.stunFlickerMs = opts.flickerMs ?? 0;
+  }
+
+  get stunned(): boolean {
+    return this.stunLeftMs > 0;
+  }
+
   // Set each frame, before move(): the mid-air turn boost of the combo going (0: none).
   setComboTurn(boost: number): void {
     this.comboTurnBoost = boost;
@@ -226,6 +247,15 @@ export class Pet {
     const support = this.support;
     const now = this.scene.time.now;
     const locked = now < this.horizontalLockUntil;
+    const stunned = this.stunLeftMs > 0;
+    if (stunned) {
+      this.stunLeftMs -= dt * 1000;
+      // Out of a lightning freeze: like a fresh landing, so a quick jump keeps the momentum.
+      if (this.stunLeftMs <= 0 && this.stunKeepsMomentum) {
+        this.keepUntil = now + MOMENTUM.keepMs;
+        this.landedAt = now;
+      }
+    }
     body.setMaxVelocity(100000, MOVEMENT.maxFallSpeed);
     // A landing: note how its air time began before that is cleared below.
     this.frame = { jumped: null, landed: null, skill: null };
@@ -240,7 +270,7 @@ export class Pet {
       this.momentumAirJump = false;
     }
     // Momentum is frozen while holding a wall (pressing into it isn't "running into something").
-    if (!locked && !this.wallSide) this.updateMomentum(intent.move, dt, now);
+    if (!locked && !this.wallSide && !(stunned && this.stunKeepsMomentum)) this.updateMomentum(intent.move, dt, now);
     if (!locked) {
       // Walking speed plus momentum: up to MOMENTUM.runSpeed at full run. The speed
       // carries through the air until the pet lands or turns around.
@@ -416,6 +446,15 @@ export class Pet {
   syncVisual(): void {
     const body = this.body;
     this.sprite.setPosition(body.center.x, body.bottom);
+    if (this.stunLeftMs > 0 && this.stunTint !== null) {
+      const on = this.stunFlickerMs <= 0 || Math.floor(this.stunLeftMs / this.stunFlickerMs) % 2 === 0;
+      if (on) this.sprite.setTint(this.stunTint);
+      else this.sprite.clearTint();
+      this.tinted = true;
+    } else if (this.tinted) {
+      this.sprite.clearTint();
+      this.tinted = false;
+    }
 
     // Holding a wall: face the wall (the art faces right, so mirror for a wall on the
     // left). Just bounced off one: the push-off frames, facing the launch direction.

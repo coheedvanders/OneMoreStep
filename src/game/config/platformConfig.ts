@@ -127,3 +127,41 @@ export const COLLAPSE_WAVE = {
   shakePx: 4,
   shakeHz: 24,
 } as const;
+
+// The storm cloud (owner, 2026-10-24; from #800, levels/storm.ts): after a wait of
+// `waitMs` it appears over a platform `ahead` floors above the one stood on, strikes
+// after `warnMs`, and leaves a trap that lasts `trapMs`. Landing on it springs it once:
+// Hold (`holdMs` with no moving, jumping or skill) or Lightning (`manaLoss` mana, never
+// below 0, and a `freezeMs` freeze that keeps momentum and the combo); `kinds` weighs
+// them. Both pause the combo's window. The look: the cloud `width` px wide, its centre
+// `hoverPx` above the platform; the trap tints the platform and crackles in the kind's
+// colour with a label (RUN.copy.storm); the pet is tinted while caught. TEMPORARY values.
+export const STORM_CLOUD = {
+  from: 800,
+  waitMs: [12000, 25000],
+  retryMs: 2000,
+  warnMs: 1500,
+  trapMs: 5000,
+  ahead: [2, 6],
+  kinds: { hold: 1, lightning: 1 },
+  holdMs: 1500,
+  freezeMs: 1000,
+  manaLoss: 20,
+  width: 220,
+  hoverPx: 115,
+  fadeInMs: 300,
+  fadeOutMs: 500,
+  depth: 5.5, // in front of the pet, behind the HUD
+  bakeHeight: 300,
+  warnTint: 0x9aa1ba, // the marked platform, breathing toward this while warned
+  // Rain from the cloud onto the platform it marks: streaks from `fromOfCloud` of the
+  // cloud's height below its centre, falling at `speed` px/s.
+  rain: { streaks: 6, length: 22, speed: 520, width: 3, color: 0xcfe3ff, alpha: 0.8, fromOfCloud: 0.25 },
+  trapTint: 0x6f7690,
+  crackle: { hold: 0x9fe8ff, lightning: 0xffe066 },
+  crackleMs: 110,
+  crackleBolts: 3,
+  labelSize: 30,
+  petTint: { hold: 0xa9bce0, lightning: 0xfff3a0 },
+  flickerMs: 80,
+} as const;

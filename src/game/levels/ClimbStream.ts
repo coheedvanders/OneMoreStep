@@ -13,7 +13,7 @@ import { WallBounce } from '../systems/WallBounce';
 import type { Climb, ClimbPlatform, ClimbWall } from './climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
 import { worldContent } from '../content/content';
-import { stageTints, type WorldStages } from './stages';
+import { multiply, stageTints, type WorldStages } from './stages';
 
 // Plays a climb (GAME_DESIGN.md §6, "Climbs"): platforms are created as they come
 // into view above the camera and destroyed once they are well below it. The camera
@@ -252,6 +252,22 @@ export class ClimbStream {
       // Gone below the screen: destroyed (the camera never comes back down).
       if (c.top + c.drop > this.viewBottomY) this.despawn(c.s.index);
     }
+  }
+
+  // Platform n's surface (world coordinates) if it is built and not collapsing.
+  liveSurface(n: number): { left: number; right: number; top: number } | null {
+    const s = this.spawned.get(n - 1);
+    return s && !s.collapsed ? s.surface() : null;
+  }
+
+  // Tint platform n's art (the storm cloud's mark and trap): its stage tint multiplied
+  // by `tint`, or back to its stage tint (null).
+  setHighlight(n: number, tint: number | null): void {
+    const s = this.spawned.get(n - 1);
+    const art = s && !s.collapsed ? s.visuals()[0] : undefined;
+    if (!art || !('setTint' in art)) return;
+    const base = this.tintFor(n - 1);
+    art.setTint(tint === null ? base : multiply(base, tint));
   }
 
   heightOf(n: number): number | undefined {

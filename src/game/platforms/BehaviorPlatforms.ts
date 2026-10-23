@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { FADING_PLATFORM, FALLING_PLATFORM, ONE_WAY } from '../config/platformConfig';
 import type { Pet } from '../entities/Pet';
 import { fadingOffsetMs, fadingState, fallingPhase, fallingWarnMs } from '../levels/hazards';
+import { multiply } from '../levels/stages';
 import { restsOn } from './contact';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth, type PlatformPlacement } from './StandardPlatform';
 
@@ -9,12 +10,6 @@ import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth, type Pla
 // Both are the standard platform's art and one-way body; the timing and the moment
 // collision turns off come from levels/hazards.ts, so the look and collision never
 // disagree. Visual only beyond that: the art never moves the body.
-
-// The two tints multiplied (the sub-stage's and the dust's).
-function multiply(a: number, b: number): number {
-  const ch = (s: number) => Math.round((((a >> s) & 0xff) * ((b >> s) & 0xff)) / 255);
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-}
 
 interface Surface {
   left: number;

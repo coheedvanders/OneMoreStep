@@ -30,6 +30,13 @@ export class ManaPool {
     return this.value - before;
   }
 
+  // Take up to `amount` (a storm's lightning), never below 0. Returns how much was taken.
+  drain(amount: number): number {
+    const taken = Math.min(this.value, Math.max(0, Math.floor(amount)));
+    this.value -= taken;
+    return taken;
+  }
+
   get room(): number {
     return this.max - this.value;
   }

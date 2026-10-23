@@ -153,6 +153,17 @@ export interface StoreContent {
   items: { id: StoreItemId; price: number; amount: number }[];
 }
 
+// The storm cloud (owner, 2026-10-24; high-floor progression, phase C): equal boxes
+// around each pose, sharing a top and bottom so the cloud never shifts between poses.
+// `charge` loops while it warns; `strike` plays once when it strikes.
+export interface StormArt {
+  image: string;
+  frames: Rect[];
+  charge: number[];
+  strike: number[];
+  fps: number;
+}
+
 export interface BouncyArt {
   image: string;
   frames: Rect[];
@@ -218,6 +229,8 @@ export interface WorldContent {
     store?: StoreArt;
   };
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
+  // The storm cloud's art. Without it the world has no storm cloud.
+  storm?: StormArt;
   // The world's shop (store platforms). Without it the world places no stores.
   store?: StoreContent;
 }
@@ -242,6 +255,7 @@ export function worldAssetPaths(w: WorldContent): string[] {
     p.wallbounce.image,
     ...Object.values(w.effects).map((e) => e!.image),
     ...(p.store ? [p.store.image] : []),
+    ...(w.storm ? [w.storm.image] : []),
   ];
 }
 
@@ -531,6 +545,17 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
           num(p, item, 'price', path, 1, 1_000_000);
           num(p, item, 'amount', path, 1, 1_000_000);
         });
+    }
+  }
+  const storm = w.storm;
+  if (storm !== undefined) {
+    art(p, storm, 'storm', { frames: 'rects', fps: 'num' });
+    if (isObj(storm)) {
+      const count = Array.isArray(storm.frames) ? storm.frames.length : 0;
+      for (const key of ['charge', 'strike']) {
+        const list = storm[key];
+        if (!Array.isArray(list) || list.length === 0 || !list.every((n) => Number.isInteger(n) && n >= 1 && n <= count)) p.add(`storm.${key}`, `should list frame numbers 1–${count}`);
+      }
     }
   }
   const fx = w.effects;
