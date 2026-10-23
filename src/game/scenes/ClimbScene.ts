@@ -447,7 +447,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private storeBalances(): StoreBalances {
-    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()) };
+    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()), chargesPerJump: this.charges.chargesPerJump };
   }
 
   // Buy one item: the treats are taken once, the restore never goes past capacity.

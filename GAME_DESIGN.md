@@ -75,7 +75,7 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Collect treats along the climb (§2, "Treats").
 - Earn a double jump by landing higher, and spend it in the air (§5).
 - Play to your pet's signature skill, Boba's Nitro Pounce or Choco's Pawquake, paid for with mana (§3).
-- Spend treats at store platforms on mana and double-jump refills (§7.6).
+- Spend treats at store platforms on mana and double jumps (§7.6).
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
 ### Core loop: runs, game over, and rewards (**Confirmed**, 2026-10-21; endless since 2026-10-22)
@@ -122,7 +122,7 @@ Rewards:
 - The balance is shown at the top centre of the run's screen; the game-over panel shows how many this run collected.
 - Treats in a World Generator test-play count for that run but are not added to the balance.
 - Treat placement works with the World Generator: generated in auto ranges, placed by hand in manual ranges (§6).
-- Treats buy mana and double-jump refills at store platforms (owner, 2026-10-23; §7.6). The store takes the price once per purchase and saves the new balance at once; the balance never goes below 0.
+- Treats buy mana and double jumps at store platforms (owner, 2026-10-23; §7.6). The store takes the price once per purchase and saves the new balance at once; the balance never goes below 0.
 - Not part of this (owner): no online accounts or cloud sync, no real-money purchases, no other shop or menu.
 - Art: the owner's treat sheet (`assets/item/treats.png`, 2026-10-23), a spinning treat, used in the climb, the HUD and the store. There is no sound: the game has no audio system.
 
@@ -178,7 +178,7 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 - Separate from treats and double-jump charges.
 - Shown at the top with the other counters: the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
-**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce costs 25, Pawquake 35. Mana is per run, like double-jump charges (not saved between runs).
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce and Pawquake cost 10 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -525,10 +525,10 @@ Behaviour:
 The store panel:
 - The world's store title (The Sprout Trail: "Sprout Trail Shop"), the treat balance, mana against its max, and double jumps with charges against the tier's capacity.
 - One card per item with its icon, price and what it restores, and a BUY button; CLOSE.
-- Items: a mana refill and a double-jump refill. A purchase takes the price once and adds up to the item's amount, never past capacity. An item can't be bought without enough treats (its price turns red) or when there is no room (`FULL`). A double tap buys once.
+- Items: a mana refill and a double jump. The double jump is sold whole (owner, 2026-10-23: "15 treats = 1 double jump"), not as charges; charges already earned towards the next one are kept. A purchase takes the price once and adds up to the item's amount, never past capacity (charges beyond the cap are dropped). An item can't be bought without enough treats (its price turns red) or when there is no room (`FULL`). A double tap buys once.
 - A World Generator test-play buys with a copy of the balance; the saved balance is untouched.
 
-**Temporary** (world.json `store`, `runConfig.ts`): mana refill 10 treats for +50 mana; double-jump refill 15 treats for +5 charges (one double jump). The full price is paid even when the capacity cuts the restore short; the card shows what it will actually add. Panel and SHOP look and wording.
+**Temporary** (world.json `store`, `runConfig.ts`): mana refill 10 treats for +50 mana; double jump 15 treats for +1 double jump. The full price is paid even when the capacity cuts the restore short; the card shows what it will actually add. Panel and SHOP look and wording.
 
 Art: the sheet is one long platform with six stalls standing on it (closed → opening → open → lit → closing → closed), not six self-contained frames (`ASSET_INVENTORY.md`). The game cuts the stalls only and stands them on the standard platform art.
 

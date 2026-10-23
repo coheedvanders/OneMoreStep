@@ -27,7 +27,7 @@ export const DOUBLE_JUMP = {
 export const MANA = {
   max: 100,
   start: 100, // a run starts with this much
-  costs: { nitroPounce: 25, pawquake: 35 } as Record<string, number>,
+  costs: { nitroPounce: 10, pawquake: 10 } as Record<string, number>,
 };
 
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.

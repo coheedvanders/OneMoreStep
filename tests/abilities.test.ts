@@ -128,18 +128,30 @@ test('mana: a skill is paid once when affordable; never below 0 or above the max
 
 test('store: buys only when affordable and not full, takes the price once, restores up to capacity', () => {
   const mana = { id: 'mana' as const, price: 10, amount: 50 };
-  const dj = { id: 'doubleJump' as const, price: 15, amount: 5 };
-  const b: StoreBalances = { treats: 30, mana: 70, manaMax: 100, charges: 13, chargesMax: 15 };
+  const b: StoreBalances = { treats: 30, mana: 70, manaMax: 100, charges: 2, chargesMax: 15, chargesPerJump: 5 };
   assert.deepEqual(storeOffer(mana, b), { item: mana, restores: 30, affordable: true, full: false, canBuy: true });
   const after = buyItem(mana, b);
   assert.deepEqual(after, { ...b, treats: 20, mana: 100 });
   assert.equal(storeOffer(mana, after!).full, true);
   assert.equal(buyItem(mana, after!), null, 'full: nothing taken');
-  const after2 = buyItem(dj, after!);
-  assert.deepEqual(after2, { ...after!, treats: 5, charges: 15 });
   const poor = { ...b, treats: 9 };
   assert.equal(storeOffer(mana, poor).affordable, false);
   assert.equal(buyItem(mana, poor), null, 'too few treats: balances unchanged, never negative');
+});
+
+test('store: the double-jump item adds whole double jumps (15 treats = 1 double jump), up to capacity', () => {
+  const dj = { id: 'doubleJump' as const, price: 15, amount: 1 };
+  const b: StoreBalances = { treats: 40, mana: 100, manaMax: 100, charges: 2, chargesMax: 15, chargesPerJump: 5 };
+  assert.equal(storeOffer(dj, b).restores, 1, 'one double jump');
+  const one = buyItem(dj, b)!;
+  assert.deepEqual(one, { ...b, treats: 25, charges: 7 }, '1 double jump, the 2 charges towards the next one kept');
+  const two = buyItem(dj, one)!;
+  assert.deepEqual(two, { ...one, treats: 10, charges: 12 });
+  // At 3 of 3 double jumps it is full; at 2 + 3 charges one more fits, the extra charges are dropped.
+  assert.equal(storeOffer(dj, { ...b, charges: 15 }).full, true);
+  assert.deepEqual(buyItem(dj, { ...b, charges: 13 }), { ...b, treats: 25, charges: 15 });
+  // A larger amount is cut to the room left.
+  assert.equal(storeOffer({ ...dj, amount: 2 }, { ...b, charges: 10 }).restores, 1);
 });
 
 test('every tier after the first opens with a store platform, a plain standard one', () => {

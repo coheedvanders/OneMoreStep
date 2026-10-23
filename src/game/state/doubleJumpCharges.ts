@@ -89,7 +89,7 @@ export class DoubleJumpCharges {
     return this.jumps > jumpsBefore ? 'doubleJump' : 'charge';
   }
 
-  // Add charges (the store's double-jump refill), never above the capacity. Returns
+  // Add charges (the store's double jump), never above the capacity. Returns
   // how many were added.
   restore(amount: number, rules: DoubleJumpRules): number {
     const before = this.charges;
