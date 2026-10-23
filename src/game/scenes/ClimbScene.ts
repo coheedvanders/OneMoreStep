@@ -113,9 +113,10 @@ export class ClimbScene extends Phaser.Scene {
   private playtestTreats = 0;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
-  // The run timer and the floor combo (owner, 2026-10-23). The timer counts real time
-  // from the run's start, the open store included (owner's choice), until game over.
-  private runStartedAt = 0;
+  // The run timer and the floor combo (owner, 2026-10-23). The timer starts at the
+  // player's first move or jump and counts real time, the open store included (owner's
+  // choice), until game over. null: not started yet.
+  private runStartedAt: number | null = null;
   private runTimeMs = 0;
   private shownTenths = -1;
   private shownFloor = -1;
@@ -194,9 +195,9 @@ export class ClimbScene extends Phaser.Scene {
     this.mana = new ManaPool(MANA.start, MANA.max);
     this.takeoff = null;
     this.lastGround = null;
-    this.combo = new FloorCombo(RUN.combo.windowMs);
+    this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery);
     this.lastGroundFloor = startAt;
-    this.runStartedAt = this.time.now;
+    this.runStartedAt = null;
     this.runTimeMs = 0;
     this.shownTenths = -1;
     this.shownFloor = -1;
@@ -253,7 +254,10 @@ export class ClimbScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
-    if (this.run.state.status === 'running') this.updateTimer(now - this.runStartedAt);
+    if (this.run.state.status === 'running') {
+      if (this.runStartedAt === null && (intent.move !== 0 || intent.jumpPressed) && !this.editing && !this.storePanel) this.runStartedAt = now;
+      this.updateTimer(this.runStartedAt === null ? 0 : now - this.runStartedAt);
+    }
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
     if (this.editing || this.storePanel || this.run.state.status !== 'running') return;
@@ -270,6 +274,7 @@ export class ClimbScene extends Phaser.Scene {
     // Dust reads the landing before the pet's move clears how its jump began.
     this.dust.update(now, dt);
     const support = this.stream.updatePlatforms(intent, now, dt);
+    this.pet.setComboTurn(this.combo.isActive);
     this.pet.move(intent, dt);
     this.applyAbilities(intent.jumpPressed);
     this.pet.syncVisual();
@@ -279,7 +284,7 @@ export class ClimbScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     // Touching a falling leaf or a floating mote restores a little mana.
     for (const at of this.ambient.update(now, dt, { top: view.y, bottom: view.bottom })) {
-      const added = this.mana.restore(MANA.ambientRestore);
+      const added = this.mana.restore(MANA.ambientRestore[at.kind] ?? 0);
       if (added <= 0) continue;
       this.abilityHud.setMana(this.mana.value);
       this.abilityHud.pop(at.x, at.y - 20, RUN.copy.manaGained(added), '#9fd0ff', false);
@@ -522,10 +527,9 @@ export class ClimbScene extends Phaser.Scene {
       .on(Phaser.Input.Events.POINTER_DOWN, () => this.openStore());
   }
 
-  // The current tier's double-jump rules (world.json tier `doubleJump`, else DOUBLE_JUMP).
+  // The double-jump rules: one cap for the whole run (owner, 2026-10-23).
   private doubleJumpRules(): DoubleJumpRules {
-    const tier = this.tiers[this.tierIndex(Math.max(1, this.standing))];
-    return { capacity: tier.doubleJump?.capacity ?? DOUBLE_JUMP.capacity, reward: tier.doubleJump?.reward ?? DOUBLE_JUMP.reward };
+    return { capacity: DOUBLE_JUMP.capacity, reward: DOUBLE_JUMP.reward };
   }
 
   // Draw the treats near the view and collect those the pet touches: each adds to the
@@ -534,13 +538,19 @@ export class ClimbScene extends Phaser.Scene {
     this.treats.update(BASE_Y - view.bottom, BASE_Y - view.y, now);
     if (this.editing) return;
     for (const at of this.treats.collect(this.pet)) {
-      this.treatsThisRun++;
-      if (this.data_.playtest) this.playtestTreats++;
-      else addTreats(1);
-      this.abilityHud.setTreats(this.treatTotal());
+      this.gainTreats(1);
       if (this.skillFx.has('floatingCollide')) this.skillFx.playOnce('floatingCollide', at.x, at.y, { depth: EFFECT_DEPTH.collide });
       this.abilityHud.pop(at.x, at.y - 30, RUN.copy.treatPlus, '#ffd34d', false);
     }
+  }
+
+  // Treats earned this run (picked up, or from the combo): saved at once, or counted
+  // on the test-play copy.
+  private gainTreats(count: number): void {
+    this.treatsThisRun += count;
+    if (this.data_.playtest) this.playtestTreats += count;
+    else addTreats(count);
+    this.abilityHud.setTreats(this.treatTotal());
   }
 
   private tierIndex(n: number): number {
@@ -572,9 +582,16 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   // The combo widget: the floors and window while one is going, a flash when it ends.
+  // Every RUN.combo.treatEvery floors in one combo earns RUN.combo.treats treats.
   private showCombo(event: ReturnType<FloorCombo['update']>): void {
-    if (event?.type === 'end') this.run.hud.endCombo(event.floors);
-    else this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft);
+    if (event?.type === 'end') return this.run.hud.endCombo(event.floors);
+    this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft);
+    if (event?.type === 'extend' && event.rewards > 0) {
+      const count = event.rewards * RUN.combo.treats;
+      this.gainTreats(count);
+      const at = this.run.hud.comboAnchor;
+      this.abilityHud.pop(at.x, at.y, RUN.copy.comboTreats(count), '#ffd34d', true);
+    }
   }
 
   private endRun(): void {
@@ -582,7 +599,7 @@ export class ClimbScene extends Phaser.Scene {
     if (state.status !== 'running') return;
     state.end();
     this.physics.world.pause();
-    this.updateTimer(this.time.now - this.runStartedAt);
+    this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
     const world = currentWorld().id;
     if (state.isNewBest && !this.data_.playtest) saveBestPlatform(world, state.platform, GAME.startWorld);

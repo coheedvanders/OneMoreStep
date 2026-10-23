@@ -5,9 +5,9 @@ import { FloorCombo } from '../src/game/state/floorCombo.ts';
 import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../src/game/state/runRecordsStore.ts';
 
 test('combo: floors climbed over landings higher than the take-off and the last combo floor', () => {
-  const c = new FloorCombo(1000);
-  assert.deepEqual(c.land(15, 12), { type: 'extend', floors: 3 });
-  assert.deepEqual(c.land(19, 15), { type: 'extend', floors: 7 }, '#12 → #15 → #19 is 7');
+  const c = new FloorCombo(1000, 50);
+  assert.deepEqual(c.land(15, 12), { type: 'extend', floors: 3, rewards: 0 });
+  assert.deepEqual(c.land(19, 15), { type: 'extend', floors: 7, rewards: 0 }, '#12 → #15 → #19 is 7');
   assert.equal(c.floors, 7);
   assert.deepEqual(c.land(19, 19), { type: 'end', floors: 7 }, 'same floor ends it');
   assert.equal(c.isActive, false);
@@ -15,7 +15,7 @@ test('combo: floors climbed over landings higher than the take-off and the last 
 });
 
 test('combo: a lower landing, no floor, or a landing not above the last combo floor ends it', () => {
-  const c = new FloorCombo(1000);
+  const c = new FloorCombo(1000, 50);
   c.land(5, 4);
   assert.deepEqual(c.land(3, 5), { type: 'end', floors: 1 }, 'lower');
   c.land(6, 5);
@@ -27,7 +27,7 @@ test('combo: a lower landing, no floor, or a landing not above the last combo fl
 });
 
 test('combo: the window runs only on the ground', () => {
-  const c = new FloorCombo(1000);
+  const c = new FloorCombo(1000, 50);
   c.land(2, 1);
   assert.equal(c.update(600, true), null);
   assert.equal(c.update(400, true), null, 'exactly at the window still holds');
@@ -37,9 +37,21 @@ test('combo: the window runs only on the ground', () => {
   // Took off with 0.1 s left: the air time (here 3 s) doesn't count, and the bar stays put.
   assert.equal(c.update(3000, false), null);
   assert.ok(Math.abs(c.windowLeft - 0.1) < 1e-9);
-  assert.deepEqual(c.land(4, 3), { type: 'extend', floors: 2 });
+  assert.deepEqual(c.land(4, 3), { type: 'extend', floors: 2, rewards: 0 });
   c.update(500, true);
   assert.equal(c.windowLeft, 0.5);
+});
+
+test('combo: every 50 floors in one combo earns a reward, several at once if a landing passes them', () => {
+  const c = new FloorCombo(1000, 50);
+  let rewards = 0;
+  for (let n = 1; n <= 49; n++) rewards += (c.land(n, n - 1) as { rewards: number }).rewards;
+  assert.equal(rewards, 0);
+  assert.deepEqual(c.land(50, 49), { type: 'extend', floors: 50, rewards: 1 }, 'the 50th floor');
+  assert.deepEqual(c.land(51, 50), { type: 'extend', floors: 51, rewards: 0 });
+  assert.deepEqual(c.land(160, 51), { type: 'extend', floors: 160, rewards: 2 }, '100 and 150 in one landing');
+  c.end();
+  assert.deepEqual(c.land(200, 199), { type: 'extend', floors: 1, rewards: 0 }, 'a new combo counts from 0 again');
 });
 
 test('run records round-trip per world, keep the best of each, and fall back safely', () => {

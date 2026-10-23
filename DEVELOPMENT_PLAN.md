@@ -528,6 +528,14 @@ Owner request, 2026-10-23 (GAME_DESIGN §2 "Run timer, floor counter and floor c
 - [ ] Not verified: a second run not beating the records (no gold); the timer during a store visit (counts by design, not watched); a real phone. The dev server's Tune button covers the timer (dev only).
 - [ ] Owner review: combo window and threshold, look and wording, whether the combo should reward anything.
 
+Refinements (owner, 2026-10-23):
+- [x] The timer starts at the first move or jump. *(Idle 1.5 s: 0:00.0; a tap right then 0.5 s: 0:00.5.)*
+- [x] One double-jump cap for the run: 25 double jumps (125 charges) in every tier; the per-tier world.json `doubleJump` removed. *(The rules returned capacity 25 → 125 charges.)*
+- [x] 1 treat per 50 combo floors. *(Unit test: none up to 49, 1 at 50, 2 for a landing from 51 to 160, a new combo counts from 0. In the run: a combo reaching 52 added 1 treat to the saved balance (125 → 126) and the run's count, with a `+1 treat` pop beside the combo.)*
+- [x] Ambient mana by kind: a leaf +3, a mote +2. *(A spawned leaf and mote moved onto the pet: +3, +2.)*
+- [x] Faster mid-air turn during a combo, keeping momentum. *(Starting ground, full momentum, jump, then left 6 frames later: without a combo 21 frames to reach −300 px/s and momentum reset to 0; with a combo 12 frames and momentum kept at 1.)*
+- [ ] Not verified: a real combo of 50 floors in play (the reward path was driven directly); the turn feel on a phone.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -683,6 +691,7 @@ Most of these are implemented; later rows below revise some of them.
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
 | Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it). Run time confirmed 2026-10-23 (next row) |
 | Run timer, floor counter and floor combo: timer counts the whole run (store included), floor counter at the top, combo = floors climbed over landings higher than the take-off and the last combo floor, 1 s on the ground to continue (clock stops in the air); best combo and longest run saved per world (2026-10-23) | Confirmed (owner); implemented (Milestone 9k); window, threshold and look temporary |
+| Refinements (2026-10-23): the timer starts at the first move or jump; one double-jump cap of 25 for the whole run (replaces per-tier caps); 1 treat per 50 combo floors; ambient mana +3 leaf / +2 mote; during a combo a mid-air turn is faster and keeps momentum | Confirmed (owner); implemented; turn strength (2.5×) temporary |
 | Run-loop details: camera downward allowance, game-over and banner design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`). (What counts as the score was decided 2026-10-22: the highest platform number stood on.) |
 | Run length and difficulty: how long a typical run should last and where a typical player falls; decides climb and tier sizes and the world-unlock platform | Open; not yet playtested (assessment, 2026-10-22: about 16 min of play without a fall to reach #1000) |
 | Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Superseded the same day: START opens the run on a saved climb (`ClimbScene`) |

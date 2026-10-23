@@ -110,6 +110,11 @@ export class RunHud {
     this.scene.tweens.add({ targets: this.comboCount, scale: 1, alpha: 0, delay: 500, duration: 500, onComplete: () => this.comboCount.setVisible(false) });
   }
 
+  // Screen position just right of the combo number (for its treat pop-ups).
+  get comboAnchor(): { x: number; y: number } {
+    return { x: this.comboCount.x + this.comboCount.displayWidth + 75, y: this.comboCount.y };
+  }
+
   // A dashed line across the world at the record platform's height (world y), labelled BEST.
   addBestLine(worldY: number): void {
     const g = this.scene.add.graphics().setDepth(1);

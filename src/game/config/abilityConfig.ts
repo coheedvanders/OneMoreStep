@@ -5,13 +5,13 @@ import type { TreatPlacement } from '../levels/treats';
 
 // Double jump: earned, never free. Landing higher earns charges; every
 // `chargesPerJump` charges make one double jump, used with JUMP in midair
-// (state/doubleJumpCharges.ts for the rules). A world's tiers may override capacity
-// and reward (world.json tier `doubleJump`).
+// (state/doubleJumpCharges.ts for the rules). One cap for the whole run (owner,
+// 2026-10-23), the same in every tier.
 export const DOUBLE_JUMP = {
   startCharges: 0, // no pet starts with a double jump
   chargesPerJump: 5, // owner, 2026-10-23
-  capacity: 50, // most double jumps a player can hold, unless the tier says otherwise
-  reward: 1, // charges a qualifying landing earns, unless the tier says otherwise
+  capacity: 25, // most double jumps a player can hold during a run (owner, 2026-10-23)
+  reward: 1, // charges a qualifying landing earns
   // A landing counts as higher when the feet end at least this far above where the
   // jump left the ground (and on a different platform).
   minRise: 8, // px
@@ -23,12 +23,14 @@ export const DOUBLE_JUMP = {
 // per air time, paid for with mana.
 
 // Mana (owner, 2026-10-23): one pool for the skills, per run. No regeneration over
-// time; the store refills it, and so does touching a falling leaf or a floating mote.
+// time; the store refills it, and so does touching a falling leaf (+3) or a floating
+// mote (+2).
 export const MANA = {
   max: 100,
   start: 100, // a run starts with this much
   costs: { nitroPounce: 5, pawquake: 5 } as Record<string, number>,
-  ambientRestore: 3, // per falling leaf or floating mote the pet touches
+  // Per ambient object the pet touches (owner, 2026-10-23): a falling leaf, a floating mote.
+  ambientRestore: { falling: 3, floating: 2 } as Record<string, number>,
 };
 
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.

@@ -27,7 +27,7 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
 - `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
 - `content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules, double-jump limits; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
+- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
 - `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
@@ -107,12 +107,14 @@ Rewards:
 ### Run timer, floor counter and floor combo (**Confirmed**, owner, 2026-10-23)
 
 - **Floor counter:** the run's floor (the highest platform number stood on, the score) at the top left.
-- **Run timer:** the run's duration at the top right (m:ss.t). It counts real time from the start of the run until game over, the open store included (owner's choice).
+- **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice).
 - **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
 - **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
-- The combo has no reward yet besides its record; what it might give is **Open**. Look and wording are **Temporary**.
+- **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
+- **Combo turning** (owner, 2026-10-23): while a combo is going, turning in mid-air is faster and keeps the momentum, now heading the new way (§5).
+- Look and wording are **Temporary**.
 
 **Recommended** (proposed, not approved):
 - Starting a run from a tier already reached, as in Leap Day or The Incident. Hold this back until playtesting shows full restarts are too harsh for a world's length.
@@ -187,7 +189,7 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 - Separate from treats and double-jump charges.
 - Shown just above the skill button (owner, 2026-10-23: each reading over the button it is for): the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
-**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; +3 per leaf or mote touched; Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; +3 per falling leaf and +2 per floating mote touched (owner); Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -269,7 +271,7 @@ The owner asked for speed to build up and turn into higher jumps.
 - Holding a direction on the ground ramps the pet from walking to running speed.
 - A faster run jumps higher: up to +50% at full speed. A jump with no momentum is exactly the normal jump, so every climb the World Generator makes stays reachable without momentum.
 - Momentum carries through the air. After landing it survives for a moment, so jumping again right away keeps it: chained jumps keep their speed.
-- Stopping, turning around (on the ground or in the air), or running into something resets it to walking.
+- Stopping, turning around (on the ground or in the air), or running into something resets it to walking. Exception (owner, 2026-10-23): during a floor combo (§2), a mid-air turn keeps the momentum and steers harder (temporary 2.5× air acceleration while reversing).
 - Wall bounce (**Confirmed**, owner, 2026-10-22): momentum is kept while holding a trunk, and a bounce carries it, now heading away from the wall, so the next jump after landing stays boosted. Letting go any other way (pushing away, or sliding down to land) loses it.
 - Near-full-momentum jumps play the `tricks` flip during the rise (frames 1–5: leap, tuck, spin, upside down, reaching to land), then the normal fall frame. Ordinary jumps and mushroom launches keep the midair frames.
 - Momentum jumps can rise past the next platform and land higher, skipping platforms. As in Icy Tower, that is the reward: the score is the platform landed on.
@@ -287,10 +289,10 @@ No pet has a free double jump: it is earned with charges. ("Nitro charges" in th
 - **Using it.** Pressing JUMP in the air uses one double jump (5 charges) for a fresh jump of normal height, when one is ready. Several can be used in one air time if the player has them. Nothing happens, and nothing is spent, on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, or with none ready. JUMP turns green while it would be a double jump.
 - **Earning charges: momentum landing** (owner, 2026-10-23, replacing the momentum-chain rule). A jump from the ground that lands on a different platform whose top is higher earns the tier's reward (1 charge). Heights are the world's, not the screen's. Landing back on the same platform, or lower, earns nothing; so does a landing without a jump from the ground (walking off an edge). Nothing else earns charges: not treats, skills, or landing effects. The store sells refills (§7.6).
 - **Anti-farming.** A jump in which a double jump was used earns nothing, however well it lands. The flag clears at the next jump from the ground. The skills don't change this.
-- **Capacity and progression.** Each tier can set its capacity (in double jumps) and its reward (world.json tier `doubleJump`). A charge earned at the cap is lost (the screen shows MAX). Moving into a tier with a lower capacity keeps what is already held; it only stops new charges until below the cap.
+- **Capacity.** One limit for the whole run, the same in every tier (owner, 2026-10-23; replaces the per-tier caps): 25 double jumps (125 charges). A charge earned at the cap is lost (the screen shows MAX).
 - **Display.** Just above JUMP (owner, 2026-10-23: so the player doesn't look up to the top before pressing; the treat counter stays at the top centre): the number of double jumps ready, with five dots under it: filled green for each charge earned, hollow rings for the ones still to earn (revised 2026-10-23: white dots read as already full). Every charge pops +1 there, and a completed double jump also bumps the number; the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
 
-**Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; capacity 3 double jumps in the Starting Tree and Lower Canopy, 2 in the High Canopy, 1 in the Cloudline and the Peak (15 / 15 / 10 / 5 / 5 charges); 1 charge per higher landing (counted when the feet end at least 8 px higher). The intent is a reserve built up early and spent with care later. The icon is the owner's art (`assets/item/double-jump.png`, 2026-10-23).
+**Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; 1 charge per higher landing (counted when the feet end at least 8 px higher). The cap of 25 double jumps is the owner's value. The icon is the owner's art (`assets/item/double-jump.png`, 2026-10-23).
 
 
 ## 6. Core Level Pattern — The Little Gap
@@ -583,7 +585,7 @@ Ambient objects, The Sprout Trail only (a world.json may leave any effect out):
 - When one touches the pet, it is thrown (owner, 2026-10-22: it should react like a real object, not vanish). It flies off away from where the pet hit it, carried further by the pet's own speed, while its reaction animation (`falling-collide.png`, `floating-collide.png`) plays.
   - A leaf spins with its sideways speed, slows in the air, falls back under gravity, then sways and straightens like a free leaf until it leaves the screen.
   - A mote, which is light, drifts on along its throw while it bursts into sparkles, then fades.
-- No physics bodies, never platforms, no damage or knockback. One gameplay effect (owner, 2026-10-23): each leaf or mote the pet touches restores mana (§3, "Mana"; temporary +3), shown as a small `+3 mana` where it was hit. Each object counts once; at full mana nothing is added.
+- No physics bodies, never platforms, no damage or knockback. One gameplay effect (owner, 2026-10-23): each leaf or mote the pet touches restores mana (§3, "Mana"): +3 for a falling leaf, +2 for a floating mote (owner), shown as a small `+n mana` where it was hit. Each object counts once; at full mana nothing is added.
 - They pause with the run (game over freezes them) and are rebuilt with each new run.
 
 Pet effects, for any pet (they read the shared body and movement state, not the art):
@@ -738,7 +740,7 @@ Run loop (§2):
 - Game-over screen layout and wording; tier banner look and timing.
 - Anything offered besides retry.
 - Recommended, awaiting approval: starting from a reached tier.
-- Whether the floor combo gives anything (treats, charges, mana) besides its record; its window and display threshold.
+- The floor combo's window, display threshold, treat rate, and mid-air turn strength.
 
 Movement and platforms:
 - Movement and jump tuning values; jump buffering (Recommended).

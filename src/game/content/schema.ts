@@ -118,10 +118,6 @@ export interface WorldTier {
   introWeights?: PlatformKindWeights;
   // The last tier is endless: generated during play, never planned.
   endless?: boolean;
-  // Double jumps in this tier: the most a player can hold (in double jumps), and how
-  // many charges a qualifying momentum chain earns (defaults in abilityConfig.ts
-  // DOUBLE_JUMP).
-  doubleJump?: { capacity: number; reward: number };
 }
 
 export interface StandardArt {
@@ -469,13 +465,6 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
         for (const k of ['rise', 'width', 'side']) nums(p, t.generator[k], 2, `${path}.generator.${k}`);
       }
       if (t.introWeights !== undefined) weights(p, t.introWeights, `${path}.introWeights`);
-      if (t.doubleJump !== undefined) {
-        if (!isObj(t.doubleJump)) p.add(`${path}.doubleJump`, 'should be an object');
-        else {
-          num(p, t.doubleJump, 'capacity', `${path}.doubleJump`, 1, 99);
-          num(p, t.doubleJump, 'reward', `${path}.doubleJump`, 0, 99);
-        }
-      }
     });
     const first = tiers[0] as Record<string, unknown>;
     if (isObj(first) && first.backgroundStart !== 0) p.add('tiers[0].backgroundStart', 'should be 0');

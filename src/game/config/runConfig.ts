@@ -25,8 +25,9 @@ export const RUN = {
   shopButtonAboveBottom: 330,
   // The floor combo (owner, 2026-10-23): after each qualifying landing the player has
   // `windowMs` on the ground to take off again (TEMPORARY 1 s). The combo shows from
-  // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it.
-  combo: { windowMs: 1000, showFrom: 2 },
+  // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it. Every
+  // `treatEvery` floors within one combo earn `treats` treats (owner, 2026-10-23).
+  combo: { windowMs: 1000, showFrom: 2, treatEvery: 50, treats: 1 },
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
@@ -47,6 +48,7 @@ export const RUN = {
     floor: 'FLOOR',
     combo: 'COMBO',
     comboEnded: (floors: number) => `${floors}!`,
+    comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
     bestCombo: 'BEST COMBO',
     time: 'TIME',
     longest: 'LONGEST RUN',

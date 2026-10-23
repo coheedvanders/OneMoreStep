@@ -4,22 +4,27 @@
 // #19 is a combo of 7). After each qualifying landing the player has `windowMs` on the
 // ground to take off again; the clock stops in the air, so the combo lives until the
 // next landing. The starting ground is floor 0. Landing on the same or a lower
-// floor, on no floor (a trunk top), or standing too long ends it. Pure, no Phaser, so
-// it can be unit-tested (tests/runRecords.test.ts).
+// floor, on no floor (a trunk top), or standing too long ends it. Every `rewardEvery`
+// floors within one combo earns a reward (owner, 2026-10-23: 1 treat per 50); a
+// landing that passes several marks earns them all. Pure, no Phaser, so it can be
+// unit-tested (tests/runRecords.test.ts).
 
-export type ComboEvent = { type: 'extend'; floors: number } | { type: 'end'; floors: number } | null;
+export type ComboEvent = { type: 'extend'; floors: number; rewards: number } | { type: 'end'; floors: number } | null;
 
 export class FloorCombo {
   readonly windowMs: number;
+  readonly rewardEvery: number;
   // The run's best combo (floors).
   best = 0;
   private startFloor = 0;
   private lastFloor = 0;
   private groundMs = 0; // time on the ground since the last qualifying landing
   private active = false;
+  private rewarded = 0; // rewards already given in this combo
 
-  constructor(windowMs: number) {
+  constructor(windowMs: number, rewardEvery: number) {
     this.windowMs = windowMs;
+    this.rewardEvery = Math.max(1, Math.floor(rewardEvery));
   }
 
   // Floors climbed in the current combo (0 when none is going).
@@ -44,11 +49,15 @@ export class FloorCombo {
     if (!this.active) {
       this.active = true;
       this.startFloor = from!;
+      this.rewarded = 0;
     }
     this.lastFloor = floor!;
     this.groundMs = 0;
     this.best = Math.max(this.best, this.floors);
-    return { type: 'extend', floors: this.floors };
+    const marks = Math.floor(this.floors / this.rewardEvery);
+    const rewards = marks - this.rewarded;
+    this.rewarded = marks;
+    return { type: 'extend', floors: this.floors, rewards };
   }
 
   // Each frame: time on the ground counts towards the window; in the air the clock

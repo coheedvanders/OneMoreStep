@@ -87,6 +87,14 @@ export const MOMENTUM_DEFAULTS: Readonly<MomentumTuning> = Object.freeze({
 
 export const MOMENTUM: MomentumTuning = { ...MOMENTUM_DEFAULTS };
 
+// Turning in mid-air during a floor combo (owner, 2026-10-23): steering toward the
+// opposite direction is stronger, and the turn keeps the momentum (and its chain)
+// instead of resetting it, now heading the new way. On the ground, and outside a
+// combo, turning works as before. TEMPORARY value.
+export const COMBO_AIR_TURN = {
+  accelerationMultiplier: 2.5, // × MOVEMENT.airAcceleration while reversing in the air
+};
+
 // Jump assists (GAME_DESIGN.md §5).
 // - Coyote time: a jump still works for a moment after walking off an edge.
 //   ON: the owner asked for a small grace period (2026-10-21); duration is tuning.
