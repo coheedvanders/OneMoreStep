@@ -113,7 +113,7 @@ Rewards:
 - **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
 - **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
-- **Combo turning** (owner, 2026-10-23): while a combo is going, turning in mid-air is faster and keeps the momentum, now heading the new way (§5).
+- **Combo turning** (owner, 2026-10-23): while a combo is going, turning in mid-air is faster and keeps the momentum, now heading the new way (§5). The turn gets faster as the combo grows, up to a maximum (temporary: 1.5× normal steering at the start, rising evenly to 3× at 50 floors, no higher).
 - Look and wording are **Temporary**.
 
 **Recommended** (proposed, not approved):
@@ -271,7 +271,7 @@ The owner asked for speed to build up and turn into higher jumps.
 - Holding a direction on the ground ramps the pet from walking to running speed.
 - A faster run jumps higher: up to +50% at full speed. A jump with no momentum is exactly the normal jump, so every climb the World Generator makes stays reachable without momentum.
 - Momentum carries through the air. After landing it survives for a moment, so jumping again right away keeps it: chained jumps keep their speed.
-- Stopping, turning around (on the ground or in the air), or running into something resets it to walking. Exception (owner, 2026-10-23): during a floor combo (§2), a mid-air turn keeps the momentum and steers harder (temporary 2.5× air acceleration while reversing).
+- Stopping, turning around (on the ground or in the air), or running into something resets it to walking. Exception (owner, 2026-10-23): during a floor combo (§2), a mid-air turn keeps the momentum and steers harder, more as the combo grows (temporary: 1.5× air acceleration while reversing at the start, up to 3× at 50 floors).
 - Wall bounce (**Confirmed**, owner, 2026-10-22): momentum is kept while holding a trunk, and a bounce carries it, now heading away from the wall, so the next jump after landing stays boosted. Letting go any other way (pushing away, or sliding down to land) loses it.
 - Near-full-momentum jumps play the `tricks` flip during the rise (frames 1–5: leap, tuck, spin, upside down, reaching to land), then the normal fall frame. Ordinary jumps and mushroom launches keep the midair frames.
 - Momentum jumps can rise past the next platform and land higher, skipping platforms. As in Icy Tower, that is the reward: the score is the platform landed on.
@@ -740,7 +740,7 @@ Run loop (§2):
 - Game-over screen layout and wording; tier banner look and timing.
 - Anything offered besides retry.
 - Recommended, awaiting approval: starting from a reached tier.
-- The floor combo's window, display threshold, treat rate, and mid-air turn strength.
+- The floor combo's window, display threshold, treat rate, and mid-air turn strength (start, max, and the combo size that reaches it).
 
 Movement and platforms:
 - Movement and jump tuning values; jump buffering (Recommended).

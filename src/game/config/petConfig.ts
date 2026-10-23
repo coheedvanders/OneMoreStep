@@ -90,9 +90,13 @@ export const MOMENTUM: MomentumTuning = { ...MOMENTUM_DEFAULTS };
 // Turning in mid-air during a floor combo (owner, 2026-10-23): steering toward the
 // opposite direction is stronger, and the turn keeps the momentum (and its chain)
 // instead of resetting it, now heading the new way. On the ground, and outside a
-// combo, turning works as before. TEMPORARY value.
+// combo, turning works as before. The boost grows with the combo (owner, 2026-10-23):
+// from `startMultiplier` at the combo's start up to `maxMultiplier` at `maxAtFloors`
+// floors, then stays there (comboTurnMultiplier in state/floorCombo.ts). TEMPORARY values.
 export const COMBO_AIR_TURN = {
-  accelerationMultiplier: 2.5, // × MOVEMENT.airAcceleration while reversing in the air
+  startMultiplier: 1.5, // × MOVEMENT.airAcceleration while reversing, as a combo starts
+  maxMultiplier: 3, // the most it reaches
+  maxAtFloors: 50, // combo floors at which it reaches the max
 };
 
 // Jump assists (GAME_DESIGN.md §5).

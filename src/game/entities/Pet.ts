@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, NITRO_POUNCE, PAWQUAKE } from '../config/abilityConfig';
-import { COMBO_AIR_TURN, JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
+import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { petContent } from '../content/content';
 import type { PetSkill } from '../content/schema';
 import { petAnimations } from '../pets/petAnimations';
@@ -72,9 +72,10 @@ export class Pet {
   // height multiplier (for the readout and tests).
   private chain = 0;
   private lastJumpWasMomentum = false;
-  // A floor combo is going (set by the run each frame): mid-air turns are stronger and
-  // keep momentum (COMBO_AIR_TURN).
-  private comboTurn = false;
+  // While a floor combo is going (set by the run each frame): how much harder a mid-air
+  // turn steers (COMBO_AIR_TURN, growing with the combo); such turns keep momentum.
+  // 0: no combo.
+  private comboTurnBoost = 0;
   private landedAt = -Infinity;
   private lastMultiplier = 1;
   // Momentum the pet had when it grabbed a wall; a wall bounce restores it.
@@ -183,9 +184,9 @@ export class Pet {
     this.support = support;
   }
 
-  // Set each frame, before move(): whether a floor combo is going.
-  setComboTurn(active: boolean): void {
-    this.comboTurn = active;
+  // Set each frame, before move(): the mid-air turn boost of the combo going (0: none).
+  setComboTurn(boost: number): void {
+    this.comboTurnBoost = boost;
   }
 
   // Called by the wall-bounce system: the pet is holding a wall on this side (1 =
@@ -253,7 +254,7 @@ export class Pet {
         // slows by airBrake; a launch keeps its momentum so it carries.
         const vx = body.velocity.x;
         const reversing = intent.move !== 0 && Math.sign(vx) === -intent.move;
-        const boost = reversing && this.comboTurn ? COMBO_AIR_TURN.accelerationMultiplier : 1;
+        const boost = reversing && this.comboTurnBoost > 0 ? this.comboTurnBoost : 1;
         const step = (intent.move !== 0 ? MOVEMENT.airAcceleration * boost : MOVEMENT.airBrake) * dt;
         body.setVelocityX(vx < target ? Math.min(vx + step, target) : Math.max(vx - step, target));
       }
@@ -384,7 +385,7 @@ export class Pet {
     this.wasGrounded = grounded;
     const blocked = (move < 0 && body.blocked.left) || (move > 0 && body.blocked.right);
     const turned = move !== 0 && this.momentumDir !== 0 && move !== this.momentumDir;
-    if (turned && !blocked && !grounded && this.comboTurn) {
+    if (turned && !blocked && !grounded && this.comboTurnBoost > 0) {
       // A mid-air turn during a combo keeps the momentum, now heading the new way.
       this.momentumDir = move;
       return;

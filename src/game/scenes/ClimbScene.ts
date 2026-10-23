@@ -4,7 +4,7 @@ import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
-import { MOVEMENT } from '../config/petConfig';
+import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { currentWorld, GAME, setActiveWorld } from '../content/content';
@@ -32,7 +32,7 @@ import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
-import { FloorCombo } from '../state/floorCombo';
+import { comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
@@ -274,7 +274,7 @@ export class ClimbScene extends Phaser.Scene {
     // Dust reads the landing before the pet's move clears how its jump began.
     this.dust.update(now, dt);
     const support = this.stream.updatePlatforms(intent, now, dt);
-    this.pet.setComboTurn(this.combo.isActive);
+    this.pet.setComboTurn(comboTurnMultiplier(this.combo.floors, COMBO_AIR_TURN));
     this.pet.move(intent, dt);
     this.applyAbilities(intent.jumpPressed);
     this.pet.syncVisual();

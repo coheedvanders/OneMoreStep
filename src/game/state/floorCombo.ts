@@ -9,6 +9,15 @@
 // landing that passes several marks earns them all. Pure, no Phaser, so it can be
 // unit-tested (tests/runRecords.test.ts).
 
+// The mid-air turn boost for a combo of `floors` (owner, 2026-10-23): 0 with no combo;
+// otherwise from `startMultiplier` rising evenly to `maxMultiplier` at `maxAtFloors`
+// floors, and no higher.
+export function comboTurnMultiplier(floors: number, cfg: { startMultiplier: number; maxMultiplier: number; maxAtFloors: number }): number {
+  if (floors <= 0) return 0;
+  const t = Math.min(1, floors / Math.max(1, cfg.maxAtFloors));
+  return cfg.startMultiplier + (cfg.maxMultiplier - cfg.startMultiplier) * t;
+}
+
 export type ComboEvent = { type: 'extend'; floors: number; rewards: number } | { type: 'end'; floors: number } | null;
 
 export class FloorCombo {

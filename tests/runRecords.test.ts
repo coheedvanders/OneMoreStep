@@ -1,7 +1,7 @@
 // Unit tests for the floor combo, the run records, and the run timer's format.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FloorCombo } from '../src/game/state/floorCombo.ts';
+import { comboTurnMultiplier, FloorCombo } from '../src/game/state/floorCombo.ts';
 import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../src/game/state/runRecordsStore.ts';
 
 test('combo: floors climbed over landings higher than the take-off and the last combo floor', () => {
@@ -52,6 +52,16 @@ test('combo: every 50 floors in one combo earns a reward, several at once if a l
   assert.deepEqual(c.land(160, 51), { type: 'extend', floors: 160, rewards: 2 }, '100 and 150 in one landing');
   c.end();
   assert.deepEqual(c.land(200, 199), { type: 'extend', floors: 1, rewards: 0 }, 'a new combo counts from 0 again');
+});
+
+test('combo turn boost: none without a combo, then rising with the combo to a cap', () => {
+  const cfg = { startMultiplier: 1.5, maxMultiplier: 3, maxAtFloors: 50 };
+  assert.equal(comboTurnMultiplier(0, cfg), 0, 'no combo: no boost');
+  assert.equal(comboTurnMultiplier(25, cfg), 2.25, 'halfway');
+  assert.equal(comboTurnMultiplier(50, cfg), 3);
+  assert.equal(comboTurnMultiplier(500, cfg), 3, 'never past the max');
+  const a = comboTurnMultiplier(1, cfg), b = comboTurnMultiplier(10, cfg);
+  assert.ok(a >= 1.5 && a < b && b < 3, 'rises from the start value');
 });
 
 test('run records round-trip per world, keep the best of each, and fall back safely', () => {
