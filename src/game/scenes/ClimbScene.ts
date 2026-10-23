@@ -32,6 +32,8 @@ import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
+import { FloorCombo } from '../state/floorCombo';
+import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
 import { CameraController } from '../systems/CameraController';
@@ -111,6 +113,15 @@ export class ClimbScene extends Phaser.Scene {
   private playtestTreats = 0;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
+  // The run timer and the floor combo (owner, 2026-10-23). The timer counts real time
+  // from the run's start, the open store included (owner's choice), until game over.
+  private runStartedAt = 0;
+  private runTimeMs = 0;
+  private shownTenths = -1;
+  private shownFloor = -1;
+  private combo!: FloorCombo;
+  // The floor the pet last stood on (null: the starting ground or a trunk top).
+  private lastGroundFloor: number | null = null;
   private bestLineDrawn = false;
   private devButtons: Phaser.GameObjects.Text[] = [];
   private readout?: Phaser.GameObjects.Text;
@@ -183,6 +194,12 @@ export class ClimbScene extends Phaser.Scene {
     this.mana = new ManaPool(MANA.start, MANA.max);
     this.takeoff = null;
     this.lastGround = null;
+    this.combo = new FloorCombo(RUN.combo.windowMs);
+    this.lastGroundFloor = startAt;
+    this.runStartedAt = this.time.now;
+    this.runTimeMs = 0;
+    this.shownTenths = -1;
+    this.shownFloor = -1;
     this.storePanel = undefined;
     this.resumeGuardUntil = 0;
     this.playtestTreats = treatBalance();
@@ -236,6 +253,7 @@ export class ClimbScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
+    if (this.run.state.status === 'running') this.updateTimer(now - this.runStartedAt);
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
     if (this.editing || this.storePanel || this.run.state.status !== 'running') return;
@@ -273,9 +291,15 @@ export class ClimbScene extends Phaser.Scene {
       const n = this.stream.standingNumber();
       if (n !== null) this.standing = n;
       this.lastGround = this.groundHere(n);
+      this.lastGroundFloor = this.floorHere(n);
       const newTier = this.run.state.stand(this.standing, this.tierIndex(this.standing));
       if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
     }
+    if (this.run.state.platform !== this.shownFloor) {
+      this.shownFloor = this.run.state.platform;
+      this.run.hud.setFloor(this.shownFloor);
+    }
+    this.showCombo(this.combo.update(delta, this.pet.grounded));
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.drawBestLine();
@@ -340,7 +364,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, mana: this.mana, treats: this.treats, touch: this.touch, hud: this.abilityHud };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
   }
 
   private streamToView(): void {
@@ -361,6 +385,7 @@ export class ClimbScene extends Phaser.Scene {
     if (landed) {
       const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
       this.takeoff = null;
+      this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
       const at = this.abilityHud.doubleJumpAnchor;
       // Every charge pops +1 by the counter; a full double jump also bumps its number.
       if (award === 'charge' || award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
@@ -399,6 +424,12 @@ export class ClimbScene extends Phaser.Scene {
 
   // The ground under the grounded pet: its platform number, or (the starting ground, a
   // trunk top) its height.
+  // The floor under the grounded pet for the combo: its platform number, 0 on the
+  // starting ground, null on a trunk top.
+  private floorHere(n: number | null): number | null {
+    return n ?? (Math.abs(this.pet.body.bottom - BASE_Y) < 3 ? 0 : null);
+  }
+
   private groundHere(n: number | null): { key: string; feetH: number } {
     const feetH = BASE_Y - this.pet.body.bottom;
     return { key: n !== null ? `#${n}` : `ground@${Math.round(feetH)}`, feetH };
@@ -531,12 +562,34 @@ export class ClimbScene extends Phaser.Scene {
     this.bestLineDrawn = true;
   }
 
+  // The run timer at the top, redrawn when its tenths change.
+  private updateTimer(ms: number): void {
+    this.runTimeMs = ms;
+    const tenths = Math.floor(ms / 100);
+    if (tenths === this.shownTenths) return;
+    this.shownTenths = tenths;
+    this.run.hud.setTime(ms);
+  }
+
+  // The combo widget: the floors and window while one is going, a flash when it ends.
+  private showCombo(event: ReturnType<FloorCombo['update']>): void {
+    if (event?.type === 'end') this.run.hud.endCombo(event.floors);
+    else this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft);
+  }
+
   private endRun(): void {
     const { state, hud } = this.run;
     if (state.status !== 'running') return;
     state.end();
     this.physics.world.pause();
-    if (state.isNewBest && !this.data_.playtest) saveBestPlatform(currentWorld().id, state.platform, GAME.startWorld);
+    this.updateTimer(this.time.now - this.runStartedAt);
+    this.showCombo(this.combo.end());
+    const world = currentWorld().id;
+    if (state.isNewBest && !this.data_.playtest) saveBestPlatform(world, state.platform, GAME.startWorld);
+    // Best combo and longest run per world (a test-play compares but saves nothing).
+    const before = this.data_.playtest ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
+    const run = { combo: this.combo.best, timeMs: Math.floor(this.runTimeMs) };
+    const after = this.data_.playtest ? run : recordRun(world, run);
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       hud.showSummary({
         title: RUN.copy.gameOver,
@@ -545,6 +598,12 @@ export class ClimbScene extends Phaser.Scene {
         newBest: state.isNewBest,
         tierName: this.tiers[state.furthestTier].name,
         treats: this.treatsThisRun,
+        timeMs: run.timeMs,
+        longestMs: after.timeMs,
+        newLongest: !this.data_.playtest && run.timeMs > before.timeMs,
+        combo: run.combo,
+        bestCombo: after.combo,
+        newBestCombo: !this.data_.playtest && run.combo > before.combo,
       });
       // One tap (or Space/Enter) starts a new run.
       this.time.delayedCall(RUN.retryGuardMs, () => {
@@ -594,8 +653,8 @@ export class ClimbScene extends Phaser.Scene {
     fitCamera(this);
     this.cameraController.layout(width, height);
     this.backgrounds.layout(width, height);
-    this.run.hud.layout(width, height);
     const insets = safeAreaInsets(this.scale);
+    this.run.hud.layout(width, height, insets.top + 16);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.

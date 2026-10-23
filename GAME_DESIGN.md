@@ -104,8 +104,17 @@ Rewards:
 - Reaching a new background tier during a run shows a banner with the tier's name. The tiers (§8) are the milestones.
 - The best platform is saved locally, per world, with the same safe fallback rules as the selected pet (§3). This is an approved exception to §13.
 
+### Run timer, floor counter and floor combo (**Confirmed**, owner, 2026-10-23)
+
+- **Floor counter:** the run's floor (the highest platform number stood on, the score) at the top left.
+- **Run timer:** the run's duration at the top right (m:ss.t). It counts real time from the start of the run until game over, the open store included (owner's choice).
+- **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
+- The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
+- **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
+- **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
+- The combo has no reward yet besides its record; what it might give is **Open**. Look and wording are **Temporary**.
+
 **Recommended** (proposed, not approved):
-- Run time as a second score for replays.
 - Starting a run from a tier already reached, as in Leap Day or The Incident. Hold this back until playtesting shows full restarts are too harsh for a world's length.
 
 **Open** (temporary defaults in `TECH_STACK.md`, "Run loop"):
@@ -709,7 +718,7 @@ Do not build every special mechanic before basic movement feels reliable: tuning
 - Interactive cloud vines.
 - Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
-- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
+- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), the best combo and longest run per world (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
 - Ads, popups, or anything else between game over and the retry.
 - Menu screens or features beyond pet and world selection and the in-run store panel (settings, a shop menu, credits, etc.) until a menu design is approved.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
@@ -728,7 +737,8 @@ Run loop (§2):
 - Camera downward allowance and fall-out line.
 - Game-over screen layout and wording; tier banner look and timing.
 - Anything offered besides retry.
-- Recommended, awaiting approval: run time as a second score, and starting from a reached tier.
+- Recommended, awaiting approval: starting from a reached tier.
+- Whether the floor combo gives anything (treats, charges, mana) besides its record; its window and display threshold.
 
 Movement and platforms:
 - Movement and jump tuning values; jump buffering (Recommended).

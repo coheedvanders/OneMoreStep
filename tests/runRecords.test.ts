@@ -1,0 +1,67 @@
+// Unit tests for the floor combo, the run records, and the run timer's format.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { FloorCombo } from '../src/game/state/floorCombo.ts';
+import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../src/game/state/runRecordsStore.ts';
+
+test('combo: floors climbed over landings higher than the take-off and the last combo floor', () => {
+  const c = new FloorCombo(1000);
+  assert.deepEqual(c.land(15, 12), { type: 'extend', floors: 3 });
+  assert.deepEqual(c.land(19, 15), { type: 'extend', floors: 7 }, '#12 → #15 → #19 is 7');
+  assert.equal(c.floors, 7);
+  assert.deepEqual(c.land(19, 19), { type: 'end', floors: 7 }, 'same floor ends it');
+  assert.equal(c.isActive, false);
+  assert.equal(c.best, 7);
+});
+
+test('combo: a lower landing, no floor, or a landing not above the last combo floor ends it', () => {
+  const c = new FloorCombo(1000);
+  c.land(5, 4);
+  assert.deepEqual(c.land(3, 5), { type: 'end', floors: 1 }, 'lower');
+  c.land(6, 5);
+  assert.deepEqual(c.land(null, 6), { type: 'end', floors: 1 }, 'no floor: a trunk top');
+  // Higher than its take-off but not above the combo's last floor (fell, then hopped).
+  c.land(10, 8);
+  assert.deepEqual(c.land(10, 9), { type: 'end', floors: 2 });
+  assert.equal(c.land(5, null), null, 'no combo going: nothing to end');
+});
+
+test('combo: the window runs only on the ground', () => {
+  const c = new FloorCombo(1000);
+  c.land(2, 1);
+  assert.equal(c.update(600, true), null);
+  assert.equal(c.update(400, true), null, 'exactly at the window still holds');
+  assert.deepEqual(c.update(1, true), { type: 'end', floors: 1 }, 'standing too long ends it');
+  c.land(3, 2);
+  assert.equal(c.update(900, true), null);
+  // Took off with 0.1 s left: the air time (here 3 s) doesn't count, and the bar stays put.
+  assert.equal(c.update(3000, false), null);
+  assert.ok(Math.abs(c.windowLeft - 0.1) < 1e-9);
+  assert.deepEqual(c.land(4, 3), { type: 'extend', floors: 2 });
+  c.update(500, true);
+  assert.equal(c.windowLeft, 0.5);
+});
+
+test('run records round-trip per world, keep the best of each, and fall back safely', () => {
+  const data = new Map<string, string>();
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  assert.deepEqual(loadRunRecord('a', storage), { combo: 0, timeMs: 0 });
+  assert.deepEqual(recordRun('a', { combo: 7, timeMs: 30_000 }, storage), { combo: 7, timeMs: 30_000 });
+  assert.deepEqual(recordRun('a', { combo: 3, timeMs: 45_500 }, storage), { combo: 7, timeMs: 45_500 }, 'each record kept on its own');
+  recordRun('b', { combo: 2, timeMs: 1000 }, storage);
+  assert.deepEqual(loadRunRecord('a', storage), { combo: 7, timeMs: 45_500 });
+  assert.deepEqual(parseRunRecords(data.get(RUN_RECORDS_KEY)!), { a: { combo: 7, timeMs: 45_500 }, b: { combo: 2, timeMs: 1000 } });
+  for (const raw of [null, '', 'x', '[]', '{"v":2,"worlds":{}}', '{"v":1,"worlds":[]}']) assert.deepEqual(parseRunRecords(raw), {}, String(raw));
+  assert.deepEqual(parseRunRecords(serializeRunRecords({ a: { combo: 1, timeMs: 2 } }).replace('"combo":1', '"combo":-1')), {}, 'invalid entries dropped');
+  const throwing = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('QuotaExceededError'); } };
+  assert.deepEqual(loadRunRecord('a', throwing), { combo: 0, timeMs: 0 });
+  assert.deepEqual(recordRun('a', { combo: 4, timeMs: 10 }, throwing), { combo: 4, timeMs: 10 });
+  assert.deepEqual(recordRun('a', { combo: 4, timeMs: 10 }, null), { combo: 4, timeMs: 10 });
+});
+
+test('run time format', () => {
+  assert.equal(formatRunTime(0), '0:00.0');
+  assert.equal(formatRunTime(65_430), '1:05.4');
+  assert.equal(formatRunTime(3_725_900), '1:02:05.9');
+  assert.equal(formatRunTime(-5), '0:00.0');
+});

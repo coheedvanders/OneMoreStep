@@ -518,6 +518,16 @@ In the browser (375 × 812 view of the real run, Boba, scripted keyboard input a
 - [ ] Not verified: Choco's Pawquake cost (35) in the browser (same code path, unit-level only); a retry after buying (the run rebuilds mana and charges from config, so purchases last one run, by design); a real phone; the SHOP tap while another finger holds a direction.
 - [ ] Owner review: prices and amounts, mana values, stall size next to the pet, panel look, and discrepancy 17 (how the store sheet is used).
 
+## Milestone 9k — Run Timer, Floor Counter, and Floor Combo
+
+Owner request, 2026-10-23 (GAME_DESIGN §2 "Run timer, floor counter and floor combo"). Owner's choices: the combo counts floors climbed; after each qualifying landing 1 s on the ground to take off again (the clock stops in the air); the timer keeps running in the store; best combo and longest run saved per world.
+
+- [x] Combo rules and records. *(`tests/runRecords.test.ts`, 5 tests: #12 → #15 → #19 is 7; same, lower, no floor, or not above the last combo floor ends it; exactly at the window holds, 1 ms past ends it, air time doesn't count and the bar holds; records per world keep the best of each, invalid values dropped, blocked storage; time format m:ss.t and h:mm:ss.t. 70 tests pass.)*
+- [x] In the run (375 × 812, Choco, scripted input): hops from the starting ground to #1 … #6 built the combo 1 → 6 (shown from 2 with a draining bar); standing past 1 s ended it and flashed "6!". FLOOR 6 at the top left, the timer at the top right counting (0:15.1 at that point).
+- [x] Game over: TIME 0:14.4 and COMBO 6 in gold (first records), LONGEST RUN 0:14.4, BEST COMBO 6, saved as `{"combo":6,"timeMs":14484}` for The Sprout Trail. Retry reset the timer, floor and combo.
+- [ ] Not verified: a second run not beating the records (no gold); the timer during a store visit (counts by design, not watched); a real phone. The dev server's Tune button covers the timer (dev only).
+- [ ] Owner review: combo window and threshold, look and wording, whether the combo should reward anything.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -671,7 +681,8 @@ Most of these are implemented; later rows below revise some of them.
 | Mushroom bounce strength and horizontal impulse | Open; prototype 1500 px/s, no horizontal impulse |
 | Temporary-leaf timer and warning duration | Open; prototype 0.25 s bend + 0.75 s shake |
 | Temporary-leaf collision-disable timing | Open; prototype at collapse start |
-| Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it) |
+| Run time as a second score; starting a run from a reached tier | Recommended; awaiting approval (hold the tier start until playtesting asks for it). Run time confirmed 2026-10-23 (next row) |
+| Run timer, floor counter and floor combo: timer counts the whole run (store included), floor counter at the top, combo = floors climbed over landings higher than the take-off and the last combo floor, 1 s on the ground to continue (clock stops in the air); best combo and longest run saved per world (2026-10-23) | Confirmed (owner); implemented (Milestone 9k); window, threshold and look temporary |
 | Run-loop details: camera downward allowance, game-over and banner design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`). (What counts as the score was decided 2026-10-22: the highest platform number stood on.) |
 | Run length and difficulty: how long a typical run should last and where a typical player falls; decides climb and tier sizes and the world-unlock platform | Open; not yet playtested (assessment, 2026-10-22: about 16 min of play without a fall to reach #1000) |
 | Pet selection's START opens the run in playground room 9 until the real level exists (2026-10-22) | Superseded the same day: START opens the run on a saved climb (`ClimbScene`) |

@@ -23,6 +23,10 @@ export const RUN = {
   // TEMPORARY: the SHOP prompt's centre, this far above the screen's bottom (above the
   // double-jump and mana counters over the control row).
   shopButtonAboveBottom: 330,
+  // The floor combo (owner, 2026-10-23): after each qualifying landing the player has
+  // `windowMs` on the ground to take off again (TEMPORARY 1 s). The combo shows from
+  // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it.
+  combo: { windowMs: 1000, showFrom: 2 },
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
@@ -40,6 +44,12 @@ export const RUN = {
     noMana: 'NO MANA',
     manaSpent: (cost: number) => `−${cost}`,
     manaGained: (amount: number) => `+${amount} mana`,
+    floor: 'FLOOR',
+    combo: 'COMBO',
+    comboEnded: (floors: number) => `${floors}!`,
+    bestCombo: 'BEST COMBO',
+    time: 'TIME',
+    longest: 'LONGEST RUN',
     shopButton: 'SHOP',
     shop: {
       treats: 'Treats',

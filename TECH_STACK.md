@@ -81,7 +81,9 @@ src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage val
 src/game/state/bestPlatformStore.ts  # best platform number: versioned localStorage value, validated, safe fallback
 src/game/state/runState.ts           # one run: platform number, furthest tier, running / over
 src/game/config/runConfig.ts         # RUN: run-loop timings and copy (TEMPORARY values; tier names come from world.json)
-src/game/ui/RunHud.ts                # tier banner, best line, game-over panel
+src/game/ui/RunHud.ts                # tier banner, best line, floor counter, run timer, combo widget, game-over panel
+src/game/state/floorCombo.ts         # the floor combo: qualifying landings, the window on the ground, best (pure, unit-tested)
+src/game/state/runRecordsStore.ts    # best combo and longest run per world (versioned localStorage value); run time format (pure, unit-tested)
 tests/                               # unit tests (npm test)
 src/game/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
 src/game/levels/reach.ts             # jump model + checker: reachability, hop arcs (pure, unit-tested)
@@ -398,7 +400,8 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
 - Temporary values and copy (`RUN` in `runConfig.ts`):
   - Fall-out at the screen's bottom edge (`fallOutMargin` 0), no downward allowance. A short drop onto a platform still on screen doesn't end the run.
   - The game-over panel appears 350 ms after the fall; taps are ignored for 300 ms after it appears, so a jump tap can't skip it.
-  - The panel shows `GAME OVER`, `PLATFORM n`, `BEST n`, `NEW BEST!` when beaten, `REACHED: <tier>`, and `TAP TO RETRY` (Confirmed); the rest of the wording and the look are temporary.
+  - The panel shows `GAME OVER`, `PLATFORM n`, `BEST n`, `NEW BEST!` when beaten, `TIME` and `LONGEST RUN`, `COMBO` and `BEST COMBO` (a new record in gold), `REACHED: <tier>`, `TREATS +n`, and `TAP TO RETRY` (Confirmed); the rest of the wording and the look are temporary.
+  - Timer and combo (2026-10-23): `ClimbScene` keeps `runStartedAt` and redraws the timer when its tenths change, before the store/edit early return so it keeps counting with the store open. The floor counter shows `RunState.platform`. `FloorCombo.land(floor, from)` runs on each landing (`floor` = the platform number, 0 on the starting ground, null on a trunk top; `from` = the floor last stood on), `update(dtMs, grounded)` every frame. `RUN.combo`: `windowMs` 1000, `showFrom` 2 (temporary). Records key `one-more-step:run-records`, value `{"v":1,"worlds":{"<id>":{"combo":n,"timeMs":n}}}`, folded in at game over (`recordRun`), never in test-play.
   - The best line is a dashed white line with a dark outline, labelled `BEST`, at the record platform's height from before the run.
   - A tier banner shows the tier's name near the top for about 1.9 s (250 ms fade in, 1.4 s hold, 250 ms fade out) the first time a run stands in a tier. The run's starting tier gets no banner.
 - **Treats, skills, double jump (2026-10-23):**
