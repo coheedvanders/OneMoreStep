@@ -56,7 +56,7 @@ export const RUN = {
     combo: 'COMBO',
     comboEnded: (floors: number) => `${floors}!`,
     // Shown once when a combo reaches each aura stage (COMBO_FEEDBACK.stageFrom).
-    comboStage: { min: 'NICE!', mid: 'MOMENTUM!', max: 'ON FIRE!' },
+    comboStage: { min: 'NICE!', mid: 'MOMENTUM!', max: 'SKY HIGH!' },
     floorMilestone: (n: number) => `${n} FLOORS!`,
     comboFinish: (floors: number) => `COMBO ${floors}!`,
     comboGain: (floors: number) => `+${floors}`,

@@ -15,6 +15,12 @@ import type { TouchButtonId, TouchControls } from '../ui/TouchControls';
 // at once (it used to ignore touches until all were up, which never happened when a
 // release was lost, and input stayed dead for the rest of the run).
 //
+// Taps during a slow frame (found on an iPhone, 2026-10-23): buttons are read once per
+// frame, so a quick tap that began and ended inside one long frame was never seen. A
+// press on JUMP or the skill button is also latched the moment the finger lands (the
+// touchstart handler hit-tests it) and counts on the next frame, even if the finger
+// has already lifted.
+//
 // Keyboard (desktop testing): Left/Right or A/D move; Space, Up or W jump (in midair:
 // the earned double jump); X or Shift is the skill button (Boba's Nitro Pounce).
 
@@ -36,8 +42,18 @@ export class InputController {
   private wasSkillHeld = false;
   // Identifiers of the fingers really down, from the latest touch event.
   private liveTouches: Set<number> | null = null;
+  // JUMP and skill presses seen at touchstart, not yet read by update().
+  private latchedJump = false;
+  private latchedSkill = false;
   private readonly onTouchEvent = (event: TouchEvent) => {
     this.liveTouches = new Set(Array.from(event.touches, (t) => t.identifier));
+    if (event.type !== 'touchstart') return;
+    const scale = this.scene.scale;
+    for (const t of Array.from(event.changedTouches)) {
+      const id = this.touch.hitTest(scale.transformX(t.pageX), scale.transformY(t.pageY));
+      if (id === 'jump') this.latchedJump = true;
+      if (id === 'skill') this.latchedSkill = true;
+    }
   };
   private readonly onFocusLost = () => {
     this.scene.input.keyboard?.resetKeys();
@@ -84,11 +100,14 @@ export class InputController {
     const left = touched.left || !!(k && (k.left.isDown || k.a.isDown));
     const right = touched.right || !!(k && (k.right.isDown || k.d.isDown));
     const jumpHeld = touched.jump || !!(k && (k.space.isDown || k.up.isDown || k.w.isDown));
-    const jumpPressed = jumpHeld && !this.wasJumpHeld;
-    this.wasJumpHeld = jumpHeld;
+    // A latched press counts even if the finger already lifted; held, it is the same press.
+    const jumpPressed = (jumpHeld && !this.wasJumpHeld) || this.latchedJump;
+    this.wasJumpHeld = jumpHeld || this.latchedJump;
     const skillHeld = touched.skill || !!(k && (k.x.isDown || k.shift.isDown));
-    const skillPressed = skillHeld && !this.wasSkillHeld;
-    this.wasSkillHeld = skillHeld;
+    const skillPressed = (skillHeld && !this.wasSkillHeld) || this.latchedSkill;
+    this.wasSkillHeld = skillHeld || this.latchedSkill;
+    this.latchedJump = false;
+    this.latchedSkill = false;
 
     return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, skillPressed };
   }

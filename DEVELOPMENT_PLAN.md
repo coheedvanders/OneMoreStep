@@ -596,7 +596,31 @@ The first phone playtest (the owner's wife, iPhone, Safari on the dev server, 20
 - [x] More exciting combo. *("+1" floats on each combo landing; the edge glow, first too faint at 0.32 / 0.5 alpha and 90 px on the pale sky, now 0.55 / 0.8 and 130 px, clearly coral at max on the left, right and top; a camera shake on reaching each stage; `COMBO 20!` popped in the centre when a 20-floor combo ended.)*
 - [x] Every 100 floors. *(Standing on #100: `100 FLOORS!` popped in at the centre, the counter showed a big 100 and punched, the next banner set for 200. The floor counter is now `FLOOR` over a 48 px number; the dev server's DEV buttons moved below it.)*
 - [ ] Not verified: on a real iPhone (the freeze fix most of all: the emulation drove Chrome's touch events, not Safari's); a real 100th floor reached by playing (#100 was set directly); the tips in a full first run by hand.
-- [ ] Owner playtest of round 1 on the phone, ideally with the production preview (`npm run build`, then `npx vite preview --host`).
+- [ ] Owner playtest of round 1 on the phone, ideally with the production preview (`npm run build`, then `npx vite preview --host`). *(Round 2 below: the hang persisted at the HUD moments.)*
+
+## Milestone 9p — Playtest Feedback, Round 2
+
+The owner's second iPhone test (2026-10-23): "the dust trail must be like the Icy Tower", and button taps still hang at these events: the floor banner, the combo, the combo ending, the tutorial tips, and the combo shake. Plan approved with the recommendations.
+
+- [x] Why: measured every one of those events uploading textures to the GPU (Phaser Text redraws: up to 7 uploads and 274 KB per event, ~11 a second for the timer), slow on iPhone Safari; and buttons read once per frame, so a tap inside a stalled frame was lost.
+- [x] Taps latched at touchstart. *(A tap that began and ended between two frames jumped; a held press jumped once.)*
+- [x] No GPU uploads during play: the HUD font, a tinted glow image, pooled pop-ups. *(Each event above now 0 uploads, a second of play with the timer 0.)*
+- [x] No camera shake: reaching a combo stage flashes the edges instead.
+- [x] Star trail like Icy Tower's. *(A momentum jump: 7 stars live behind Choco, mint, cream and gold; at max combo 6 stars in 6 different rainbow hues; the take-off puff kept; round 1's puff trail removed.)*
+- [x] Found while testing: the mana counter could stay red after NO MANA (a mana gain during the flash cancelled it before it restored the colour). *(Now red during the flash, back to normal as soon as a leaf refilled it.)*
+- [ ] Not verified: on the iPhone (the uploads were counted in Chrome; whether every hitch is gone there needs the phone, with the production preview).
+- [ ] Owner playtest of round 2. *(Round 3 below: the trail and the max colour.)*
+
+## Milestone 9q — Playtest Feedback, Round 3
+
+The owner (2026-10-23): Icy Tower was only a reference: the trail should be in ONE MORE STEP's own style; the 50+ combo's red edge glow read as danger ("am I dying?"); and add some shake to the combo to make it satisfying. Plan approved.
+
+- [x] Jump trail in the game's art: the world's pollen motes and their four-point twinkle (effect atlas frames), the coded stars removed. *(A momentum jump: 11 motes live in a golden-green stream along the arc with a twinkle near the pet, after the first size (26 px, every 24 px) read as dots and was raised to 40 px every 18 px; at max, twinkles every other mote, tinted gold; 0 GPU uploads.)*
+- [x] Max colour: sunny gold instead of coral, everywhere (number, bar, edge glow at 0.65, finish, trail tint); min cream-gold, mid mint; `ON FIRE!` → `SKY HIGH!`. *(Seen at a 55 combo: warm golden edges, a gold 55, SKY HIGH!.)*
+- [x] Combo shake: the number shakes sideways on each increase, harder on each stage, and the finish shakes as it pops; the camera never moves. *(The number's x swung 30 → 33 → 27 → 18 → 11 → … and settled at 20.)*
+- [ ] Not verified: on the iPhone.
+- [ ] Owner playtest of round 3.
+- [x] Round 4 (the owner, the same day): "keep the dust trail, don't use the floater". The trail is the world's dust puffs again, now along the whole jump (momentum jumps and jumps during a combo), gently tinted by the combo stage, bigger landing puffs mixed in from mid. *(A momentum jump: 10 puffs live in a trail from the take-off to the pet.)* Also: `PROJECT_OVERVIEW.md`, a snapshot of the whole game for outside review.
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -756,6 +780,8 @@ Most of these are implemented; later rows below revise some of them.
 | Random run dev room (`?random`): every platform random, all kinds equally likely, every hop reachable counting a double jump and the pet's skill, stores per tier, nothing saved (2026-10-23) | Confirmed (owner); implemented (Milestone 9l). Reworked the same day (owner: too punishing; next row) |
 | Random run, playable (after Icy Tower and Doodle Jump): easy normal-jump backbone with room for combos; occasional gates needing momentum, the skill, or rarely a double jump, each after a wide runway, never back to back, none early, double-jump gates only once one could be earned; ramp every 100 floors; breathers every 50; types unlocked by height (2026-10-23) | Confirmed (owner); implemented (Milestone 9l); all rates and sizes temporary (`RANDOM_RUN`) |
 | Refinements (2026-10-23): the timer starts at the first move or jump; one double-jump cap of 25 for the whole run (replaces per-tier caps); 1 treat per 50 combo floors; ambient mana +3 leaf / +2 mote; during a combo a mid-air turn is faster and keeps momentum | Confirmed (owner); implemented. Revised the same day: the turn boost grows with the combo to a max (temporary 1.5× → 3× at 50 floors) |
+| Playtest round 3 (2026-10-23): the jump trail in the world's own art (pollen motes and their twinkle); sunny gold instead of coral at max combo, `SKY HIGH!`; the combo number and finish shake (never the camera) | Confirmed (owner); implemented (Milestone 9q); values temporary |
+| Playtest round 2 (2026-10-23): taps latched at touchstart; changing HUD text in a bitmap font baked once (no GPU uploads during play); edge flash instead of the camera shake; an Icy Tower-like star trail on momentum and combo jumps | Confirmed (owner); implemented (Milestone 9p); values temporary |
 | Playtest round 1 (2026-10-23): lost touch releases fixed; pet 10.5% of the screen (visual only); one-time tutorial tips during play, saved per device; take-off dust and a momentum jump trail; combo "+n" floats, edge glow, stage shake, big finish; a banner every 100 floors and a bigger floor counter | Confirmed (owner); implemented (Milestone 9o); values and wording temporary |
 | Combo aura and counter feedback: three aura stages behind the pet (owner's art in `assets/aura`) at 5 / 25 / 50 floors, crossfades, idle pulse, max swell, fade on combo end; the counter's number in the stage's colour, a punch and glow per increase, a stronger punch and a short label per stage (2026-10-23) | Confirmed (owner); implemented (Milestone 9n); thresholds, look and wording temporary (`COMBO_FEEDBACK`) |
 | Run-loop details: camera downward allowance, game-over and banner design | Open. Temporary: no downward allowance, fall-out at the screen's bottom edge, panel and banner in the home screen's temporary typography (`RUN` in `runConfig.ts`). (What counts as the score was decided 2026-10-22: the highest platform number stood on.) |

@@ -40,7 +40,9 @@ export const COMBO_FEEDBACK = {
   counter: {
     punch: { scale: 1.25, ms: 160 }, // every increase
     glow: { alpha: 0.75, ms: 220 },
-    colors: { none: '#ffd34d', min: '#ffd34d', mid: '#7ff0c8', max: '#ff9a52' },
+    // Gold-cream, mint, then sunny gold at max (round 3: the coral max read as danger, like
+    // low health).
+    colors: { none: '#ffe7a3', min: '#ffe7a3', mid: '#7ff0c8', max: '#ffc93c' },
     // Reaching a stage (once per combo): a stronger punch and a longer glow, and the label.
     milestone: {
       min: { scale: 1.45, glowMs: 360 },
@@ -50,13 +52,19 @@ export const COMBO_FEEDBACK = {
     },
     // On every combo landing a "+n" (floors just gained) floats up from the pet.
     floatSize: 40,
+    // The number shakes sideways on every increase, harder on reaching a stage, and the
+    // finish shakes as it pops (round 3: "add some shake to combo to make it satisfying").
+    // Only the HUD text moves, never the camera (a camera shake read as a stutter).
+    shake: { px: 5, ms: 220, cycles: 3, stagePx: { none: 0, min: 8, mid: 10, max: 14 }, stageMs: 380, finishPx: 10, finishMs: 420 },
   },
   // More combo excitement (playtest feedback, 2026-10-23: "the combo is a bit dull"):
   // a glow on the screen's left, right and top edges in the stage's colour (mid and
-  // max), a small camera shake on reaching each stage, and a big centre finish when a
+  // max), an edge flash on reaching each stage, and a big centre finish when a
   // combo of `finish.from` floors or more ends.
-  edge: { widthPx: 130, alpha: { none: 0, min: 0, mid: 0.55, max: 0.8 }, pulseMs: 700, pulse: 0.25, fadeMs: 400 },
-  shake: { ms: 150, intensity: { none: 0, min: 0.002, mid: 0.0035, max: 0.006 } },
+  edge: { widthPx: 130, alpha: { none: 0, min: 0, mid: 0.55, max: 0.65 }, pulseMs: 700, pulse: 0.25, fadeMs: 400 },
+  // Reaching a stage flashes the edges brighter for a moment (alpha added, fading out).
+  // It replaced a camera shake, which read as a stutter on a phone (playtest, 2026-10-23).
+  edgeFlash: { ms: 350, amount: { none: 0, min: 0.45, mid: 0.55, max: 0.75 } },
   finish: { from: 10, size: 72, popMs: 220, holdMs: 700, fadeMs: 400 },
 } as const;
 
@@ -84,9 +92,32 @@ export const PET_DUST = {
   // Most dust sprites alive at once.
   maxLive: 10,
   // Jump dust (playtest feedback, 2026-10-23: "add dust trail from the jump"): a puff
-  // where the feet leave the ground on every jump (the landing sheet, smaller), and on
-  // a momentum jump a short trail of shrinking walking puffs along the start of the rise.
-  jump: { takeOffScale: 0.7, takeOffAlpha: 0.85, trailPuffs: 4, trailSpacingPx: 34, trailScale: 0.85, trailShrink: 0.14, trailAlpha: 0.75, trailBehindPx: 10 },
+  // where the feet leave the ground on every jump (the landing sheet, smaller). The trail
+  // in the air is the dust trail (JUMP_TRAIL).
+  jump: { takeOffScale: 0.7, takeOffAlpha: 0.85 },
+} as const;
+
+// The jump dust trail (DustTrail; round 4, 2026-10-23: "keep the dust trail, don't use the
+// floater"; it replaced round 3's pollen motes and round 2's coded stars): on a momentum jump
+// or any jump during a combo, a dust puff (the walking puff, playing its own animation) every
+// `spacingPx` of the feet's path, `behindPx` behind them (± `spreadPx`), drifting back and up a
+// little, shrinking to `endScale` and fading over `lifeMs`. During a combo every `bigEvery`th
+// puff (see the scene's trail looks) is the bigger landing puff, and the puffs take a gentle
+// shade of the stage's colour (`tintStrength`). TEMPORARY.
+export const JUMP_TRAIL = {
+  spacingPx: 20,
+  behindPx: 10,
+  spreadPx: 8,
+  size: 46, // px across, against the sheet's widest pose
+  bigSize: 70,
+  alpha: 0.85,
+  endScale: 0.55,
+  lifeMs: 520,
+  driftPx: 40, // px/s, back along the path
+  risePx: 15, // px/s upward on top
+  maxLive: 30,
+  tintStrength: 0.45, // how far a combo stage's colour shades the dust (0 none, 1 full)
+  bigEvery: { momentum: 0, combo: 0, mid: 4, max: 2 }, // 0: never
 } as const;
 
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.

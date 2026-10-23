@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 import type { BakedFrames } from './bakeFrames';
+import { colorOf, ensureHudFont, hudText } from './hudFont';
 import type { ItemArt } from './itemArt';
 
 // Run UI for treats, double jumps and mana (owner, 2026-10-22/23), with the item art
@@ -12,7 +12,9 @@ import type { ItemArt } from './itemArt';
 // so the player doesn't look up before pressing). Short pop-ups: a treat's +1 where it
 // was picked up, +1 or MAX over the double-jump counter, the mana spent (or NO MANA)
 // over the mana counter. Visual only; it shows numbers the run gives it. Look and
-// wording are TEMPORARY.
+// wording are TEMPORARY. Numbers and pop-ups are in the HUD font (hudFont.ts), and
+// pop-ups come from a small pool, so nothing here sends a texture to the GPU during
+// play (iPhone playtest, 2026-10-23).
 
 const DEPTH = 120;
 const ICON = 44;
@@ -20,17 +22,6 @@ const GAP = 8; // icon to number
 const ABOVE_BUTTON = 64; // counter row's centre above the button's top edge
 const UNDER_ROW = 32; // dots and bar under the row's centre
 const MANA_BAR = { width: 64, height: 9, fill: 0x6fb7ff, empty: 0x1d3550 } as const;
-
-function style(size: number, color: string): Phaser.Types.GameObjects.Text.TextStyle {
-  return {
-    fontFamily: OPENING.text.fontFamily,
-    fontStyle: 'bold',
-    fontSize: `${size}px`,
-    color,
-    stroke: OPENING.text.promptStroke,
-    strokeThickness: Math.round(size * 0.18),
-  };
-}
 
 export function addIcon(scene: Phaser.Scene, art: BakedFrames, size: number): Phaser.GameObjects.Image {
   return scene.add.image(0, 0, art.key, art.frames[0]).setScale(size / Math.max(art.width, art.height));
@@ -46,11 +37,13 @@ export interface HudAnchors {
 
 export class AbilityHud {
   private readonly treatIcon: Phaser.GameObjects.Image;
-  private readonly treatCount: Phaser.GameObjects.Text;
+  private readonly treatCount: Phaser.GameObjects.BitmapText;
   private readonly jumpIcon: Phaser.GameObjects.Image;
-  private readonly jumpCount: Phaser.GameObjects.Text;
+  private readonly jumpCount: Phaser.GameObjects.BitmapText;
   private readonly manaIcon: Phaser.GameObjects.Image;
-  private readonly manaCount: Phaser.GameObjects.Text;
+  private readonly manaCount: Phaser.GameObjects.BitmapText;
+  // Pop-up texts not in use (reused, never destroyed during a run).
+  private readonly popPool: Phaser.GameObjects.BitmapText[] = [];
   private readonly dots: Phaser.GameObjects.Graphics;
   private progress = 0;
   private mana: number;
@@ -68,11 +61,12 @@ export class AbilityHud {
     const fixed = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) => o.setScrollFactor(0).setDepth(DEPTH);
     this.mana = mana;
     this.treatIcon = fixed(addIcon(scene, art.treat, ICON));
-    this.treatCount = fixed(scene.add.text(0, 0, String(treats), style(38, '#fff6e6')).setOrigin(0, 0.5));
+    ensureHudFont(scene);
+    this.treatCount = fixed(hudText(scene, String(treats), 38, '#fff6e6').setOrigin(0, 0.5));
     this.jumpIcon = fixed(addIcon(scene, art.doubleJump, ICON));
-    this.jumpCount = fixed(scene.add.text(0, 0, '0', style(38, '#fff6e6')).setOrigin(0, 0.5));
+    this.jumpCount = fixed(hudText(scene, '0', 38, '#fff6e6').setOrigin(0, 0.5));
     this.manaIcon = fixed(addIcon(scene, art.manaFlask, ICON));
-    this.manaCount = fixed(scene.add.text(0, 0, String(mana), style(38, '#fff6e6')).setOrigin(0, 0.5));
+    this.manaCount = fixed(hudText(scene, String(mana), 38, '#fff6e6').setOrigin(0, 0.5));
     this.dots = fixed(scene.add.graphics());
   }
 
@@ -100,7 +94,12 @@ export class AbilityHud {
     this.mana = value;
     this.manaCount.setText(String(value));
     this.place();
-    if (more) this.bump(this.manaCount);
+    if (more) {
+      // The bump stops a NO MANA flash early, so put its colours back here too.
+      this.bump(this.manaCount);
+      this.manaCount.setTint(colorOf('#fff6e6'));
+      this.manaIcon.clearTint();
+    }
   }
 
   // A skill pressed without enough mana: the counter flashes red and shakes.
@@ -109,7 +108,7 @@ export class AbilityHud {
     this.pop(at.x, at.y, RUN.copy.noMana, '#ff8a80', true);
     this.scene.tweens.killTweensOf([this.manaIcon, this.manaCount]);
     this.place();
-    this.manaCount.setColor('#ff8a80');
+    this.manaCount.setTint(colorOf('#ff8a80'));
     this.manaIcon.setTint(0xff8a80);
     const x = this.manaCount.x;
     this.scene.tweens.add({
@@ -119,7 +118,7 @@ export class AbilityHud {
       yoyo: true,
       repeat: 3,
       onComplete: () => {
-        this.manaCount.setX(x).setColor('#fff6e6');
+        this.manaCount.setX(x).setTint(colorOf('#fff6e6'));
         this.manaIcon.clearTint();
       },
     });
@@ -136,9 +135,19 @@ export class AbilityHud {
 
   // A message that rises and fades: in the world (scrolls with it) or on the screen.
   pop(x: number, y: number, text: string, color: string, onScreen: boolean, size = 30): void {
-    const t = this.scene.add.text(x, y, text, style(size, color)).setOrigin(0.5).setDepth(DEPTH + 1);
-    if (onScreen) t.setScrollFactor(0);
-    this.scene.tweens.add({ targets: t, y: y - (onScreen ? 40 : 60), alpha: 0, duration: RUN.popMs, ease: 'Sine.Out', onComplete: () => t.destroy() });
+    const t = this.popPool.pop() ?? hudText(this.scene, '', size).setOrigin(0.5).setDepth(DEPTH + 1);
+    t.setText(text).setFontSize(size).setTint(colorOf(color)).setPosition(x, y).setAlpha(1).setScale(1).setVisible(true).setScrollFactor(onScreen ? 0 : 1);
+    this.scene.tweens.add({
+      targets: t,
+      y: y - (onScreen ? 40 : 60),
+      alpha: 0,
+      duration: RUN.popMs,
+      ease: 'Sine.Out',
+      onComplete: () => {
+        t.setVisible(false);
+        this.popPool.push(t);
+      },
+    });
   }
 
   setVisible(on: boolean): void {
@@ -151,14 +160,14 @@ export class AbilityHud {
     this.place();
   }
 
-  private bump(text: Phaser.GameObjects.Text): void {
+  private bump(text: Phaser.GameObjects.BitmapText): void {
     this.scene.tweens.killTweensOf(text);
     text.setScale(1.25);
     this.scene.tweens.add({ targets: text, scale: 1, duration: 220, ease: 'Back.Out' });
   }
 
   // [icon] n, centred on x at row y; returns where the number starts and the group's width.
-  private placeGroup(icon: Phaser.GameObjects.Image, count: Phaser.GameObjects.Text, centerX: number, y: number, minCountWidth = 0): { left: number; countX: number } {
+  private placeGroup(icon: Phaser.GameObjects.Image, count: Phaser.GameObjects.BitmapText, centerX: number, y: number, minCountWidth = 0): { left: number; countX: number } {
     const width = ICON + GAP + Math.max(count.width, minCountWidth);
     const left = centerX - width / 2;
     icon.setPosition(left + ICON / 2, y);

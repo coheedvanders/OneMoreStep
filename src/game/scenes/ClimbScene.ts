@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
 import { PLACEMENT, RANDOM_RUN } from '../config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
-import { COMBO_FEEDBACK, EFFECT_DEPTH } from '../config/effectsConfig';
+import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
@@ -12,6 +12,7 @@ import { currentWorld, GAME, petContent, setActiveWorld } from '../content/conte
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { ComboAura, loadAuraArt } from '../effects/ComboAura';
+import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
@@ -78,6 +79,15 @@ export interface ClimbSceneData {
   attach?: (scene: ClimbScene) => void;
 }
 
+// The jump trail's look for a momentum jump and per combo stage (made once, not every frame).
+const TRAIL_LOOKS: Record<'momentum' | 'none' | 'min' | 'mid' | 'max', TrailLook> = {
+  momentum: { tint: null, bigEvery: JUMP_TRAIL.bigEvery.momentum },
+  none: { tint: COMBO_FEEDBACK.counter.colors.none, bigEvery: JUMP_TRAIL.bigEvery.combo },
+  min: { tint: COMBO_FEEDBACK.counter.colors.min, bigEvery: JUMP_TRAIL.bigEvery.combo },
+  mid: { tint: COMBO_FEEDBACK.counter.colors.mid, bigEvery: JUMP_TRAIL.bigEvery.mid },
+  max: { tint: COMBO_FEEDBACK.counter.colors.max, bigEvery: JUMP_TRAIL.bigEvery.max },
+};
+
 // A saved climb at random; if none is saved yet, a freshly generated one.
 function pickClimb(): Climb {
   const world = currentWorld();
@@ -141,6 +151,8 @@ export class ClimbScene extends Phaser.Scene {
   private combo!: FloorCombo;
   // The aura behind the pet that grows with the combo (null without its art).
   private aura: ComboAura | null = null;
+  // Dust puffs behind the pet on momentum jumps and jumps during a combo.
+  private trail!: DustTrail;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
@@ -203,6 +215,7 @@ export class ClimbScene extends Phaser.Scene {
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
     this.aura = ComboAura.create(this);
+    this.trail = new DustTrail(this);
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
@@ -347,6 +360,8 @@ export class ClimbScene extends Phaser.Scene {
     }
     this.showCombo(this.combo.update(delta, this.pet.grounded));
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
+    const b = this.pet.body;
+    this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.drawBestLine();
@@ -411,7 +426,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, trail: this.trail, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
   }
 
   private streamToView(): void {
@@ -653,6 +668,16 @@ export class ClimbScene extends Phaser.Scene {
     if (tenths === this.shownTenths) return;
     this.shownTenths = tenths;
     this.run.hud.setTime(ms);
+  }
+
+  // The jump trail's look this frame: in the air (not on a wall) during a combo, shaded
+  // by the stage (bigger puffs mixed in from mid, more at max); on a momentum jump
+  // without one, the plain dust; otherwise none.
+  private trailLook(): TrailLook | null {
+    const pet = this.pet;
+    if (pet.grounded || pet.holdingWall) return null;
+    if (this.combo.floors >= RUN.combo.showFrom) return TRAIL_LOOKS[comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom)];
+    return pet.inMomentumJump ? TRAIL_LOOKS.momentum : null;
   }
 
   // The combo widget: the floors and window while one is going, a flash when it ends.

@@ -10,15 +10,12 @@ import type { Pet } from '../entities/Pet';
 // - On the ground: `walking` puffs while walking, `running` plumes while running
 //   (momentum at or above MOMENTUM.chainFrom, the same line that makes a jump a
 //   momentum jump). Spaced by distance travelled, never every frame.
-// - Jumping (2026-10-23): a puff where the feet leave the ground; a momentum jump
-//   also leaves a short trail of shrinking puffs along the start of its rise.
+// - Jumping (2026-10-23): a puff where the feet leave the ground (the trail in the air
+//   is StarTrail's).
 // - Nothing else while standing still, airborne, or holding a wall.
 export class PetEffects {
   private wasGrounded = true;
   private airborneSince = 0;
-  // A momentum jump's trail while it rises: where the feet left, puffs still to come,
-  // and which way it is heading.
-  private trail: { fromY: number; left: number; dir: number } | null = null;
   // Distance left before the next puff; null while not moving on the ground.
   private untilPuff: number | null = null;
 
@@ -34,18 +31,16 @@ export class PetEffects {
     const body = pet.body;
     // The jump happened in last frame's pet.move(), so its event is still there.
     const jump = pet.events.jumped;
-    if (jump) this.takeOff(jump.momentum, dt);
+    if (jump) this.takeOff(dt);
     if (!pet.grounded) {
       if (this.wasGrounded) this.airborneSince = now;
       this.wasGrounded = false;
       this.untilPuff = null;
-      this.updateTrail();
       return;
     }
 
     if (!this.wasGrounded) {
       this.wasGrounded = true;
-      this.trail = null;
       if (now - this.airborneSince >= PET_DUST.minAirMs && this.roomFor()) {
         // A world without a momentum burst uses its normal puff; without either, none.
         const id = pet.inMomentumJump && this.effects.has('landingMultiplier') ? 'landingMultiplier' : 'landing';
@@ -78,7 +73,7 @@ export class PetEffects {
     }
   }
 
-  private takeOff(momentum: boolean, dt: number): void {
+  private takeOff(dt: number): void {
     const body = this.pet.body;
     const cfg = PET_DUST.jump;
     // Back to where the feet were when they left (the body has risen one frame since).
@@ -87,27 +82,6 @@ export class PetEffects {
       const puff = this.effects.playOnce('landing', body.center.x, y, { depth: EFFECT_DEPTH.dust });
       puff.setScale(puff.scaleX * cfg.takeOffScale).setAlpha(puff.alpha * cfg.takeOffAlpha);
     }
-    this.trail = momentum ? { fromY: y, left: cfg.trailPuffs, dir: Math.sign(body.velocity.x) || 1 } : null;
-  }
-
-  // A momentum jump's trail: a puff at the feet every trailSpacingPx of rise, each
-  // smaller than the last, until it runs out or the pet starts to fall.
-  private updateTrail(): void {
-    const trail = this.trail;
-    if (!trail) return;
-    const body = this.pet.body;
-    const cfg = PET_DUST.jump;
-    if (body.velocity.y >= 0 || this.pet.holdingWall) {
-      this.trail = null;
-      return;
-    }
-    const done = cfg.trailPuffs - trail.left;
-    if (trail.fromY - body.bottom < (done + 1) * cfg.trailSpacingPx) return;
-    trail.left--;
-    if (trail.left <= 0) this.trail = null;
-    if (!this.roomFor() || !this.effects.has('walking')) return;
-    const puff = this.effects.playOnce('walking', body.center.x - trail.dir * cfg.trailBehindPx, body.bottom, { depth: EFFECT_DEPTH.dust });
-    puff.setScale(puff.scaleX * (cfg.trailScale - done * cfg.trailShrink)).setAlpha(puff.alpha * cfg.trailAlpha);
   }
 
   private roomFor(): boolean {
