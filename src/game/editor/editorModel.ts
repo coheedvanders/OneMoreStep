@@ -5,7 +5,8 @@ import { generateClimbTreats } from '../levels/treats';
 import { climbsFor } from '../levels/climbLibrary';
 import { generateClimbPlatforms } from '../levels/generator';
 import { checkClimb, type ClimbIssue } from '../levels/reach';
-import { reachParamsFromConfig } from '../levels/reachConfig';
+import { climbReach, reachParamsFromConfig } from '../levels/reachConfig';
+import { PLACEMENT } from '../config/placementConfig';
 
 // State of the World Generator (dev only), shared by its panel and its scene. The
 // working climb is autosaved to localStorage as a draft, so a test-play or a page
@@ -178,16 +179,19 @@ class EditorModel {
 
   // Fill the plan. Manual ranges keep their platforms when their size hasn't changed
   // (unless resetManual), moving with the platform below them; their trunks move too.
-  // Auto ranges are regenerated from the seed.
+  // Auto ranges are regenerated from the seed by the placement rules, with gates sized
+  // for every pet (climbReach); their trunks (`generated`) are redone, hand-placed ones kept.
   generate(resetManual = false): void {
     if (this.planIssues.length) return;
     // Hand-placed treats are kept (and move with their range); the rest are generated.
     const handTreats = resetManual ? [] : (this.climb.treats ?? []).filter((t) => t.hand).map((t) => ({ ...t }));
     const previous = resetManual ? undefined : { plan: this.lastGeneratedPlan ?? this.climb.plan, platforms: this.climb.platforms };
     const moves: { oldBelowH: number; oldAboveH: number; delta: number }[] = [];
-    this.climb.platforms = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, reachParamsFromConfig(), previous, (m) => moves.push(m));
+    const handWalls = this.climb.walls.filter((w) => !w.generated);
+    const made = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, PLACEMENT.rules, climbReach(), previous, (m) => moves.push(m), handWalls);
+    this.climb.platforms = made.platforms;
     for (const m of moves) {
-      for (const w of this.climb.walls) {
+      for (const w of handWalls) {
         if (w.bottomH > m.oldBelowH - 300 && w.bottomH < m.oldAboveH) {
           w.bottomH += m.delta;
           w.topH += m.delta;
@@ -195,6 +199,8 @@ class EditorModel {
       }
       for (const t of handTreats) if (t.h > m.oldBelowH && t.h < m.oldAboveH + 400) t.h += m.delta;
     }
+    this.climb.walls = [...handWalls, ...made.walls];
+    if (this.selected?.type === 'wall') this.selected = null;
     this.climb.treats = [...handTreats, ...generateClimbTreats(this.climb.plan, this.climb.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig())];
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
     if (this.selected?.type === 'platform' && this.selected.index >= this.climb.platforms.length) this.selected = null;
@@ -361,13 +367,22 @@ class EditorModel {
     this.changed();
   }
 
+  // Trunks: hand-placed ones can be moved and deleted; generated ones (an auto range's
+  // wall-bounce gate) are redone by Generate.
+  isWallEditable(index: number): boolean {
+    const w = this.climb.walls[index];
+    return !!w && !w.generated;
+  }
+
   updateWall(index: number, patch: Partial<ClimbWall>, recheck = true): void {
+    if (!this.isWallEditable(index)) return;
     this.climb.walls[index] = { ...this.climb.walls[index], ...patch };
     if (recheck) this.recheck();
     this.changed(recheck);
   }
 
   removeWall(index: number): void {
+    if (!this.isWallEditable(index)) return;
     this.climb.walls.splice(index, 1);
     this.selected = null;
     this.recheck();
@@ -403,7 +418,7 @@ class EditorModel {
   }
 
   recheck(): void {
-    this.issues = checkClimb(this.climb, reachParamsFromConfig());
+    this.issues = checkClimb(this.climb, reachParamsFromConfig(), climbReach());
   }
 
   issuesFor(platformNumber: number): ClimbIssue[] {

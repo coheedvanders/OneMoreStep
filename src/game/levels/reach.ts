@@ -1,4 +1,4 @@
-import { isPlatform, surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall } from './climb.ts';
+import { isPlatform, surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
 
 // Jump model and climb checker: can the pet get from each platform to the next with
 // the real movement values, and could a hop land somewhere unintended? Used by the
@@ -151,13 +151,26 @@ export const BASE_SURFACE: Surface = { left: 0, right: WORLD_WIDTH, h: 0 };
 // unreachable hop next to a trunk is a warning to test by playing, not an error.
 // A trunk in the way of a reachable hop is a warning too: trunks are solid, so the
 // pet's head or side hits it (found in the 2k mechanics test, 2026-10-22).
-export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachParams): ClimbIssue[] {
+// A gate (a platform with `gate`, generated on purpose out of a normal jump's reach) is
+// checked with the help it allows, from `gates` (a momentum jump, the skill, a double
+// jump with the skill); a wall gate needs the wall bounce, a warning to test by playing.
+export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachParams, gates: Partial<Record<GateKind, ReachParams>> = {}): ClimbIssue[] {
   const issues: ClimbIssue[] = [];
   const { platforms } = climb;
   const rise = jumpRise(p);
   for (let i = 0; i < platforms.length; i++) {
     const to = platforms[i];
     const from: ClimbPlatform | Surface = i === 0 ? BASE_SURFACE : platforms[i - 1];
+    if (to.gate === 'wall') {
+      issues.push({ platform: i + 1, severity: 'warning', message: `#${i} → #${i + 1} is a wall-bounce gate: test it by playing` });
+      continue;
+    }
+    if (to.gate) {
+      const help = gates[to.gate];
+      const gateHop = help ? canHop(from, to, help) : undefined;
+      if (!gateHop?.ok) issues.push({ platform: i + 1, severity: 'error', message: `#${i} → #${i + 1} (${to.gate} gate) is ${gateHop?.reason ?? 'not checkable'} even with its help` });
+      continue;
+    }
     const hop = canHop(from, to, p);
     if (!hop.ok) {
       if (nearWall(climb, from, to)) {

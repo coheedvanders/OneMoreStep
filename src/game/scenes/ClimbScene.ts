@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
-import { RANDOM_RUN } from '../config/randomRunConfig';
+import { PLACEMENT, RANDOM_RUN } from '../config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
@@ -13,13 +13,13 @@ import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
-import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform } from '../levels/climb';
+import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
-import { generateClimbPlatforms, mulberry32 } from '../levels/generator';
-import { randomClimb, type RandomRunGenerator } from '../levels/randomRun';
-import { randomRunReach, reachParamsFromConfig } from '../levels/reachConfig';
+import { endlessChunk, generateClimbPlatforms, mulberry32, randomClimb } from '../levels/generator';
+import { PlatformGenerator } from '../levels/placement';
+import { climbReach, placementReach, reachParamsFromConfig } from '../levels/reachConfig';
 import { placeTreats } from '../levels/treats';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
@@ -82,8 +82,8 @@ function pickClimb(): Climb {
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const plan = defaultPlan(world.tiers);
-  const platforms = generateClimbPlatforms(plan, world.tiers, seed, reachParamsFromConfig());
-  return { version: 1, world: world.id, id: 'generated', name: 'Generated climb', seed, plan, platforms, walls: [] };
+  const { platforms, walls } = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT.rules, climbReach());
+  return { version: 1, world: world.id, id: 'generated', name: 'Generated climb', seed, plan, platforms, walls };
 }
 
 export class ClimbScene extends Phaser.Scene {
@@ -118,7 +118,9 @@ export class ClimbScene extends Phaser.Scene {
   private storePanel?: StorePanel;
   private resumeGuardUntil = 0;
   // The random run: its generator, which also makes the endless part.
-  private randomGen?: RandomRunGenerator;
+  private randomGen?: PlatformGenerator;
+  // Makes the endless part during the run (see `endless`); new each run.
+  private endlessGen?: PlatformGenerator;
   // The random run's notes panel is open (the run is paused).
   private notesOpen = false;
   private playtestTreats = 0;
@@ -171,6 +173,8 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.endlessGen = undefined;
+    this.randomGen = undefined;
     this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb());
     const startAt = Math.min(this.data_.startAt ?? 0, this.climb.platforms.length);
     const worldHeight = BASE_Y + FLOOR_FROM_BOTTOM;
@@ -712,7 +716,7 @@ export class ClimbScene extends Phaser.Scene {
       generatedFloors: this.stream.platforms.length,
       floorsInReport: ps.length,
       notes,
-      rules: RANDOM_RUN.rules,
+      rules: PLACEMENT.rules,
       gates: (this.randomGen?.gates ?? []).filter((g) => g.floor <= upTo),
       // Wall-bounce trunks among those floors: the straight face's x and which way it
       // faces, and the trunk's bottom and top heights.
@@ -723,7 +727,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private streamOptions() {
-    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, generateEndless: this.data_.random ? this.randomEndless : undefined };
+    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, generateEndless: this.endless };
   }
 
   // The random run's climb: a playable random climb over the world's plan (tiers,
@@ -731,19 +735,24 @@ export class ClimbScene extends Phaser.Scene {
   private randomRunClimb(): Climb {
     const world = currentWorld();
     const seed = Math.floor(Math.random() * 1_000_000_000);
-    const { climb, generator } = randomClimb(world.id, world.tiers, seed, RANDOM_RUN.rules, randomRunReach(petContent(getSelectedPet()).skill));
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill));
     this.randomGen = generator;
     climb.treats = placeTreats(climb.platforms, 0, climb.platforms.length, TREATS.placement, mulberry32((seed ^ 0x7ea75) >>> 0), reachParamsFromConfig());
     return climb;
   }
 
-  // Past the random climb, more from the same generator; the first is the Peak's store.
-  private readonly randomEndless = (context: ClimbPlatform[], count: number, first: boolean): ClimbPlatform[] => {
-    const gen = this.randomGen!;
-    const floor = this.stream.platforms.length + 1;
-    const made: ClimbPlatform[] = [];
-    if (first) made.push({ ...gen.store(context, floor), store: true });
-    return [...made, ...gen.generate([...context, ...made], count - made.length, floor + made.length)];
+  // The endless part (the Peak), by the placement rules: the random run's generator
+  // carries on; otherwise a new generator each run with a random seed (the Peak is
+  // random each run, Confirmed), its gates fitted to the pet being played and clear of
+  // the climb's trunks. The first chunk opens with the Peak's store.
+  private readonly endless = (context: ClimbPlatform[], count: number, first: boolean): { platforms: ClimbPlatform[]; walls: ClimbWall[] } => {
+    this.endlessGen ??=
+      this.randomGen ??
+      new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), { walls: this.climb.walls });
+    const gen = this.endlessGen;
+    const before = gen.walls.length;
+    const platforms = endlessChunk(gen, context, count, this.stream.platforms.length + 1, first);
+    return { platforms, walls: gen.walls.slice(before) };
   };
 
   // A new run: a fresh random climb (Confirmed), or the same climb and start for a

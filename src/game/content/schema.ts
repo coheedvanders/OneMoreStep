@@ -95,15 +95,6 @@ export interface PetContent {
   animations: PetAnimations;
 }
 
-export type PlatformKindWeights = { standard: number; mushroom: number; leaf: number; mover: number };
-
-export interface TierGenerator {
-  weights: PlatformKindWeights;
-  rise: Range;
-  width: Range;
-  side: Range;
-}
-
 export interface WorldTier {
   id: string;
   name: string; // shown on the tier banner and the game-over panel
@@ -113,9 +104,8 @@ export interface WorldTier {
   // Planned tiers: default platform count and hand-made opening stretch.
   platforms?: number;
   manualIntro?: number;
-  generator: TierGenerator;
-  // Weights for a manual range's first draft (leaning on the tier's new type).
-  introWeights?: PlatformKindWeights;
+  // (Generated platforms follow the placement rules, config/placementConfig.ts, the same
+  // for every world: owner, 2026-10-23. Tiers no longer carry generator weights.)
   // The last tier is endless: generated during play, never planned.
   endless?: boolean;
 }
@@ -396,14 +386,6 @@ export function validatePet(raw: unknown, file: string): PetContent {
   return raw as PetContent;
 }
 
-function weights(p: Problems, v: unknown, path: string): void {
-  if (!isObj(v)) {
-    p.add(path, 'should be an object of weights');
-    return;
-  }
-  for (const k of ['standard', 'mushroom', 'leaf', 'mover']) num(p, v, k, path, 0);
-}
-
 function art(p: Problems, v: unknown, path: string, fields: Record<string, 'rect' | 'rects' | 'range' | 'num'>): void {
   if (!isObj(v)) {
     p.add(path, 'should be an object');
@@ -459,12 +441,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
         num(p, t, 'manualIntro', path, 0);
         if (isNum(t.platforms) && isNum(t.manualIntro) && t.manualIntro > t.platforms) p.add(`${path}.manualIntro`, 'should not exceed platforms');
       }
-      if (!isObj(t.generator)) p.add(`${path}.generator`, 'should be an object');
-      else {
-        weights(p, t.generator.weights, `${path}.generator.weights`);
-        for (const k of ['rise', 'width', 'side']) nums(p, t.generator[k], 2, `${path}.generator.${k}`);
-      }
-      if (t.introWeights !== undefined) weights(p, t.introWeights, `${path}.introWeights`);
+      for (const k of ['generator', 'introWeights']) if (t[k] !== undefined) p.add(`${path}.${k}`, 'is no longer used: generated platforms follow the placement rules (placementConfig.ts)');
     });
     const first = tiers[0] as Record<string, unknown>;
     if (isObj(first) && first.backgroundStart !== 0) p.add('tiers[0].backgroundStart', 'should be 0');

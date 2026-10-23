@@ -1,4 +1,4 @@
-import { endlessTier, planLength, type ClimbRange, type TierPlan } from '../levels/climb';
+import { endlessTier, planLength, type ClimbRange, type GateKind, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../levels/climb';
 import { editorModel, editorWorld, TOOLS } from './editorModel';
@@ -8,6 +8,8 @@ import { editorModel, editorWorld, TOOLS } from './editorModel';
 
 // A tier's label: its name from world.json.
 const tierLabel = (id: string) => editorWorld().tiers.find((t) => t.id === id)?.name ?? id;
+// What a gate platform needs (placement rules).
+const GATE_LABELS: Record<GateKind, string> = { momentum: 'needs a momentum jump', skill: "needs the pet's skill", doubleJump: 'needs a double jump (and the skill)', wall: 'needs the wall bounce' };
 
 export interface PanelActions {
   goTo(platformNumber: number): void;
@@ -292,6 +294,7 @@ export class EditorPanel {
     const rows: Node[] = [
       el('h2', {}, `Selected  #${n}`),
       el('div', {}, `${where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
+      ...(p.gate ? [el('div', { className: 'muted', textContent: `Gate: ${GATE_LABELS[p.gate]}` })] : []),
       ...editorModel.issuesFor(n).map((i) => el('div', { className: i.severity, textContent: i.message })),
       el('div', { className: 'row' }, 'Type', kind),
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
@@ -335,6 +338,13 @@ export class EditorPanel {
   private renderWall(index: number): void {
     const w = editorModel.climb.walls[index];
     if (!w) return this.sections.selected.replaceChildren();
+    if (!editorModel.isWallEditable(index)) {
+      return this.sections.selected.replaceChildren(
+        el('h2', {}, `Trunk ${index + 1}`),
+        el('div', { className: 'muted' }, "An auto range's wall-bounce gate (generated): regenerate to change."),
+        el('div', {}, `Face x ${w.faceX}, facing ${w.faceDir < 0 ? 'left' : 'right'}, height ${w.bottomH} to ${w.topH}`),
+      );
+    }
     const update = (patch: Parameters<typeof editorModel.updateWall>[1]) => editorModel.updateWall(index, patch);
     const face = el('select');
     face.append(el('option', { value: '-1', textContent: 'straight face left', selected: w.faceDir === -1 }), el('option', { value: '1', textContent: 'straight face right', selected: w.faceDir === 1 }));

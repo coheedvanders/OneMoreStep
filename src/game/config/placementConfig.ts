@@ -1,12 +1,17 @@
-import type { RandomRules } from '../levels/randomRun';
+import type { PlacementRules } from '../levels/placement';
 
-// The random run (dev room, `?random`; owner, 2026-10-23): a playable random climb,
-// after Icy Tower and Doodle Jump (levels/randomRun.ts). TEMPORARY values, to tune by
-// playing.
+// The random run (dev room, `?random`; owner, 2026-10-23).
 export const RANDOM_RUN = {
   // The notes report (dev): floors up to the run's floor plus this many (and any floor a
   // note names); the rest regenerate from the seed.
   report: { floorsAbove: 40 },
+};
+
+// The placement rules for every generated climb (levels/placement.ts): the World
+// Generator's auto ranges and drafts, the endless Peak, and the random run (owner,
+// 2026-10-23: made in the random run, after Icy Tower and Doodle Jump, then used for
+// all generation). TEMPORARY values, to tune by playing.
+export const PLACEMENT = {
   rules: {
     // Easy hops: under a normal jump's 199 px, so a momentum jump can skip floors. Floors
     // zig-zag 120–260 px sideways (30% of the time the same way again); a floor that
@@ -52,5 +57,5 @@ export const RANDOM_RUN = {
       doubleJump: { chance: 0.3, minHops: 8 },
       runwayWidth: 240,
     },
-  } as RandomRules,
+  } as PlacementRules,
 };

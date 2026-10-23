@@ -27,7 +27,7 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
 - `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
 - `content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro, generator rules; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
+- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
 - `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
@@ -325,31 +325,40 @@ In the World Generator (dev server, `?editor`):
 - Editing while playing (owner, 2026-10-22): during a test-play, E (or Edit) freezes the run.
   - Drag platforms and trunks, add from the same toolbox, delete, and pan the view; the level rebuilds in place.
   - E (or Resume) carries on playing from where the pet stands. Esc returns to the editor with every edit kept.
-- Wall-bounce trunks in saved climbs are placed by hand in manual ranges (Confirmed). The random run generates them as wall-bounce gates (owner, 2026-10-23: trunks are extra fun, so random generation must include them; this replaces the hand-placed-only rule for random generation). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
+- Wall-bounce trunks are placed by hand in manual ranges, and generated for wall-bounce gates in auto ranges, the Peak and the random run (owner, 2026-10-23: trunks are extra fun, so generation must include them; this replaces the rule that trunks in saved climbs are hand-placed only). Generate redoes generated trunks and keeps hand-placed ones; a generated trunk can't be moved or deleted by hand. The checker can't model wall bounces: it warns at each wall gate and next to hand-placed trunks, and they are tested by playing.
 
 Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):
 
 | Tier | Platforms | Manual | Auto | Introduces |
 |---|---|---|---|---|
-| Starting | 1–100 | 1–20 | 21–100 | standard only |
-| Lower | 101–300 | 101–115 | 116–300 | mushroom |
-| Mid | 301–600 | 301–315 | 316–600 | leaves |
-| High | 601–999 | 601–620 | 621–999 | movers, trunks |
+| Starting | 1–100 | 1–20 | 21–100 | standard; gates and trunks from #20; leaves #30, sideways movers #60, mushrooms #90 |
+| Lower | 101–300 | 101–115 | 116–300 | up-and-down movers #150, mushrooms on movers #250 |
+| Mid | 301–600 | 301–315 | 316–600 | (everything; hops a little taller and narrower every 100) |
+| High | 601–999 | 601–620 | 621–999 | (as Mid) |
 | Peak | 1000+ | — | endless, random each run | everything mixed |
 
-The generator places standard platforms, mushrooms, leaves and horizontal movers. It never places trunks, vertical movers, or mushrooms on movers: those exist only where the owner adds them in manual ranges. (Today's only climb, `climb01`, is fully generated, so a normal run never shows a wall bounce yet; the random run does.)
+Types unlock by floor number, the same in every world (owner, 2026-10-23, replacing the per-tier type weights in world.json).
 
-The generator and checker model the normal jump (no momentum), so every climb can be climbed at walking speed. Momentum jumps (§5) go higher and farther, and may skip platforms on purpose; the checker doesn't flag that.
+Generated platforms follow the placement rules (owner, 2026-10-23: the random run's rules, below, for every generated climb: auto ranges, manual drafts and the Peak):
+- Auto ranges get the whole set: the comfortable backbone where a normal jump never skips a floor, readable spacing, gates (momentum, skill, double jump, the three wall-bounce layouts) after a wide runway, the ramp every 100 floors, a breather every 50, and types unlocking with height. Every platform type is generated, trunks, up-and-down movers and mushrooms on movers included.
+- A manual range's first draft is backbone hops only (no gates, no trunks), so the owner starts from something readable.
+- Saved climbs are played by every pet, so their skill and double-jump gates are sized for the weakest skill (today Boba's Nitro Pounce, about 148 px); Choco makes them more easily. The Peak, generated during the run, fits the pet being played.
+- A gate platform is marked in the climb file (`gate`), and the checker checks the hop onto it with the help it allows.
+- The rules count floors as if every earlier tier had its default size, so adding or deleting a hand-made platform doesn't move the breathers and ramp of the tiers after it. Each range keeps its own random stream, and no gate lands on the last floor of a range that another follows.
+
+Outside gates, every hop is a normal jump (no momentum), so a climb can be climbed at walking speed until a gate. Momentum jumps (§5) go higher and farther, and may skip platforms on purpose; the checker doesn't flag that.
 
 Level rules found in testing (the generator follows them; the checker reports them):
 - Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so they are kept out of hop arcs like any platform.
 - Store platforms (owner, 2026-10-23: one after every new tier): every planned tier after the first opens with a store platform, and so does the Peak (its first platform, generated during the run). They are plain, wide standard platforms with no treats on them. A kept hand-made range keeps whatever opens it.
 - No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing. A leaf followed by a mover that is out of reach anywhere along its path is a checker error.
+- No two mushrooms in a row. After a mushroom, the launch target is a short step from the cap toward the side with more room, and the floors after it keep heading that way, clear of the launch's tall arc (found in testing: otherwise the floor after the target could find no room).
+- Floors keep out of trunks, and out from under them by a jump plus the pet's height, so a jump never hits a trunk's underside.
 - Trunks in the way (owner, 2026-10-22): the checker warns when a trunk's solid body overlaps the space a reachable hop sweeps (across: from the take-off's centre to the target's, plus half a body; up: from just above the take-off to the head at the peak). The box is deliberately cautious: it flags a trunk a straight jump from any part of the take-off could reach, even when the usual hop direction would miss it.
 
-How the generator chooses rises, widths, sideways steps and types per tier is in each world.json tier's `generator` rules (described in `TECH_STACK.md`); those values are tuning.
+The placement rules' values (rises, widths, sideways steps, unlock floors, gate rates, wall layouts) are in `placementConfig.ts`, shared by every world (described in `TECH_STACK.md`); those values are tuning.
 
-Random run (dev room, owner, 2026-10-23): because there are no agreed placement rules yet, a dev-only run builds a random climb to test random generation, after how Icy Tower and Doodle Jump stay playable (owner's request; neither developer published its algorithm, so this follows fan wikis and clone write-ups). Opened with `?random` (see `TECH_STACK.md`); a new layout every run, nothing saved.
+Random run (dev room, owner, 2026-10-23): where the placement rules were made and are still tuned. Because there were no agreed placement rules yet, a dev-only run builds a random climb to test random generation, after how Icy Tower and Doodle Jump stay playable (owner's request; neither developer published its algorithm, so this follows fan wikis and clone write-ups). Opened with `?random` (see `TECH_STACK.md`); a new layout every run, nothing saved.
 - A comfortable backbone: most hops are easy normal jumps, and floors sit close enough that a momentum jump can skip one or two, so combos have room. Widths, positions and steps are random.
 - A normal jump never skips a floor (owner, 2026-10-23: floors placed too tight made the floor count unfair): no platform sits where a recent normal hop could land on it, so only momentum, mushroom launches and help climb several floors at once.
 - Readable spacing (owner's notes from a played run, 2026-10-23): floors zig-zag across the screen instead of sticking to a wall; a floor straight above the last one is far enough up that the pet isn't squeezed under it; the floor after a store never sits above the store (its stall would hide it); and the next floor is spaced from a mover's highest point and kept out of a sideways mover's sweep.
@@ -747,7 +756,7 @@ Current temporary values for every item are in `TECH_STACK.md`.
 
 Run length and difficulty:
 - How long a typical run should last, and where a typical player should fall. This decides the size of a climb, its tiers, and the platform that unlocks the next world (§2).
-- Generator tuning: rises, widths, sideways steps, and type mix per tier (world.json `generator`), and how strict "reachable" is.
+- Placement tuning (`placementConfig.ts`): rises, widths, sideways steps, type unlock floors, gate rates and wall layouts, and how strict "reachable" is; whether a world should get its own values.
 
 Run loop (§2):
 - Camera downward allowance and fall-out line.

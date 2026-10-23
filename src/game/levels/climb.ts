@@ -52,15 +52,24 @@ export interface ClimbPlatform {
   // can add more in manual ranges. Shown as a plain platform in a world without a
   // store (world.json `store` and `platforms.store`).
   store?: true;
+  // A gate (generator, 2026-10-23): the hop onto this platform needs help on purpose,
+  // a momentum jump, the pet's skill, a double jump (with the skill), or a wall
+  // bounce; the checker checks it with that help.
+  gate?: GateKind;
 }
 
-// A wall-bounce trunk (manual ranges only). faceX/faceDir describe the straight
-// face as in WallBounceSurface; heights are above the base.
+export type GateKind = 'momentum' | 'skill' | 'doubleJump' | 'wall';
+
+// A wall-bounce trunk: placed by hand in a manual range, or `generated` for an auto
+// range's wall-bounce gate (Generate redoes those and keeps the hand-placed ones).
+// faceX/faceDir describe the straight face as in WallBounceSurface; heights are
+// above the base.
 export interface ClimbWall {
   faceX: number;
   faceDir: -1 | 1;
   bottomH: number;
   topH: number;
+  generated?: true;
 }
 
 // A treat, the collectible currency (owner, 2026-10-22): its centre, world px across

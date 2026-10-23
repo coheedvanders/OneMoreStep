@@ -9,12 +9,8 @@ import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
-import type { Climb, ClimbPlatform } from './climb';
+import type { Climb, ClimbPlatform, ClimbWall } from './climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
-import { worldContent } from '../content/content';
-import { endlessTier } from './climb';
-import { generatePlatforms, mulberry32, storeRules, tierRules } from './generator';
-import { reachParamsFromConfig } from './reachConfig';
 
 // Plays a climb (GAME_DESIGN.md §6, "Climbs"): platforms are created as they come
 // into view above the camera and destroyed once they are well below it. The camera
@@ -47,9 +43,10 @@ export interface ClimbStreamOptions {
   showNumbers?: boolean;
   // The world's shop stall art; without it store platforms are plain platforms.
   stall?: StallArt | null;
-  // Makes the endless part instead of the endless tier's rules (the random run):
-  // `count` platforms after `context`; `first` is true for the first chunk.
-  generateEndless?: (context: ClimbPlatform[], count: number, first: boolean) => ClimbPlatform[];
+  // Makes the endless part (the Peak, generated during the run by the placement rules):
+  // `count` platforms after `context`, and any new trunks; `first` is true for the
+  // first chunk (it opens with the Peak's store).
+  generateEndless?: (context: ClimbPlatform[], count: number, first: boolean) => { platforms: ClimbPlatform[]; walls: ClimbWall[] };
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
@@ -65,13 +62,14 @@ export class ClimbStream {
   private readonly leaves: TemporaryLeaf[] = [];
   private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private next = 0; // first platform index not spawned yet
-  private readonly peakRng: () => number;
   private peakGenerated = 0;
+  // The climb's trunks followed by the Peak's (a copy, so the saved climb is untouched).
+  private readonly trunks: ClimbWall[];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly pet: Pet,
-    private readonly climb: Climb,
+    climb: Climb,
     private readonly baseY: number,
     // First platform index that may be spawned (a test-play starting mid-climb skips
     // everything below its start).
@@ -79,10 +77,9 @@ export class ClimbStream {
     private readonly options: ClimbStreamOptions = {},
   ) {
     this.platforms = climb.platforms.map((p) => structuredClone(p));
+    this.trunks = climb.walls.map((w) => ({ ...w }));
     this.wallBounce = new WallBounce(this.walls);
     this.next = firstIndex;
-    // The Peak is random each run (Confirmed).
-    this.peakRng = mulberry32(Math.floor(Math.random() * 2 ** 31));
   }
 
   get peakCount(): number {
@@ -106,7 +103,7 @@ export class ClimbStream {
     const bottomLimit = viewBottomH - STREAM.despawnBelow;
     for (const s of [...this.spawned.values()]) if (s.top < bottomLimit) this.despawn(s.index);
 
-    this.climb.walls.forEach((w, i) => {
+    this.trunks.forEach((w, i) => {
       const live = this.wallSpawned.get(i);
       if (!live && w.bottomH <= topLimit && w.topH >= bottomLimit) this.spawnWall(i);
       else if (live && w.topH < bottomLimit) this.despawnWall(i);
@@ -183,21 +180,12 @@ export class ClimbStream {
   }
 
   private generatePeak(): void {
+    if (!this.options.generateEndless) return;
     const context = this.platforms.slice(-STREAM.peakContext);
-    if (this.options.generateEndless) {
-      const made = this.options.generateEndless(context, STREAM.peakChunk, this.peakGenerated === 0);
-      this.platforms.push(...made);
-      this.peakGenerated += made.length;
-      return;
-    }
-    const rules = tierRules(endlessTier(worldContent(this.climb.world).tiers));
-    const p = reachParamsFromConfig();
-    // The Peak is a new tier too: its first platform is a store.
-    const opener = this.peakGenerated === 0 ? generatePlatforms(context, 1, storeRules(rules), this.peakRng, p) : [];
-    for (const pl of opener) pl.store = true;
-    const made = [...opener, ...generatePlatforms([...context, ...opener], STREAM.peakChunk - opener.length, rules, this.peakRng, p)];
-    this.platforms.push(...made);
-    this.peakGenerated += made.length;
+    const made = this.options.generateEndless(context, STREAM.peakChunk, this.peakGenerated === 0);
+    this.platforms.push(...made.platforms);
+    this.trunks.push(...made.walls);
+    this.peakGenerated += made.platforms.length;
   }
 
   private collide(zone: Phaser.GameObjects.Zone): Phaser.Physics.Arcade.Collider {
@@ -302,7 +290,7 @@ export class ClimbStream {
   }
 
   private spawnWall(i: number): void {
-    const wall = new WallBounceSurface(this.scene, wallPlacement(this.climb.walls[i], this.baseY));
+    const wall = new WallBounceSurface(this.scene, wallPlacement(this.trunks[i], this.baseY));
     this.walls.push(wall);
     this.wallSpawned.set(i, { wall, collider: this.collide(wall.zone) });
   }

@@ -3,8 +3,9 @@ import { MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { MUSHROOM } from '../config/platformConfig';
 import { mushroomShape } from '../platforms/BouncyMushroom';
 import { wallShape } from '../platforms/WallBounceSurface';
+import { allPets } from '../content/content';
 import type { PetSkill } from '../content/schema';
-import { assistedReach, momentumReach, riseFor, type RandomReach } from './randomRun';
+import { assistedReach, momentumReach, riseFor, type PlacementReach } from './placement';
 import type { ReachParams } from './reach';
 
 // The jump model's inputs, from the game's live values (MOVEMENT can change in the
@@ -33,12 +34,24 @@ export function reachParamsFromConfig(): ReachParams {
   };
 }
 
-// The random run's reach for each kind of hop (dev room, owner 2026-10-23): a normal
-// jump, a full-momentum jump, the selected pet's skill on a normal jump, and a double
-// jump plus the skill.
-export function randomRunReach(skill: PetSkill | undefined): RandomReach {
+// The placement rules' reach for each kind of hop: a normal jump, a full-momentum
+// jump, a pet's skill on a normal jump, and a double jump plus the skill. Built live
+// (the random run, the endless Peak) it uses the pet being played.
+export function placementReach(skill: PetSkill | undefined): PlacementReach {
+  return reachWithSkillRise(skill ? riseFor(SKILL_UP_SPEED[skill], reachParamsFromConfig()) : 0);
+}
+
+// For saved climbs, which every pet plays (owner, 2026-10-23): the weakest pet's skill
+// (Boba's Nitro Pounce today), so its skill and double-jump gates can be made by
+// every pet. A pet without a skill makes it 0, and then skill gates can't be placed.
+export function climbReach(): PlacementReach {
   const p = reachParamsFromConfig();
-  const skillRise = skill ? riseFor(SKILL_UP_SPEED[skill], p) : 0;
+  const rises = allPets().map((pet) => (pet.skill ? riseFor(SKILL_UP_SPEED[pet.skill], p) : 0));
+  return reachWithSkillRise(rises.length ? Math.min(...rises) : 0);
+}
+
+function reachWithSkillRise(skillRise: number): PlacementReach {
+  const p = reachParamsFromConfig();
   return {
     normal: p,
     momentum: momentumReach(p, MOMENTUM.jumpBoost, MOMENTUM.runSpeed),

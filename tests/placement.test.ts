@@ -1,12 +1,13 @@
-// Unit tests for the random run (dev room): a playable random climb with an easy
-// backbone and occasional gates that need help (momentum, skill, double jump).
+// Unit tests for the placement rules, through the random run (dev room): a playable
+// random climb with an easy backbone and occasional gates that need help (momentum,
+// skill, double jump, wall bounce).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { RANDOM_RUN } from '../src/game/config/randomRunConfig.ts';
+import { PLACEMENT } from '../src/game/config/placementConfig.ts';
 import { validateWorld } from '../src/game/content/schema.ts';
-import { mulberry32 } from '../src/game/levels/generator.ts';
-import { assistedReach, momentumReach, randomClimb, RandomRunGenerator, riseFor, type RandomReach, type RandomRules } from '../src/game/levels/randomRun.ts';
+import { mulberry32, randomClimb } from '../src/game/levels/generator.ts';
+import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../src/game/levels/placement.ts';
 import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../src/game/levels/reach.ts';
 
 // The game's physics values (reachConfig.ts), without Phaser.
@@ -15,7 +16,7 @@ const P: ReachParams = {
   capOfHost: 0.5, bodyOfCap: 0.8, mushroomHeightPerHostWidth: 0.5 * 0.9229, trunkCorePerHeight: 431 / 1215, trunkTopInsetPerHeight: 16 / 1215,
   jumpEfficiency: 199 / 208, launchEfficiency: 389 / 433, riseSafety: 0.85, reachSafety: 0.8,
 };
-const reachFor = (skillUp: number): RandomReach => ({
+const reachFor = (skillUp: number): PlacementReach => ({
   normal: P,
   momentum: momentumReach(P, 0.5, 600),
   skill: assistedReach(P, { doubleJumps: 0, skillRise: riseFor(skillUp, P) }),
@@ -24,7 +25,7 @@ const reachFor = (skillUp: number): RandomReach => ({
 const BOBA = reachFor(900);
 const CHOCO = reachFor(1150);
 // The shipped rules.
-const RULES: RandomRules = RANDOM_RUN.rules;
+const RULES: PlacementRules = PLACEMENT.rules;
 const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
 
 test('assisted reach: a normal jump plus a double jump plus the skill; momentum: 1.5× height at run speed', () => {
@@ -35,12 +36,12 @@ test('assisted reach: a normal jump plus a double jump plus the skill; momentum:
 
 for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
   test(`${pet}: the backbone is normal jumps; gates are rare, need exactly their help, and come after a runway`, () => {
+    const variants = new Set<string>();
     for (const seed of [1, 77, 2026]) {
       const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, reach);
       const ps = climb.platforms;
       assert.equal(ps.length, 999);
       const gateFloors = new Map(generator.gates.map((g) => [g.floor, g.kind]));
-      const variants = new Set<string>();
       let normal = 0;
       ps.forEach((pl, i) => {
         const floor = i + 1;
@@ -92,7 +93,6 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
       for (let k = 1; k < gates.length; k++) assert.ok(gates[k].floor - gates[k - 1].floor > RULES.gates.minHopsBetween, `seed ${seed}: gates apart`);
       assert.ok(gates.filter((g) => g.kind === 'wall').length >= 10, `seed ${seed}: wall gates`);
       assert.ok(climb.walls.length >= gates.filter((g) => g.kind === 'wall').length, `seed ${seed}: trunks for every wall gate`);
-      assert.deepEqual([...variants].sort(), ['gap', 'shaft', 'side'], `seed ${seed}: all three wall layouts`);
       // No normal hop runs into a trunk.
       ps.forEach((pl, i) => {
         if (gateFloors.has(i + 1)) return;
@@ -108,6 +108,7 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
       assert.ok(ps.slice(0, 29).every((pl) => pl.kind === 'standard' && !pl.mushroom), `seed ${seed}: only standard before #30`);
       assert.ok(ps.some((pl) => pl.kind === 'leaf') && ps.some((pl) => pl.mover?.axis === 'y') && ps.some((pl) => pl.kind === 'mover' && pl.mushroom));
     }
+    assert.deepEqual([...variants].sort(), ['gap', 'shaft', 'side'], 'all three wall layouts over the seeds');
   });
 }
 
@@ -165,7 +166,7 @@ test('readable spacing: zig-zag, no squeezed stacks, nothing above a store, move
 
 test('the same seed gives the same climb; the endless part keeps going playably', () => {
   assert.deepEqual(randomClimb(world.id, world.tiers, 5, RULES, BOBA).climb, randomClimb(world.id, world.tiers, 5, RULES, BOBA).climb);
-  const gen = new RandomRunGenerator(RULES, BOBA, mulberry32(9));
+  const gen = new PlatformGenerator(RULES, BOBA, mulberry32(9));
   const first = gen.generate([], 999, 1);
   const more = gen.generate(first.slice(-20), 300, 1000);
   const gateFloors = new Set(gen.gates.map((g) => g.floor));

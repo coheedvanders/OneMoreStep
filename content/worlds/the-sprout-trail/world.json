@@ -10,13 +10,7 @@
       "background": "world/the-sprout-trail/background/background-starting.jpg",
       "backgroundStart": 0,
       "platforms": 100,
-      "manualIntro": 20,
-      "generator": {
-        "weights": { "standard": 1, "mushroom": 0, "leaf": 0, "mover": 0 },
-        "rise": [70, 110],
-        "width": [150, 190],
-        "side": [170, 250]
-      }
+      "manualIntro": 20
     },
     {
       "id": "lower",
@@ -24,14 +18,7 @@
       "background": "world/the-sprout-trail/background/background-lower.jpg",
       "backgroundStart": 0.15,
       "platforms": 200,
-      "manualIntro": 15,
-      "generator": {
-        "weights": { "standard": 0.8, "mushroom": 0.2, "leaf": 0, "mover": 0 },
-        "rise": [80, 120],
-        "width": [130, 170],
-        "side": [170, 250]
-      },
-      "introWeights": { "standard": 0.8, "mushroom": 0.35, "leaf": 0, "mover": 0 }
+      "manualIntro": 15
     },
     {
       "id": "mid",
@@ -39,14 +26,7 @@
       "background": "world/the-sprout-trail/background/background-mid.jpg",
       "backgroundStart": 0.35,
       "platforms": 300,
-      "manualIntro": 15,
-      "generator": {
-        "weights": { "standard": 0.6, "mushroom": 0.15, "leaf": 0.25, "mover": 0 },
-        "rise": [90, 130],
-        "width": [120, 160],
-        "side": [170, 250]
-      },
-      "introWeights": { "standard": 0.6, "mushroom": 0.15, "leaf": 0.4, "mover": 0 }
+      "manualIntro": 15
     },
     {
       "id": "higher",
@@ -54,27 +34,14 @@
       "background": "world/the-sprout-trail/background/background-higher.jpg",
       "backgroundStart": 0.55,
       "platforms": 399,
-      "manualIntro": 20,
-      "generator": {
-        "weights": { "standard": 0.5, "mushroom": 0.15, "leaf": 0.15, "mover": 0.2 },
-        "rise": [90, 140],
-        "width": [110, 150],
-        "side": [170, 250]
-      },
-      "introWeights": { "standard": 0.5, "mushroom": 0.15, "leaf": 0.15, "mover": 0.35 }
+      "manualIntro": 20
     },
     {
       "id": "peak",
       "name": "The Vinebound Peak",
       "background": "world/the-sprout-trail/background/background-peak.jpg",
       "backgroundStart": 0.8,
-      "endless": true,
-      "generator": {
-        "weights": { "standard": 0.4, "mushroom": 0.15, "leaf": 0.2, "mover": 0.25 },
-        "rise": [100, 150],
-        "width": [100, 140],
-        "side": [170, 250]
-      }
+      "endless": true
     }
   ],
   "platforms": {

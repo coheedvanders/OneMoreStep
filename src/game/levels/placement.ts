@@ -1,10 +1,13 @@
-import { centerOf, defaultPlan, isPlatform, planLength, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type WorldTier } from './climb.ts';
-import { acceptable, clearanceLift, inRecentArc, markTierStores, mulberry32, STORE_WIDTH } from './generator.ts';
-import { BASE_SURFACE, canHop, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
+import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
+import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 
-// The random run (dev room, owner 2026-10-23): a random climb that stays playable,
-// after how Icy Tower and Doodle Jump build theirs (owner's request; fan wikis and
-// clone write-ups, as neither developer published its algorithm):
+export type { GateKind } from './climb.ts';
+
+// Platform placement for every generated climb (owner, 2026-10-23): the World
+// Generator's auto ranges and manual drafts (generator.ts), the endless Peak, and the
+// random run (dev room). The rules were made in the random run, a random climb that
+// stays playable after how Icy Tower and Doodle Jump build theirs (owner's request;
+// fan wikis and clone write-ups, as neither developer published its algorithm):
 // - A comfortable backbone: most hops are easy normal jumps, floors close enough that
 //   a momentum jump skips one or two, so combos have room (Icy Tower's stacked floors,
 //   Doodle Jump's always-reachable path). Widths, positions and steps are random.
@@ -31,14 +34,64 @@ import { BASE_SURFACE, canHop, jumpRise, trunkBox, trunkConflicts, type ReachPar
 // - A ramp (Icy Tower): every 100 floors platforms get a little narrower and hops a
 //   little taller, up to a limit; every 50th floor is a wide breather.
 // - Types unlock with height, each with its own weight (Doodle Jump's score-gated
-//   platform types).
-// Pure, no Phaser, so it can be unit-tested (tests/randomRun.test.ts).
+//   platform types). No two mushrooms in a row, and no mover right after a leaf or a
+//   mover (the pet would wait for it, and a leaf collapses about 1 s after landing).
+// Pure, no Phaser, so it can be unit-tested (tests/placement.test.ts).
 
-export type RandomKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
-export type GateKind = 'momentum' | 'skill' | 'doubleJump' | 'wall';
+export type PlacementKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
 export type WallVariant = 'gap' | 'side' | 'shaft';
 
-export interface RandomRules {
+// Small, fast, seedable PRNG (mulberry32). Returns floats in [0, 1).
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Store platforms: wide enough for the stall to stand taller than the pet.
+export const STORE_WIDTH: [number, number] = [220, 240];
+
+// Reachable from prev, its hop's arc is clear, and it sits in no recent hop's arc.
+// `all` is every platform before the candidate (its last one is `prev`).
+export function acceptable(all: readonly ClimbPlatform[], prev: ClimbPlatform | Surface, candidate: ClimbPlatform, p: ReachParams): boolean {
+  const hop = canHop(prev, candidate, p);
+  if (!hop.ok) return false;
+  const index = all.length;
+  const trial = [...all, candidate];
+  if (arcConflicts(trial, index, hop.how ?? 'jump', p).length) return false;
+  return !inRecentArc(all, candidate, p);
+}
+
+// Whether `candidate` (placed after `all`) sits where one of the last few hops could
+// land on it instead of its own target.
+export function inRecentArc(all: readonly ClimbPlatform[], candidate: ClimbPlatform, p: ReachParams): boolean {
+  const index = all.length;
+  const trial = [...all, candidate];
+  for (let i = Math.max(0, index - 6); i < index; i++) {
+    const how = canHop(i === 0 ? BASE_SURFACE : trial[i - 1], trial[i], p).how ?? 'jump';
+    if (arcConflicts(trial, i, how, p).includes(index)) return true;
+  }
+  return false;
+}
+
+// Extra height that lifts `candidate` above the catching band of the last few hops
+// whose arcs it overlaps (0 if none).
+export function clearanceLift(all: readonly ClimbPlatform[], candidate: ClimbPlatform, p: ReachParams): number {
+  let lift = 0;
+  for (let i = Math.max(0, all.length - 6); i < all.length; i++) {
+    const how = canHop(i === 0 ? BASE_SURFACE : all[i - 1], all[i], p).how ?? 'jump';
+    const arc = hopArc(all, i, how, p);
+    if (inArc(arc, candidate)) lift = Math.max(lift, Math.ceil(arc.peakH + ARC_MARGIN.abovePeak - candidate.h));
+  }
+  return lift;
+}
+
+export interface PlacementRules {
   backbone: {
     rise: [number, number]; // px between consecutive tops (from a mover's highest point)
     side: [number, number]; // px between consecutive centres, least and most
@@ -49,7 +102,7 @@ export interface RandomRules {
   ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
   breather: { everyFloors: number; width: number };
   // A kind appears from floor `from` with relative weight `weight`.
-  unlocks: { kind: RandomKind; from: number; weight: number }[];
+  unlocks: { kind: PlacementKind; from: number; weight: number }[];
   moverRange: [number, number];
   gates: {
     fromFloor: number; // no gates before this floor
@@ -74,7 +127,7 @@ export interface RandomRules {
 
 // The reach for each kind of hop: a normal jump, a momentum jump, the pet's skill on a
 // normal jump, and a double jump plus the skill.
-export interface RandomReach {
+export interface PlacementReach {
   normal: ReachParams;
   momentum: ReachParams;
   skill: ReachParams;
@@ -88,6 +141,7 @@ export interface ReachHelp {
 }
 
 const EDGE = 12; // keep platforms this far inside the world's sides
+const AFTER_MUSHROOM_SIDE: [number, number] = [130, 190]; // from the mushroom's cap
 const ATTEMPTS = 120;
 
 // Reach params for a jump that rises as high as a normal jump plus the help: the same
@@ -107,9 +161,9 @@ export function riseFor(upSpeed: number, p: ReachParams): number {
   return ((upSpeed * upSpeed) / (2 * p.gravity)) * p.jumpEfficiency;
 }
 
-export class RandomRunGenerator {
-  private readonly rules: RandomRules;
-  private readonly reach: RandomReach;
+export class PlatformGenerator {
+  private readonly rules: PlacementRules;
+  private readonly reach: PlacementReach;
   private readonly rng: () => number;
   private lastGateAt = -Infinity; // floor of the last gate target
   private lastDoubleJumpGateAt = 0;
@@ -122,14 +176,34 @@ export class RandomRunGenerator {
   // A wall-bounce gate planned on its runway, placed on the next floor.
   private pendingWall: { variant: WallVariant; s: 1 | -1; inner: number; bounces: number; rise: number; gap: number } | null = null;
 
-  constructor(rules: RandomRules, reach: RandomReach, rng: () => number) {
+  private readonly gatesOn: boolean;
+  // Trunks already in the climb (hand-placed, or from an earlier range), kept clear of.
+  private readonly known: readonly ClimbWall[];
+  // Last floor a gate target may be on (generate's `lastFloor` − 1).
+  private gateLimit = Infinity;
+
+  // `gates: false` makes backbone hops only, no gates or trunks (a manual range's first
+  // draft). `walls`: trunks already in the climb, which new floors keep out of.
+  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[] } = {}) {
     this.rules = rules;
     this.reach = reach;
     this.rng = rng;
+    this.gatesOn = options.gates ?? true;
+    this.known = options.walls ?? [];
   }
 
   // `count` platforms after `existing`, numbered from `firstFloor`; returns the new ones.
-  generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number): ClimbPlatform[] {
+  // Gates already among `existing` count for spacing (a new range carries on after the
+  // last one). `lastFloor`: the floor that ends a range followed by another, so a gate
+  // never lands on it (a wall gate's trunk would poke into the next range).
+  generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number, lastFloor = Infinity): ClimbPlatform[] {
+    for (let back = 1; back <= existing.length && back <= 10; back++) {
+      const gate = existing[existing.length - back].gate;
+      if (!gate) continue;
+      this.lastGateAt = Math.max(this.lastGateAt, firstFloor - back);
+      if (gate === 'doubleJump') this.lastDoubleJumpGateAt = Math.max(this.lastDoubleJumpGateAt, firstFloor - back);
+    }
+    this.gateLimit = lastFloor - 1;
     const all = [...existing];
     const made: ClimbPlatform[] = [];
     for (let k = 0; k < count; k++) {
@@ -165,7 +239,8 @@ export class RandomRunGenerator {
     // Decide here whether the next hop is a gate: this platform is then its runway.
     const g = r.gates;
     const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
-    if (!nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
+    const gateFits = this.gatesOn && floor + 1 <= this.gateLimit;
+    if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
       const canDouble = floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
       this.pendingGate = canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate();
       if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
@@ -177,7 +252,8 @@ export class RandomRunGenerator {
       this.pendingGate = null;
       this.pendingWall = null;
     }
-    return this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor)) ?? this.fallback(all, this.widthAt(floor)[1]);
+    const prev = all[all.length - 1];
+    return this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor, prev)) ?? this.fallback(all, this.widthAt(floor)[1]);
   }
 
   // Momentum, skill or wall gate, by their weights.
@@ -206,8 +282,11 @@ export class RandomRunGenerator {
     return [Math.min(most, this.rules.backbone.rise[0] + grow), Math.min(most, this.rules.backbone.rise[1] + grow)];
   }
 
-  private pickKind(floor: number): RandomKind {
-    const open = this.rules.unlocks.filter((u) => floor >= u.from && u.weight > 0);
+  private pickKind(floor: number, prev?: ClimbPlatform): PlacementKind {
+    const afterMushroom = !!prev?.mushroom;
+    const afterLeafOrMover = prev?.kind === 'leaf' || prev?.kind === 'mover';
+    const allowed = (k: PlacementKind) => !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
+    const open = this.rules.unlocks.filter((u) => floor >= u.from && u.weight > 0 && allowed(u.kind));
     const total = open.reduce((s, u) => s + u.weight, 0);
     let roll = this.rng() * total;
     for (const u of open) {
@@ -225,7 +304,7 @@ export class RandomRunGenerator {
   // reachable, and lifted clear of any recent normal hop's arc (so a normal jump can't
   // catch it and skip a floor).
   // `at`: put the floor near this centre instead of zig-zagging (a wall gate's runway).
-  private backbone(all: readonly ClimbPlatform[], floor: number, width: [number, number], kind: () => RandomKind, at?: number): ClimbPlatform | undefined {
+  private backbone(all: readonly ClimbPlatform[], floor: number, width: [number, number], kind: () => PlacementKind, at?: number): ClimbPlatform | undefined {
     const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
     const { side, stackedMinRise, keepDirection } = this.rules.backbone;
     const normal = this.reach.normal;
@@ -234,6 +313,10 @@ export class RandomRunGenerator {
     const prevSpan = spanOf(prev);
     const prevCenter = isPlatform(prev) ? centerOf(prev) : WORLD_WIDTH * 0.15;
     const aboveStore = isPlatform(prev) && !!prev.store;
+    // After a mushroom: land a short step from the cap toward the side with more room,
+    // and keep heading that way, so the next floors clear the launch's tall arc (the
+    // World Generator's old rule; without it the floor after could find no room).
+    const cap = isPlatform(prev) && prev.mushroom ? prev.left + prev.mushroom.at * (prev.right - prev.left) : undefined;
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const w = Math.round(this.between(width[0], width[1]));
       // Zig-zag: step `dir`-wards; a step that would cross a wall heads back instead.
@@ -244,10 +327,14 @@ export class RandomRunGenerator {
         dir = dir === 1 ? -1 : 1;
         c = prevCenter + dir * stepX;
       }
+      if (cap !== undefined && at === undefined) {
+        dir = cap < WORLD_WIDTH / 2 ? 1 : -1;
+        c = cap + dir * this.between(AFTER_MUSHROOM_SIDE[0], AFTER_MUSHROOM_SIDE[1]);
+      }
       if (at !== undefined) c = at + this.between(-12, 12);
       c = this.clampCenter(c, w);
       // Keep the least sideways step (relaxed for the last tries, so a floor is found).
-      if (at === undefined && Math.abs(c - prevCenter) < side[0] && attempt < ATTEMPTS * 0.75) continue;
+      if (at === undefined && cap === undefined && Math.abs(c - prevCenter) < side[0] && attempt < ATTEMPTS * 0.75) continue;
       const p = this.make(kind(), c, w, prevTop + this.between(rise[0], rise[1]));
       const span = spanOf(p);
       const overlaps = span[0] < prevSpan[1] && span[1] > prevSpan[0];
@@ -255,7 +342,7 @@ export class RandomRunGenerator {
       if (overlaps) p.h = Math.max(p.h, Math.round(prevTop + stackedMinRise));
       p.h += clearanceLift(all, p, normal);
       if (acceptable(all, prev, p, normal) && this.clearOfTrunks(all, p)) {
-        this.dir = this.rng() < keepDirection ? dir : dir === 1 ? -1 : 1;
+        this.dir = cap !== undefined || this.rng() < keepDirection ? dir : dir === 1 ? -1 : 1;
         return p;
       }
     }
@@ -275,10 +362,11 @@ export class RandomRunGenerator {
       const w = Math.round(this.between(width[0], width[1]));
       const c = this.clampCenter(this.between(w / 2 + EDGE, WORLD_WIDTH - w / 2 - EDGE), w);
       const p = this.make('standard', c, w, prev.h + this.between(minRise, maxRise));
-      if (canHop(prev, p, help).ok && !without.some((r) => canHop(prev, p, r).ok) && !inRecentArc(all, p, this.reach.normal)) {
+      if (canHop(prev, p, help).ok && !without.some((r) => canHop(prev, p, r).ok) && !inRecentArc(all, p, this.reach.normal) && this.clearOfTrunks(all, p)) {
         this.lastGateAt = floor;
         if (kind === 'doubleJump') this.lastDoubleJumpGateAt = floor;
         this.gates.push({ floor, kind });
+        p.gate = kind;
         return p;
       }
     }
@@ -338,13 +426,14 @@ export class RandomRunGenerator {
     this.walls.push(...placed.walls);
     this.lastGateAt = floor;
     this.gates.push({ floor, kind: 'wall', variant: plan.variant });
+    placed.target.gate = 'wall';
     return placed.target;
   }
 
   // One trunk out across a gap (or against the screen's edge), the target hanging back
   // above the gap on the runway's side: jump at the trunk, grab it near the top of the
   // jump, and bounce back up onto the target. Out of a normal and a momentum jump's reach.
-  private singleTrunk(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<RandomRunGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
+  private singleTrunk(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<PlatformGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
     const one = this.rules.gates.wall.single;
     const p = this.reach.normal;
     const s = plan.s;
@@ -362,7 +451,7 @@ export class RandomRunGenerator {
       const w = Math.round(this.between(width[0], width[1]));
       const target = this.make('standard', this.clampCenter(faceX - s * (w / 2 + this.between(one.targetOffset[0], one.targetOffset[1])), w), w, targetH);
       if (s > 0 ? target.right > faceX - 20 : target.left < faceX + 20) continue;
-      if (canHop(runway, target, p).ok || canHop(runway, target, this.reach.momentum).ok || inRecentArc(all, target, p)) continue;
+      if (canHop(runway, target, p).ok || canHop(runway, target, this.reach.momentum).ok || inRecentArc(all, target, p) || !this.clearOfTrunks(all, target)) continue;
       if (!this.trunkFits(all, wall)) return undefined;
       return { walls: [wall], target };
     }
@@ -373,7 +462,7 @@ export class RandomRunGenerator {
   // other until the target, which spans the shaft just above the trunks' tops. Each
   // side is cut into segments no taller than maxSegment (a trunk's width grows with
   // its height).
-  private shaft(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<RandomRunGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
+  private shaft(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<PlatformGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
     const sh = this.rules.gates.wall.shaft;
     const p = this.reach.normal;
     const center = centerOf(runway);
@@ -394,7 +483,7 @@ export class RandomRunGenerator {
     }
     const w = plan.inner - 24;
     const target = this.make('standard', center, w, targetH);
-    if (inRecentArc(all, target, p) || !walls.every((wall) => this.trunkFits(all, wall))) return undefined;
+    if (inRecentArc(all, target, p) || !this.clearOfTrunks(all, target) || !walls.every((wall) => this.trunkFits(all, wall))) return undefined;
     return { walls, target };
   }
 
@@ -402,6 +491,11 @@ export class RandomRunGenerator {
   private trunkFits(all: readonly ClimbPlatform[], wall: ClimbWall): boolean {
     const p = this.reach.normal;
     const box = trunkBox(wall, p);
+    // Not on top of another trunk (a hand-placed one, or an earlier gate's).
+    for (const other of [...this.known, ...this.walls.slice(-6)]) {
+      const o = trunkBox(other, p);
+      if (o.right > box.left - 60 && o.left < box.right + 60 && o.h > box.bottomH - 150 && o.bottomH < box.h + 150) return false;
+    }
     for (let j = Math.max(0, all.length - 8); j < all.length; j++) {
       const pl = all[j];
       if (pl.right > box.left - 10 && pl.left < box.right + 10 && pl.h > box.bottomH - 120 && pl.h < box.h + 20) return false;
@@ -415,12 +509,15 @@ export class RandomRunGenerator {
 
   // A new floor isn't inside a recent trunk, and its hop doesn't run into one.
   private clearOfTrunks(all: readonly ClimbPlatform[], candidate: ClimbPlatform): boolean {
-    if (!this.walls.length) return true;
+    const walls = [...this.known, ...this.walls.slice(-6)].filter((w) => w.topH > candidate.h - 700 && w.bottomH < candidate.h + 700);
+    if (!walls.length) return true;
     const p = this.reach.normal;
-    const walls = this.walls.slice(-6);
+    // Not inside a trunk, and not under one closer than a jump plus the body's height
+    // (a jump from there would hit its underside).
+    const below = jumpRise(p) + p.bodyHeight;
     for (const w of walls) {
       const box = trunkBox(w, p);
-      if (candidate.right > box.left - 10 && candidate.left < box.right + 10 && candidate.h > box.bottomH - 150 && candidate.h < box.h + 20) return false;
+      if (candidate.right > box.left - 10 && candidate.left < box.right + 10 && candidate.h > box.bottomH - below && candidate.h < box.h + 20) return false;
     }
     const trial = [...all, candidate];
     const how = canHop(all.length ? all[all.length - 1] : BASE_SURFACE, candidate, p).how ?? 'jump';
@@ -431,7 +528,7 @@ export class RandomRunGenerator {
     return Math.min(WORLD_WIDTH - EDGE - w / 2, Math.max(EDGE + w / 2, c));
   }
 
-  private make(kind: RandomKind, center: number, width: number, h: number): ClimbPlatform {
+  private make(kind: PlacementKind, center: number, width: number, h: number): ClimbPlatform {
     const left = Math.round(center - width / 2);
     const p: ClimbPlatform = { kind: kind === 'leaf' ? 'leaf' : kind.startsWith('mover') ? 'mover' : 'standard', left, right: left + width, h: Math.round(h) };
     if (kind === 'moverX' || kind === 'moverMushroom') {
@@ -448,12 +545,34 @@ export class RandomRunGenerator {
     return p;
   }
 
-  // Nothing random fitted: a small standard hop straight above, always reachable.
+  // Nothing random fitted: search for a plain floor a normal jump makes, clear of the
+  // recent arcs and trunks, lowest rise first, near a zig-zag step first. Only if none
+  // fits, a hop straight above (the checker would flag it if it's out of reach: a
+  // mushroom launch's tall arc can lift it, found in testing).
   private fallback(all: readonly ClimbPlatform[], width: number): ClimbPlatform {
     const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
-    const center = this.clampCenter(isPlatform(prev) ? centerOf(prev) : WORLD_WIDTH / 2, width);
-    const p = this.make('standard', center, width, topOf(prev) + this.rules.backbone.stackedMinRise);
-    p.h += clearanceLift(all, p, this.reach.normal);
+    const normal = this.reach.normal;
+    const prevTop = topOf(prev);
+    const prevSpan = spanOf(prev);
+    const prevCenter = isPlatform(prev) ? centerOf(prev) : WORLD_WIDTH / 2;
+    const aim = prevCenter + this.dir * 190;
+    const centers: number[] = [];
+    for (let c = EDGE + width / 2; c <= WORLD_WIDTH - EDGE - width / 2; c += 20) centers.push(c);
+    centers.sort((a, b) => Math.abs(a - aim) - Math.abs(b - aim));
+    const most = jumpRise(normal) * normal.riseSafety;
+    for (let rise = this.rules.backbone.rise[0]; rise <= most; rise += 10) {
+      for (const c of centers) {
+        const p = this.make('standard', c, width, prevTop + rise);
+        const overlaps = p.left < prevSpan[1] && p.right > prevSpan[0];
+        if (overlaps && (rise < this.rules.backbone.stackedMinRise || (isPlatform(prev) && prev.store))) continue;
+        if (acceptable(all, prev, p, normal) && this.clearOfTrunks(all, p)) {
+          this.dir = c > prevCenter ? -1 : 1;
+          return p;
+        }
+      }
+    }
+    const p = this.make('standard', this.clampCenter(prevCenter, width), width, prevTop + this.rules.backbone.stackedMinRise);
+    p.h += clearanceLift(all, p, normal);
     return p;
   }
 }
@@ -467,25 +586,4 @@ function topOf(p: ClimbPlatform | Surface): number {
 function spanOf(p: ClimbPlatform | Surface): [number, number] {
   const dx = isPlatform(p) && p.mover?.axis === 'x' ? p.mover.range : 0;
   return [p.left + Math.min(0, dx), p.right + Math.max(0, dx)];
-}
-
-// A whole random climb over the world's default plan, so backgrounds, banners and
-// stores follow the tiers as usual: every tier after the first opens with a store.
-// Returns the climb and its generator, which carries on for the endless part.
-export function randomClimb(world: string, tiers: readonly WorldTier[], seed: number, rules: RandomRules, reach: RandomReach): { climb: Climb; generator: RandomRunGenerator } {
-  const generator = new RandomRunGenerator(rules, reach, mulberry32(seed));
-  const plan = defaultPlan(tiers);
-  const platforms: ClimbPlatform[] = [];
-  plan.forEach((tier, i) => {
-    let count = tier.to - tier.from + 1;
-    if (i > 0) {
-      platforms.push(generator.store(platforms, platforms.length + 1));
-      count--;
-    }
-    platforms.push(...generator.generate(platforms, count, platforms.length + 1));
-  });
-  markTierStores(plan, platforms);
-  // The climb shares the generator's trunk list, so trunks of the endless part show up too.
-  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls };
-  return { climb, generator };
 }

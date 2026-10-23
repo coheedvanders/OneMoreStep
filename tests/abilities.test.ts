@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { validateWorld } from '../src/game/content/schema.ts';
 import { defaultPlan, rangeOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
 import { generateClimbPlatforms, markTierStores, mulberry32 } from '../src/game/levels/generator.ts';
+import { assistedReach, momentumReach } from '../src/game/levels/placement.ts';
+import { PLACEMENT as PLACEMENT_RULES } from '../src/game/config/placementConfig.ts';
 import { jumpRise, type ReachParams } from '../src/game/levels/reach.ts';
 import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../src/game/levels/treats.ts';
 import { DoubleJumpCharges } from '../src/game/state/doubleJumpCharges.ts';
@@ -23,6 +25,8 @@ const P: ReachParams = {
   capOfHost: 0.5, bodyOfCap: 0.6, mushroomHeightPerHostWidth: 0.35, trunkCorePerHeight: 0.3, trunkTopInsetPerHeight: 0.1,
   jumpEfficiency: 199 / 208, launchEfficiency: 389 / 433, riseSafety: 0.85, reachSafety: 0.8,
 };
+// The placement rules' reach for these physics values (Boba's Pounce rise, ~148 px).
+const REACH = { normal: P, momentum: momentumReach(P, 0.5, 600), skill: assistedReach(P, { doubleJumps: 0, skillRise: 148 }), doubleJump: assistedReach(P, { doubleJumps: 1, skillRise: 148 }) };
 const PLACEMENT: TreatPlacement = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
 
 // One jump sequence: a jump from the ground, `useDuring` double jumps in the air,
@@ -158,7 +162,7 @@ test('every tier after the first opens with a store platform, a plain standard o
   const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
   const plan = defaultPlan(world.tiers);
   for (const seed of [1, 42, 977]) {
-    const platforms = generateClimbPlatforms(plan, world.tiers, seed, P);
+    const platforms = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT_RULES.rules, REACH).platforms;
     const stores = platforms.flatMap((p, i) => (p.store ? [i + 1] : []));
     assert.deepEqual(stores, plan.slice(1).map((t) => t.from), `seed ${seed}`);
     for (const n of stores) {
@@ -211,7 +215,7 @@ test('treats go on standard and leaf platforms only, route ones just above, bonu
 test('generated climbs get treats in auto ranges only, the same every time', () => {
   const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
   const plan = defaultPlan(world.tiers);
-  const platforms = generateClimbPlatforms(plan, world.tiers, 42, P);
+  const platforms = generateClimbPlatforms(plan, world.tiers, 42, PLACEMENT_RULES.rules, REACH).platforms;
   const a = generateClimbTreats(plan, platforms, 42, PLACEMENT, P);
   const b = generateClimbTreats(plan, platforms, 42, PLACEMENT, P);
   assert.deepEqual(a, b);
