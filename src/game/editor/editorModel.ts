@@ -227,6 +227,8 @@ class EditorModel {
     else platform.mover ??= { axis: 'x', range: 150 };
     // A store is a plain static standard platform.
     if (!platform.store || platform.kind !== 'standard' || platform.mushroom) delete platform.store;
+    // Falling and fading are plain static standard platforms too (hazards.ts).
+    if (!platform.behavior || platform.kind !== 'standard' || platform.mushroom || platform.store) delete platform.behavior;
     this.climb.platforms[index] = platform;
     // A finished height change keeps the range ordered by height.
     if (recheck && patch.h !== undefined) this.settle(index);

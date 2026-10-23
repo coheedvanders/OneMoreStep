@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
 import type { GroundSupport, Pet } from '../entities/Pet';
+import { FadingPlatform, FallingPlatform } from '../platforms/BehaviorPlatforms';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
 import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
@@ -62,6 +63,8 @@ export class ClimbStream {
   private readonly wallSpawned = new Map<number, { wall: WallBounceSurface; collider: Phaser.Physics.Arcade.Collider }>();
   private readonly movers: MovingPlatform[] = [];
   private readonly leaves: TemporaryLeaf[] = [];
+  private readonly falling: FallingPlatform[] = [];
+  private readonly fading: FadingPlatform[] = [];
   private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private next = 0; // first platform index not spawned yet
   // The world's visual sub-stages: each platform's art takes its floor's tint.
@@ -131,6 +134,8 @@ export class ClimbStream {
       mushroom.update(this.pet, now);
     }
     for (const leaf of this.leaves) leaf.update(this.pet, now);
+    for (const f of this.falling) f.update(this.pet, now, dt);
+    for (const f of this.fading) f.update(now);
     this.wallBounce.update(this.pet, intent, now, dt);
     return support;
   }
@@ -240,6 +245,24 @@ export class ClimbStream {
       return;
     }
     const placement = ledgePlacement(p, baseY);
+    if (p.behavior) {
+      // Falling or fading (phase B): their own art, body and timer.
+      const list: (FallingPlatform | FadingPlatform)[] = p.behavior === 'falling' ? this.falling : this.fading;
+      const platform = p.behavior === 'falling' ? new FallingPlatform(scene, placement, index + 1, this.tintFor(index)) : new FadingPlatform(scene, placement, index + 1, this.tintFor(index));
+      const collider = this.collide(platform.zone);
+      list.push(platform);
+      this.spawned.set(index, {
+        index,
+        top,
+        surface: () => platform.surface,
+        destroy: () => {
+          collider.destroy();
+          platform.destroy();
+          list.splice(list.indexOf(platform), 1);
+        },
+      });
+      return;
+    }
     const art = addStandardPlatformArt(scene, placement).setTint(this.tintFor(index));
     const zone = addSurfaceBody(scene, p.left, p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
     const collider = this.collide(zone);

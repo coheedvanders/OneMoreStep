@@ -1,3 +1,4 @@
+import { isTimeLimited } from './hazards.ts';
 import { isPlatform, surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
 
 // Jump model and climb checker: can the pet get from each platform to the next with
@@ -180,12 +181,20 @@ export function checkClimb(climb: Pick<Climb, 'platforms' | 'walls'>, p: ReachPa
       }
       continue;
     }
-    // From a leaf the pet can't wait long (it collapses about 1 s after landing), so a
-    // mover after a leaf must be reachable wherever it is along its path.
-    if (isPlatform(from) && from.kind === 'leaf' && to.kind === 'mover') {
+    // A behaviour only on a plain static standard platform (levels/hazards.ts).
+    if (to.behavior && !(to.kind === 'standard' && !to.mover && !to.mushroom && !to.store)) {
+      issues.push({ platform: i + 1, severity: 'error', message: `#${i + 1} is ${to.behavior} but not a plain standard platform` });
+    }
+    // The pet must be able to wait on the platform before a fading one for it to come back.
+    if (to.behavior === 'fading' && isPlatform(from) && isTimeLimited(from)) {
+      issues.push({ platform: i + 1, severity: 'error', message: `#${i} can't be waited on for the fading #${i + 1} to come back` });
+    }
+    // From a leaf, or a falling or fading platform, the pet can't wait long, so a mover
+    // after one must be reachable wherever it is along its path.
+    if (isPlatform(from) && isTimeLimited(from) && to.kind === 'mover') {
       const always = surfacePositions(to).every((s) => canHop(from, s, p).ok);
       if (!always) {
-        issues.push({ platform: i + 1, severity: 'error', message: `#${i} (leaf) → #${i + 1} (mover): the pet may have to wait on the collapsing leaf for the mover` });
+        issues.push({ platform: i + 1, severity: 'error', message: `#${i} (${from.behavior ?? 'leaf'}) → #${i + 1} (mover): the pet may have to wait on it for the mover` });
       }
     }
     for (const k of trunkConflicts(climb, i, hop.how ?? 'jump', p, rise)) {

@@ -61,3 +61,39 @@ export const STORE_STALL = {
   bakeHeight: 400, // px: about twice its tallest drawn height
   depth: 2,
 } as const;
+
+// Falling platforms (owner, 2026-10-24; from #100, how often: placementConfig.ts): after
+// the pet lands, the platform shakes for `warnMs` (shorter the higher it is: [floor, ms]
+// points, linear between), then drops away, drawn for `dropMs` while it falls and
+// fades; collision is off from the moment it drops. Until there is art it is the
+// standard platform with a dusty tint and drawn cracks, so it reads differently before
+// you land. TEMPORARY values.
+export const FALLING_PLATFORM = {
+  warnMs: [
+    [100, 1200],
+    [1000, 600],
+  ],
+  dropMs: 600,
+  dropGravity: 2400, // px/s², how fast the art falls
+  shakePx: 4, // sideways shake while warning
+  shakeHz: 22,
+  dustTint: 0xc9b49c, // multiplied with the sub-stage tint
+  crackColor: 0x4a2c18,
+  crackWidth: 6, // px (the game draws at about half size on a phone)
+  crackEveryPx: 45, // one crack per this much platform width
+} as const;
+
+// Fading platforms (owner, 2026-10-24; from #500, how often: placementConfig.ts): each
+// cycle fades in, stays fully there for `visibleMs` (the last `warnMs` flickering), fades
+// out and stays gone (a faint ghost) for the rest of `goneMs`. Solid only while fully
+// there; it fades even while stood on. Neighbours start at different points of the
+// cycle (levels/hazards.ts). TEMPORARY values.
+export const FADING_PLATFORM = {
+  visibleMs: 2400,
+  goneMs: 1200,
+  fadeMs: 250,
+  warnMs: 500,
+  flickerMs: 90,
+  ghostAlpha: 0.18,
+  flickerAlpha: 0.5,
+} as const;

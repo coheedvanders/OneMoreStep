@@ -57,5 +57,14 @@ export const PLACEMENT = {
       doubleJump: { chance: 0.3, minHops: 8 },
       runwayWidth: 240,
     },
+    // Falling platforms from #100 and fading ones from #500 (owner, 2026-10-24): the chance
+    // an eligible platform (plain static standard, not a runway, store, breather or gate)
+    // gets the behaviour, by floor ([floor, chance] points, linear between). Fading is 10%
+    // at #500 (owner). A fading platform never follows a leaf, a falling or a fading one,
+    // and no mover follows any of them (levels/hazards.ts).
+    hazards: {
+      falling: { from: 100, chance: [[100, 0.08], [500, 0.14], [1000, 0.2], [2000, 0.25]] },
+      fading: { from: 500, chance: [[500, 0.1], [800, 0.14], [1000, 0.18], [2000, 0.22]] },
+    },
   } as PlacementRules,
 };

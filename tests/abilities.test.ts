@@ -169,7 +169,7 @@ test('every tier after the first opens with a store platform, a plain standard o
       const p = platforms[n - 1];
       assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `#${n} is plain`);
     }
-    assert.equal(generateClimbTreats(plan, platforms, seed, PLACEMENT, P).filter((t) => stores.some((n) => Math.round((platforms[n - 1].left + platforms[n - 1].right) / 2) === t.x && t.h - platforms[n - 1].h < 400)).length, 0, 'no treats on stores');
+    assert.equal(generateClimbTreats(plan, platforms, seed, PLACEMENT, P).filter((t) => stores.some((n) => Math.round((platforms[n - 1].left + platforms[n - 1].right) / 2) === t.x && t.h >= platforms[n - 1].h && t.h - platforms[n - 1].h < 400)).length, 0, 'no treats on stores');
   }
   // A kept hand-made opener that isn't a plain platform is left as it is.
   const platforms: ClimbPlatform[] = [{ kind: 'standard', left: 0, right: 100, h: 100 }, { kind: 'leaf', left: 0, right: 100, h: 200 }];

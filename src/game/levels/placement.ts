@@ -1,4 +1,5 @@
 import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
+import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 
 export type { GateKind } from './climb.ts';
@@ -123,6 +124,8 @@ export interface PlacementRules {
     doubleJump: { chance: number; minHops: number }; // chance per gate; hops since the start / the last one
     runwayWidth: number;
   };
+  // How often eligible platforms fall or fade, by floor (levels/hazards.ts).
+  hazards: HazardChances;
 }
 
 // The reach for each kind of hop: a normal jump, a momentum jump, the pet's skill on a
@@ -253,7 +256,9 @@ export class PlatformGenerator {
       this.pendingWall = null;
     }
     const prev = all[all.length - 1];
-    return this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor, prev)) ?? this.fallback(all, this.widthAt(floor)[1]);
+    const p = this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor, prev)) ?? this.fallback(all, this.widthAt(floor)[1]);
+    this.assignBehavior(p, prev, floor);
+    return p;
   }
 
   // Momentum, skill or wall gate, by their weights.
@@ -284,7 +289,7 @@ export class PlatformGenerator {
 
   private pickKind(floor: number, prev?: ClimbPlatform): PlacementKind {
     const afterMushroom = !!prev?.mushroom;
-    const afterLeafOrMover = prev?.kind === 'leaf' || prev?.kind === 'mover';
+    const afterLeafOrMover = isTimeLimited(prev) || prev?.kind === 'mover';
     const allowed = (k: PlacementKind) => !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
     const open = this.rules.unlocks.filter((u) => floor >= u.from && u.weight > 0 && allowed(u.kind));
     const total = open.reduce((s, u) => s + u.weight, 0);
@@ -294,6 +299,23 @@ export class PlatformGenerator {
       if (roll < 0) return u.kind;
     }
     return 'standard';
+  }
+
+  // Falling (from #100) or fading (from #500), by the floor's chances (levels/hazards.ts),
+  // on an ordinary backbone floor only (gates, runways, breathers and stores return
+  // before this). A fading one never follows a leaf, a falling or a fading one: the pet
+  // must be able to wait for it to come back. The dice are only rolled where a chance
+  // exists, so climbs below #100 are unchanged.
+  private assignBehavior(p: ClimbPlatform, prev: ClimbPlatform | undefined, floor: number): void {
+    if (!canTakeBehavior(p)) return;
+    const chances = this.rules.hazards;
+    const fading = isTimeLimited(prev) ? 0 : behaviorChance('fading', floor, chances);
+    if (fading > 0 && this.rng() < fading) {
+      p.behavior = 'fading';
+      return;
+    }
+    const falling = behaviorChance('falling', floor, chances);
+    if (falling > 0 && this.rng() < falling) p.behavior = 'falling';
   }
 
   private between(a: number, b: number): number {

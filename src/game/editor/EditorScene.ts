@@ -184,6 +184,17 @@ export class EditorScene extends Phaser.Scene {
         g.fillStyle(0x8a5a32, 1).fillRect(cx - sw / 2, -pl.h - sw * 0.55, sw, sw * 0.55);
         g.fillStyle(0x5fae6e, 1).fillTriangle(cx - sw * 0.65, -pl.h - sw * 0.5, cx + sw * 0.65, -pl.h - sw * 0.5, cx, -pl.h - sw * 0.95);
       }
+      if (pl.behavior === 'falling') {
+        // Falling: dusty, with cracks.
+        g.fillStyle(0xe6d6c2, 0.7).fillRect(pl.left, -pl.h, w, PLATFORM_THICKNESS);
+        g.lineStyle(2 * px, 0x6b4429, 1);
+        for (const f of [0.3, 0.6, 0.85]) g.lineBetween(pl.left + f * w, -pl.h, pl.left + f * w - 5 * px, -pl.h + PLATFORM_THICKNESS);
+      } else if (pl.behavior === 'fading') {
+        // Fading: half see-through, with a dashed outline.
+        g.fillStyle(0xffffff, 0.55).fillRect(pl.left, -pl.h, w, PLATFORM_THICKNESS);
+        g.lineStyle(2 * px, 0x7a8fa6, 1);
+        for (let x = pl.left; x < pl.right; x += 12 * px) g.lineBetween(x, -pl.h - 2 * px, Math.min(pl.right, x + 6 * px), -pl.h - 2 * px);
+      }
       const issue = issueBy.get(i + 1);
       if (issue) g.lineStyle(4 * px, issue === 'error' ? 0xe53935 : 0xf39c12, 1).strokeRect(pl.left - 3 * px, -pl.h - 3 * px, w + 6 * px, PLATFORM_THICKNESS + 6 * px);
       if (selected?.type === 'platform' && selected.index === i) g.lineStyle(4 * px, 0x111111, 1).strokeRect(pl.left - 6 * px, -pl.h - 6 * px, w + 12 * px, PLATFORM_THICKNESS + 12 * px);

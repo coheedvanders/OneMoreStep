@@ -172,3 +172,46 @@ test('after adding a manual platform, regenerating keeps every range joined and 
   assert.ok(moves.length > 0 && moves.every((d) => d !== 0));
   assert.deepEqual(errorsOf(again.platforms, again.walls), []);
 });
+
+test('falling platforms from #100 and fading from #500, on plain floors only, by the configured chances', () => {
+  let eligible500 = 0;
+  let fading500 = 0;
+  let falling = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { platforms } = generate(seed);
+    platforms.forEach((pl, i) => {
+      const n = i + 1;
+      if (!pl.behavior) return;
+      assert.ok(pl.kind === 'standard' && !pl.mover && !pl.mushroom && !pl.store && !pl.gate, `seed ${seed} #${n}: a behaviour on a plain floor only`);
+      if (pl.behavior === 'falling') {
+        falling++;
+        assert.ok(n >= 100, `seed ${seed} #${n}: no falling platform before #100`);
+      }
+      if (pl.behavior === 'fading') assert.ok(n >= 500, `seed ${seed} #${n}: no fading platform before #500`);
+      const prev = platforms[i - 1];
+      if (pl.behavior === 'fading') assert.ok(prev.kind !== 'leaf' && !prev.behavior, `seed ${seed} #${n}: a fading platform after something the pet can wait on`);
+    });
+    for (let i = 1; i < platforms.length; i++) {
+      const prev = platforms[i - 1];
+      if (platforms[i].kind === 'mover') assert.ok(prev.kind !== 'leaf' && !prev.behavior && prev.kind !== 'mover', `seed ${seed} #${i + 1}: no mover after a time-limited platform`);
+    }
+    // Around #500-#599: about 10% of the platforms that could fade do.
+    for (let i = 499; i < 599; i++) {
+      const pl = platforms[i];
+      const prev = platforms[i - 1];
+      const couldFade = pl.kind === 'standard' && !pl.mover && !pl.mushroom && !pl.store && !pl.gate && prev.kind !== 'leaf' && !prev.behavior && (pl.behavior !== 'falling');
+      if (couldFade || pl.behavior === 'fading') eligible500++;
+      if (pl.behavior === 'fading') fading500++;
+    }
+  }
+  const share = fading500 / eligible500;
+  assert.ok(share > 0.05 && share < 0.2, `fading share near #500: ${(share * 100).toFixed(1)}% of ${eligible500}`);
+  assert.ok(falling > 30, `falling platforms appear: ${falling}`);
+});
+
+test('below #100 the climb is unchanged by the behaviours (no dice rolled there)', () => {
+  const plan = defaultPlan(TIERS);
+  const withHazards = generateClimbPlatforms(plan, TIERS, 31, RULES, CLIMB).platforms.slice(0, 99);
+  const without = generateClimbPlatforms(plan, TIERS, 31, { ...RULES, hazards: { falling: { from: 99999, chance: [[0, 0]] }, fading: { from: 99999, chance: [[0, 0]] } } }, CLIMB).platforms.slice(0, 99);
+  assert.deepEqual(withHazards, without);
+});

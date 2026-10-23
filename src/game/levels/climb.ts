@@ -56,9 +56,14 @@ export interface ClimbPlatform {
   // a momentum jump, the pet's skill, a double jump (with the skill), or a wall
   // bounce; the checker checks it with that help.
   gate?: GateKind;
+  // A behaviour (owner, 2026-10-24; plain static standard platforms only): `falling`
+  // shakes after you land, then drops away; `fading` fades out and back in on a timer
+  // (levels/hazards.ts).
+  behavior?: PlatformBehavior;
 }
 
 export type GateKind = 'momentum' | 'skill' | 'doubleJump' | 'wall';
+export type PlatformBehavior = 'falling' | 'fading';
 
 // A wall-bounce trunk: placed by hand in a manual range, or `generated` for an auto
 // range's wall-bounce gate (Generate redoes those and keeps the hand-placed ones).

@@ -1,4 +1,4 @@
-import { endlessTier, planLength, type ClimbRange, type GateKind, type TierPlan } from '../levels/climb';
+import { endlessTier, planLength, type ClimbRange, type GateKind, type PlatformBehavior, type TierPlan } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../levels/climb';
 import { editorModel, editorWorld, TOOLS } from './editorModel';
@@ -291,6 +291,10 @@ export class EditorPanel {
     const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
     const store = el('input', { type: 'checkbox', checked: !!p.store, disabled: !editable || p.kind !== 'standard' || !!p.mushroom });
     store.addEventListener('change', () => update({ store: store.checked ? true : undefined }));
+    // Falling or fading (phase B): plain standard platforms only.
+    const behavior = el('select', { disabled: !editable || p.kind !== 'standard' || !!p.mushroom || !!p.store || !!p.mover });
+    for (const [v, label] of [['', 'none'], ['falling', 'falling'], ['fading', 'fading']] as const) behavior.append(el('option', { value: v, textContent: label, selected: (p.behavior ?? '') === v }));
+    behavior.addEventListener('change', () => update({ behavior: (behavior.value || undefined) as PlatformBehavior | undefined }));
     const rows: Node[] = [
       el('h2', {}, `Selected  #${n}`),
       el('div', {}, `${where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
@@ -301,6 +305,7 @@ export class EditorPanel {
       el('div', { className: 'row' }, 'Width', width),
       el('div', { className: 'row' }, el('label', {}, mushroom, ' Mushroom'), p.mushroom ? el('span', {}, 'at %', at) : ''),
       el('div', { className: 'row' }, el('label', { title: 'A plain standard platform with the world\'s shop on it' }, store, ' Store')),
+      el('div', { className: 'row', title: 'Falling: drops after you land. Fading: fades out and back in.' }, 'Behaviour', behavior),
     ];
     if (p.kind === 'mover' && p.mover) {
       const axis = el('select', { disabled: !editable });
