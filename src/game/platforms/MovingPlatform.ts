@@ -79,6 +79,16 @@ export class MovingPlatform {
     this.image.setTint(color);
   }
 
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): Phaser.GameObjects.Image[] {
+    return [this.image];
+  }
+
+  // Stop on the spot (a collapse takes over).
+  freeze(): void {
+    this.body.setVelocity(0, 0);
+  }
+
   destroy(): void {
     this.image.destroy();
     this.zone.destroy();

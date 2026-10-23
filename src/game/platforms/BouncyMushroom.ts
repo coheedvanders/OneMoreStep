@@ -87,6 +87,11 @@ export class BouncyMushroom {
     return { left: this.left, right: this.right, top: this.top };
   }
 
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): Phaser.GameObjects.Sprite[] {
+    return [this.sprite];
+  }
+
   destroy(): void {
     this.sprite.destroy();
     this.zone.destroy();

@@ -17,6 +17,8 @@ import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
 import { stageTints } from '../levels/stages';
+import { CollapseWave, collapseGravity, collapseShakeMs } from '../levels/collapse';
+import { COLLAPSE_WAVE } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
@@ -164,6 +166,8 @@ export class ClimbScene extends Phaser.Scene {
   private hudTop = 0;
   // The floor the pet last stood on (null: the starting ground or a trunk top).
   private lastGroundFloor: number | null = null;
+  // The platforms behind the pet collapse one after another from #300 (levels/collapse.ts).
+  private collapseWave = new CollapseWave(COLLAPSE_WAVE);
   private bestLineDrawn = false;
   private devButtons: Phaser.GameObjects.Text[] = [];
   private readout?: Phaser.GameObjects.Text;
@@ -244,6 +248,7 @@ export class ClimbScene extends Phaser.Scene {
     this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery);
     this.comboFloorsShown = 0;
     this.lastGroundFloor = startAt;
+    this.collapseWave = new CollapseWave(COLLAPSE_WAVE, startAt);
     this.runStartedAt = null;
     this.runTimeMs = 0;
     this.shownTenths = -1;
@@ -347,6 +352,8 @@ export class ClimbScene extends Phaser.Scene {
       this.abilityHud.pop(at.x, at.y - 20, RUN.copy.manaGained(added), '#9fd0ff', false);
     }
     this.updateTreats(now, view);
+    const collapse = this.collapseWave.step(delta, this.standing, (n) => this.stream.canCollapse(n, view.bottom));
+    if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
 
     // Score, tiers, and backgrounds follow the platform the pet stands on.
     if (this.pet.grounded) {

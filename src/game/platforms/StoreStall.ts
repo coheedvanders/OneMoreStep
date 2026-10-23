@@ -71,6 +71,11 @@ export class StoreStall {
     this.sprite.play(on ? this.art.openAnim : this.art.closeAnim);
   }
 
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): Phaser.GameObjects.Sprite[] {
+    return [this.sprite];
+  }
+
   destroy(): void {
     this.sprite.destroy();
   }

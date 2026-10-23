@@ -97,3 +97,33 @@ export const FADING_PLATFORM = {
   ghostAlpha: 0.18,
   flickerAlpha: 0.5,
 } as const;
+
+// The collapse wave (owner, 2026-10-24; from #300, levels/collapse.ts): the platforms
+// behind the pet collapse like dominoes, each a quick shake (`shakePx` at `shakeHz`,
+// `shakeMs` long: [floor, ms]), then a drop that starts slow (`dropStartSpeed`) and
+// speeds up (`dropGravity`: [floor, px/s²]), at full colour until it leaves the
+// screen, where it is destroyed. Forgiving at #300 (owner, 2026-10-24: a long shake,
+// a gentle drop), faster with every floor. The next starts `nextAfterMs` ([floor, ms])
+// after the one before began, while that one is still falling, so several fall at
+// once. TEMPORARY values.
+export const COLLAPSE_WAVE = {
+  from: 300,
+  shakeMs: [
+    [300, 600],
+    [1000, 300],
+    [2000, 200],
+  ],
+  dropStartSpeed: 15, // px/s
+  dropGravity: [
+    [300, 60],
+    [1000, 350],
+    [2000, 900],
+  ],
+  nextAfterMs: [
+    [300, 700],
+    [1000, 300],
+    [2000, 150],
+  ],
+  shakePx: 4,
+  shakeHz: 24,
+} as const;

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { MUSHROOM, ONE_WAY } from '../config/platformConfig';
+import { COLLAPSE_WAVE, MUSHROOM, ONE_WAY } from '../config/platformConfig';
 import type { GroundSupport, Pet } from '../entities/Pet';
 import { FadingPlatform, FallingPlatform } from '../platforms/BehaviorPlatforms';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
@@ -31,6 +31,9 @@ const STREAM = {
   peakContext: 20,
 } as const;
 
+// What a collapse moves.
+type Visual = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.Graphics | Phaser.GameObjects.Text;
+
 interface Spawned {
   index: number;
   top: number; // highest walkable height along its path (for despawning)
@@ -39,6 +42,31 @@ interface Spawned {
   stall?: StoreStall;
   label?: Phaser.GameObjects.Text;
   destroy(): void;
+  // The collapse wave (levels/collapse.ts): what a collapse moves and switches off,
+  // and how it stops the platform's own behaviour (timers, movement, launches).
+  visuals(): Visual[];
+  colliders: Phaser.Physics.Arcade.Collider[];
+  freeze(): void;
+  // Already gone by itself (a collapsed leaf, a dropped falling platform).
+  gone?(): boolean;
+  collapsed?: boolean; // shaking or dropping
+  dropped?: boolean; // no longer solid
+}
+
+interface Collapsing {
+  s: Spawned;
+  parts: { o: Visual; x: number; y: number }[];
+  top: number; // world y of its highest drawn part when it started
+  t: number; // ms since it started
+  shakeMs: number;
+  gravity: number;
+  speed: number;
+  drop: number;
+}
+
+function remove<T>(list: T[], item: T): void {
+  const i = list.indexOf(item);
+  if (i >= 0) list.splice(i, 1);
 }
 
 export interface ClimbStreamOptions {
@@ -66,6 +94,8 @@ export class ClimbStream {
   private readonly falling: FallingPlatform[] = [];
   private readonly fading: FadingPlatform[] = [];
   private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
+  private readonly collapsing: Collapsing[] = [];
+  private viewBottomY = Infinity; // world y of the view's bottom edge
   private next = 0; // first platform index not spawned yet
   // The world's visual sub-stages: each platform's art takes its floor's tint.
   private readonly stages: WorldStages | undefined;
@@ -100,6 +130,7 @@ export class ClimbStream {
 
   // Create and destroy platforms for the current view (heights above the base).
   update(viewBottomH: number, viewTopH: number): void {
+    this.viewBottomY = this.baseY - viewBottomH;
     const topLimit = viewTopH + STREAM.spawnAbove;
     // Platforms climb in number order, so scan forward from the first unspawned one.
     while (this.next < this.platforms.length && heightRange(this.platforms[this.next])[0] <= topLimit) {
@@ -136,6 +167,7 @@ export class ClimbStream {
     for (const leaf of this.leaves) leaf.update(this.pet, now);
     for (const f of this.falling) f.update(this.pet, now, dt);
     for (const f of this.fading) f.update(now);
+    this.updateCollapses(dt);
     this.wallBounce.update(this.pet, intent, now, dt);
     return support;
   }
@@ -143,7 +175,7 @@ export class ClimbStream {
   syncArt(): void {
     for (const mover of this.movers) mover.syncArt();
     for (const s of this.spawned.values()) {
-      if (!s.label) continue;
+      if (!s.label || s.collapsed) continue;
       const top = s.surface();
       s.label.setPosition(top.left - 6, top.top - 4);
     }
@@ -165,11 +197,61 @@ export class ClimbStream {
   standingNumber(): number | null {
     const b = this.pet.body;
     for (const s of this.spawned.values()) {
+      if (s.dropped) continue;
       for (const top of [s.surface(), s.mushroom?.surface]) {
         if (top && Math.abs(top.top - b.bottom) < 3 && b.right > top.left && b.left < top.right) return s.index + 1;
       }
     }
     return null;
+  }
+
+  // Whether platform n can start collapsing: built, not already going or gone, and on
+  // screen (it, or what stands on it, reaches above the view's bottom edge, world y).
+  canCollapse(n: number, viewBottomY: number): boolean {
+    const s = this.spawned.get(n - 1);
+    if (!s || s.collapsed || s.gone?.()) return false;
+    return this.drawnTop(s) < viewBottomY;
+  }
+
+  // World y of the highest thing drawn for a platform (its top, or a stall or mushroom).
+  private drawnTop(s: Spawned): number {
+    let top = s.surface().top;
+    for (const o of s.visuals()) if ('getBounds' in o && typeof o.getBounds === 'function') top = Math.min(top, o.getBounds().top);
+    return top;
+  }
+
+  // Start platform n's collapse: a quick shake, then the drop (COLLAPSE_WAVE).
+  collapse(n: number, shakeMs: number, gravity: number): void {
+    const s = this.spawned.get(n - 1);
+    if (!s || s.collapsed) return;
+    s.collapsed = true;
+    s.freeze();
+    const objects: Visual[] = [...s.visuals(), ...(s.label ? [s.label] : [])];
+    this.collapsing.push({ s, parts: objects.map((o) => ({ o, x: o.x, y: o.y })), top: this.drawnTop(s), t: 0, shakeMs, gravity, speed: COLLAPSE_WAVE.dropStartSpeed, drop: 0 });
+  }
+
+  private updateCollapses(dt: number): void {
+    const cfg = COLLAPSE_WAVE;
+    for (const c of [...this.collapsing]) {
+      c.t += dt * 1000;
+      if (c.t < c.shakeMs) {
+        const dx = Math.sin((c.t / 1000) * Math.PI * 2 * cfg.shakeHz) * cfg.shakePx;
+        for (const p of c.parts) p.o.x = p.x + dx;
+        continue;
+      }
+      if (!c.s.dropped) {
+        c.s.dropped = true;
+        for (const collider of c.s.colliders) collider.active = false;
+      }
+      c.speed += c.gravity * dt;
+      c.drop += c.speed * dt;
+      for (const p of c.parts) {
+        p.o.x = p.x;
+        p.o.y = p.y + c.drop;
+      }
+      // Gone below the screen: destroyed (the camera never comes back down).
+      if (c.top + c.drop > this.viewBottomY) this.despawn(c.s.index);
+    }
   }
 
   heightOf(n: number): number | undefined {
@@ -216,10 +298,14 @@ export class ClimbStream {
         index,
         top,
         surface: () => ({ left: p.left, right: p.right, top: y }),
+        visuals: () => leaf.visuals,
+        colliders: [collider],
+        freeze: () => remove(this.leaves, leaf),
+        gone: () => leaf.state === 'collapsing' || leaf.state === 'gone',
         destroy: () => {
           collider.destroy();
           leaf.destroy();
-          this.leaves.splice(this.leaves.indexOf(leaf), 1);
+          remove(this.leaves, leaf);
         },
       });
       return;
@@ -235,11 +321,18 @@ export class ClimbStream {
         top,
         surface: () => mover.surface,
         mushroom: mushroom?.mushroom,
+        visuals: () => [...mover.visuals, ...(mushroom?.mushroom.visuals ?? [])],
+        colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
+        freeze: () => {
+          remove(this.movers, mover);
+          mover.freeze();
+          mushroom?.freeze();
+        },
         destroy: () => {
           collider.destroy();
           mover.destroy();
           mushroom?.destroy();
-          this.movers.splice(this.movers.indexOf(mover), 1);
+          remove(this.movers, mover);
         },
       });
       return;
@@ -255,10 +348,14 @@ export class ClimbStream {
         index,
         top,
         surface: () => platform.surface,
+        visuals: () => platform.visuals,
+        colliders: [collider],
+        freeze: () => remove(list, platform),
+        gone: () => platform instanceof FallingPlatform && platform.isGone,
         destroy: () => {
           collider.destroy();
           platform.destroy();
-          list.splice(list.indexOf(platform), 1);
+          remove(list, platform);
         },
       });
       return;
@@ -275,6 +372,9 @@ export class ClimbStream {
       surface: () => surface,
       mushroom: mushroom?.mushroom,
       stall,
+      visuals: () => [art, ...(mushroom?.mushroom.visuals ?? []), ...(stall?.visuals ?? [])],
+      colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
+      freeze: () => mushroom?.freeze(),
       destroy: () => {
         collider.destroy();
         art.destroy();
@@ -299,16 +399,20 @@ export class ClimbStream {
     this.mushrooms.push(entry);
     return {
       mushroom,
+      collider,
+      freeze: () => remove(this.mushrooms, entry),
       destroy: () => {
         collider.destroy();
         mushroom.destroy();
-        this.mushrooms.splice(this.mushrooms.indexOf(entry), 1);
+        remove(this.mushrooms, entry);
       },
     };
   }
 
   private despawn(index: number): void {
     const s = this.spawned.get(index);
+    const going = this.collapsing.find((c) => c.s === s);
+    if (going) remove(this.collapsing, going);
     s?.destroy();
     s?.label?.destroy();
     this.spawned.delete(index);

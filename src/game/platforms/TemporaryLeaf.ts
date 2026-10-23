@@ -78,6 +78,11 @@ export class TemporaryLeaf {
     this.sprite.setTint(color);
   }
 
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): Phaser.GameObjects.Sprite[] {
+    return [this.sprite];
+  }
+
   destroy(): void {
     this.sprite.destroy();
     this.zone.destroy();

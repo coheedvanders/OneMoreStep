@@ -67,6 +67,16 @@ export class FallingPlatform {
     return this.surfaceBox;
   }
 
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): (Phaser.GameObjects.Image | Phaser.GameObjects.Graphics)[] {
+    return [this.art, this.cracks];
+  }
+
+  // Dropped or dropping already (the collapse wave passes it over).
+  get isGone(): boolean {
+    return this.landedAt !== null && !this.body.enable;
+  }
+
   // After the physics step, before the pet moves.
   update(pet: Pet, now: number, dt: number): void {
     const cfg = FALLING_PLATFORM;
@@ -115,6 +125,11 @@ export class FadingPlatform {
 
   get surface(): Surface {
     return this.surfaceBox;
+  }
+
+  // What a collapse moves (the collapse wave, ClimbStream).
+  get visuals(): Phaser.GameObjects.Image[] {
+    return [this.art];
   }
 
   update(now: number): void {
