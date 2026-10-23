@@ -106,7 +106,8 @@ Rewards:
 
 ### Run timer, floor counter and floor combo (**Confirmed**, owner, 2026-10-23)
 
-- **Floor counter:** the run's floor (the highest platform number stood on, the score) at the top left.
+- **Floor counter:** the run's floor (the highest platform number stood on, the score) at the top left: a small `FLOOR` label over a big number (playtest feedback, 2026-10-23: the small "FLOOR 12" line went unnoticed).
+- **Every 100 floors** (playtest feedback, 2026-10-23): a big banner pops in at the centre ("100 FLOORS!", "200 FLOORS!" …) and the floor counter punches with it. A jump past a hundred (#99 → #101) still celebrates it; a test-play starting high skips the hundreds below its start.
 - **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice).
 - **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
@@ -117,6 +118,7 @@ Rewards:
 - **Combo aura and counter feedback** (owner, 2026-10-23; presentation only: the combo's rules, physics, charges, mana and treats are unchanged). As a combo grows it shows power building:
   - **Aura:** a glow behind the pet in three stages, the owner's art (`assets/aura`): **min** from 5 floors ("starting a run"), **mid** from 25 ("building momentum"; the combo turn boost is halfway to its cap there), **max** from 50 ("on fire"; where the turn boost peaks and the first combo treat comes). It follows the pet, centred on its body, the same size for every pet; its ring's hole is about the pet's height. A new stage crossfades in with a small grow, the shown stage breathes gently, reaching max swells once, and the end of a combo fades it out. It sits behind the platforms, so their edges always stay crisp and it glows in the gaps around the pet. Without the art the game plays without it.
   - **Counter:** the number is the main element (big, thick outline) with `COMBO` smaller above it, in the stage's colour (gold, then mint, then a hot coral-gold at max). Every increase punches the number up and back with a short glow; a fast run of increases restarts the punch instead of piling up. Reaching a stage, once per combo and together with the aura, punches harder, glows longer, and shows a short label that fades within a second (`NICE!`, `MOMENTUM!`, `ON FIRE!`); max is the strongest.
+  - **More excitement** (playtest feedback, 2026-10-23: "the combo is a bit dull"): every combo landing floats a "+n" (the floors just gained) up from the pet in the stage's colour; at mid and max the screen's left, right and top edges glow in the stage's colour, breathing (strongest at max; the bottom stays clear for the controls); reaching each stage shakes the camera slightly; and when a combo of 10 or more ends, "COMBO 37!" pops big in the centre.
 - Look, wording, colours and thresholds are **Temporary** (`COMBO_FEEDBACK` in `effectsConfig.ts`).
 
 **Recommended** (proposed, not approved):
@@ -127,6 +129,15 @@ Rewards:
 - Game-over screen layout, wording, and typography; tier banner look and timing. `TAP TO RETRY` is Confirmed; the rest of the wording is temporary.
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 - How long a typical run should last, and so the size of a climb and its tiers. Not yet playtested: at about 1 s per platform, reaching #1000 takes 16 minutes or more of play without a fall.
+
+### Tutorial tips (**Confirmed**, owner, 2026-10-23)
+
+Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana, the double jump and its recharge). Approved: short tips during play, not a separate screen (no menu screens are approved).
+- Each tip is a small bubble with an arrow pointing at the button or counter it explains, shown the first time its situation comes up. It stays about 4.5 s, or until tapped, and fades; the game keeps running. One at a time: a tip that comes up meanwhile waits its turn.
+- The tips: **treats** (first one collected), **skill** (the first time it could fire in the air, with its button and mana cost), **mana** (the first time it falls to half), **charge** (the first charge earned by landing higher: "5 dots = 1 double jump"), **double jump** (the first time JUMP turns green in the air), **shop** (the first time SHOP shows), **combo** (the first combo of 5 floors).
+- Each is shown once per device: the tips seen are saved locally (an approved exception to §13), with the same safe fallback rules as the selected pet. Not shown in a World Generator test-play or the random run, so they don't use them up.
+- Not built (no menu): a way to see the tips again.
+- Wording and look **Temporary** (`RUN.copy.tips`, `RUN.tips`).
 
 ### Treats — the collectible currency (**Confirmed**, owner, 2026-10-23)
 
@@ -219,7 +230,7 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 
 ### Pet on-screen size (**Confirmed**, 2026-10-21)
 
-- Starting target: standing height about 12% of the viewport height; tuning range about 10–15%.
+- Starting target: standing height about 12% of the viewport height; tuning range about 10–15%. Since playtest feedback (2026-10-23, "a bit smaller"): 10.5% (temporary), visual only; the shared collision body is unchanged.
 - Each pet keeps its original aspect ratio; neither is stretched to match the other.
 - Boba and Choco should look comparable in size even though their source images differ.
 - Idle, walk, and midair keep a consistent scale and ground position where practical.
@@ -620,6 +631,7 @@ Pet effects, for any pet (they read the shared body and movement state, not the 
 - Grounded and running: directional plumes (`running.png`) trailing behind, mirrored when running left. Running means momentum at or above the momentum-jump line (§5; temporary, reusing that rule).
 - Puffs are spaced by distance travelled, not every frame. Walking and running dust never mix.
 - Landing: a soft puff (`landing.png`). If the air time began with a momentum jump, the bigger burst (`landing-multiplier.png`) plays instead, never both. No new multiplier rule was added: it uses the existing momentum jump.
+- Jumping (playtest feedback, 2026-10-23: "add dust trail from the jump"): a smaller landing puff where the feet leave the ground on every jump; a momentum jump also leaves a short trail of four shrinking walking puffs along the start of its rise. Existing art only (temporary until a jump-dust sheet, if any, is made).
 
 Layering: platforms → ambient objects → dust and reactions → pet. Dust and reactions stay behind the pet, so they never hide its silhouette.
 
@@ -746,7 +758,7 @@ Do not build every special mechanic before basic movement feels reliable: tuning
 - Interactive cloud vines.
 - Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
-- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), the best combo and longest run per world (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
+- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), the best combo and longest run per world (§2), the tutorial tips already shown (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
 - Ads, popups, or anything else between game over and the retry.
 - Menu screens or features beyond pet and world selection and the in-run store panel (settings, a shop menu, credits, etc.) until a menu design is approved.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
@@ -784,6 +796,10 @@ Look and feel:
 - Ambient and effect tuning: sizes, frame rates, dust spacing, spawn rates and caps.
 - Running dust barely shows in real climbs (§8). Keep it, lower the running line, or puff at a running take-off?
 - Whether a distinct walking-dust sheet is coming (`walking.png` is a near-copy of `landing.png`; ASSET_INVENTORY discrepancy 13), and whether the short sheets (`running` 3 poses, `landing-multiplier` 5, `floating-collide` 4) will be completed.
+
+Playtest feedback round 1 (2026-10-23):
+- Whether the tips teach enough, their wording, and whether a way to see them again is wanted (it would need a menu).
+- Pet size (temporary 10.5%), the jump dust, the combo edge glow and finish, the 100-floor banner: look and strength.
 
 Treats, skills, and the double jump:
 - Store prices and amounts, whether a capped purchase should cost less, and whether anything else should be sold.

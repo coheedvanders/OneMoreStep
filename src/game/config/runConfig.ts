@@ -15,6 +15,13 @@ export const RUN = {
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
   bannerHoldMs: 1400,
+  // The floor counter's number size, and the banner every `every` floors (2026-10-23
+  // feedback: reaching a hundred floors went unnoticed). TEMPORARY.
+  floorCounterSize: 48,
+  // Tutorial tips (playtest feedback, 2026-10-23), each shown once per device: how long a
+  // bubble stays, its look, and when mana counts as low (share of the max). TEMPORARY.
+  tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
+  floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
   popMs: 900,
   // TEMPORARY: after the store closes, jump and skill presses are ignored this long,
@@ -50,6 +57,19 @@ export const RUN = {
     comboEnded: (floors: number) => `${floors}!`,
     // Shown once when a combo reaches each aura stage (COMBO_FEEDBACK.stageFrom).
     comboStage: { min: 'NICE!', mid: 'MOMENTUM!', max: 'ON FIRE!' },
+    floorMilestone: (n: number) => `${n} FLOORS!`,
+    comboFinish: (floors: number) => `COMBO ${floors}!`,
+    comboGain: (floors: number) => `+${floors}`,
+    // Tutorial tips (TEMPORARY wording).
+    tips: {
+      treat: () => 'Treats! Spend them at shops for mana and double jumps.',
+      skill: (button: string, cost: number) => `Tap ${button} in the air for a boost. It costs ${cost} mana.`,
+      mana: () => 'Low on mana? Touch falling leaves and floating motes to refill it.',
+      charge: () => 'Landing on a higher platform charges your double jump. 5 dots = 1 double jump.',
+      doubleJump: () => 'JUMP is green: tap it in the air to double jump!',
+      shop: () => 'Tap SHOP to spend your treats.',
+      combo: () => 'Combo! Keep landing higher, quickly, to keep it going.',
+    },
     comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
     bestCombo: 'BEST COMBO',
     time: 'TIME',

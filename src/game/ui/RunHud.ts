@@ -49,13 +49,21 @@ export interface RunSummary {
 
 export class RunHud {
   private readonly banner: Phaser.GameObjects.Text;
+  // The floor counter: a small FLOOR label over a big number (2026-10-23 feedback: the
+  // small "FLOOR 12" line went unnoticed), and a big centre banner every 100 floors.
+  private readonly floorLabel: Phaser.GameObjects.Text;
   private readonly floor: Phaser.GameObjects.Text;
+  private readonly floorMilestone: Phaser.GameObjects.Text;
   private readonly timer: Phaser.GameObjects.Text;
   private readonly comboLabel: Phaser.GameObjects.Text;
   private readonly comboCount: Phaser.GameObjects.Text;
   // A thick light halo behind the number, flashed on increases and stages.
   private readonly comboGlow: Phaser.GameObjects.Text;
   private readonly comboStageLabel: Phaser.GameObjects.Text;
+  // The screen-edge glow (mid and max) and the big finish when a combo ends.
+  private readonly comboEdge: Phaser.GameObjects.Graphics;
+  private edgeStage: ComboStage = 'none';
+  private readonly comboFinish: Phaser.GameObjects.Text;
   private readonly comboBar: Phaser.GameObjects.Graphics;
   private panel?: Phaser.GameObjects.Container;
   private width = 0;
@@ -69,19 +77,46 @@ export class RunHud {
     const fixed = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) => o.setScrollFactor(0).setDepth(DEPTH);
     this.banner = fixed(scene.add.text(0, 0, '', textStyle(BANNER_SIZE, OPENING.text.titleColor)).setOrigin(0.5).setAlpha(0));
     this.banner.setStroke(OPENING.text.titleStroke, Math.round(BANNER_SIZE * 0.18));
-    this.floor = fixed(scene.add.text(0, 0, '', textStyle(30, '#fff6e6')).setOrigin(0, 0.5));
+    this.floorLabel = fixed(scene.add.text(0, 0, RUN.copy.floor, textStyle(22, '#fff6e6')).setOrigin(0, 0.5));
+    this.floor = fixed(scene.add.text(0, 0, '', textStyle(RUN.floorCounterSize, '#fff6e6')).setOrigin(0, 0.5));
+    this.floorMilestone = fixed(scene.add.text(0, 0, '', textStyle(RUN.floorMilestone.size, '#ffd34d')).setOrigin(0.5).setAlpha(0));
+    this.floorMilestone.setStroke(OPENING.text.titleStroke, Math.round(RUN.floorMilestone.size * 0.18)).setDepth(DEPTH + 1);
     this.timer = fixed(scene.add.text(0, 0, formatRunTime(0), textStyle(30, '#fff6e6')).setOrigin(1, 0.5));
     this.comboLabel = fixed(scene.add.text(0, 0, RUN.copy.combo, textStyle(24, '#fff6e6')).setOrigin(0, 0.5).setVisible(false));
     this.comboGlow = fixed(scene.add.text(0, 0, '', { ...textStyle(COMBO_SIZE, '#fff6e6'), stroke: '#fff6e6', strokeThickness: 26 }).setOrigin(0, 0.5).setAlpha(0));
     this.comboGlow.setDepth(DEPTH - 1);
     this.comboCount = fixed(scene.add.text(0, 0, '', { ...textStyle(COMBO_SIZE, COMBO_FEEDBACK.counter.colors.none), strokeThickness: Math.round(COMBO_SIZE * 0.2) }).setOrigin(0, 0.5).setVisible(false));
     this.comboStageLabel = fixed(scene.add.text(0, 0, '', textStyle(32, '#fff6e6')).setOrigin(0, 0.5).setAlpha(0));
+    this.comboEdge = fixed(scene.add.graphics()).setDepth(DEPTH - 2).setAlpha(0);
+    const finishSize = COMBO_FEEDBACK.finish.size;
+    this.comboFinish = fixed(scene.add.text(0, 0, '', textStyle(finishSize, COMBO_FEEDBACK.counter.colors.max)).setOrigin(0.5).setAlpha(0));
+    this.comboFinish.setStroke(OPENING.text.titleStroke, Math.round(finishSize * 0.18)).setDepth(DEPTH + 1);
     this.comboBar = fixed(scene.add.graphics());
     this.setFloor(0);
   }
 
   setFloor(n: number): void {
-    this.floor.setText(`${RUN.copy.floor} ${n}`);
+    this.floor.setText(String(n));
+  }
+
+  // Every RUN.floorMilestone.every floors: a big banner pops in at the centre, holds,
+  // and fades, and the floor counter punches with it.
+  showFloorMilestone(n: number): void {
+    const { scene, floorMilestone: text } = this;
+    const m = RUN.floorMilestone;
+    scene.tweens.killTweensOf([text, this.floor]);
+    text.setText(RUN.copy.floorMilestone(n)).setScale(0.4).setAlpha(1);
+    scene.tweens.chain({
+      targets: text,
+      tweens: [
+        { scale: 1.15, duration: m.popMs, ease: 'Back.Out' },
+        { scale: 1, duration: 140 },
+        { alpha: 1, duration: m.holdMs },
+        { alpha: 0, scale: 1.1, duration: m.fadeMs },
+      ],
+    });
+    this.floor.setScale(1.6).setColor('#ffd34d');
+    scene.tweens.add({ targets: this.floor, scale: 1, duration: 360, ease: 'Back.Out', onComplete: () => this.floor.setColor('#fff6e6') });
   }
 
   setTime(ms: number): void {
@@ -98,6 +133,7 @@ export class RunHud {
       if (reached) this.stageShown = reached;
     }
     if (show) this.comboShown = floors;
+    this.updateEdge(stage);
     this.comboLabel.setVisible(show).setAlpha(1);
     this.comboCount.setVisible(show || this.scene.tweens.isTweening(this.comboCount));
     const g = this.comboBar.clear();
@@ -133,6 +169,7 @@ export class RunHud {
       if (big) this.milestoneUntil = now + big.glowMs;
     }
     if (!reached || reached === 'none') return;
+    this.scene.cameras.main.shake(COMBO_FEEDBACK.shake.ms, COMBO_FEEDBACK.shake.intensity[reached]);
     const label = this.comboStageLabel;
     tweens.killTweensOf(label);
     const y = this.comboCount.y + 86;
@@ -141,8 +178,44 @@ export class RunHud {
     tweens.add({ targets: label, alpha: 0, delay: c.milestone.labelMs * 0.6, duration: c.milestone.labelMs * 0.4 });
   }
 
-  // The combo ended: its total flashes and fades (if it was big enough to show).
+  // The screen-edge glow: drawn when the stage changes (strips fading inward on the left,
+  // right and top edges, clear of the touch controls at the bottom), breathing while shown.
+  private updateEdge(stage: ComboStage): void {
+    const cfg = COMBO_FEEDBACK.edge;
+    const g = this.comboEdge;
+    if (stage !== this.edgeStage) {
+      this.edgeStage = stage;
+      this.scene.tweens.killTweensOf(g);
+      this.drawEdge(stage);
+    }
+    const base = cfg.alpha[stage];
+    if (base <= 0) {
+      if (!this.scene.tweens.isTweening(g)) g.setAlpha(0);
+      return;
+    }
+    g.setAlpha(base * (1 - cfg.pulse / 2 + (cfg.pulse / 2) * Math.sin((this.scene.time.now / cfg.pulseMs) * Math.PI * 2)));
+  }
+
+  private drawEdge(stage: ComboStage): void {
+    const g = this.comboEdge.clear();
+    if (COMBO_FEEDBACK.edge.alpha[stage] <= 0) return;
+    const c = Phaser.Display.Color.HexStringToColor(COMBO_FEEDBACK.counter.colors[stage]).color;
+    const w = COMBO_FEEDBACK.edge.widthPx;
+    const { width, height } = this;
+    g.fillGradientStyle(c, c, c, c, 1, 0, 1, 0).fillRect(0, 0, w, height);
+    g.fillGradientStyle(c, c, c, c, 0, 1, 0, 1).fillRect(width - w, 0, w, height);
+    g.fillGradientStyle(c, c, c, c, 1, 1, 0, 0).fillRect(0, 0, width, w);
+  }
+
+  // The combo ended: its total flashes and fades (if it was big enough to show); a big
+  // one also gets a centre finish, and the edge glow fades out.
   endCombo(floors: number): void {
+    if (this.edgeStage !== 'none') {
+      this.edgeStage = 'none';
+      this.scene.tweens.killTweensOf(this.comboEdge);
+      this.scene.tweens.add({ targets: this.comboEdge, alpha: 0, duration: COMBO_FEEDBACK.edge.fadeMs, onComplete: () => this.comboEdge.clear() });
+    }
+    if (floors >= COMBO_FEEDBACK.finish.from) this.showComboFinish(floors);
     this.comboBar.clear();
     this.comboLabel.setVisible(false);
     this.comboShown = 0;
@@ -157,6 +230,22 @@ export class RunHud {
     this.scene.tweens.killTweensOf(this.comboCount);
     this.comboCount.setText(RUN.copy.comboEnded(floors)).setVisible(true).setAlpha(1).setScale(1.2);
     this.scene.tweens.add({ targets: this.comboCount, scale: 1, alpha: 0, delay: 500, duration: 500, onComplete: () => this.comboCount.setVisible(false) });
+  }
+
+  private showComboFinish(floors: number): void {
+    const f = COMBO_FEEDBACK.finish;
+    const text = this.comboFinish;
+    this.scene.tweens.killTweensOf(text);
+    text.setText(RUN.copy.comboFinish(floors)).setY(this.height * 0.42).setScale(0.5).setAlpha(1);
+    this.scene.tweens.chain({
+      targets: text,
+      tweens: [
+        { scale: 1.1, duration: f.popMs, ease: 'Back.Out' },
+        { scale: 1, duration: 120 },
+        { alpha: 1, duration: f.holdMs },
+        { alpha: 0, y: '-=30', duration: f.fadeMs },
+      ],
+    });
   }
 
   // Screen position just right of the combo number (for its treat pop-ups).
@@ -227,11 +316,15 @@ export class RunHud {
     this.height = height;
     this.top = top;
     this.banner.setPosition(width / 2, height * 0.22);
-    this.floor.setPosition(20, top + 30);
+    this.floorLabel.setPosition(20, top + 22);
+    this.floor.setPosition(20, top + 62);
+    this.floorMilestone.setPosition(width / 2, height * 0.34);
     this.timer.setPosition(width - 20, top + 30);
     this.comboLabel.setPosition(20, height * 0.3);
     this.comboCount.setPosition(20, height * 0.3 + 52);
     this.comboGlow.setPosition(20, height * 0.3 + 52);
+    this.comboFinish.setPosition(width / 2, height * 0.42);
+    this.drawEdge(this.edgeStage);
     this.panel?.setPosition(width / 2, height * 0.45);
   }
 }

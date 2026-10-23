@@ -7,10 +7,12 @@
 export const PET_SIZE = {
   // Standing height as a fraction of the logical viewport height (1280). Using the
   // logical height, not the expanded screen height, keeps the pet the same size in
-  // the world on every device. Tuning range 0.10–0.15.
-  standingHeightOfViewport: 0.12,
+  // the world on every device. Tuning range 0.10–0.15; 0.105 since playtest feedback
+  // (2026-10-23: "scale the pet a bit smaller"; was 0.12). Visual only: the body stays
+  // PET_BODY, so every reach and climb measures the same.
+  standingHeightOfViewport: 0.105,
   // Each pet's visual-only size multiplier is its pet.json sizeScale (Boba 1.1 and
-  // Choco 0.9, so they read as comparable: 13.2% and 10.8%). Never physics.
+  // Choco 0.9, so they read as comparable: 11.6% and 9.5%). Never physics.
   // The atlas is drawn at this multiple of on-screen size, for sharpness on
   // high-density screens, capped at maxAtlasSize per side.
   atlasOversample: 2,

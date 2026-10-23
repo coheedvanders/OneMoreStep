@@ -37,6 +37,8 @@ import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
+import { markTipSeen, tipSeen, type TipId } from '../state/tipsStore';
+import { TipBubble } from '../ui/TipBubble';
 import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
@@ -134,9 +136,16 @@ export class ClimbScene extends Phaser.Scene {
   private runTimeMs = 0;
   private shownTenths = -1;
   private shownFloor = -1;
+  // The next hundred to celebrate (RUN.floorMilestone); a test-play starting high skips those below.
+  private nextFloorMilestone: number = RUN.floorMilestone.every;
   private combo!: FloorCombo;
   // The aura behind the pet that grows with the combo (null without its art).
   private aura: ComboAura | null = null;
+  // The combo's floors at its last landing (for the "+n" float).
+  private comboFloorsShown = 0;
+  // Tutorial tips, each shown once per device (not in a test-play or the random run).
+  private tips!: TipBubble;
+  private hudTop = 0;
   // The floor the pet last stood on (null: the starting ground or a trunk top).
   private lastGroundFloor: number | null = null;
   private bestLineDrawn = false;
@@ -216,11 +225,13 @@ export class ClimbScene extends Phaser.Scene {
     this.takeoff = null;
     this.lastGround = null;
     this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery);
+    this.comboFloorsShown = 0;
     this.lastGroundFloor = startAt;
     this.runStartedAt = null;
     this.runTimeMs = 0;
     this.shownTenths = -1;
     this.shownFloor = -1;
+    this.nextFloorMilestone = (Math.floor(startAt / RUN.floorMilestone.every) + 1) * RUN.floorMilestone.every;
     this.storePanel = undefined;
     this.resumeGuardUntil = 0;
     this.playtestTreats = treatBalance();
@@ -237,6 +248,7 @@ export class ClimbScene extends Phaser.Scene {
     this.controls = new InputController(this, this.touch);
     this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
     this.shopButton = this.addShopButton();
+    this.tips = new TipBubble(this);
     // Keyboard: Down or S opens the store on a store platform, and closes it.
     this.input.keyboard?.on('keydown-DOWN', () => this.toggleStore());
     this.input.keyboard?.on('keydown-S', () => this.toggleStore());
@@ -326,6 +338,12 @@ export class ClimbScene extends Phaser.Scene {
     if (this.run.state.platform !== this.shownFloor) {
       this.shownFloor = this.run.state.platform;
       this.run.hud.setFloor(this.shownFloor);
+      if (this.shownFloor >= this.nextFloorMilestone) {
+        // A jump past a hundred (#99 → #101) still celebrates it.
+        const hundred = Math.floor(this.shownFloor / RUN.floorMilestone.every) * RUN.floorMilestone.every;
+        this.run.hud.showFloorMilestone(hundred);
+        this.nextFloorMilestone = hundred + RUN.floorMilestone.every;
+      }
     }
     this.showCombo(this.combo.update(delta, this.pet.grounded));
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
@@ -417,7 +435,10 @@ export class ClimbScene extends Phaser.Scene {
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
       const at = this.abilityHud.doubleJumpAnchor;
       // Every charge pops +1 by the counter; a full double jump also bumps its number.
-      if (award === 'charge' || award === 'doubleJump') this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
+      if (award === 'charge' || award === 'doubleJump') {
+        this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
+        this.offerTip('charge', at.x, at.y - 20);
+      }
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
     if (jumped) {
@@ -441,8 +462,35 @@ export class ClimbScene extends Phaser.Scene {
     }
     this.touch.setJumpBoost(this.charges.canUse(pet.airborneForAction));
     this.touch.setSkillReady(pet.skillUsable && this.mana.canAfford(this.skillCost()));
+    this.offerAbilityTips();
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
     this.abilityHud.setMana(this.mana.value);
+  }
+
+  // Tutorial tips that depend on the pet's state this frame: the skill the first time it
+  // could fire, the double jump the first time JUMP turns green, mana when it runs low.
+  private offerAbilityTips(): void {
+    const pet = this.pet;
+    const jump = this.touch.rectOf('jump')!;
+    const skillRect = this.touch.rectOf('skill');
+    if (pet.petSkill && skillRect && pet.skillUsable && this.mana.canAfford(this.skillCost())) {
+      this.offerTip('skill', skillRect.centerX, skillRect.y, RUN.copy.skillButton[pet.petSkill] ?? '', this.skillCost());
+    }
+    if (this.charges.canUse(pet.airborneForAction)) this.offerTip('doubleJump', jump.centerX, jump.y);
+    if (pet.petSkill && this.mana.value <= MANA.max * RUN.tips.manaLowShare) {
+      const at = this.abilityHud.manaAnchor;
+      this.offerTip('mana', at.x, at.y - 20);
+    }
+  }
+
+  // Show a tutorial tip the first time on this device, pointing at (x, y) on the screen.
+  // Not in a test-play or the random run (practice), so they don't use the tips up.
+  private offerTip(id: TipId, x: number, y: number, ...args: [string?, number?]): void {
+    if (this.practice || tipSeen(id)) return;
+    markTipSeen(id);
+    const copy = RUN.copy.tips;
+    const message = id === 'skill' ? copy.skill(args[0] ?? '', args[1] ?? 0) : copy[id]();
+    this.tips.show(message, x, y);
   }
 
   // The selected pet's skill's mana cost (0 for a pet without one).
@@ -483,6 +531,7 @@ export class ClimbScene extends Phaser.Scene {
     const n = this.stream.storeUnderPet();
     this.stream.setOpenStore(n);
     this.shopButton.setVisible(n !== null && !!currentWorld().store);
+    if (this.shopButton.visible) this.offerTip('shop', this.shopButton.x, this.shopButton.y - this.shopButton.displayHeight / 2);
   }
 
   private toggleStore(): void {
@@ -563,6 +612,7 @@ export class ClimbScene extends Phaser.Scene {
     if (this.editing) return;
     for (const at of this.treats.collect(this.pet)) {
       this.gainTreats(1);
+      this.offerTip('treat', this.scale.width / 2, this.hudTop + 56);
       if (this.skillFx.has('floatingCollide')) this.skillFx.playOnce('floatingCollide', at.x, at.y, { depth: EFFECT_DEPTH.collide });
       this.abilityHud.pop(at.x, at.y - 30, RUN.copy.treatPlus, '#ffd34d', false);
     }
@@ -608,8 +658,24 @@ export class ClimbScene extends Phaser.Scene {
   // The combo widget: the floors and window while one is going, a flash when it ends.
   // Every RUN.combo.treatEvery floors in one combo earns RUN.combo.treats treats.
   private showCombo(event: ReturnType<FloorCombo['update']>): void {
-    if (event?.type === 'end') return this.run.hud.endCombo(event.floors);
-    this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft, comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom));
+    if (event?.type === 'end') {
+      this.comboFloorsShown = 0;
+      return this.run.hud.endCombo(event.floors);
+    }
+    const stage = comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom);
+    this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft, stage);
+    if (stage !== 'none') {
+      const at = this.run.hud.comboAnchor;
+      this.offerTip('combo', at.x - 60, at.y + 30);
+    }
+    if (event?.type === 'extend') {
+      // "+n" floats up from the pet: the floors this landing added to the combo.
+      const gained = event.floors - this.comboFloorsShown;
+      this.comboFloorsShown = event.floors;
+      if (event.floors >= RUN.combo.showFrom && gained > 0) {
+        this.abilityHud.pop(this.pet.body.center.x, this.pet.body.top - 16, RUN.copy.comboGain(gained), COMBO_FEEDBACK.counter.colors[stage], false, COMBO_FEEDBACK.counter.floatSize);
+      }
+    }
     if (event?.type === 'extend' && event.rewards > 0) {
       const count = event.rewards * RUN.combo.treats;
       this.gainTreats(count);
@@ -802,12 +868,15 @@ export class ClimbScene extends Phaser.Scene {
     this.backgrounds.layout(width, height);
     const insets = safeAreaInsets(this.scale);
     this.run.hud.layout(width, height, insets.top + 16);
+    this.hudTop = insets.top + 16;
+    this.tips.layout(width);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.
     this.shopButton.setPosition(width / 2, height - insets.bottom - RUN.shopButtonAboveBottom);
     this.storePanel?.layout(width, height);
-    let y = insets.top + 16;
+    // Below the floor counter, so they never cover it (dev server only).
+    let y = insets.top + 110;
     for (const button of this.devButtons) {
       button.setPosition(16, y);
       y += 60;

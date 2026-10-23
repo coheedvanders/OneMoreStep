@@ -48,7 +48,16 @@ export const COMBO_FEEDBACK = {
       max: { scale: 1.85, glowMs: 650 },
       labelMs: 900,
     },
+    // On every combo landing a "+n" (floors just gained) floats up from the pet.
+    floatSize: 40,
   },
+  // More combo excitement (playtest feedback, 2026-10-23: "the combo is a bit dull"):
+  // a glow on the screen's left, right and top edges in the stage's colour (mid and
+  // max), a small camera shake on reaching each stage, and a big centre finish when a
+  // combo of `finish.from` floors or more ends.
+  edge: { widthPx: 130, alpha: { none: 0, min: 0, mid: 0.55, max: 0.8 }, pulseMs: 700, pulse: 0.25, fadeMs: 400 },
+  shake: { ms: 150, intensity: { none: 0, min: 0.002, mid: 0.0035, max: 0.006 } },
+  finish: { from: 10, size: 72, popMs: 220, holdMs: 700, fadeMs: 400 },
 } as const;
 
 // The atlas is drawn at this multiple of on-screen size (like the pet atlas), capped
@@ -74,6 +83,10 @@ export const PET_DUST = {
   sinkPx: 4,
   // Most dust sprites alive at once.
   maxLive: 10,
+  // Jump dust (playtest feedback, 2026-10-23: "add dust trail from the jump"): a puff
+  // where the feet leave the ground on every jump (the landing sheet, smaller), and on
+  // a momentum jump a short trail of shrinking walking puffs along the start of the rise.
+  jump: { takeOffScale: 0.7, takeOffAlpha: 0.85, trailPuffs: 4, trailSpacingPx: 34, trailScale: 0.85, trailShrink: 0.14, trailAlpha: 0.75, trailBehindPx: 10 },
 } as const;
 
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.

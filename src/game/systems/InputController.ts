@@ -5,11 +5,20 @@ import type { TouchButtonId, TouchControls } from '../ui/TouchControls';
 //
 // Touch state is recomputed every frame from the pointers that are down right now,
 // so a release anywhere, a cancelled touch, or a thumb sliding off a button can
-// never leave movement stuck. After the page loses focus, touches are ignored until
-// every pointer is up, in case the browser never delivered their release.
+// never leave movement stuck.
+//
+// Lost releases (found on an iPhone, 2026-10-23): Safari sometimes never delivers a
+// finger's touchend (Control Center, a notification, the toolbar), so Phaser keeps
+// that pointer down: the pet ran on by itself, and a few such fingers filled every
+// touch slot. Every touch event lists all the fingers really down (`touches`), so a
+// pointer missing from the latest list is released. Losing focus releases every touch
+// at once (it used to ignore touches until all were up, which never happened when a
+// release was lost, and input stayed dead for the rest of the run).
 //
 // Keyboard (desktop testing): Left/Right or A/D move; Space, Up or W jump (in midair:
 // the earned double jump); X or Shift is the skill button (Boba's Nitro Pounce).
+
+const TOUCH_EVENTS = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const;
 
 export interface MoveIntent {
   move: -1 | 0 | 1;
@@ -25,10 +34,15 @@ export class InputController {
   private readonly keys: Record<'left' | 'right' | 'a' | 'd' | 'up' | 'w' | 'space' | 'x' | 'shift', Phaser.Input.Keyboard.Key> | null;
   private wasJumpHeld = false;
   private wasSkillHeld = false;
-  private ignorePointersUntilReleased = false;
+  // Identifiers of the fingers really down, from the latest touch event.
+  private liveTouches: Set<number> | null = null;
+  private readonly onTouchEvent = (event: TouchEvent) => {
+    this.liveTouches = new Set(Array.from(event.touches, (t) => t.identifier));
+  };
   private readonly onFocusLost = () => {
     this.scene.input.keyboard?.resetKeys();
-    this.ignorePointersUntilReleased = true;
+    this.liveTouches = new Set();
+    this.releaseLostTouches();
   };
 
   constructor(
@@ -52,20 +66,17 @@ export class InputController {
 
     scene.game.events.on(Phaser.Core.Events.BLUR, this.onFocusLost);
     scene.game.events.on(Phaser.Core.Events.HIDDEN, this.onFocusLost);
+    for (const type of TOUCH_EVENTS) window.addEventListener(type, this.onTouchEvent, { capture: true, passive: true });
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
   }
 
   update(): MoveIntent {
     const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, skill: false };
-    const pointers = this.scene.input.manager.pointers;
-    const anyDown = pointers.some((p) => p.isDown);
-    if (this.ignorePointersUntilReleased && !anyDown) this.ignorePointersUntilReleased = false;
-    if (!this.ignorePointersUntilReleased) {
-      for (const p of pointers) {
-        if (!p.isDown) continue;
-        const id = this.touch.hitTest(p.x, p.y);
-        if (id) touched[id] = true;
-      }
+    this.releaseLostTouches();
+    for (const p of this.scene.input.manager.pointers) {
+      if (!p.isDown) continue;
+      const id = this.touch.hitTest(p.x, p.y);
+      if (id) touched[id] = true;
     }
     this.touch.setPressed(touched);
 
@@ -82,8 +93,19 @@ export class InputController {
     return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, skillPressed };
   }
 
+  // Free every touch pointer the browser no longer lists as down (pointer 0 is the
+  // mouse). Reset also frees its slot for the next finger.
+  private releaseLostTouches(): void {
+    const live = this.liveTouches;
+    if (!live) return;
+    for (const p of this.scene.input.manager.pointers) {
+      if (p.id > 0 && p.active && !live.has(p.identifier)) p.reset();
+    }
+  }
+
   destroy(): void {
     this.scene.game.events.off(Phaser.Core.Events.BLUR, this.onFocusLost);
     this.scene.game.events.off(Phaser.Core.Events.HIDDEN, this.onFocusLost);
+    for (const type of TOUCH_EVENTS) window.removeEventListener(type, this.onTouchEvent, { capture: true });
   }
 }

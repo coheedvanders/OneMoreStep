@@ -135,8 +135,8 @@ export class AbilityHud {
   }
 
   // A message that rises and fades: in the world (scrolls with it) or on the screen.
-  pop(x: number, y: number, text: string, color: string, onScreen: boolean): void {
-    const t = this.scene.add.text(x, y, text, style(30, color)).setOrigin(0.5).setDepth(DEPTH + 1);
+  pop(x: number, y: number, text: string, color: string, onScreen: boolean, size = 30): void {
+    const t = this.scene.add.text(x, y, text, style(size, color)).setOrigin(0.5).setDepth(DEPTH + 1);
     if (onScreen) t.setScrollFactor(0);
     this.scene.tweens.add({ targets: t, y: y - (onScreen ? 40 : 60), alpha: 0, duration: RUN.popMs, ease: 'Sine.Out', onComplete: () => t.destroy() });
   }

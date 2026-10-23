@@ -33,8 +33,8 @@ async function start(): Promise<void> {
       mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    // Touch: move and jump at once, plus one spare.
-    input: { activePointers: 3 },
+    // Touch: a direction, JUMP, the skill and SHOP at once, plus one spare.
+    input: { activePointers: 5 },
     scene: scenes,
   });
 }
