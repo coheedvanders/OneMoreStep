@@ -129,6 +129,8 @@ export class PetSelectScene extends Phaser.Scene {
     setSelectedPet(this.selected);
     // World selection appears only when there is more than one world to choose.
     const next = allWorlds().length > 1 ? OPENING.petSelect.destinationWithWorlds : OPENING.petSelect.destination;
+    // Dev switches: a playground room, or the random run (in the selected world).
+    if (DEV_FLAGS.randomRun) return void this.scene.start(SCENE_KEYS.climb, { random: true });
     this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : next);
   }
 

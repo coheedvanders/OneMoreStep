@@ -4,6 +4,7 @@
 //   ?room=2    start the playground in a given test room (1-based)
 //   ?dev       show the dev buttons in a production build
 //   ?editor    open the World Generator (dev server only; it saves through it)
+//   ?random    pet selection's START opens the random run (dev builds or with ?dev)
 const params = new URLSearchParams(window.location.search);
 
 export const DEV_FLAGS = {
@@ -13,4 +14,5 @@ export const DEV_FLAGS = {
   petOverride: params.get('pet'),
   roomOverride: params.get('room'),
   editor: import.meta.env.DEV && params.has('editor'),
+  randomRun: (import.meta.env.DEV || params.has('dev')) && params.has('random'),
 } as const;

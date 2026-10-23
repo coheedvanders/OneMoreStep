@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, MANA, PAWQUAKE } from '../config/abilityConfig';
+import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
+import { RANDOM_RUN } from '../config/randomRunConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
@@ -7,17 +8,19 @@ import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { currentWorld, GAME, setActiveWorld } from '../content/content';
+import { currentWorld, GAME, petContent, setActiveWorld } from '../content/content';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
-import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb } from '../levels/climb';
+import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
-import { generateClimbPlatforms } from '../levels/generator';
-import { reachParamsFromConfig } from '../levels/reachConfig';
+import { generateClimbPlatforms, mulberry32 } from '../levels/generator';
+import { randomClimb, type RandomRunGenerator } from '../levels/randomRun';
+import { randomRunReach, reachParamsFromConfig } from '../levels/reachConfig';
+import { placeTreats } from '../levels/treats';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
 import { petName } from '../pets/petIds';
@@ -42,6 +45,7 @@ import { PetEffects } from '../systems/PetEffects';
 import { AbilityHud } from '../ui/AbilityHud';
 import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
+import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
@@ -63,6 +67,9 @@ export interface ClimbSceneData {
   climb?: Climb;
   startAt?: number; // platform number to start on (0 = the starting ground)
   playtest?: boolean; // started from the World Generator (dev only)
+  // The random run (dev room, `?random`): every platform random, a new layout each
+  // run and retry, nothing saved.
+  random?: boolean;
   // Dev only: the World Generator's in-play editing layer, attached once the scene is
   // built. Passed in (not imported) so editor code never reaches the game build.
   attach?: (scene: ClimbScene) => void;
@@ -110,6 +117,10 @@ export class ClimbScene extends Phaser.Scene {
   private shopButton!: Phaser.GameObjects.Text;
   private storePanel?: StorePanel;
   private resumeGuardUntil = 0;
+  // The random run: its generator, which also makes the endless part.
+  private randomGen?: RandomRunGenerator;
+  // The random run's notes panel is open (the run is paused).
+  private notesOpen = false;
   private playtestTreats = 0;
   private skillFx!: EffectPlayer;
   private standing = 0; // platform number last stood on
@@ -160,7 +171,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.climb = this.data_.climb ?? pickClimb();
+    this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb());
     const startAt = Math.min(this.data_.startAt ?? 0, this.climb.platforms.length);
     const worldHeight = BASE_Y + FLOOR_FROM_BOTTOM;
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, worldHeight);
@@ -186,7 +197,7 @@ export class ClimbScene extends Phaser.Scene {
 
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
-    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), { showNumbers: !!this.data_.playtest, stall: this.stallArt });
+    this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), this.streamOptions());
     // Every run starts fresh: all treats back, the starting double-jump charges and mana.
     this.collectedTreats = new Set();
     this.treatsThisRun = 0;
@@ -206,8 +217,9 @@ export class ClimbScene extends Phaser.Scene {
     this.playtestTreats = treatBalance();
 
     const playtest = !!this.data_.playtest;
+    const practice = this.practice;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
-    this.run = { state: new RunState(playtest ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
+    this.run = { state: new RunState(practice ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
@@ -231,6 +243,8 @@ export class ClimbScene extends Phaser.Scene {
       this.updateDevButtons();
       mountTuningPanel(this);
     }
+    this.notesOpen = false;
+    if (this.data_.random) this.mountNotes();
     if (DEV_FLAGS.showReadout) {
       this.readout = this.add
         .text(0, 0, '', { fontFamily: 'monospace', fontSize: '22px', color: '#ffffff', backgroundColor: 'rgba(0,0,0,0.55)', padding: { x: 8, y: 6 } })
@@ -260,7 +274,7 @@ export class ClimbScene extends Phaser.Scene {
     }
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
-    if (this.editing || this.storePanel || this.run.state.status !== 'running') return;
+    if (this.editing || this.storePanel || this.notesOpen || this.run.state.status !== 'running') return;
     if (now < this.resumeGuardUntil) {
       intent.jumpPressed = false;
       intent.skillPressed = false;
@@ -358,7 +372,7 @@ export class ClimbScene extends Phaser.Scene {
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
-    this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, { showNumbers: !!this.data_.playtest, stall: this.stallArt });
+    this.stream = new ClimbStream(this, this.pet, climb, BASE_Y, first, this.streamOptions());
     // Treats already collected this run stay collected.
     this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.updateTreats(this.time.now, this.cameras.main.worldView);
@@ -451,7 +465,7 @@ export class ClimbScene extends Phaser.Scene {
   // ---- The store ----
 
   private treatTotal(): number {
-    return this.data_.playtest ? this.playtestTreats : treatBalance();
+    return this.practice ? this.playtestTreats : treatBalance();
   }
 
   // The stall opens and SHOP shows while the pet stands on a store platform.
@@ -497,7 +511,7 @@ export class ClimbScene extends Phaser.Scene {
     const before = this.storeBalances();
     const after = buyItem(item, before);
     if (!after) return;
-    if (this.data_.playtest) this.playtestTreats -= item.price;
+    if (this.practice) this.playtestTreats -= item.price;
     else if (spendTreats(item.price) === null) return;
     this.mana.restore(after.mana - before.mana);
     this.charges.restore(after.charges - before.charges, this.doubleJumpRules());
@@ -548,7 +562,7 @@ export class ClimbScene extends Phaser.Scene {
   // on the test-play copy.
   private gainTreats(count: number): void {
     this.treatsThisRun += count;
-    if (this.data_.playtest) this.playtestTreats += count;
+    if (this.practice) this.playtestTreats += count;
     else addTreats(count);
     this.abilityHud.setTreats(this.treatTotal());
   }
@@ -602,11 +616,11 @@ export class ClimbScene extends Phaser.Scene {
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
     const world = currentWorld().id;
-    if (state.isNewBest && !this.data_.playtest) saveBestPlatform(world, state.platform, GAME.startWorld);
+    if (state.isNewBest && !this.practice) saveBestPlatform(world, state.platform, GAME.startWorld);
     // Best combo and longest run per world (a test-play compares but saves nothing).
-    const before = this.data_.playtest ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
+    const before = this.practice ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
     const run = { combo: this.combo.best, timeMs: Math.floor(this.runTimeMs) };
-    const after = this.data_.playtest ? run : recordRun(world, run);
+    const after = this.practice ? run : recordRun(world, run);
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       hud.showSummary({
         title: RUN.copy.gameOver,
@@ -617,10 +631,10 @@ export class ClimbScene extends Phaser.Scene {
         treats: this.treatsThisRun,
         timeMs: run.timeMs,
         longestMs: after.timeMs,
-        newLongest: !this.data_.playtest && run.timeMs > before.timeMs,
+        newLongest: !this.practice && run.timeMs > before.timeMs,
         combo: run.combo,
         bestCombo: after.combo,
-        newBestCombo: !this.data_.playtest && run.combo > before.combo,
+        newBestCombo: !this.practice && run.combo > before.combo,
       });
       // One tap (or Space/Enter) starts a new run.
       this.time.delayedCall(RUN.retryGuardMs, () => {
@@ -632,10 +646,111 @@ export class ClimbScene extends Phaser.Scene {
     });
   }
 
+  // A test-play or the random run: nothing is saved (best, records, treat balance).
+  private get practice(): boolean {
+    return !!this.data_.playtest || !!this.data_.random;
+  }
+
+  // The random run's notes (owner, 2026-10-23): the Notes button or N pauses the run to
+  // write a note; the panel copies the full report (runReport).
+  private mountNotes(): void {
+    const notes = mountRunNotes(this, {
+      open: () => {
+        this.notesOpen = true;
+        if (this.run.state.status === 'running') this.physics.pause();
+        return { floor: this.floorHere(this.pet.grounded ? this.stream.standingNumber() : null), highest: this.run.state.platform, timeMs: this.runTimeMs };
+      },
+      close: () => {
+        this.notesOpen = false;
+        this.resumeGuardUntil = this.time.now + RUN.storeResumeGuardMs;
+        if (this.run.state.status === 'running') this.physics.resume();
+      },
+      report: (list) => this.runReport(list),
+    });
+    this.input.keyboard?.on('keydown-N', () => notes.toggle());
+  }
+
+  // The random run's report: its seed and settings, every floor generated so far with
+  // its position (and the rise and sideways gap from the floor below, the gate it is),
+  // and the notes. JSON, one floor per line.
+  private runReport(notes: readonly RunNote[]): string {
+    const gates = new Map((this.randomGen?.gates ?? []).map((g) => [g.floor, g.kind]));
+    // The floors the run reached, a margin above, and every floor a note names (#n);
+    // the rest come back from the seed and settings.
+    const named = notes.flatMap((n) => [...n.text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])));
+    const upTo = Math.min(this.stream.platforms.length, Math.max(this.run.state.platform + RANDOM_RUN.report.floorsAbove, ...named.map((n) => n + 5)));
+    const ps = this.stream.platforms.slice(0, upTo);
+    const floors = ps.map((p, i) => {
+      const below = i > 0 ? ps[i - 1] : { left: 0, right: LOGICAL_WIDTH, h: 0 };
+      const gap = Math.max(0, p.left - below.right, below.left - p.right);
+      return JSON.stringify({
+        n: i + 1,
+        kind: p.kind,
+        left: p.left,
+        right: p.right,
+        width: p.right - p.left,
+        h: p.h,
+        rise: p.h - below.h,
+        gap,
+        ...(p.mover ? { mover: p.mover } : {}),
+        ...(p.mushroom ? { mushroom: p.mushroom } : {}),
+        ...(p.store ? { store: true } : {}),
+        ...(gates.has(i + 1) ? { gate: gates.get(i + 1) } : {}),
+      });
+    });
+    const head = {
+      report: 'ONE MORE STEP random run',
+      date: new Date().toISOString(),
+      seed: this.climb.seed,
+      world: currentWorld().id,
+      pet: this.pet.petId,
+      skill: this.pet.petSkill ?? null,
+      floor: this.run.state.platform,
+      timeMs: Math.round(this.runTimeMs),
+      runOver: this.run.state.status === 'over',
+      bestCombo: this.combo.best,
+      generatedFloors: this.stream.platforms.length,
+      floorsInReport: ps.length,
+      notes,
+      rules: RANDOM_RUN.rules,
+      gates: (this.randomGen?.gates ?? []).filter((g) => g.floor <= upTo),
+      // Wall-bounce trunks among those floors: the straight face's x and which way it
+      // faces, and the trunk's bottom and top heights.
+      walls: this.climb.walls.filter((w) => ps.length > 0 && w.bottomH <= ps[ps.length - 1].h),
+    };
+    const json = JSON.stringify(head, null, 2);
+    return `${json.slice(0, -2)},\n  "floors": [\n    ${floors.join(',\n    ')}\n  ]\n}\n`;
+  }
+
+  private streamOptions() {
+    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, generateEndless: this.data_.random ? this.randomEndless : undefined };
+  }
+
+  // The random run's climb: a playable random climb over the world's plan (tiers,
+  // stores), its gates fitted to the selected pet's skill, and treats placed as usual.
+  private randomRunClimb(): Climb {
+    const world = currentWorld();
+    const seed = Math.floor(Math.random() * 1_000_000_000);
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, RANDOM_RUN.rules, randomRunReach(petContent(getSelectedPet()).skill));
+    this.randomGen = generator;
+    climb.treats = placeTreats(climb.platforms, 0, climb.platforms.length, TREATS.placement, mulberry32((seed ^ 0x7ea75) >>> 0), reachParamsFromConfig());
+    return climb;
+  }
+
+  // Past the random climb, more from the same generator; the first is the Peak's store.
+  private readonly randomEndless = (context: ClimbPlatform[], count: number, first: boolean): ClimbPlatform[] => {
+    const gen = this.randomGen!;
+    const floor = this.stream.platforms.length + 1;
+    const made: ClimbPlatform[] = [];
+    if (first) made.push({ ...gen.store(context, floor), store: true });
+    return [...made, ...gen.generate([...context, ...made], count - made.length, floor + made.length)];
+  };
+
   // A new run: a fresh random climb (Confirmed), or the same climb and start for a
   // World Generator test-play.
   private restartRun(): void {
-    this.scene.restart(this.data_.playtest ? this.data_ : {});
+    // The random run stays random: a new layout on every retry.
+    this.scene.restart(this.data_.playtest ? this.data_ : this.data_.random ? { random: true } : {});
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {

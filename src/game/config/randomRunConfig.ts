@@ -1,0 +1,56 @@
+import type { RandomRules } from '../levels/randomRun';
+
+// The random run (dev room, `?random`; owner, 2026-10-23): a playable random climb,
+// after Icy Tower and Doodle Jump (levels/randomRun.ts). TEMPORARY values, to tune by
+// playing.
+export const RANDOM_RUN = {
+  // The notes report (dev): floors up to the run's floor plus this many (and any floor a
+  // note names); the rest regenerate from the seed.
+  report: { floorsAbove: 40 },
+  rules: {
+    // Easy hops: under a normal jump's 199 px, so a momentum jump can skip floors. Floors
+    // zig-zag 120–260 px sideways (30% of the time the same way again); a floor that
+    // still overlaps the last one sideways is at least 140 px higher.
+    backbone: { rise: [110, 160], side: [120, 260], width: [130, 240], keepDirection: 0.3, stackedMinRise: 140 },
+    // Every 100 floors: 10 px narrower and 3 px taller hops, at most 8 times (rises never
+    // past a comfortable normal jump).
+    ramp: { everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 },
+    // Every 50th floor: a wide breather.
+    breather: { everyFloors: 50, width: 420 },
+    // Types phase in with height, Doodle Jump style.
+    unlocks: [
+      { kind: 'standard', from: 1, weight: 4 },
+      { kind: 'leaf', from: 30, weight: 1 },
+      { kind: 'moverX', from: 60, weight: 1 },
+      { kind: 'mushroom', from: 90, weight: 0.8 },
+      { kind: 'moverY', from: 150, weight: 0.6 },
+      { kind: 'moverMushroom', from: 250, weight: 0.4 },
+    ],
+    moverRange: [80, 200],
+    gates: {
+      fromFloor: 20, // none before
+      chance: 1 / 12, // about 1 hop in 12 is a gate
+      minHopsBetween: 3, // never back to back
+      weights: { momentum: 3, skill: 2, wall: 3 },
+      // Wall-bounce gates, the owner's three layouts (2026-10-23), equally likely:
+      // - gap: a free-standing trunk 100–150 px out from the runway (you jump at it and
+      //   grab near the top of the jump), at least 90 px of open space beyond it;
+      // - side: the same, with the trunk against the screen's edge (parkour);
+      //   for both, the target 250–310 px above the runway (past a momentum jump's ~253)
+      //   and its near edge 40–100 px back from the trunk, so the bounce carries you up
+      //   onto it; the trunk reaches 90 px above the target and 30 px below the runway;
+      // - shaft: two facing trunks 200–230 px apart above the runway (ninja-like), the
+      //   target 2–3 bounces up (first jump 200 px, ~150 px per bounce), just above the
+      //   trunks' tops; trunk segments at most 340 px tall.
+      wall: {
+        variants: { gap: 1, side: 1, shaft: 1 },
+        single: { gap: [100, 150], targetRise: [250, 310], targetOffset: [40, 100], topAbove: 90, bottomBelow: 30, openBeyond: 90 },
+        shaft: { inner: [200, 230], bounces: [2, 3], firstRise: 200, perBounce: 150, bottomAbove: 200, topBelow: 10, maxSegment: 340 },
+      },
+      // 1 gate in 3 may need a double jump (so about 1 hop in 40), but only after 8
+      // hops since the start or the last one (5 higher landings earn a double jump).
+      doubleJump: { chance: 0.3, minHops: 8 },
+      runwayWidth: 240,
+    },
+  } as RandomRules,
+};

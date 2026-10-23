@@ -1,0 +1,491 @@
+import { centerOf, defaultPlan, isPlatform, planLength, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type WorldTier } from './climb.ts';
+import { acceptable, clearanceLift, inRecentArc, markTierStores, mulberry32, STORE_WIDTH } from './generator.ts';
+import { BASE_SURFACE, canHop, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
+
+// The random run (dev room, owner 2026-10-23): a random climb that stays playable,
+// after how Icy Tower and Doodle Jump build theirs (owner's request; fan wikis and
+// clone write-ups, as neither developer published its algorithm):
+// - A comfortable backbone: most hops are easy normal jumps, floors close enough that
+//   a momentum jump skips one or two, so combos have room (Icy Tower's stacked floors,
+//   Doodle Jump's always-reachable path). Widths, positions and steps are random.
+//   A normal jump never skips a floor (owner: tight floors made the floor count
+//   unfair): no platform sits where a recent normal hop's arc could catch it, so only
+//   momentum (or launches and help) climbs several floors at once.
+// - Readable spacing (owner's notes from a played run, 2026-10-23): floors zig-zag
+//   across the screen instead of sticking to a wall; a floor straight above the last
+//   one (they overlap sideways) is at least `stackedMinRise` higher, so the pet isn't
+//   squeezed under it; the floor after a store never sits above the store (its stall
+//   would hide it); and the next floor is spaced from a mover's highest point and
+//   clear of the space a sideways mover sweeps.
+// - Wall-bounce gates (owner, 2026-10-23: trunks are extra fun, so the random run makes
+//   them, replacing the hand-placed-only rule here), in the owner's three layouts: a
+//   trunk out across a wide gap, a trunk against the screen's edge (parkour), and two
+//   facing trunks (ninja-like shaft). The jump model can't follow a wall bounce, so
+//   these are sized from the measured bounce (~176 px above the grab) and tested by
+//   playing. Later floors are kept out of a trunk's way.
+// - Now and then a challenge hop ("gate") that needs help: a momentum jump, the pet's
+//   skill, or (rarely) a double jump. The platform before a gate is a wide plain
+//   runway to line up and build speed; gates never come back to back, none early,
+//   and a double-jump gate only once the player could have earned a double jump.
+//   Every gate is reachable with exactly the help it allows, and not without it.
+// - A ramp (Icy Tower): every 100 floors platforms get a little narrower and hops a
+//   little taller, up to a limit; every 50th floor is a wide breather.
+// - Types unlock with height, each with its own weight (Doodle Jump's score-gated
+//   platform types).
+// Pure, no Phaser, so it can be unit-tested (tests/randomRun.test.ts).
+
+export type RandomKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
+export type GateKind = 'momentum' | 'skill' | 'doubleJump' | 'wall';
+export type WallVariant = 'gap' | 'side' | 'shaft';
+
+export interface RandomRules {
+  backbone: {
+    rise: [number, number]; // px between consecutive tops (from a mover's highest point)
+    side: [number, number]; // px between consecutive centres, least and most
+    width: [number, number]; // walkable width, px
+    keepDirection: number; // chance the zig-zag keeps going the same way
+    stackedMinRise: number; // px above the last floor when the two overlap sideways
+  };
+  ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
+  breather: { everyFloors: number; width: number };
+  // A kind appears from floor `from` with relative weight `weight`.
+  unlocks: { kind: RandomKind; from: number; weight: number }[];
+  moverRange: [number, number];
+  gates: {
+    fromFloor: number; // no gates before this floor
+    chance: number; // per eligible hop
+    minHopsBetween: number; // hops after a gate before the next can start
+    weights: { momentum: number; skill: number; wall: number };
+    // Wall-bounce gates: how often each layout comes; a single trunk's gap from the
+    // runway, the target's rise above the runway, the target's near edge from the
+    // trunk's face, how far the trunk reaches above the target and below the runway, and
+    // (gap layout) the open space left beyond it; a shaft's inner width, its bounces,
+    // the height of the first jump and of each bounce, the trunks' bottom above the
+    // runway and top below the target, and their tallest segment.
+    wall: {
+      variants: Record<WallVariant, number>;
+      single: { gap: [number, number]; targetRise: [number, number]; targetOffset: [number, number]; topAbove: number; bottomBelow: number; openBeyond: number };
+      shaft: { inner: [number, number]; bounces: [number, number]; firstRise: number; perBounce: number; bottomAbove: number; topBelow: number; maxSegment: number };
+    };
+    doubleJump: { chance: number; minHops: number }; // chance per gate; hops since the start / the last one
+    runwayWidth: number;
+  };
+}
+
+// The reach for each kind of hop: a normal jump, a momentum jump, the pet's skill on a
+// normal jump, and a double jump plus the skill.
+export interface RandomReach {
+  normal: ReachParams;
+  momentum: ReachParams;
+  skill: ReachParams;
+  doubleJump: ReachParams;
+}
+
+// Extra rise, in px, that help adds on top of a normal jump.
+export interface ReachHelp {
+  doubleJumps: number; // each adds a fresh normal jump at the peak
+  skillRise: number; // the pet's skill (0: none)
+}
+
+const EDGE = 12; // keep platforms this far inside the world's sides
+const ATTEMPTS = 120;
+
+// Reach params for a jump that rises as high as a normal jump plus the help: the same
+// model with a stronger take-off, so the air time (and the sideways reach) grows too.
+export function assistedReach(p: ReachParams, help: ReachHelp): ReachParams {
+  const rise = jumpRise(p) * (1 + Math.max(0, help.doubleJumps)) + Math.max(0, help.skillRise);
+  return { ...p, jumpVelocity: Math.sqrt((2 * p.gravity * rise) / p.jumpEfficiency) };
+}
+
+// A full-momentum jump: `boost` more height, at running speed.
+export function momentumReach(p: ReachParams, boost: number, runSpeed: number): ReachParams {
+  return { ...p, jumpVelocity: p.jumpVelocity * Math.sqrt(1 + boost), runSpeed };
+}
+
+// How high a skill's take-off speed lifts the pet, by the same model as a jump.
+export function riseFor(upSpeed: number, p: ReachParams): number {
+  return ((upSpeed * upSpeed) / (2 * p.gravity)) * p.jumpEfficiency;
+}
+
+export class RandomRunGenerator {
+  private readonly rules: RandomRules;
+  private readonly reach: RandomReach;
+  private readonly rng: () => number;
+  private lastGateAt = -Infinity; // floor of the last gate target
+  private lastDoubleJumpGateAt = 0;
+  private pendingGate: GateKind | null = null; // decided on the runway, placed next
+  private dir: 1 | -1 = 1; // the zig-zag's direction
+  // Trunks placed for wall-bounce gates (the climb's walls).
+  readonly walls: ClimbWall[] = [];
+  // Floors of each gate placed, for the stats and tests.
+  readonly gates: { floor: number; kind: GateKind; variant?: WallVariant }[] = [];
+  // A wall-bounce gate planned on its runway, placed on the next floor.
+  private pendingWall: { variant: WallVariant; s: 1 | -1; inner: number; bounces: number; rise: number; gap: number } | null = null;
+
+  constructor(rules: RandomRules, reach: RandomReach, rng: () => number) {
+    this.rules = rules;
+    this.reach = reach;
+    this.rng = rng;
+  }
+
+  // `count` platforms after `existing`, numbered from `firstFloor`; returns the new ones.
+  generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number): ClimbPlatform[] {
+    const all = [...existing];
+    const made: ClimbPlatform[] = [];
+    for (let k = 0; k < count; k++) {
+      const p = this.next(all, firstFloor + k);
+      all.push(p);
+      made.push(p);
+    }
+    return made;
+  }
+
+  // A store platform (opens each tier): wide, plain, an easy hop; it also works as a
+  // breather. A gate decided on the platform before is dropped.
+  store(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
+    this.pendingGate = null;
+    const p = this.backbone(all, floor, STORE_WIDTH, () => 'standard') ?? this.fallback(all, STORE_WIDTH[1]);
+    p.store = true;
+    return p;
+  }
+
+  // Every platform so far; the last one is the hop's take-off.
+  private next(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
+    const r = this.rules;
+    if (this.pendingGate) {
+      const kind = this.pendingGate;
+      this.pendingGate = null;
+      const gate = kind === 'wall' ? this.wallGate(all, floor) : this.gate(all, kind, floor);
+      if (gate) return gate;
+    }
+    if (floor % r.breather.everyFloors === 0) {
+      const w = Math.min(r.breather.width, WORLD_WIDTH - 2 * EDGE);
+      return this.backbone(all, floor, [w, w], () => 'standard') ?? this.fallback(all, w);
+    }
+    // Decide here whether the next hop is a gate: this platform is then its runway.
+    const g = r.gates;
+    const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
+    if (!nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
+      const canDouble = floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
+      this.pendingGate = canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate();
+      if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
+      // A wall gate needs its runway in a set place; if that can't be reached, no gate.
+      const last = all[all.length - 1];
+      const plan = this.planWall(last ? centerOf(last) : WORLD_WIDTH / 2);
+      const runway = plan && this.backbone(all, floor, [plan.width, plan.width], () => 'standard', plan.center);
+      if (runway) return runway;
+      this.pendingGate = null;
+      this.pendingWall = null;
+    }
+    return this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor)) ?? this.fallback(all, this.widthAt(floor)[1]);
+  }
+
+  // Momentum, skill or wall gate, by their weights.
+  private pickGate(): GateKind {
+    const w = this.rules.gates.weights;
+    let roll = this.rng() * (w.momentum + w.skill + w.wall);
+    if ((roll -= w.momentum) < 0) return 'momentum';
+    if ((roll -= w.skill) < 0) return 'skill';
+    return 'wall';
+  }
+
+  private step(floor: number): number {
+    return Math.min(this.rules.ramp.maxSteps, Math.floor(Math.max(0, floor) / this.rules.ramp.everyFloors));
+  }
+
+  private widthAt(floor: number): [number, number] {
+    const { ramp, backbone } = this.rules;
+    const shrink = ramp.widthShrink * this.step(floor);
+    return [Math.max(ramp.minWidth, backbone.width[0] - shrink), Math.max(ramp.minWidth, backbone.width[1] - shrink)];
+  }
+
+  // The rise band, grown by the ramp but kept inside a comfortable normal jump.
+  private riseAt(floor: number): [number, number] {
+    const grow = this.rules.ramp.riseGrow * this.step(floor);
+    const most = jumpRise(this.reach.normal) * this.reach.normal.riseSafety - 4;
+    return [Math.min(most, this.rules.backbone.rise[0] + grow), Math.min(most, this.rules.backbone.rise[1] + grow)];
+  }
+
+  private pickKind(floor: number): RandomKind {
+    const open = this.rules.unlocks.filter((u) => floor >= u.from && u.weight > 0);
+    const total = open.reduce((s, u) => s + u.weight, 0);
+    let roll = this.rng() * total;
+    for (const u of open) {
+      roll -= u.weight;
+      if (roll < 0) return u.kind;
+    }
+    return 'standard';
+  }
+
+  private between(a: number, b: number): number {
+    return a + this.rng() * (b - a);
+  }
+
+  // An easy hop: a rise in the backbone band, a short sideways step, normal-jump
+  // reachable, and lifted clear of any recent normal hop's arc (so a normal jump can't
+  // catch it and skip a floor).
+  // `at`: put the floor near this centre instead of zig-zagging (a wall gate's runway).
+  private backbone(all: readonly ClimbPlatform[], floor: number, width: [number, number], kind: () => RandomKind, at?: number): ClimbPlatform | undefined {
+    const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
+    const { side, stackedMinRise, keepDirection } = this.rules.backbone;
+    const normal = this.reach.normal;
+    const rise = this.riseAt(floor);
+    const prevTop = topOf(prev);
+    const prevSpan = spanOf(prev);
+    const prevCenter = isPlatform(prev) ? centerOf(prev) : WORLD_WIDTH * 0.15;
+    const aboveStore = isPlatform(prev) && !!prev.store;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const w = Math.round(this.between(width[0], width[1]));
+      // Zig-zag: step `dir`-wards; a step that would cross a wall heads back instead.
+      let dir = this.dir;
+      const stepX = this.between(side[0], side[1]);
+      let c = prevCenter + dir * stepX;
+      if (c - w / 2 < EDGE || c + w / 2 > WORLD_WIDTH - EDGE) {
+        dir = dir === 1 ? -1 : 1;
+        c = prevCenter + dir * stepX;
+      }
+      if (at !== undefined) c = at + this.between(-12, 12);
+      c = this.clampCenter(c, w);
+      // Keep the least sideways step (relaxed for the last tries, so a floor is found).
+      if (at === undefined && Math.abs(c - prevCenter) < side[0] && attempt < ATTEMPTS * 0.75) continue;
+      const p = this.make(kind(), c, w, prevTop + this.between(rise[0], rise[1]));
+      const span = spanOf(p);
+      const overlaps = span[0] < prevSpan[1] && span[1] > prevSpan[0];
+      if (overlaps && aboveStore) continue; // the stall would hide it
+      if (overlaps) p.h = Math.max(p.h, Math.round(prevTop + stackedMinRise));
+      p.h += clearanceLift(all, p, normal);
+      if (acceptable(all, prev, p, normal) && this.clearOfTrunks(all, p)) {
+        this.dir = this.rng() < keepDirection ? dir : dir === 1 ? -1 : 1;
+        return p;
+      }
+    }
+    return undefined;
+  }
+
+  // A challenge hop: reachable with the gate's help, not without it. A plain standard
+  // platform, so the hard part is the jump.
+  private gate(all: readonly ClimbPlatform[], kind: Exclude<GateKind, 'wall'>, floor: number): ClimbPlatform | undefined {
+    const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
+    const help = this.reach[kind];
+    const without = kind === 'momentum' ? [this.reach.normal] : kind === 'skill' ? [this.reach.momentum] : [this.reach.momentum, this.reach.skill];
+    const maxRise = jumpRise(help) * help.riseSafety;
+    const minRise = this.riseAt(floor)[0];
+    const width = this.widthAt(floor);
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const w = Math.round(this.between(width[0], width[1]));
+      const c = this.clampCenter(this.between(w / 2 + EDGE, WORLD_WIDTH - w / 2 - EDGE), w);
+      const p = this.make('standard', c, w, prev.h + this.between(minRise, maxRise));
+      if (canHop(prev, p, help).ok && !without.some((r) => canHop(prev, p, r).ok) && !inRecentArc(all, p, this.reach.normal)) {
+        this.lastGateAt = floor;
+        if (kind === 'doubleJump') this.lastDoubleJumpGateAt = floor;
+        this.gates.push({ floor, kind });
+        return p;
+      }
+    }
+    return undefined;
+  }
+
+  // Plan a wall-bounce gate before its runway is placed (owner's rules, 2026-10-23):
+  // "gap", a free-standing trunk out across a wide gap from the runway; "side", a trunk
+  // against the screen's edge for parkour; "shaft", two facing trunks for ninja-like
+  // back-and-forth bounces. Returns where the runway should go, or null.
+  // `from`: the centre of the floor before the runway; the trunk goes on the far side.
+  private planWall(from: number): { center: number; width: number } | null {
+    const cfg = this.rules.gates.wall;
+    const c = this.reach.normal.trunkCorePerHeight;
+    const v = cfg.variants;
+    let roll = this.rng() * (v.gap + v.side + v.shaft);
+    const variant: WallVariant = (roll -= v.gap) < 0 ? 'gap' : (roll -= v.side) < 0 ? 'side' : 'shaft';
+    const s: 1 | -1 = from < WORLD_WIDTH / 2 ? 1 : -1;
+    if (variant === 'shaft') {
+      const sh = cfg.shaft;
+      const inner = Math.round(this.between(sh.inner[0], sh.inner[1]));
+      const bounces = Math.round(this.between(sh.bounces[0], sh.bounces[1]));
+      const height = sh.firstRise + bounces * sh.perBounce - sh.topBelow - sh.bottomAbove;
+      const core = c * (height / Math.ceil(height / sh.maxSegment));
+      const lo = EDGE + core + inner / 2;
+      const hi = WORLD_WIDTH - EDGE - core - inner / 2;
+      if (lo > hi) return null;
+      this.pendingWall = { variant, s, inner, bounces, rise: 0, gap: 0 };
+      return { center: this.between(lo, hi), width: inner - 30 };
+    }
+    const one = cfg.single;
+    const rise = this.between(one.targetRise[0], one.targetRise[1]);
+    const gap = this.between(one.gap[0], one.gap[1]);
+    const core = c * (rise + one.topAbove + one.bottomBelow);
+    const w = this.rules.gates.runwayWidth;
+    // The trunk's straight face, then the runway's centre on the far side of the gap.
+    let face: number;
+    if (variant === 'side') face = s > 0 ? WORLD_WIDTH - EDGE - core : EDGE + core;
+    else {
+      const near = s > 0 ? EDGE + w + gap : WORLD_WIDTH - EDGE - w - gap;
+      const far = s > 0 ? WORLD_WIDTH - EDGE - one.openBeyond - core : EDGE + one.openBeyond + core;
+      if (s > 0 ? near > far : near < far) return null;
+      face = this.between(Math.min(near, far), Math.max(near, far));
+    }
+    this.pendingWall = { variant, s, inner: 0, bounces: 0, rise, gap };
+    return { center: face - s * (gap + w / 2), width: w };
+  }
+
+  // The wall-bounce gate planned on the runway, fitted to where the runway landed.
+  private wallGate(all: readonly ClimbPlatform[], floor: number): ClimbPlatform | undefined {
+    const plan = this.pendingWall;
+    this.pendingWall = null;
+    const runway = all[all.length - 1];
+    if (!plan || !runway || runway.mover) return undefined;
+    const placed = plan.variant === 'shaft' ? this.shaft(all, runway, plan) : this.singleTrunk(all, runway, plan);
+    if (!placed) return undefined;
+    this.walls.push(...placed.walls);
+    this.lastGateAt = floor;
+    this.gates.push({ floor, kind: 'wall', variant: plan.variant });
+    return placed.target;
+  }
+
+  // One trunk out across a gap (or against the screen's edge), the target hanging back
+  // above the gap on the runway's side: jump at the trunk, grab it near the top of the
+  // jump, and bounce back up onto the target. Out of a normal and a momentum jump's reach.
+  private singleTrunk(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<RandomRunGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
+    const one = this.rules.gates.wall.single;
+    const p = this.reach.normal;
+    const s = plan.s;
+    const targetH = Math.round(runway.h + plan.rise);
+    const bottomH = Math.round(runway.h - one.bottomBelow);
+    const topH = Math.round(targetH + one.topAbove);
+    const core = p.trunkCorePerHeight * (topH - bottomH);
+    const faceX = Math.round(plan.variant === 'side' ? (s > 0 ? WORLD_WIDTH - EDGE - core : EDGE + core) : s > 0 ? runway.right + plan.gap : runway.left - plan.gap);
+    const gap = s > 0 ? faceX - runway.right : runway.left - faceX;
+    const back = faceX + s * core;
+    if (gap < one.gap[0] - 20 || gap > one.gap[1] + 30 || back < EDGE - 1 || back > WORLD_WIDTH - EDGE + 1) return undefined;
+    const wall: ClimbWall = { faceX, faceDir: s > 0 ? -1 : 1, bottomH, topH };
+    const width = this.widthAt(0);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const w = Math.round(this.between(width[0], width[1]));
+      const target = this.make('standard', this.clampCenter(faceX - s * (w / 2 + this.between(one.targetOffset[0], one.targetOffset[1])), w), w, targetH);
+      if (s > 0 ? target.right > faceX - 20 : target.left < faceX + 20) continue;
+      if (canHop(runway, target, p).ok || canHop(runway, target, this.reach.momentum).ok || inRecentArc(all, target, p)) continue;
+      if (!this.trunkFits(all, wall)) return undefined;
+      return { walls: [wall], target };
+    }
+    return undefined;
+  }
+
+  // Two facing trunks above the runway: jump up between them and bounce from one to the
+  // other until the target, which spans the shaft just above the trunks' tops. Each
+  // side is cut into segments no taller than maxSegment (a trunk's width grows with
+  // its height).
+  private shaft(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<RandomRunGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
+    const sh = this.rules.gates.wall.shaft;
+    const p = this.reach.normal;
+    const center = centerOf(runway);
+    const targetH = Math.round(runway.h + sh.firstRise + plan.bounces * sh.perBounce);
+    const bottomH = runway.h + sh.bottomAbove;
+    const topH = targetH - sh.topBelow;
+    const pieces = Math.ceil((topH - bottomH) / sh.maxSegment);
+    const segment = (topH - bottomH) / pieces;
+    const core = p.trunkCorePerHeight * segment;
+    const leftFace = Math.round(center - plan.inner / 2);
+    const rightFace = Math.round(center + plan.inner / 2);
+    if (leftFace - core < EDGE || rightFace + core > WORLD_WIDTH - EDGE) return undefined;
+    const walls: ClimbWall[] = [];
+    for (let j = 0; j < pieces; j++) {
+      const lo = Math.round(bottomH + j * segment);
+      const hi = Math.round(bottomH + (j + 1) * segment) + (j < pieces - 1 ? 2 : 0);
+      walls.push({ faceX: leftFace, faceDir: 1, bottomH: lo, topH: hi }, { faceX: rightFace, faceDir: -1, bottomH: lo, topH: hi });
+    }
+    const w = plan.inner - 24;
+    const target = this.make('standard', center, w, targetH);
+    if (inRecentArc(all, target, p) || !walls.every((wall) => this.trunkFits(all, wall))) return undefined;
+    return { walls, target };
+  }
+
+  // A new trunk overlaps no recent floor and stands in none of the last few hops.
+  private trunkFits(all: readonly ClimbPlatform[], wall: ClimbWall): boolean {
+    const p = this.reach.normal;
+    const box = trunkBox(wall, p);
+    for (let j = Math.max(0, all.length - 8); j < all.length; j++) {
+      const pl = all[j];
+      if (pl.right > box.left - 10 && pl.left < box.right + 10 && pl.h > box.bottomH - 120 && pl.h < box.h + 20) return false;
+    }
+    for (let i = Math.max(0, all.length - 3); i < all.length; i++) {
+      const how = canHop(i === 0 ? BASE_SURFACE : all[i - 1], all[i], p).how ?? 'jump';
+      if (trunkConflicts({ platforms: [...all], walls: [wall] }, i, how, p).length) return false;
+    }
+    return true;
+  }
+
+  // A new floor isn't inside a recent trunk, and its hop doesn't run into one.
+  private clearOfTrunks(all: readonly ClimbPlatform[], candidate: ClimbPlatform): boolean {
+    if (!this.walls.length) return true;
+    const p = this.reach.normal;
+    const walls = this.walls.slice(-6);
+    for (const w of walls) {
+      const box = trunkBox(w, p);
+      if (candidate.right > box.left - 10 && candidate.left < box.right + 10 && candidate.h > box.bottomH - 150 && candidate.h < box.h + 20) return false;
+    }
+    const trial = [...all, candidate];
+    const how = canHop(all.length ? all[all.length - 1] : BASE_SURFACE, candidate, p).how ?? 'jump';
+    return trunkConflicts({ platforms: trial, walls }, trial.length - 1, how, p).length === 0;
+  }
+
+  private clampCenter(c: number, w: number): number {
+    return Math.min(WORLD_WIDTH - EDGE - w / 2, Math.max(EDGE + w / 2, c));
+  }
+
+  private make(kind: RandomKind, center: number, width: number, h: number): ClimbPlatform {
+    const left = Math.round(center - width / 2);
+    const p: ClimbPlatform = { kind: kind === 'leaf' ? 'leaf' : kind.startsWith('mover') ? 'mover' : 'standard', left, right: left + width, h: Math.round(h) };
+    if (kind === 'moverX' || kind === 'moverMushroom') {
+      // Sideways, toward the side with more room, kept inside the world.
+      const room = { left: left - EDGE, right: WORLD_WIDTH - EDGE - p.right };
+      const dir = room.left > room.right ? -1 : 1;
+      const range = Math.min(this.between(this.rules.moverRange[0], this.rules.moverRange[1]), dir < 0 ? room.left : room.right);
+      if (range < 40) p.kind = 'standard';
+      else p.mover = { axis: 'x', range: Math.round(dir * range) };
+    } else if (kind === 'moverY') {
+      p.mover = { axis: 'y', range: Math.round(this.between(this.rules.moverRange[0], this.rules.moverRange[1])) };
+    }
+    if (kind === 'mushroom' || kind === 'moverMushroom') p.mushroom = { at: Math.round(this.between(0.25, 0.75) * 100) / 100 };
+    return p;
+  }
+
+  // Nothing random fitted: a small standard hop straight above, always reachable.
+  private fallback(all: readonly ClimbPlatform[], width: number): ClimbPlatform {
+    const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
+    const center = this.clampCenter(isPlatform(prev) ? centerOf(prev) : WORLD_WIDTH / 2, width);
+    const p = this.make('standard', center, width, topOf(prev) + this.rules.backbone.stackedMinRise);
+    p.h += clearanceLift(all, p, this.reach.normal);
+    return p;
+  }
+}
+
+// A platform's highest walkable point along its path (a vertical mover's peak).
+function topOf(p: ClimbPlatform | Surface): number {
+  return isPlatform(p) && p.mover?.axis === 'y' ? p.h + Math.max(0, p.mover.range) : p.h;
+}
+
+// The sideways space a platform takes, including a sideways mover's sweep.
+function spanOf(p: ClimbPlatform | Surface): [number, number] {
+  const dx = isPlatform(p) && p.mover?.axis === 'x' ? p.mover.range : 0;
+  return [p.left + Math.min(0, dx), p.right + Math.max(0, dx)];
+}
+
+// A whole random climb over the world's default plan, so backgrounds, banners and
+// stores follow the tiers as usual: every tier after the first opens with a store.
+// Returns the climb and its generator, which carries on for the endless part.
+export function randomClimb(world: string, tiers: readonly WorldTier[], seed: number, rules: RandomRules, reach: RandomReach): { climb: Climb; generator: RandomRunGenerator } {
+  const generator = new RandomRunGenerator(rules, reach, mulberry32(seed));
+  const plan = defaultPlan(tiers);
+  const platforms: ClimbPlatform[] = [];
+  plan.forEach((tier, i) => {
+    let count = tier.to - tier.from + 1;
+    if (i > 0) {
+      platforms.push(generator.store(platforms, platforms.length + 1));
+      count--;
+    }
+    platforms.push(...generator.generate(platforms, count, platforms.length + 1));
+  });
+  markTierStores(plan, platforms);
+  // The climb shares the generator's trunk list, so trunks of the endless part show up too.
+  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls };
+  return { climb, generator };
+}

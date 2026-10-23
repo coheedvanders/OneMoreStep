@@ -101,17 +101,26 @@ export function generatePlatforms(
 }
 
 // Reachable from prev, its hop's arc is clear, and it sits in no recent hop's arc.
-function acceptable(all: readonly ClimbPlatform[], prev: ClimbPlatform | Surface, candidate: ClimbPlatform, p: ReachParams): boolean {
+// `all` is every platform before the candidate (its last one is `prev`).
+export function acceptable(all: readonly ClimbPlatform[], prev: ClimbPlatform | Surface, candidate: ClimbPlatform, p: ReachParams): boolean {
   const hop = canHop(prev, candidate, p);
   if (!hop.ok) return false;
   const index = all.length;
   const trial = [...all, candidate];
   if (arcConflicts(trial, index, hop.how ?? 'jump', p).length) return false;
+  return !inRecentArc(all, candidate, p);
+}
+
+// Whether `candidate` (placed after `all`) sits where one of the last few hops could
+// land on it instead of its own target.
+export function inRecentArc(all: readonly ClimbPlatform[], candidate: ClimbPlatform, p: ReachParams): boolean {
+  const index = all.length;
+  const trial = [...all, candidate];
   for (let i = Math.max(0, index - 6); i < index; i++) {
     const how = canHop(i === 0 ? BASE_SURFACE : trial[i - 1], trial[i], p).how ?? 'jump';
-    if (arcConflicts(trial, i, how, p).includes(index)) return false;
+    if (arcConflicts(trial, i, how, p).includes(index)) return true;
   }
-  return true;
+  return false;
 }
 
 function searchPlain(all: readonly ClimbPlatform[], prev: ClimbPlatform | Surface, cursor: Cursor, rules: TierRules, p: ReachParams): ClimbPlatform | undefined {
@@ -136,7 +145,7 @@ function searchPlain(all: readonly ClimbPlatform[], prev: ClimbPlatform | Surfac
 
 // Extra height that lifts `candidate` above the catching band of the last few hops
 // whose arcs it overlaps (0 if none).
-function clearanceLift(all: readonly ClimbPlatform[], candidate: ClimbPlatform, p: ReachParams): number {
+export function clearanceLift(all: readonly ClimbPlatform[], candidate: ClimbPlatform, p: ReachParams): number {
   let lift = 0;
   for (let i = Math.max(0, all.length - 6); i < all.length; i++) {
     const how = canHop(i === 0 ? BASE_SURFACE : all[i - 1], all[i], p).how ?? 'jump';

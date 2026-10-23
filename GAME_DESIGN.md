@@ -325,7 +325,7 @@ In the World Generator (dev server, `?editor`):
 - Editing while playing (owner, 2026-10-22): during a test-play, E (or Edit) freezes the run.
   - Drag platforms and trunks, add from the same toolbox, delete, and pan the view; the level rebuilds in place.
   - E (or Resume) carries on playing from where the pet stands. Esc returns to the editor with every edit kept.
-- Wall-bounce trunks are placed by hand in manual ranges only (Confirmed). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
+- Wall-bounce trunks in saved climbs are placed by hand in manual ranges (Confirmed). The random run generates them as wall-bounce gates (owner, 2026-10-23: trunks are extra fun, so random generation must include them; this replaces the hand-placed-only rule for random generation). The checker can't model wall bounces; it warns next to trunks, and they are tested by playing.
 
 Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):
 
@@ -337,7 +337,7 @@ Recommended plan (owner-editable; **Recommended**, the numbers are the owner's t
 | High | 601–999 | 601–620 | 621–999 | movers, trunks |
 | Peak | 1000+ | — | endless, random each run | everything mixed |
 
-The generator places standard platforms, mushrooms, leaves and horizontal movers. It never places trunks, vertical movers, or mushrooms on movers: those exist only where the owner adds them in manual ranges. (Today's only climb, `climb01`, is fully generated, so a real run never shows a wall bounce yet.)
+The generator places standard platforms, mushrooms, leaves and horizontal movers. It never places trunks, vertical movers, or mushrooms on movers: those exist only where the owner adds them in manual ranges. (Today's only climb, `climb01`, is fully generated, so a normal run never shows a wall bounce yet; the random run does.)
 
 The generator and checker model the normal jump (no momentum), so every climb can be climbed at walking speed. Momentum jumps (§5) go higher and farther, and may skip platforms on purpose; the checker doesn't flag that.
 
@@ -348,6 +348,20 @@ Level rules found in testing (the generator follows them; the checker reports th
 - Trunks in the way (owner, 2026-10-22): the checker warns when a trunk's solid body overlaps the space a reachable hop sweeps (across: from the take-off's centre to the target's, plus half a body; up: from just above the take-off to the head at the peak). The box is deliberately cautious: it flags a trunk a straight jump from any part of the take-off could reach, even when the usual hop direction would miss it.
 
 How the generator chooses rises, widths, sideways steps and types per tier is in each world.json tier's `generator` rules (described in `TECH_STACK.md`); those values are tuning.
+
+Random run (dev room, owner, 2026-10-23): because there are no agreed placement rules yet, a dev-only run builds a random climb to test random generation, after how Icy Tower and Doodle Jump stay playable (owner's request; neither developer published its algorithm, so this follows fan wikis and clone write-ups). Opened with `?random` (see `TECH_STACK.md`); a new layout every run, nothing saved.
+- A comfortable backbone: most hops are easy normal jumps, and floors sit close enough that a momentum jump can skip one or two, so combos have room. Widths, positions and steps are random.
+- A normal jump never skips a floor (owner, 2026-10-23: floors placed too tight made the floor count unfair): no platform sits where a recent normal hop could land on it, so only momentum, mushroom launches and help climb several floors at once.
+- Readable spacing (owner's notes from a played run, 2026-10-23): floors zig-zag across the screen instead of sticking to a wall; a floor straight above the last one is far enough up that the pet isn't squeezed under it; the floor after a store never sits above the store (its stall would hide it); and the next floor is spaced from a mover's highest point and kept out of a sideways mover's sweep.
+- Occasional gates that need help: a momentum jump, the pet's skill, or (rarely) a double jump. The platform before a gate is a wide plain runway. Gates never come back to back and none come before floor 20; a double-jump gate only comes once the player could have earned one. Each gate is reachable with exactly the help it allows, and not without it.
+- A ramp: every 100 floors platforms get a little narrower and hops a little taller, to a limit; every 50th floor is a wide breather. Platform types phase in with height (standard, then leaves, sideways movers, mushrooms, up-and-down movers, mushrooms on movers). Stores still open each tier.
+- The first version (2026-10-23, every kind equally likely, about half the hops needing help) was too punishing (owner) and was replaced the same day.
+- Wall-bounce gates, the owner's three layouts (2026-10-23; the first version, a trunk right beside the runway, was grabbed too low to help or skipped with a momentum jump):
+  - **Wide gap:** a free-standing trunk out across a wide gap from the runway. Run and jump at it, grab it near the top of the jump, and bounce back up onto the floor that hangs above the gap.
+  - **Side (parkour):** the same with the trunk against the screen's edge.
+  - **Double side (ninja):** two facing trunks above the runway; jump up between them and bounce from side to side, two or three times, onto the floor at the top.
+  - The gate floor is out of reach of a normal or momentum jump, so the trunk is the way (or the skill and a double jump). Later floors are kept out of a trunk's way.
+- Notes for tuning (owner, 2026-10-23): floor numbers show on every platform, and a Notes button (or N) pauses the run to write a note about the floors in view ("#10 #11 too close"). "Copy report" copies the run's seed and settings, the floors reached with their positions, and the notes, to hand back for tuning; the last run's report survives a retry.
 
 Level layout principles:
 - Keep the next landing surface visually readable.

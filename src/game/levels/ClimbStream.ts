@@ -47,6 +47,9 @@ export interface ClimbStreamOptions {
   showNumbers?: boolean;
   // The world's shop stall art; without it store platforms are plain platforms.
   stall?: StallArt | null;
+  // Makes the endless part instead of the endless tier's rules (the random run):
+  // `count` platforms after `context`; `first` is true for the first chunk.
+  generateEndless?: (context: ClimbPlatform[], count: number, first: boolean) => ClimbPlatform[];
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
@@ -181,6 +184,12 @@ export class ClimbStream {
 
   private generatePeak(): void {
     const context = this.platforms.slice(-STREAM.peakContext);
+    if (this.options.generateEndless) {
+      const made = this.options.generateEndless(context, STREAM.peakChunk, this.peakGenerated === 0);
+      this.platforms.push(...made);
+      this.peakGenerated += made.length;
+      return;
+    }
     const rules = tierRules(endlessTier(worldContent(this.climb.world).tiers));
     const p = reachParamsFromConfig();
     // The Peak is a new tier too: its first platform is a store.
