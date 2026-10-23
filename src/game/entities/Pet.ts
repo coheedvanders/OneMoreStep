@@ -205,6 +205,13 @@ export class Pet {
     return this.stunLeftMs > 0;
   }
 
+  // A wall pusher's arm (high-floor progression, phase D): pushed away at `speed` (at
+  // least), with its own steering held off for `lockMs` so it can't walk back into it.
+  shove(dir: 1 | -1, speed: number, lockMs: number): void {
+    if (dir * this.body.velocity.x < speed) this.body.setVelocityX(dir * speed);
+    this.horizontalLockUntil = Math.max(this.horizontalLockUntil, this.scene.time.now + lockMs);
+  }
+
   // Set each frame, before move(): the mid-air turn boost of the combo going (0: none).
   setComboTurn(boost: number): void {
     this.comboTurnBoost = boost;

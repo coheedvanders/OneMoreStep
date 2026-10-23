@@ -1,5 +1,6 @@
-import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
+import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher, type ClimbWall, type GateKind } from './climb.ts';
 import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
+import { pusherFor, type PusherRules } from './pushers.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 
 export type { GateKind } from './climb.ts';
@@ -126,6 +127,7 @@ export interface PlacementRules {
   };
   // How often eligible platforms fall or fade, by floor (levels/hazards.ts).
   hazards: HazardChances;
+  pushers: PusherRules;
 }
 
 // The reach for each kind of hop: a normal jump, a momentum jump, the pet's skill on a
@@ -174,6 +176,9 @@ export class PlatformGenerator {
   private dir: 1 | -1 = 1; // the zig-zag's direction
   // Trunks placed for wall-bounce gates (the climb's walls).
   readonly walls: ClimbWall[] = [];
+  // Wall pushers (from #1000), and the floor of the last one.
+  readonly pushers: ClimbPusher[] = [];
+  private lastPusherAt = -Infinity;
   // Floors of each gate placed, for the stats and tests.
   readonly gates: { floor: number; kind: GateKind; variant?: WallVariant }[] = [];
   // A wall-bounce gate planned on its runway, placed on the next floor.
@@ -226,8 +231,32 @@ export class PlatformGenerator {
     return p;
   }
 
-  // Every platform so far; the last one is the hop's take-off.
+  // Every platform so far; the last one is the hop's take-off. Once the next floor is
+  // known, the last one may get a wall pusher (its neighbours are then both known).
   private next(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
+    const p = this.nextPlatform(all, floor);
+    this.maybePusher(all, p, floor - 1);
+    return p;
+  }
+
+  // A wall pusher on platform `floor` (all's last), between its take-off and `after`
+  // (levels/pushers.ts). Only where the generator places gates, never on a gate's runway,
+  // and the dice are only rolled from the first floor that may have one.
+  private maybePusher(all: readonly ClimbPlatform[], after: ClimbPlatform, floor: number): void {
+    const r = this.rules.pushers;
+    const target = all[all.length - 1];
+    if (!this.gatesOn || !target || floor < r.from || after.gate || floor - this.lastPusherAt < r.minHopsBetween) return;
+    const others = [...all.slice(-10, -1), after];
+    const walls = [...this.known, ...this.walls.slice(-6)];
+    const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, floor, 0, 0);
+    if (!fits || this.rng() >= r.chance) return;
+    fits.waitMs = Math.round(this.between(r.waitMs[0], r.waitMs[1]));
+    fits.offsetMs = Math.round(this.rng() * 10000);
+    this.pushers.push(fits);
+    this.lastPusherAt = floor;
+  }
+
+  private nextPlatform(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
     const r = this.rules;
     if (this.pendingGate) {
       const kind = this.pendingGate;

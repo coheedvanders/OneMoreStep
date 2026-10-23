@@ -16,7 +16,7 @@ import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormC
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
-import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
+import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../levels/climb';
 import { mix, stageTints } from '../levels/stages';
 import { canTarget, StormScheduler } from '../levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../levels/collapse';
@@ -34,6 +34,7 @@ import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
 import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { loadStoreStall, prepareStoreStall, type StallArt } from '../platforms/StoreStall';
+import { loadPusherArt, preparePusherArt, type PusherArt } from '../platforms/WallPusher';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
 import { DoubleJumpCharges, type DoubleJumpRules } from '../state/doubleJumpCharges';
 import { ManaPool } from '../state/manaPool';
@@ -130,6 +131,7 @@ export class ClimbScene extends Phaser.Scene {
   private abilityHud!: AbilityHud;
   private itemArt!: ItemArt;
   private stallArt: StallArt | null = null;
+  private pusherArt: PusherArt | null = null;
   // The storm cloud from #800 (levels/storm.ts); no cloud in a world without its art.
   private storm = new StormScheduler(STORM_CLOUD, Math.random);
   private stormCloud: StormCloud | null = null;
@@ -208,6 +210,7 @@ export class ClimbScene extends Phaser.Scene {
     loadItemArt(this);
     loadStoreStall(this);
     loadStormCloud(this);
+    loadPusherArt(this);
     loadAuraArt(this);
   }
 
@@ -226,6 +229,7 @@ export class ClimbScene extends Phaser.Scene {
     preparePetVisuals(this, [getSelectedPet()]);
     this.itemArt = prepareItemArt(this);
     this.stallArt = prepareStoreStall(this);
+    this.pusherArt = preparePusherArt(this);
     const stormArt = prepareStormCloud(this);
     this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
     this.storm = new StormScheduler(STORM_CLOUD, Math.random);
@@ -915,7 +919,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private streamOptions() {
-    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, generateEndless: this.endless };
+    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, pusher: this.pusherArt, generateEndless: this.endless };
   }
 
   // The random run's climb: a playable random climb over the world's plan (tiers,
@@ -933,14 +937,15 @@ export class ClimbScene extends Phaser.Scene {
   // carries on; otherwise a new generator each run with a random seed (the Peak is
   // random each run, Confirmed), its gates fitted to the pet being played and clear of
   // the climb's trunks. The first chunk opens with the Peak's store.
-  private readonly endless = (context: ClimbPlatform[], count: number, first: boolean): { platforms: ClimbPlatform[]; walls: ClimbWall[] } => {
+  private readonly endless = (context: ClimbPlatform[], count: number, first: boolean): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
     this.endlessGen ??=
       this.randomGen ??
       new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), { walls: this.climb.walls });
     const gen = this.endlessGen;
     const before = gen.walls.length;
+    const pushersBefore = gen.pushers.length;
     const platforms = endlessChunk(gen, context, count, this.stream.platforms.length + 1, first);
-    return { platforms, walls: gen.walls.slice(before) };
+    return { platforms, walls: gen.walls.slice(before), pushers: gen.pushers.slice(pushersBefore) };
   };
 
   // A new run: a fresh random climb (Confirmed), or the same climb and start for a

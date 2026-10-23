@@ -165,3 +165,21 @@ export const STORM_CLOUD = {
   petTint: { hold: 0xa9bce0, lightning: 0xfff3a0 },
   flickerMs: 80,
 } as const;
+
+// Wall pushers (owner, 2026-10-24; from #1000, levels/pushers.ts; where they go:
+// PLACEMENT.rules.pushers): the arm slides out over `outMs`, holds `holdMs`, slides
+// back over `backMs`, then waits in the wall (each pusher its own 1.5–2.5 s). While the
+// pet touches the arm's sweep it is pushed away from the wall at `pushSpeed`, its own
+// steering held off for `lockMs` after each push. The arm is drawn as tall as its band
+// (PLACEMENT.rules.pushers.halfBand × 2), in front of the platforms, behind the pet.
+// Without base art the base is a stand-in drawn in code (`base`). TEMPORARY values.
+export const PUSHER = {
+  outMs: 500,
+  holdMs: 1200,
+  backMs: 500,
+  pushSpeed: 380,
+  lockMs: 160,
+  depth: 4.6,
+  bakeHeight: 170, // the arm baked at about twice its drawn height
+  base: { width: 44, extraHeight: 34, radius: 12, fill: 0x8d8576, edge: 0x5b5246, socket: 0x3a332b },
+} as const;

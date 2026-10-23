@@ -153,6 +153,15 @@ export interface StoreContent {
   items: { id: StoreItemId; price: number; amount: number }[];
 }
 
+// The wall pusher (owner, 2026-10-24; high-floor progression, phase D): the arm's
+// visible box (the art faces right: its insertion end on the left, the bumper head on
+// the right) and, optionally, the wall base it slides out of. Without a base the game
+// draws a stand-in (ASSET_INVENTORY discrepancy 19).
+export interface PusherArt {
+  arm: { image: string; box: Rect };
+  base?: { image: string; box: Rect };
+}
+
 // The storm cloud (owner, 2026-10-24; high-floor progression, phase C): equal boxes
 // around each pose, sharing a top and bottom so the cloud never shifts between poses.
 // `charge` loops while it warns; `strike` plays once when it strikes.
@@ -231,6 +240,8 @@ export interface WorldContent {
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
   // The storm cloud's art. Without it the world has no storm cloud.
   storm?: StormArt;
+  // The wall pusher's art. Without it the world has no wall pushers.
+  pusher?: PusherArt;
   // The world's shop (store platforms). Without it the world places no stores.
   store?: StoreContent;
 }
@@ -256,6 +267,7 @@ export function worldAssetPaths(w: WorldContent): string[] {
     ...Object.values(w.effects).map((e) => e!.image),
     ...(p.store ? [p.store.image] : []),
     ...(w.storm ? [w.storm.image] : []),
+    ...(w.pusher ? [w.pusher.arm.image, ...(w.pusher.base ? [w.pusher.base.image] : [])] : []),
   ];
 }
 
@@ -545,6 +557,14 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
           num(p, item, 'price', path, 1, 1_000_000);
           num(p, item, 'amount', path, 1, 1_000_000);
         });
+    }
+  }
+  const pusher = w.pusher;
+  if (pusher !== undefined) {
+    if (!isObj(pusher)) p.add('pusher', 'should be an object (or left out)');
+    else {
+      art(p, pusher.arm, 'pusher.arm', { box: 'rect' });
+      if (pusher.base !== undefined) art(p, pusher.base, 'pusher.base', { box: 'rect' });
     }
   }
   const storm = w.storm;

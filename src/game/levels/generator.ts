@@ -113,7 +113,7 @@ export function randomClimb(world: string, tiers: readonly WorldTier[], seed: nu
     platforms.push(...generator.generate(platforms, count, platforms.length + 1));
   });
   markTierStores(plan, platforms);
-  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls };
+  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls, pushers: generator.pushers };
   return { climb, generator };
 }
 

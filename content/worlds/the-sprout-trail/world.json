@@ -128,6 +128,9 @@
       { "id": "doubleJump", "price": 15, "amount": 1 }
     ]
   },
+  "pusher": {
+    "arm": { "image": "world/the-sprout-trail/platform/platform-pusher-blocker.png", "box": [150, 484, 2602, 1050] }
+  },
   "storm": {
     "image": "world/the-sprout-trail/ambient/punisher.png",
     "frames": [[29, 589, 475, 947], [480, 589, 926, 947], [932, 589, 1378, 947], [1378, 589, 1824, 947], [1827, 589, 2273, 947], [2277, 589, 2723, 947]],

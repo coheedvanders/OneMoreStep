@@ -62,6 +62,11 @@ export const PLACEMENT = {
     // gets the behaviour, by floor ([floor, chance] points, linear between). Fading is 10%
     // at #500 (owner). A fading platform never follows a leaf, a falling or a fading one,
     // and no mover follows any of them (levels/hazards.ts).
+    // Wall pushers from #1000 (owner, 2026-10-24; levels/pushers.ts): on about one in
+    // three plain platforms near a wall (with a clear band), at least 5 floors apart; the
+    // arm reaches 12 px past the platform's far edge, at most 340 px out, across the band
+    // 16–100 px above its top (the standing pet's body).
+    pushers: { from: 1000, chance: 0.3, minHopsBetween: 5, maxReach: 340, margin: 12, centreAbove: 58, halfBand: 42, waitMs: [1500, 2500] },
     hazards: {
       falling: { from: 100, chance: [[100, 0.08], [500, 0.14], [1000, 0.2], [2000, 0.25]] },
       fading: { from: 500, chance: [[500, 0.1], [800, 0.14], [1000, 0.18], [2000, 0.22]] },

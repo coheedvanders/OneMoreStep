@@ -77,6 +77,20 @@ export interface ClimbWall {
   generated?: true;
 }
 
+// A wall pusher (owner, 2026-10-24; from #1000, levels/pushers.ts): an arm sliding out
+// from the left (side -1) or right (1) screen edge across platform `floor`, its centre
+// at height `h` above the base, reaching `reach` px from the edge when fully out. Its
+// cycle: `waitMs` in the wall, then out, hold and back (PUSHER), shifted by `offsetMs`.
+// Generated in the endless part (and the random run), never in saved climbs.
+export interface ClimbPusher {
+  side: -1 | 1;
+  h: number;
+  reach: number;
+  floor: number;
+  waitMs: number;
+  offsetMs: number;
+}
+
 // A treat, the collectible currency (owner, 2026-10-22): its centre, world px across
 // and height above the base. Visual and pickup only; it never collides. `hand` marks
 // one placed by hand in a manual range (Generate keeps it; generated ones are redone).
@@ -100,6 +114,8 @@ export interface Climb {
   // Treats: generated in auto ranges, placed by hand in manual ranges. Optional, so
   // climbs saved before treats existed still load.
   treats?: ClimbTreat[];
+  // Wall pushers (the random run's, generated with its platforms). Optional.
+  pushers?: ClimbPusher[];
 }
 
 export const WORLD_WIDTH = 720;
