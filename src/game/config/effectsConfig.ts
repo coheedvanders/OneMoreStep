@@ -12,6 +12,45 @@ export const EFFECT_DEPTH = {
   collide: 4, // behind the pet, so the reaction never hides its silhouette
 } as const;
 
+// Combo feedback (owner, 2026-10-23; presentation only, never physics or rewards): the
+// aura around the pet (ComboAura, art in content/game.json `aura`) and the combo
+// counter's punch, glow and stage labels (RunHud). TEMPORARY values.
+export const COMBO_FEEDBACK = {
+  // Combo floors where each stage starts: min early; mid at 25, where the combo turn
+  // boost is halfway to its cap; max at 50, where it peaks and the first combo treat comes.
+  stageFrom: { min: 5, mid: 25, max: 50 },
+  aura: {
+    // Behind the platforms (depth 1–2), so their edges always stay crisp: the aura glows in
+    // the gaps around the pet (max's flames reach ~280 px above and below it).
+    depth: 0.5,
+    holeOfBody: 1, // the ring's hole, as a share of the pet body's height (both pets share the body)
+    stages: {
+      min: { scale: 1, alpha: 0.6 },
+      mid: { scale: 1.08, alpha: 0.72 },
+      max: { scale: 1.12, alpha: 0.75 },
+    },
+    pulse: { amount: 0.03, maxAmount: 0.05, periodMs: 900 }, // idle breathing; stronger at max
+    transitionMs: 260, // crossfade between stages; the new one grows from enterScale
+    enterScale: 0.8,
+    fadeOutMs: 320, // when the combo ends
+    maxBurst: { scale: 1.2, ms: 380 }, // reaching max: a brief swell
+    bakeOversample: 1.5, // frames baked at this multiple of their steady on-screen size (never above the source's)
+    edgeFade: 0.14, // share of each frame's width faded at its sides (aura-max's poses overlap)
+  },
+  counter: {
+    punch: { scale: 1.25, ms: 160 }, // every increase
+    glow: { alpha: 0.75, ms: 220 },
+    colors: { none: '#ffd34d', min: '#ffd34d', mid: '#7ff0c8', max: '#ff9a52' },
+    // Reaching a stage (once per combo): a stronger punch and a longer glow, and the label.
+    milestone: {
+      min: { scale: 1.45, glowMs: 360 },
+      mid: { scale: 1.6, glowMs: 450 },
+      max: { scale: 1.85, glowMs: 650 },
+      labelMs: 900,
+    },
+  },
+} as const;
+
 // The atlas is drawn at this multiple of on-screen size (like the pet atlas), capped
 // at maxAtlasSize per side.
 export const EFFECT_ATLAS = {

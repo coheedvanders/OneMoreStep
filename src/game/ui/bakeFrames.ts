@@ -6,6 +6,9 @@ import type { Rect } from '../content/schema';
 // high-quality smoothing. Used for item icons, the treat's spin, and the store stall:
 // their sources are 2752 × 1536 or 2048 × 2048, far bigger than they are ever drawn.
 // The source texture is freed once nothing else needs it (`freeSource`).
+// `edgeFade` (0–0.5) fades that share of each cell's width at both sides, for sheets
+// whose poses run into each other (the combo aura): a cut at the cell edge then
+// doesn't show as a hard line.
 
 export interface BakedFrames {
   key: string;
@@ -14,7 +17,7 @@ export interface BakedFrames {
   height: number; // cell height, px
 }
 
-export function bakeFrames(scene: Phaser.Scene, sourceKey: string, rects: readonly Rect[], outKey: string, height: number, freeSource: boolean): BakedFrames {
+export function bakeFrames(scene: Phaser.Scene, sourceKey: string, rects: readonly Rect[], outKey: string, height: number, freeSource: boolean, edgeFade = 0): BakedFrames {
   const cellOf = (r: Rect) => ({ w: r[2] - r[0], h: r[3] - r[1] });
   const scale = height / Math.max(...rects.map((r) => cellOf(r).h));
   const cellW = Math.ceil(Math.max(...rects.map((r) => cellOf(r).w)) * scale);
@@ -33,9 +36,25 @@ export function bakeFrames(scene: Phaser.Scene, sourceKey: string, rects: readon
     const dh = h * scale;
     // Centred across the cell, standing on its bottom, so equal boxes keep their alignment.
     ctx.drawImage(source, r[0], r[1], w, h, i * cellW + (cellW - dw) / 2, cellH - dh, dw, dh);
+    if (edgeFade > 0) fadeCellEdges(ctx, i * cellW, cellW, cellH, Math.min(0.5, edgeFade));
     canvas.add(String(i), 0, i * cellW, 0, cellW, cellH);
   });
   canvas.refresh();
   if (freeSource) scene.textures.remove(sourceKey);
   return { key: outKey, frames, width: cellW, height: cellH };
+}
+
+// Erase towards the cell's left and right edges ('destination-out' only touches what
+// the gradient covers, so the neighbouring cells are left alone).
+function fadeCellEdges(ctx: CanvasRenderingContext2D, x: number, w: number, h: number, share: number): void {
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(share, 'rgba(0,0,0,0)');
+  g.addColorStop(1 - share, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = g;
+  ctx.fillRect(x, 0, w, h);
+  ctx.restore();
 }

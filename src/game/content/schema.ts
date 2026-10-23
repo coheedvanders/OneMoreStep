@@ -37,6 +37,18 @@ export interface GameContent {
     manaFlask: { image: string; visibleBox: Rect };
     doubleJump: { image: string; visibleBox: Rect };
   };
+  // The combo aura (assets/aura, owner 2026-10-23), optional: three six-pose loop
+  // sheets, one per combo stage, with equal frame boxes centred on each pose's ring;
+  // `ringHole` is the ring's inner diameter in source px (it sizes the aura to the pet).
+  aura?: { ringHole: number } & Record<AuraStageId, AuraSheet>;
+}
+
+export const AURA_STAGES = ['min', 'mid', 'max'] as const;
+export type AuraStageId = (typeof AURA_STAGES)[number];
+export interface AuraSheet {
+  image: string;
+  frames: Rect[];
+  fps: number;
 }
 
 // 'ground': frames stand on a shared floor line (the sheet's lowest frame bottom).
@@ -207,7 +219,7 @@ export interface WorldContent {
 
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
-  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image];
+  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : [])];
 }
 
 export function petAssetPaths(p: PetContent): string[] {
@@ -323,6 +335,22 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
       else {
         asset(p, icon, 'image', `items.${key}`);
         rect(p, icon.visibleBox, `items.${key}.visibleBox`);
+      }
+    }
+  }
+  const aura = g.aura;
+  if (aura !== undefined) {
+    if (!isObj(aura)) p.add('aura', 'should be an object (or left out)');
+    else {
+      num(p, aura, 'ringHole', 'aura', 1);
+      for (const stage of AURA_STAGES) {
+        const sheet = aura[stage];
+        if (!isObj(sheet)) p.add(`aura.${stage}`, 'should be an object');
+        else {
+          asset(p, sheet, 'image', `aura.${stage}`);
+          rects(p, sheet.frames, `aura.${stage}.frames`);
+          num(p, sheet, 'fps', `aura.${stage}`, 1, 60);
+        }
       }
     }
   }

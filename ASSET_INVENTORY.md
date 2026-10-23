@@ -18,7 +18,7 @@ Conventions used below:
 
 ## Summary
 
-- **35 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 6 platform images (with the store sheet), 4 ambient sheets, 4 effect sheets, 3 item images. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22; the item images and the store sheet on 2026-10-23, each audited the same day: see "Logo", "Ambient and effects" and "Items and the store" below.)
+- **38 image files** under `assets/`: 10 pet sheets, 2 welcome images, the logo, 5 backgrounds, 6 platform images (with the store sheet), 4 ambient sheets, 4 effect sheets, 3 item images, 3 combo aura sheets. (20 at the Milestone 0 audit; the two `-wallgrab` sheets were added 2026-10-21; the logo, ambient and effect sheets on 2026-10-22; the item images and the store sheet on 2026-10-23, and the aura sheets later that day, each audited the same day: see "Logo", "Ambient and effects", "Items and the store" and "Combo aura" below.)
 - Also under `assets/`, not images: a `prompts.txt` (the generation prompts) in `pets/boba`, `pets/choco`, `welcome`, `item`, and each Sprout Trail folder, and `world/visual-art-direction-asset-style-guide.txt`. Read for context only; nothing in the game loads them.
 - Every PNG is RGBA with real transparency. Every JPG is RGB.
 - Every PNG and every background is **2752 × 1536** (43:24 ≈ 1.79, landscape), except the logo and two item icons (`mana-flask.png`, `double-jump.png`: **2048 × 2048**). Both welcome images are **1536 × 2752** (24:43 ≈ 0.558, portrait).
@@ -213,6 +213,18 @@ Added 2026-10-23. All PNG RGBA with real transparency. Python isn't installed on
 
 Each image is cut to these boxes and baked once into a small texture (96 px tall for the items, 400 px for the stalls), and the 2752 × 1536 or 2048 × 2048 source is freed.
 
+## Combo aura (2026-10-23)
+
+Added 2026-10-23 in `assets/aura/` (the owner's names `aura-min`, `aura-mid`, `aura-max`; the first request named `assets/world/the-sprout-trail/effects/*-aura.png`, corrected by the owner). All 2752 × 1536, PNG RGBA with real transparency, no prompts file. Python isn't installed, so they were measured with a Node script that decodes the PNGs (alpha ≥ 16 for visible; each ring's centre is the centroid of its hole, found by flood-filling the transparent pixels inside it). The game reads the boxes from `content/game.json` `aura`; `npm test` checks they fit.
+
+| File | Bytes | What it is | Measured | Boxes used by the game (source px) |
+|---|---|---|---|---|
+| `aura/aura-min.png` | 1,393,508 | One row of six poses of a mint-and-cream energy ring, a loop: thin ring → swirling → wilder swirl → brightest swirl → swirl → ring. | Ring centres x 232, 686, 1147, 1605, 2066, 2519, y 765–767; hole ~220 px across; reaches 180–244 px above and below its centre. Neighbours touch in two places (≤ 58 px on the midline). | Equal 458 × 490 boxes centred on each ring (y from 520–522). |
+| `aura/aura-mid.png` | 959,967 | The same loop, a fuller ring with more swirl. | Ring centres x 232, 686, 1147, 1604, 2065, 2521, y 765–767; hole ~225 px; reaches 157–195 px above and below. Poses fully separate. | Equal 458 × 400 boxes centred on each ring (y from 565–567). |
+| `aura/aura-max.png` | 2,461,570 | The same loop, a blazing swirl with flames and sparkle trails. | Ring centres x 232, 687, 1147, 1605, 2071, 2519, y 766–767; hole ~215 px; flames reach up to 455 px above and 448 below the centre. Poses overlap heavily (up to 474 visible px on a midline) and pose 6 runs to the image's right edge (discrepancy 18). | Equal 458 × 920 boxes centred on each ring (y from 306–307). |
+
+The boxes are 458 px wide, the spacing between ring centres, so each box's sides are the midlines between neighbours. Each sheet is baked once into a small texture (at most the source's size: 2436 px wide, 355–815 px tall), each frame's sides faded over 14% of its width so a cut never shows as a hard line, and the source is freed. Played as a loop at 10 fps (temporary).
+
 ## Assets needed (owner, 2026-10-23)
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.
@@ -244,3 +256,4 @@ Also found during Milestone 2: frame 6 is a near-copy of frame 1 (silhouette dif
 15. **`landing.png` frames 4–6 overlap** in one column span, so they are one dispersing pose in the game.
 16. **`landing-multiplier.png` lacks frame 6** and **`floating-collide.png` lacks frames 5–6** (a single speck and an empty cell). Both end on a fade of their last pose.
 17. **`platform-store.png` is not six self-contained frames** (2026-10-23). It is one continuous platform the width of the sheet with six stalls on it, so a frame can't be a platform with a stall. The game cuts the stalls only (equal boxes aligned on the stall's body, so swapping frames doesn't shift it) and stands them on the standard platform art, scaled to the store platform's width. The sheet's own platform strip is unused. Question for the owner: is that the intended use, or should a store platform look different from a standard one?
+18. **`aura-max.png`'s poses overlap** (2026-10-23). Its swirls and flames run into the neighbouring poses (up to 474 visible px on the midline between two), and pose 6 reaches the image's right edge. The game cuts each pose at the midlines and fades the cut, so each keeps its own flames up to the midline; tips of a neighbour's flames that cross into a pose's box still show faintly at its sides. `aura-min.png` touches lightly in two places; `aura-mid.png` is clean. Question for the owner: can the max poses be delivered with space between them (or as separate images)?

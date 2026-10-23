@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
 import { PLACEMENT, RANDOM_RUN } from '../config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
-import { EFFECT_DEPTH } from '../config/effectsConfig';
+import { COMBO_FEEDBACK, EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
@@ -11,6 +11,7 @@ import { SCENE_KEYS } from '../config/sceneKeys';
 import { currentWorld, GAME, petContent, setActiveWorld } from '../content/content';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
+import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbWall } from '../levels/climb';
@@ -35,7 +36,7 @@ import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
-import { comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
+import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
 import { BackgroundController, loadBackgrounds } from '../systems/BackgroundController';
@@ -134,6 +135,8 @@ export class ClimbScene extends Phaser.Scene {
   private shownTenths = -1;
   private shownFloor = -1;
   private combo!: FloorCombo;
+  // The aura behind the pet that grows with the combo (null without its art).
+  private aura: ComboAura | null = null;
   // The floor the pet last stood on (null: the starting ground or a trunk top).
   private lastGroundFloor: number | null = null;
   private bestLineDrawn = false;
@@ -170,6 +173,7 @@ export class ClimbScene extends Phaser.Scene {
     loadEffectSources(this);
     loadItemArt(this);
     loadStoreStall(this);
+    loadAuraArt(this);
   }
 
   create(): void {
@@ -189,6 +193,7 @@ export class ClimbScene extends Phaser.Scene {
     this.stallArt = prepareStoreStall(this);
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
+    this.aura = ComboAura.create(this);
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
@@ -323,6 +328,7 @@ export class ClimbScene extends Phaser.Scene {
       this.run.hud.setFloor(this.shownFloor);
     }
     this.showCombo(this.combo.update(delta, this.pet.grounded));
+    this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.drawBestLine();
@@ -387,7 +393,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
-    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
+    if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, charges: this.charges, mana: this.mana, combo: this.combo, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
   }
 
   private streamToView(): void {
@@ -603,7 +609,7 @@ export class ClimbScene extends Phaser.Scene {
   // Every RUN.combo.treatEvery floors in one combo earns RUN.combo.treats treats.
   private showCombo(event: ReturnType<FloorCombo['update']>): void {
     if (event?.type === 'end') return this.run.hud.endCombo(event.floors);
-    this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft);
+    this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft, comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom));
     if (event?.type === 'extend' && event.rewards > 0) {
       const count = event.rewards * RUN.combo.treats;
       this.gainTreats(count);

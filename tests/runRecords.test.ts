@@ -1,7 +1,8 @@
 // Unit tests for the floor combo, the run records, and the run timer's format.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { comboTurnMultiplier, FloorCombo } from '../src/game/state/floorCombo.ts';
+import { COMBO_FEEDBACK } from '../src/game/config/effectsConfig.ts';
+import { comboStage, comboTurnMultiplier, FloorCombo } from '../src/game/state/floorCombo.ts';
 import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../src/game/state/runRecordsStore.ts';
 
 test('combo: floors climbed over landings higher than the take-off and the last combo floor', () => {
@@ -62,6 +63,28 @@ test('combo turn boost: none without a combo, then rising with the combo to a ca
   assert.equal(comboTurnMultiplier(500, cfg), 3, 'never past the max');
   const a = comboTurnMultiplier(1, cfg), b = comboTurnMultiplier(10, cfg);
   assert.ok(a >= 1.5 && a < b && b < 3, 'rises from the start value');
+});
+
+test('combo aura stage: none, then min, mid and max from each threshold, following the combo', () => {
+  const from = COMBO_FEEDBACK.stageFrom;
+  assert.equal(comboStage(0, from), 'none');
+  assert.equal(comboStage(from.min - 1, from), 'none');
+  assert.equal(comboStage(from.min, from), 'min');
+  assert.equal(comboStage(from.mid - 1, from), 'min');
+  assert.equal(comboStage(from.mid, from), 'mid');
+  assert.equal(comboStage(from.max, from), 'max');
+  assert.equal(comboStage(500, from), 'max');
+  // Driven by the combo itself: it only climbs during a combo, and an end drops it to none.
+  const c = new FloorCombo(1000, 50);
+  const seen: string[] = [];
+  for (let f = 1; f <= 60; f++) {
+    c.land(f, f - 1);
+    const s = comboStage(c.floors, from);
+    if (seen[seen.length - 1] !== s) seen.push(s);
+  }
+  assert.deepEqual(seen, ['none', 'min', 'mid', 'max'], 'each stage once, in order');
+  c.land(60, 60);
+  assert.equal(comboStage(c.floors, from), 'none', 'ended');
 });
 
 test('run records round-trip per world, keep the best of each, and fall back safely', () => {

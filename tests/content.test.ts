@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  AURA_STAGES,
   crossCheck,
   gameAssetPaths,
   petAssetPaths,
@@ -74,6 +75,7 @@ test('frame boxes fit inside their images', () => {
   assertBoxesFit(treat.image, treat.frames, 'items.treat');
   assertBoxesFit(manaFlask.image, [manaFlask.visibleBox], 'items.manaFlask');
   assertBoxesFit(doubleJump.image, [doubleJump.visibleBox], 'items.doubleJump');
+  if (game.aura) for (const stage of AURA_STAGES) assertBoxesFit(game.aura[stage].image, game.aura[stage].frames, `aura.${stage}`);
 });
 
 test('saved climbs belong to their world, use its tiers, and number at most 10', () => {

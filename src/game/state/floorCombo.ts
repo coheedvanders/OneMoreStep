@@ -18,6 +18,17 @@ export function comboTurnMultiplier(floors: number, cfg: { startMultiplier: numb
   return cfg.startMultiplier + (cfg.maxMultiplier - cfg.startMultiplier) * t;
 }
 
+// The combo aura's stage for a combo of `floors` (owner, 2026-10-23; presentation
+// only): 'none' below `min`, then 'min', 'mid' and 'max' from each threshold. A
+// combo only grows until it ends, so the stage only goes up during one.
+export type ComboStage = 'none' | 'min' | 'mid' | 'max';
+export function comboStage(floors: number, from: { min: number; mid: number; max: number }): ComboStage {
+  if (floors >= from.max) return 'max';
+  if (floors >= from.mid) return 'mid';
+  if (floors >= from.min) return 'min';
+  return 'none';
+}
+
 export type ComboEvent = { type: 'extend'; floors: number; rewards: number } | { type: 'end'; floors: number } | null;
 
 export class FloorCombo {

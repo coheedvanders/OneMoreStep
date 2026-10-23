@@ -59,7 +59,7 @@ vite.config.ts              # base './', publicDir disabled (art comes from asse
 tsconfig.json               # strict TypeScript over src/
 src/main.ts                 # creates the Phaser.Game
 src/styles/main.css         # full-viewport canvas, no browser touch gestures
-content/game.json           # start world (first in world order), default pet, opening screens (splash, home, logo, pet-select background)
+content/game.json           # start world (first in world order), default pet, opening screens (splash, home, logo, pet-select background), item art, combo aura sheets
 content/pets/<id>/pet.json  # a pet: sheets (image, anchor, frame boxes), animations, size scale, order
 content/worlds/<id>/world.json  # a world: order (+ optional unlockPlatform), tiers, platform art measurements, effect sheets
 content/worlds/<id>/climb/  # the world's climbs, climb01.json … climb10.json (written by the World Generator)
@@ -139,7 +139,8 @@ src/game/state/manaPool.ts         # mana: spend once if affordable, restore up 
 src/game/state/store.ts            # store purchases: offer (restore, affordable, full), buy (pure, unit-tested)
 src/game/ui/StorePanel.ts          # the store's panel: balances, item cards with BUY, CLOSE; double-tap lock
 src/game/ui/itemArt.ts             # item art (treat spin, mana flask, double jump) from game.json, baked small once
-src/game/ui/bakeFrames.ts          # cut boxes out of a large image into one small canvas texture
+src/game/ui/bakeFrames.ts          # cut boxes out of a large image into one small canvas texture (optionally fading each cell's sides)
+src/game/effects/ComboAura.ts      # the combo aura behind the pet: three baked loop sheets, crossfades, idle pulse, max swell (presentation only)
 src/game/effects/pawBurst.ts       # TEMPORARY drawn paw-print shockwave (Pawquake), reusable by any skill
 src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, higher-landing rewards, anti-farming, cap, store refill (pure, unit-tested)
 src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup and per purchase (pure parts unit-tested)
@@ -265,7 +266,7 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
 Testing note: the in-app browser pane downscales emulated viewports larger than the pane, and its screenshots then show the canvas shrunk into a corner. Test large or landscape sizes with an emulated size that fits the pane.
 
 Notes:
-- `content.ts` bundles every image under `assets/` (`import.meta.glob`), so every build copies all 35 into `dist/` (~47 MB). A content path that names no file fails at startup and in `npm test`. In play, the game loads:
+- `content.ts` bundles every image under `assets/` (`import.meta.glob`), so every build copies all 38 into `dist/` (~52 MB). A content path that names no file fails at startup and in `npm test`. In play, the game loads:
   - the two welcome images and the logo
   - the backgrounds and platforms a room uses
   - the 8 ambient and effect sheets
@@ -279,7 +280,14 @@ Notes:
 - The logo is loaded during the splash (with the home background), cut to its visible box, and downscaled once to 2× its widest on-screen size (`ui/logo.ts`); the source is freed.
 - `EffectPlayer` pools sprites per scene. Only one-shot effects fade out; the scene destroys the sprites on shutdown, so the player drops its references without touching them. Touching them threw and broke the retry once (found in testing, fixed).
 - `PetEffects.update()` runs each frame after the physics step and before `pet.move()`: on the landing frame, `Pet.inMomentumJump` still says whether the air time began with a momentum jump. `Pet` also exposes `groundSpeedX` (relative to a mover), `facingDirection`, and `holdingWall` for it.
-- Depths: backgrounds negative, platforms 1–2, ambient 3, dust and reactions 4, pet 5, HUD 100+.
+- Depths: backgrounds negative, the combo aura 0.5, platforms 1–2, ambient 3, dust and reactions 4, pet 5, HUD 100+.
+- Combo aura (`effects/ComboAura.ts`, `COMBO_FEEDBACK.aura` in `effectsConfig.ts`; owner, 2026-10-23, presentation only):
+  - Stage: `comboStage(floors, COMBO_FEEDBACK.stageFrom)` in `floorCombo.ts` (pure, unit-tested): `none` below 5 floors, `min` from 5, `mid` from 25, `max` from 50. The combo only grows until it ends, so the stage only rises during one.
+  - Art: `content/game.json` `aura` (optional): per stage a sheet, six equal frame boxes centred on the rings, 10 fps; `ringHole` 220 source px. `loadAuraArt` queues the sheets in the run's preload (skipped once baked); `ComboAura.create` bakes each with `bakeFrames(..., edgeFade 0.14)` at `min(1, scale × 1.12 × 1.5)` of the source (2436 × 435 / 355 / 815 px, ~16 MB of GPU memory together), frees the sources, registers `aura:<stage>-loop`, and returns null when there is no aura content or a sheet failed to load (the run plays without it). A fresh bake replaces any animation left from an older texture.
+  - Size: on screen a source pixel is `PET_BODY.height × holeOfBody (1) / ringHole`, so the hole is the body's height for every pet; per stage ×1 / ×1.08 / ×1.12 and alpha 0.6 / 0.72 / 0.75.
+  - Three sprites per run (scene-owned, destroyed with the scene), at the pet body's centre every frame, playing only while visible. `update(stage, x, y, now, dt)` moves each stage's weight toward 1 (shown) or 0 over `transitionMs` 260 (`fadeOutMs` 320 when the combo ends); alpha = stage alpha × weight, scale grows from `enterScale` 0.8 with the weight; idle pulse ±3% (±5% at max) over 900 ms, computed from the clock; reaching max swells to ×1.2 and back over 380 ms. No tweens or listeners.
+  - Measured in the browser (both pets): the aura stayed exactly on the body centre through a jump (46 airborne frames, 0 px off); the end of a combo hid it after 334 ms; three restarts in a row left 3 aura sprites, 86 scene objects and 51 textures each time.
+- Combo counter (`RunHud`, `COMBO_FEEDBACK.counter`): the number at 76 px with a 20% outline in the stage's colour (`colors`), `COMBO` at 24 px above it, the window bar under it in the same colour. Every increase: scale ×1.25 → 1 over 160 ms (`Back.Out`) and a light halo (a copy of the number with a 26 px stroke behind it) fading from 0.75 over 220 ms. Reaching a stage: ×1.45 / 1.6 / 1.85 over 256 ms, the halo from 1 over 360 / 450 / 650 ms, and `RUN.copy.comboStage` (`NICE!`, `MOMENTUM!`, `ON FIRE!`) rising in under the bar, gone after 900 ms. Plain increases during a stage's halo leave the halo alone and never shrink the punch. Only the number's own tweens are restarted, so overlapping animations can't pile up.
 - Ambient throws (`AMBIENT.throw`): the touched object keeps its sprite.
   - `EffectPlayer.switchTo` swaps it to the reaction animation, then back to the falling loop for a leaf.
   - `AmbientLife` integrates its own velocity each frame: gravity, then exponential drag, then position. A leaf also spins with its sideways speed and, once coming down, sways and straightens.

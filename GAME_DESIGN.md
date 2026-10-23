@@ -114,7 +114,10 @@ Rewards:
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
 - **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
 - **Combo turning** (owner, 2026-10-23): while a combo is going, turning in mid-air is faster and keeps the momentum, now heading the new way (§5). The turn gets faster as the combo grows, up to a maximum (temporary: 1.5× normal steering at the start, rising evenly to 3× at 50 floors, no higher).
-- Look and wording are **Temporary**.
+- **Combo aura and counter feedback** (owner, 2026-10-23; presentation only: the combo's rules, physics, charges, mana and treats are unchanged). As a combo grows it shows power building:
+  - **Aura:** a glow behind the pet in three stages, the owner's art (`assets/aura`): **min** from 5 floors ("starting a run"), **mid** from 25 ("building momentum"; the combo turn boost is halfway to its cap there), **max** from 50 ("on fire"; where the turn boost peaks and the first combo treat comes). It follows the pet, centred on its body, the same size for every pet; its ring's hole is about the pet's height. A new stage crossfades in with a small grow, the shown stage breathes gently, reaching max swells once, and the end of a combo fades it out. It sits behind the platforms, so their edges always stay crisp and it glows in the gaps around the pet. Without the art the game plays without it.
+  - **Counter:** the number is the main element (big, thick outline) with `COMBO` smaller above it, in the stage's colour (gold, then mint, then a hot coral-gold at max). Every increase punches the number up and back with a short glow; a fast run of increases restarts the punch instead of piling up. Reaching a stage, once per combo and together with the aura, punches harder, glows longer, and shows a short label that fades within a second (`NICE!`, `MOMENTUM!`, `ON FIRE!`); max is the strongest.
+- Look, wording, colours and thresholds are **Temporary** (`COMBO_FEEDBACK` in `effectsConfig.ts`).
 
 **Recommended** (proposed, not approved):
 - Starting a run from a tier already reached, as in Leap Day or The Incident. Hold this back until playtesting shows full restarts are too harsh for a world's length.
@@ -725,7 +728,7 @@ Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)─�
 
 ## 11. Asset Inventory
 
-The full list of art, with measured sizes, frame layouts, walkable tops, the welcome images' empty interface space, the §10 content checks, and every mismatch with this document, is in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md). It covers 35 images: the 20 confirmed complete on 2026-10-21, the two `-wallgrab` sheets added the same day, the logo, ambient and effect sheets added 2026-10-22, and the three item images and the store sheet added 2026-10-23. `prompts.txt` files with the generation prompts sit in the pet, welcome, and Sprout Trail folders.
+The full list of art, with measured sizes, frame layouts, walkable tops, the welcome images' empty interface space, the §10 content checks, and every mismatch with this document, is in [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md). It covers 38 images: the 20 confirmed complete on 2026-10-21, the two `-wallgrab` sheets added the same day, the logo, ambient and effect sheets added 2026-10-22, and the three item images, the store sheet and the three combo aura sheets added 2026-10-23. `prompts.txt` files with the generation prompts sit in the pet, welcome, and Sprout Trail folders.
 
 Inspect each file before implementation. Do not rename, overwrite, or regenerate artwork without permission.
 
@@ -764,6 +767,7 @@ Run loop (§2):
 - Anything offered besides retry.
 - Recommended, awaiting approval: starting from a reached tier.
 - The floor combo's window, display threshold, treat rate, and mid-air turn strength (start, max, and the combo size that reaches it).
+- The combo aura's stage thresholds, size, opacity and layering (temporary: behind the platforms), the counter's colours and labels; separated poses for `aura-max` (ASSET_INVENTORY discrepancy 18).
 
 Movement and platforms:
 - Movement and jump tuning values; jump buffering (Recommended).
