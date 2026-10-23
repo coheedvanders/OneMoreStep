@@ -8,6 +8,8 @@ import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
+import { playPawBurst } from '../effects/pawBurst';
+import { PAWQUAKE } from '../config/abilityConfig';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
@@ -200,6 +202,7 @@ export class PlaygroundScene extends Phaser.Scene {
     this.wallBounce.update(this.pet, intent, now, dt);
 
     this.pet.move(intent, dt);
+    if (this.pet.events.skill === 'pawquake') playPawBurst(this, this.pet.body.center.x, this.pet.body.bottom, PAWQUAKE.burst, 4);
     this.touch.setSkillReady(this.pet.skillUsable);
     this.pet.syncVisual();
     for (const mover of this.movers) mover.syncArt();

@@ -200,6 +200,15 @@ Notes:
 - Pose bottoms sit within about 30 px of each other on every effect sheet (dust lies on one ground line).
 - `running.png` faces right: plume trails left from a right-hand origin. The game mirrors it for leftward running.
 
+## Assets needed (owner, 2026-10-23)
+
+Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.
+
+- **Pawquake burst** (Choco's skill effect). Suggested `assets/world/the-sprout-trail/effects/pawquake.png`, or under `assets/pets/choco/` if it should belong to the pet: a radial paw-print shockwave, 5–6 frames in one row on a transparent background, roughly the size of `landing-multiplier.png`'s poses. Soft mint, cream and warm gold, in the style guide's look. Stand-in: a paw print, ring and sparks drawn in code (`src/game/effects/pawBurst.ts`).
+- **Choco stomp pose** (optional). 2–4 frames of a midair paw stomp, like the other pet sheets. Stand-in: his midair frames (the `tricks` sheet is reserved for the momentum flip).
+- **Double-jump icon** for the HUD counter. Stand-in: a green badge with two chevrons drawn in code (`src/game/ui/AbilityHud.ts`).
+- **Treat** (the collectible). A single image (or a few idle frames). Stand-in: a biscuit with a paw print drawn in code (`src/game/levels/TreatField.ts`); world.json `treat` takes the real art.
+
 ## Discrepancies and questions
 
 Mismatches are reported, not fixed. The art is unchanged.

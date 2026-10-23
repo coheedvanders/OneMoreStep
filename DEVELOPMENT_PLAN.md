@@ -473,6 +473,20 @@ Revision checked 2026-10-23 (375 × 812 view, scripted keyboard input; unit test
 - [ ] Not verified: Boba and Choco on a phone; whether the skills feel balanced; the in-play editor's Treat tool by click (same model call as the World Generator, not clicked through); treat art (none exists).
 - [ ] Owner playtest of the values.
 
+Pawquake replaces Paw Bounce (owner, 2026-10-23): Choco's skill is now active, a vertical burst on the skill button (`QUAKE`). Items 7, 8 and the Paw Bounce checks above describe the removed skill. Checked 2026-10-23 (375 × 812 view, scripted keyboard input):
+- [x] Choco has a QUAKE button left of JUMP, dimmed on the ground; pressing it on the ground did nothing.
+- [x] In the air it fired once: vy −1150 px/s, vx unchanged (511 → 511 px/s while running right); one burst at the feet, gone within 600 ms; the button dimmed. A second press in the same air time, and the key held down through a whole jump, did nothing.
+- [x] JUMP and QUAKE on the same frame with a double jump ready: only Pawquake fired, the 5 charges stayed; a later JUMP double-jumped.
+- [x] A momentum chain that used only Pawquake still earned its charge (0 → 1); a chain that also used a double jump earned nothing (flagged).
+- [x] After game over a press did nothing (no skill, no burst).
+- [x] Trunk (room 8): holding the trunk kept QUAKE dimmed and a press did nothing; on the wall-bounce frame only the bounce happened; after the 180 ms push Pawquake fired.
+- [x] Mushroom (room 2): Pawquake pressed one frame after a launch kept the faster launch speed (−1400 px/s) instead of slowing it. (Found while testing: Pawquake first set its speed outright; it now never slows a faster rise.)
+- [x] Moving platform (room 4): a press while riding did nothing; after jumping off it fired straight up, and Choco landed back to idle.
+- [x] Leaf (room 3): fired after jumping off a shaking leaf; the leaf still collapsed on its own schedule (gone 1.3 s after landing).
+- [x] Boba: POUNCE unchanged (vx 520, vy −900 px/s, once per air time), no paw burst.
+- [ ] Not verified: Pawquake on the exact frame of a mushroom or wall-bounce launch (guarded in code; a press one frame later was checked); a real phone; balance between the two skills.
+- [ ] Pawquake art (owner): the burst sheet and a stomp pose (ASSET_INVENTORY.md, "Assets needed").
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -643,7 +657,7 @@ Most of these are implemented; later rows below revise some of them.
 | Each world defines its own tier list in world.json, the last one endless (2026-10-22) | Confirmed; Implemented |
 | World Generator toolbox and in-play editing; free add, move, and delete in manual ranges only (2026-10-22) | Confirmed; Implemented |
 | Treats: collectible currency, collected on touch, saved balance per device, placed in the World Generator; no shop, accounts, or purchases (2026-10-23) | Confirmed; implemented (Milestone 9i). What treats buy: Open. Art: temporary placeholder |
-| Signature skills: Boba Nitro Pounce (active: the skill button left of JUMP in midair, once per air time; was JUMP in midair until revised the same day), Choco Paw Bounce (passive: momentum landings, chain-neutral); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
+| Signature skills: Boba Nitro Pounce (active: the skill button left of JUMP in midair, once per air time; was JUMP in midair until revised the same day), Choco Pawquake (active: a vertical burst on the same button, once per air time; replaced the passive Paw Bounce the same day); pets otherwise share physics (2026-10-23) | Confirmed; implemented; values temporary. Replaces "pets differ visually only" |
 | Earned double jump: no free double jump; JUMP in midair uses one; 5 charges per double jump; a charge is earned when a momentum chain's second jump lands, never by a chain that used one; capacity and reward per tier; JUMP green while allowed; counter by the treat counter (2026-10-23; replaces the same day's separate NITRO button) | Confirmed; implemented; values temporary (start 0 charges; caps 3/3/2/1/1 double jumps; reward 1) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |

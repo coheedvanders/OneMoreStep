@@ -31,6 +31,6 @@ export const RUN = {
     treatPlus: '+1',
     doubleJumpPlus: '+1',
     doubleJumpMax: 'MAX',
-    skillButton: { nitroPounce: 'POUNCE' } as Record<string, string>,
+    skillButton: { nitroPounce: 'POUNCE', pawquake: 'QUAKE' } as Record<string, string>,
   },
 } as const;

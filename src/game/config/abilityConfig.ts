@@ -16,16 +16,30 @@ export const DOUBLE_JUMP = {
   jumpVelocity: 1040,
 };
 
-// Boba's Nitro Pounce (active): the skill button in midair, once per air time.
+// Signature skills (pet.json `skill`) are active: the skill button in midair, once
+// per air time.
+
+// Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
 export const NITRO_POUNCE = {
   upSpeed: 900, // px/s, set (not added): about 150 px of extra rise
   sideSpeed: 520, // px/s at least, toward the held direction (or the current motion)
   lockMs: 150, // the sideways push carries this long before steering resumes
 };
 
-// Choco's Paw Bounce (passive): landing from a momentum jump rebounds him.
-export const PAW_BOUNCE = {
-  heightOfJump: 0.6, // rebound height as a fraction of a normal jump (about 120 px)
+// Choco's Pawquake (owner, 2026-10-23): a stomp that propels him straight up. No
+// sideways push: his horizontal speed is left as it is.
+export const PAWQUAKE = {
+  upSpeed: 1150, // px/s, set (not added): about 230 px of extra rise
+  // TEMPORARY drawn burst (no art for it exists): a paw print and a ring that grow and
+  // fade, with sparks flying out, at the pet's feet.
+  burst: {
+    durationMs: 420,
+    pawSize: 90, // px, at its largest
+    ringSize: 180, // px across, at its largest
+    sparks: 8,
+    sparkDistance: 85, // px
+    colors: [0x9be3c4, 0xfff3d6, 0xf6c453], // mint, cream, warm gold
+  },
 };
 
 // Treats: the collectible currency.

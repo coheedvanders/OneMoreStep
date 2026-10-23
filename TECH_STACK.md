@@ -129,7 +129,8 @@ src/game/content/worldOrder.ts     # world order and unlocking (pure, unit-teste
 src/game/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
 src/game/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
 src/game/ui/menuButton.ts          # the selection screens' START button
-src/game/config/abilityConfig.ts   # DOUBLE_JUMP, NITRO_POUNCE, PAW_BOUNCE, TREATS (TEMPORARY values)
+src/game/config/abilityConfig.ts   # DOUBLE_JUMP, NITRO_POUNCE, PAWQUAKE, TREATS (TEMPORARY values)
+src/game/effects/pawBurst.ts       # TEMPORARY drawn paw-print shockwave (Pawquake), reusable by any skill
 src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, sequences, rewards, anti-farming, cap (pure, unit-tested)
 src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup (pure parts unit-tested)
 src/game/levels/treats.ts          # treat placement: route and bonus treats, per auto range (pure, unit-tested)
@@ -215,7 +216,7 @@ The values and behaviour in use while their decisions are Open (GAME_DESIGN §14
 - Skill button (`TOUCH_LAYOUT`): a 128 px square 32 px left of JUMP (more than two 12 px hit slops, so the touch areas never overlap), only for a pet with an active skill; labelled from `RUN.copy.skillButton` (`POUNCE`). Coral while the skill can fire, faded otherwise. JUMP turns green while a midair JUMP would be a double jump.
 - Double jump (`DOUBLE_JUMP` in `abilityConfig.ts`; tiers override in world.json `doubleJump`): runs start with 0 charges, 5 charges per double jump, capacity 3 double jumps (The Sprout Trail: 3 / 3 / 2 / 1 / 1 by tier), reward 1 charge. A double jump sets the upward speed to 1040 px/s (the normal jump, 199 px), whatever the fall speed.
 - Nitro Pounce (`NITRO_POUNCE`): upward speed set to 900 px/s (about 150 px of extra rise), sideways at least 520 px/s toward the held direction, carried for 150 ms before air steering resumes.
-- Paw Bounce (`PAW_BOUNCE`): rebound to 0.6 of a normal jump's height (about 120 px), plus a rising mover's speed.
+- Pawquake (`PAWQUAKE`): upward speed set to at least 1150 px/s (about 230 px of extra rise; a faster rise is kept), no change to the horizontal speed. Burst (`PAWQUAKE.burst`, `effects/pawBurst.ts`): a paw print growing to 90 px and a ring to 180 px, both fading over 420 ms, and 8 sparks flying 85 px in mint, cream and gold, spawned at the feet and left in place.
 - Treats (`TREATS`): drawn 40 px wide, picked up within 24 px of the pet's body, a 5 px float over 1.6 s. Placement: per standard or leaf platform, a 15% chance of a route treat 48 px above its centre, a 4% chance of a bonus treat whose touch needs the feet to rise 1.4 normal jumps (skipped where a normal jump from a nearby platform could reach it). Movers and mushroom platforms get none. In the Peak, chunks get treats with the same rules and a random seed per run.
 - Generator rules (each world.json tier's `generator`; reach margins in `reachConfig.ts`):
   - Each tier's `weights` give its platform types: The Sprout Trail adds mushrooms from Lower, leaves from Mid, movers from High.
@@ -393,7 +394,7 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
 - **Treats, skills, double jump (2026-10-23):**
   - `Pet.move()` records what happened in the frame (`pet.events`: a ground jump with its chain place, a landing with whether its air time began with a momentum jump, a skill). `ClimbScene.applyAbilities()` settles the landing first (`DoubleJumpCharges.landing`), then the jump (`groundJump`), plays skill effects, and handles a midair JUMP (`charges.canUse(pet.airborneForAction)` → `pet.doubleJump()` → `charges.use`). It then updates JUMP's colour, the skill button, and the counter.
   - `pet.airborneForAction` is false on the ground, on the frame the pet leaves it (a coyote JUMP is a normal jump), on a wall, and on the frame of a mushroom or wall-bounce launch (`forcedAt`), so a double jump can't fire there.
-  - Skills live in `Pet` (pet.json `skill`): `pounce()` on the skill input (`intent.skillPressed`) when `skillUsable`; `pawBounce()` after a momentum landing that didn't jump. The rebound sets `jumpedSinceGrounded`, so no coyote jump fires out of it; a JUMP during it is queued for the landing, unless the scene turns it into a double jump (`doubleJump()` clears the queue).
+  - Skills live in `Pet` (pet.json `skill`): on the skill input (`intent.skillPressed`) when `skillUsable` (`skillReady`: not used this air time; airborne for the whole frame; off walls; not on a launch frame; not during a wall bounce's push), `pounce()` or `pawquake()` by the pet's skill. `applyAbilities()` skips the double jump on a frame a skill fired.
   - `TreatField` keeps the run's treats (the climb's, plus Peak treats placed as chunks appear), draws those within 500 px below / 700 px above the view, and collects a treat when its circle touches the pet's body. Collected keys (`x,h`) are kept by the scene, so rebuilding the level while editing a test-play doesn't bring them back.
   - Treat balance key: `one-more-step:treats`, value `{"v":1,"total":<int>}`, saved on every pickup (`addTreats`), also kept in memory for the session. Not saved in test-play.
   - Climb files gain an optional `treats` list (`{x, h, hand?}`), written one per line by the save route. `hand` marks a hand-placed treat, which Generate keeps.

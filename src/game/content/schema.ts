@@ -69,9 +69,10 @@ export interface PetAnimations {
   trick: PetLoop; // plays once during the rise of a momentum jump
 }
 
-// A pet's signature skill (owner, 2026-10-22); the behaviour is in code (Pet.ts),
-// shared by any pet that names it. A pet without one plays with the shared moves only.
-export const PET_SKILLS = ['nitroPounce', 'pawBounce'] as const;
+// A pet's signature skill (owner, 2026-10-22/23), used with the skill button in midair;
+// the behaviour is in code (Pet.ts), shared by any pet that names it. A pet without one
+// plays with the shared moves only.
+export const PET_SKILLS = ['nitroPounce', 'pawquake'] as const;
 export type PetSkill = (typeof PET_SKILLS)[number];
 
 export interface PetContent {

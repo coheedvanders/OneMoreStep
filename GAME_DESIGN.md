@@ -74,7 +74,7 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Build speed into higher momentum jumps (§5).
 - Collect treats along the climb (§2, "Treats").
 - Earn a double jump with momentum chains, and spend it in the air (§5).
-- Play to your pet's signature skill: Boba's Nitro Pounce or Choco's Paw Bounce (§3).
+- Play to your pet's signature skill: Boba's Nitro Pounce or Choco's Pawquake (§3).
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
 ### Core loop: runs, game over, and rewards (**Confirmed**, 2026-10-21; endless since 2026-10-22)
@@ -154,12 +154,17 @@ Both pets must stay viable for the whole game; neither skill should make the oth
 - Once per air time; it is ready again after landing. The button lights only while it can fire (airborne, not on a wall, not yet used this air time).
 - Meant for correcting a jump, reaching higher platforms, and reaching treats in harder places. It uses the normal physics and collision, so it can't pass through walls or platforms' rules.
 
-**Choco — Paw Bounce (passive).**
-- Landing from a momentum jump (the same landing that plays the big landing burst, §8) rebounds Choco upward automatically, with full air control. Ordinary landings, mushroom launches and the rebound's own landing don't trigger it, so it is predictable and never chains into repeated launches.
-- The rebound is not a jump: it neither extends nor breaks a momentum chain, and it never earns charges. A JUMP pressed during the rebound is a double jump if one is ready; otherwise it fires as soon as Choco lands, so chaining still works.
-- Meant for keeping climbing momentum and recovering from imperfect jumps.
+**Choco — Pawquake (active; owner, 2026-10-23, replacing the passive Paw Bounce).**
+- Pressing the skill button (`QUAKE`, just left of JUMP) while airborne: a powerful midair paw stomp that propels Choco sharply upward.
+- Mostly vertical: a strong upward push and no sideways push (his horizontal speed is left as it is). It never slows a faster rise, such as just after a mushroom launch.
+- Same rules as Nitro Pounce: once per air time, ready again after landing; not on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, during a wall bounce's push, or while the run is paused or over.
+- Meant for recovering height and reaching nearby higher platforms. It doesn't guarantee a landing.
 
-Values (lift, push, rebound height) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba's Pounce shows the running plume; Choco's Paw Bounce shows the mote sparkle at his feet (existing effects, no new art).
+The two skills differ: Nitro Pounce is a directional burst for reaching distant platforms and changing course; Pawquake is a vertical burst for recovering height.
+
+Neither skill is a jump: they don't extend or break a momentum chain, and they never spend or earn double-jump charges. A JUMP and a skill pressed on the same frame fire only the skill.
+
+Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba's Pounce shows the running plume (an existing effect). Pawquake shows a paw-print shockwave with mint, cream and gold sparks where Choco stomped: a **temporary drawing in code**, because no art for it exists (the sheet needed is listed in `ASSET_INVENTORY.md`). Choco keeps his midair animation during it: there are no stomp frames, and the `tricks` sheet stays reserved for the momentum flip (§13). No sound (no audio system) and no reduced-motion handling (no such setting exists).
 
 **Open:** whether the two skills are balanced, which needs playtests.
 
@@ -206,8 +211,8 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 
 Mobile touch controls:
 - Left (`<`) and right (`>`) directional controls in the lower-left area.
-- Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing (during Choco's Paw Bounce it waits for the landing).
-- Skill control just left of JUMP (owner, 2026-10-23), only for a pet with an active skill: Boba's `POUNCE` (§3). Lit while the skill can fire, dimmed otherwise. Choco's skill is passive, so he has no skill button.
+- Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing.
+- Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire, dimmed otherwise.
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
@@ -259,7 +264,7 @@ No pet has a free double jump: it is earned with charges. ("Nitro charges" in th
 - **Charges.** Every 5 charges make one double jump (owner). A run starts with a configured number of charges.
 - **Using it.** Pressing JUMP in the air uses one double jump (5 charges) for a fresh jump of normal height, when one is ready. Several can be used in one air time if the player has them. Nothing happens, and nothing is spent, on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, or with none ready. JUMP turns green while it would be a double jump.
 - **Earning charges.** A momentum chain (§5) is a jump sequence: it starts with any jump from the ground that doesn't continue a chain, and goes on while momentum jumps are chained. A sequence earns 1 charge, once, when its second momentum jump in a row lands (owner's choice, 2026-10-23). Nothing else earns charges: not ordinary landings, jumps, treats, skills, or landing effects.
-- **Anti-farming.** A sequence in which a double jump was used earns nothing, however well it lands. The flag clears only when the next independent sequence starts. Choco's Paw Bounce and Boba's Nitro Pounce don't change this.
+- **Anti-farming.** A sequence in which a double jump was used earns nothing, however well it lands. The flag clears only when the next independent sequence starts. Neither pet's skill changes this.
 - **Capacity and progression.** Each tier can set its capacity (in double jumps) and its reward (world.json tier `doubleJump`). A charge earned at the cap is lost (the screen shows MAX). Moving into a tier with a lower capacity keeps what is already held; it only stops new charges until below the cap.
 - **Display.** Next to the treat counter at the top: the number of double jumps ready, with five dots under it filling as charges come in. A completed double jump pops +1 there, and the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
 
@@ -706,7 +711,8 @@ Look and feel:
 Treats, skills, and the double jump:
 - What treats are for (no shop or upgrades are approved).
 - Treat art (temporary: a drawn placeholder) and placement rates; whether hand-made climbs should place treats in their manual ranges (`climb01` has none there).
-- Whether Nitro Pounce and Paw Bounce are balanced against each other; their values.
+- Whether Nitro Pounce and Pawquake are balanced against each other; their values.
+- Pawquake's effect art and a stomp pose for Choco (temporary: a drawn burst, the midair frames).
 - Double jump: starting charges, capacities per tier, reward, the qualifying chain length; the icon (temporary drawing).
 - Sound for pickups and skills (no audio system exists).
 

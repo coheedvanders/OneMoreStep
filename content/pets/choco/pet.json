@@ -3,7 +3,7 @@
   "id": "choco",
   "name": "Choco",
   "order": 2,
-  "skill": "pawBounce",
+  "skill": "pawquake",
   "sizeScale": 0.9,
   "sheets": {
     "idle": {

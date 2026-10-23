@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, NITRO_POUNCE, PAW_BOUNCE } from '../config/abilityConfig';
+import { DOUBLE_JUMP, NITRO_POUNCE, PAWQUAKE } from '../config/abilityConfig';
 import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { petContent } from '../content/content';
 import type { PetSkill } from '../content/schema';
@@ -29,13 +29,12 @@ export interface GroundSupport {
 // (identical for every pet); the sprite only follows it. Animation reads the body's
 // state and can never change the body, its size, or its movement.
 //
-// Pets differ only by their signature skill (owner, 2026-10-22/23; pet.json `skill`):
-// - Nitro Pounce (Boba, active): the skill button in midair gives a burst up and
-//   toward the held direction, once per air time.
-// - Paw Bounce (Choco, passive): landing from a momentum jump rebounds the pet. The
-//   rebound is not a jump: it neither extends nor breaks the momentum chain, and a
-//   JUMP pressed during it fires on the next landing (unless it is a double jump).
-// The earned double jump (doubleJump, JUMP in midair) is separate from both.
+// Pets differ only by their signature skill (owner, 2026-10-22/23; pet.json `skill`),
+// both active, on the skill button in midair, once per air time:
+// - Nitro Pounce (Boba): a burst up and toward the held direction.
+// - Pawquake (Choco): a stomp that propels him straight up, with no sideways push.
+// Neither is a jump: they don't touch the momentum chain. The earned double jump
+// (doubleJump, JUMP in midair) is separate from both.
 export class Pet {
   readonly collider: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
@@ -79,9 +78,7 @@ export class Pet {
   private wallMomentum = 0;
   // Signature skill (from pet.json) and its per-air-time state.
   private skill: PetSkill | null;
-  private pouncedThisAir = false;
-  private pawBouncing = false;
-  private bounceJumpQueued = false;
+  private skillUsedThisAir = false;
   // Whether the pet was airborne at the end of the last move(), and what happened in it.
   private airborneBefore = false;
   private groundedAtFrameStart = true;
@@ -156,14 +153,15 @@ export class Pet {
     return !this.groundedAtFrameStart && !this.frame.jumped && !this.grounded && !this.wallSide && this.scene.time.now !== this.forcedAt;
   }
 
-  // Whether Nitro Pounce is ready (Boba): not used yet in this air time.
-  get pounceReady(): boolean {
-    return this.skill === 'nitroPounce' && !this.pouncedThisAir;
+  // Whether the pet's skill is ready: it has one, not used yet in this air time.
+  get skillReady(): boolean {
+    return this.skill !== null && !this.skillUsedThisAir;
   }
 
-  // Whether the active skill can fire right now (lights the skill button).
+  // Whether the skill can fire right now (lights the skill button): ready, airborne for
+  // the whole frame, off walls, not on a launch frame, and not during a wall bounce's push.
   get skillUsable(): boolean {
-    return this.pounceReady && this.airborneForAction && this.scene.time.now >= this.horizontalLockUntil;
+    return this.skillReady && this.airborneForAction && this.scene.time.now >= this.horizontalLockUntil;
   }
 
   // Whether the current air time began with a momentum jump. Read it before move()
@@ -223,13 +221,9 @@ export class Pet {
     // A landing: note how its air time began before that is cleared below.
     this.frame = { jumped: null, landed: null, skill: null };
     this.groundedAtFrameStart = this.grounded;
-    let bounceJump = false;
     if (this.groundedAtFrameStart) {
       if (this.airborneBefore) this.frame.landed = { momentum: this.momentumAirJump, chain: this.chain };
-      this.pouncedThisAir = false;
-      this.pawBouncing = false;
-      bounceJump = this.bounceJumpQueued;
-      this.bounceJumpQueued = false;
+      this.skillUsedThisAir = false;
     }
     if (this.grounded) {
       this.launched = false;
@@ -261,7 +255,7 @@ export class Pet {
       this.jumpedSinceGrounded = false;
     }
     if (intent.jumpPressed) this.jumpQueuedAt = now;
-    const wantsJump = intent.jumpPressed || bounceJump || (JUMP_ASSIST.buffer && now - this.jumpQueuedAt <= JUMP_ASSIST.bufferMs);
+    const wantsJump = intent.jumpPressed || (JUMP_ASSIST.buffer && now - this.jumpQueuedAt <= JUMP_ASSIST.bufferMs);
     const canJump =
       grounded ||
       (JUMP_ASSIST.coyote && !this.jumpedSinceGrounded && now - this.lastGroundedAt <= JUMP_ASSIST.coyoteMs);
@@ -284,9 +278,6 @@ export class Pet {
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
       this.frame.jumped = { chain: this.chain };
-    } else if (intent.jumpPressed && !grounded && this.pawBouncing) {
-      // JUMP during a Paw Bounce fires on the next landing.
-      this.bounceJumpQueued = true;
     } else if (support) {
       // Ride the platform: match its vertical speed and sit exactly on its top, so a
       // descending platform can't leave the pet briefly falling (and flickering).
@@ -294,10 +285,11 @@ export class Pet {
       body.position.y = support.top - body.height;
       body.updateCenter();
     }
-    // Paw Bounce: a momentum landing that didn't jump straight on rebounds the pet.
-    if (this.skill === 'pawBounce' && this.frame.landed?.momentum && !this.frame.jumped) this.pawBounce(support);
-    // Nitro Pounce: the skill button, airborne, once per air time.
-    if (intent.skillPressed && this.skillUsable) this.pounce(intent.move);
+    // The signature skill: the skill button, airborne, once per air time.
+    if (intent.skillPressed && this.skillUsable) {
+      if (this.skill === 'nitroPounce') this.pounce(intent.move);
+      else if (this.skill === 'pawquake') this.pawquake();
+    }
     this.airborneBefore = !this.grounded;
   }
 
@@ -313,32 +305,29 @@ export class Pet {
       this.facing = dir;
       this.horizontalLockUntil = this.scene.time.now + NITRO_POUNCE.lockMs;
     }
-    this.pouncedThisAir = true;
+    this.skillUsedThisAir = true;
     this.trickJump = false;
     this.frame.skill = 'nitroPounce';
   }
 
-  // Paw Bounce (Choco): rebound off the landing. Chain-neutral (not a jump).
-  private pawBounce(support: GroundSupport | null): void {
-    this.body.setVelocityY(-MOVEMENT.jumpVelocity * Math.sqrt(PAW_BOUNCE.heightOfJump) + Math.min(0, support?.vy ?? 0));
-    this.support = null;
-    this.pawBouncing = true;
-    // No coyote jump out of the rebound: a JUMP during it waits for the landing.
-    this.jumpedSinceGrounded = true;
-    this.momentumAirJump = false;
+  // Pawquake (Choco): a stomp that propels the pet straight up, whatever its fall
+  // speed, without ever slowing a faster rise (e.g. just after a mushroom launch). The
+  // horizontal speed is left as it is (no sideways push).
+  private pawquake(): void {
+    this.body.setVelocityY(Math.min(this.body.velocity.y, -PAWQUAKE.upSpeed));
+    this.skillUsedThisAir = true;
     this.trickJump = false;
-    this.frame.skill = 'pawBounce';
+    this.frame.skill = 'pawquake';
   }
 
   // The earned double jump: a fresh normal-height jump in midair. The caller checks
   // and spends the charges; this refuses on the ground, on a wall, or on the frame of
-  // a mushroom or wall-bounce launch. It replaces a JUMP queued during a Paw Bounce.
+  // a mushroom or wall-bounce launch.
   doubleJump(): boolean {
     if (!this.airborneForAction) return false;
     this.body.setVelocityY(-DOUBLE_JUMP.jumpVelocity);
     this.support = null;
     this.trickJump = false;
-    this.bounceJumpQueued = false;
     return true;
   }
 

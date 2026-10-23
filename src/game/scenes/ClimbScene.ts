@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP } from '../config/abilityConfig';
+import { DOUBLE_JUMP, PAWQUAKE } from '../config/abilityConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { EFFECT_DEPTH } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
@@ -10,6 +10,7 @@ import { SCENE_KEYS } from '../config/sceneKeys';
 import { currentWorld, GAME, setActiveWorld } from '../content/content';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
+import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb } from '../levels/climb';
 import { climbsFor } from '../levels/climbLibrary';
@@ -237,7 +238,7 @@ export class ClimbScene extends Phaser.Scene {
         `${petName(this.pet.petId)}  ${this.pet.currentAnimState}${notes ? `  (${notes})` : ''}\n` +
           `#${this.standing} (best this run #${this.run.state.platform})  ${tierOf(this.climb.plan, Math.max(1, this.standing), this.tiers)}  momentum ${Math.round(this.pet.momentumLevel * 100)}%  jump ×${this.pet.lastJump.multiplier.toFixed(2)} chain ${this.pet.lastJump.chain}\n` +
           `vx ${b.velocity.x.toFixed(0)}  vy ${b.velocity.y.toFixed(0)}  climb ${this.climb.id}  live ${this.stream.spawnedCount}  peak ${this.stream.peakCount}  ambient ${this.ambient.liveCount}\n` +
-          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump})${this.charges.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.pounceReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
+          `double jumps ${this.charges.jumps}/${this.doubleJumpRules().capacity} (+${this.charges.progress}/${this.charges.chargesPerJump})${this.charges.sequenceSpent ? ' (chain spent)' : ''}  skill ${this.pet.petSkill ?? '-'}${this.pet.skillReady ? ' ready' : ''}  treats +${this.treatsThisRun} (${this.treats.liveCount} live)`,
       );
     }
   }
@@ -315,11 +316,12 @@ export class ClimbScene extends Phaser.Scene {
     if (jumped) this.charges.groundJump(jumped.chain);
     if (skill === 'nitroPounce' && this.skillFx.has('running')) {
       this.skillFx.playOnce('running', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust, flipX: pet.facingDirection < 0 });
-    } else if (skill === 'pawBounce' && this.skillFx.has('floatingCollide')) {
-      this.skillFx.playOnce('floatingCollide', b.center.x, b.bottom - 10, { depth: EFFECT_DEPTH.collide });
+    } else if (skill === 'pawquake') {
+      playPawBurst(this, b.center.x, b.bottom, PAWQUAKE.burst, EFFECT_DEPTH.collide);
     }
-    // JUMP in midair: a double jump, if one is ready (one press, one double jump).
-    if (jumpPressed && this.charges.canUse(pet.airborneForAction) && pet.doubleJump()) {
+    // JUMP in midair: a double jump, if one is ready (one press, one double jump). Not
+    // on a frame the skill fired, so the two never stack.
+    if (jumpPressed && !skill && this.charges.canUse(pet.airborneForAction) && pet.doubleJump()) {
       this.charges.use(true);
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
     }
