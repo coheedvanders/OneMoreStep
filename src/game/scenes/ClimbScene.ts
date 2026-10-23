@@ -591,7 +591,7 @@ export class ClimbScene extends Phaser.Scene {
     this.run.hud.layout(width, height);
     const insets = safeAreaInsets(this.scale);
     this.touch.layout(width, height, insets);
-    this.abilityHud.layout(width, insets.top + 16);
+    this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.
     this.shopButton.setPosition(width / 2, height - insets.bottom - RUN.shopButtonAboveBottom);
     this.storePanel?.layout(width, height);

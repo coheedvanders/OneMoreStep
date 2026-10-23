@@ -20,9 +20,9 @@ export const RUN = {
   // TEMPORARY: after the store closes, jump and skill presses are ignored this long,
   // so the tap that closed it can't fire one.
   storeResumeGuardMs: 150,
-  // TEMPORARY: the SHOP prompt's centre, this far above the screen's bottom (over the
-  // control row).
-  shopButtonAboveBottom: 240,
+  // TEMPORARY: the SHOP prompt's centre, this far above the screen's bottom (above the
+  // double-jump and mana counters over the control row).
+  shopButtonAboveBottom: 330,
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {

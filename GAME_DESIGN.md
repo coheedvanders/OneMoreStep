@@ -176,9 +176,9 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 - A skill that fires takes its cost once. Without enough mana it doesn't fire and nothing is taken; the mana counter flashes red with `NO MANA`. Mana spent pops by the counter.
 - No regeneration: only a store refills it (§7.6). It never goes below 0 or above its max.
 - Separate from treats and double-jump charges.
-- Shown at the top with the other counters: the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
+- Shown just above the skill button (owner, 2026-10-23: each reading over the button it is for): the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
-**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce and Pawquake cost 10 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -225,7 +225,7 @@ Mobile touch controls:
 - Left (`<`) and right (`>`) directional controls in the lower-left area.
 - Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing.
 - Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire and there is mana for it, dimmed otherwise.
-- `SHOP` (2026-10-23): shown above the control row only while the pet stands on a store platform (§7.6). Tapping it opens the store; landing alone never does.
+- `SHOP` (2026-10-23): shown above the counters over the control row only while the pet stands on a store platform (§7.6). Tapping it opens the store; landing alone never does.
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
@@ -279,7 +279,7 @@ No pet has a free double jump: it is earned with charges. ("Nitro charges" in th
 - **Earning charges: momentum landing** (owner, 2026-10-23, replacing the momentum-chain rule). A jump from the ground that lands on a different platform whose top is higher earns the tier's reward (1 charge). Heights are the world's, not the screen's. Landing back on the same platform, or lower, earns nothing; so does a landing without a jump from the ground (walking off an edge). Nothing else earns charges: not treats, skills, or landing effects. The store sells refills (§7.6).
 - **Anti-farming.** A jump in which a double jump was used earns nothing, however well it lands. The flag clears at the next jump from the ground. The skills don't change this.
 - **Capacity and progression.** Each tier can set its capacity (in double jumps) and its reward (world.json tier `doubleJump`). A charge earned at the cap is lost (the screen shows MAX). Moving into a tier with a lower capacity keeps what is already held; it only stops new charges until below the cap.
-- **Display.** Next to the treat counter at the top: the number of double jumps ready, with five dots under it: filled green for each charge earned, hollow rings for the ones still to earn (revised 2026-10-23: white dots read as already full). Every charge pops +1 there, and a completed double jump also bumps the number; the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
+- **Display.** Just above JUMP (owner, 2026-10-23: so the player doesn't look up to the top before pressing; the treat counter stays at the top centre): the number of double jumps ready, with five dots under it: filled green for each charge earned, hollow rings for the ones still to earn (revised 2026-10-23: white dots read as already full). Every charge pops +1 there, and a completed double jump also bumps the number; the cap pops MAX. Using one puffs dust under the pet. This is separate from the momentum landing burst, even when both happen on the same landing.
 
 **Temporary** values (`abilityConfig.ts`, world.json): runs start with 0 charges; capacity 3 double jumps in the Starting Tree and Lower Canopy, 2 in the High Canopy, 1 in the Cloudline and the Peak (15 / 15 / 10 / 5 / 5 charges); 1 charge per higher landing (counted when the feet end at least 8 px higher). The intent is a reserve built up early and spent with care later. The icon is the owner's art (`assets/item/double-jump.png`, 2026-10-23).
 
