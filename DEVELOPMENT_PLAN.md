@@ -735,15 +735,17 @@ Parts that do **not** depend on open decisions can be built first (10a); the res
 
 ## Milestone 11 — Mobile Usability and Build Quality
 
-- [ ] Test on a real mobile browser.
-- [ ] Check portrait/landscape behavior and scaling.
-- [ ] Check touch target sizes and safe areas.
-- [ ] Test rapid taps, held inputs, interrupted touches, and simultaneous direction/jump.
-- [ ] Verify all assets load in a production build.
-- [ ] Test the full flow on a phone: splash → home screen → start → (pet selection, per approved placement) → gameplay, including reload with a remembered pet.
-- [ ] Check performance during background transitions and multiple platform animations.
-- [ ] Resolve console errors and missing assets.
-- [ ] Document how to run and build the project.
+Started 2026-10-24 with the checks the browser pane can run; everything on a real phone is left for the owner's playtests, using [`PHONE_TEST_CHECKLIST.md`](PHONE_TEST_CHECKLIST.md).
+
+- [ ] Test on a real mobile browser. *(The checklist is ready.)*
+- [ ] Check portrait/landscape behavior and scaling. *(Emulated in the pane, production build: 320 × 568, 375 × 812 and 430 × 932 portrait and 768 × 1024 tablet all lay out correctly (HUD in the corners, controls along the bottom, counters above the buttons, the 720 px world centred on wider screens). Landscape (844 × 390) works but the game shrinks to about 30%: the buttons are ~39 px across, under the usual 44 px. Open: show "turn your phone upright" in landscape? Not on a phone yet.)*
+- [ ] Check touch target sizes and safe areas. *(Portrait at 375 px wide: buttons ~67 px, JUMP ~87 × 67, above 44 px. The page uses `viewport-fit=cover` and the game reads `env(safe-area-inset-*)`; the notch and home bar need the phone.)*
+- [ ] Test rapid taps, held inputs, interrupted touches, and simultaneous direction/jump. *(Done in emulation in playtest rounds 1–2; the phone is in the checklist.)*
+- [x] Verify all assets load in a production build. *(`npm run build` → 54 MB in `dist/`, all 40 images of `assets/` copied. Served with `vite preview` in a 375 × 812 view, first-time storage: splash → home → pet selection (Choco preselected) → Boba → START → the run; 89 requests, every one 200, all 40 images loaded.)*
+- [ ] Test the full flow on a phone: splash → home screen → start → (pet selection, per approved placement) → gameplay, including reload with a remembered pet. *(Done in the production build in the pane: a reload kept Boba (`{"v":1,"pet":"boba"}`) and preselected him. On a phone: the checklist.)*
+- [ ] Check performance during background transitions and multiple platform animations. *(Pane, desktop GPU: the production run at the start held 60 fps (worst frame 17.2 ms); from #1000 in a test-play, 10 skip landings in 6 s (+3 and +5: dust and flame trails, lightning, impacts, shakes) with the collapse wave chasing: median 16.7 ms, 99th percentile 16.8 ms, one 50 ms frame (likely a first-time sprite pool or a Peak chunk). The phone is what matters.)*
+- [x] Resolve console errors and missing assets. *(None: the production run logged only Phaser's banner.)*
+- [x] Document how to run and build the project. *(README.md (install, dev, build, preview, the PowerShell `npx` note, the phone checklist) and TECH_STACK.md §3.)*
 
 **Acceptance criteria**
 - Controls are usable on a phone.
