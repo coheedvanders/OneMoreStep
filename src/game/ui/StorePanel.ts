@@ -14,7 +14,8 @@ import type { ItemArt } from './itemArt';
 // are TEMPORARY, in the game-over panel's style.
 
 const DEPTH = 200;
-const BOX = { w: 600, h: 720 } as const;
+const BOX = { w: 600, top: -360 } as const;
+const CARD_STEP = 165;
 const BUSY_MS = 250;
 const COLORS = { buy: 0x3f7a5a, off: 0x9a9a8c, card: 0xf3e6cf, ink: '#3f2a1a', poor: '#c0392b' } as const;
 
@@ -27,6 +28,21 @@ function textStyle(size: number, color: string = OPENING.text.promptColor, strok
     stroke: OPENING.text.promptStroke,
     strokeThickness: stroke ? Math.round(size * 0.16) : 0,
   };
+}
+
+// The lightning bolt of the fast play button, drawn (no art for it), radius `r`.
+function boltIcon(scene: Phaser.Scene, r: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics();
+  g.fillStyle(0xffc93c, 1).fillCircle(0, 0, r);
+  g.lineStyle(4, 0xffffff, 1).strokeCircle(0, 0, r);
+  const s = r * 0.62;
+  g.fillStyle(0xffffff, 1).fillPoints(
+    [
+      [0.15, -1], [-0.5, 0.12], [-0.02, 0.12], [-0.2, 1], [0.55, -0.2], [0.05, -0.2],
+    ].map(([x, y]) => new Phaser.Geom.Point(x * s, y * s)),
+    true,
+  );
+  return g;
 }
 
 interface Placed {
@@ -66,9 +82,12 @@ export class StorePanel {
     // The shade takes every tap outside the panel, so nothing under it reacts.
     const shade = scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.55).setInteractive();
     this.add(shade, 0, 0);
+    // CLOSE under the last card; the box grows with the cards.
+    const closeY = -60 + (items.length - 1) * CARD_STEP + 170;
+    const boxH = closeY + 70 - BOX.top;
     const box = scene.add.graphics();
-    box.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-BOX.w / 2, -BOX.h / 2, BOX.w, BOX.h, 36);
-    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-BOX.w / 2, -BOX.h / 2, BOX.w, BOX.h, 36);
+    box.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-BOX.w / 2, BOX.top, BOX.w, boxH, 36);
+    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-BOX.w / 2, BOX.top, BOX.w, boxH, 36);
     this.add(box, 0, 0);
     const heading = scene.add.text(0, 0, title, textStyle(46, OPENING.text.titleColor)).setOrigin(0.5);
     heading.setStroke(OPENING.text.titleStroke, 8);
@@ -93,12 +112,13 @@ export class StorePanel {
 
     // One card per item.
     items.forEach((item, i) => {
-      const dy = -60 + i * 175;
+      const dy = -60 + i * CARD_STEP;
       const card = scene.add.graphics();
       card.fillStyle(COLORS.card, 1).fillRoundedRect(-270, -75, 540, 150, 24);
       card.lineStyle(3, 0xd9c3a0, 1).strokeRoundedRect(-270, -75, 540, 150, 24);
       this.add(card, 0, dy);
-      this.add(addIcon(scene, item.id === 'mana' ? art.manaFlask : art.doubleJump, 96), -205, dy);
+      if (item.id === 'fastPlay') this.add(boltIcon(scene, 44), -205, dy);
+      else this.add(addIcon(scene, item.id === 'mana' ? art.manaFlask : art.doubleJump, 96), -205, dy);
       this.add(scene.add.text(0, 0, copy.items[item.id] ?? item.id, textStyle(28, COLORS.ink, false)).setOrigin(0, 0.5), -145, dy - 28);
       const restore = scene.add.text(0, 0, '', textStyle(24, '#3f7a5a', false)).setOrigin(0, 0.5);
       this.add(restore, -145, dy + 8);
@@ -109,7 +129,7 @@ export class StorePanel {
       this.cards.push({ item, restore, price, buy });
     });
 
-    this.drawButton(this.button(260, 90, copy.close, 0, 290, () => this.handlers.close()), COLORS.buy, copy.close);
+    this.drawButton(this.button(260, 90, copy.close, 0, closeY, () => this.handlers.close()), COLORS.buy, copy.close);
     this.refresh();
   }
 
@@ -132,7 +152,8 @@ export class StorePanel {
 
   layout(width: number, height: number): void {
     const cx = width / 2;
-    const cy = height * 0.46;
+    // Kept on screen when the box is tall (three or more cards).
+    const cy = Math.max(height * 0.46, -BOX.top + 20);
     for (const { o, dx, dy } of this.placed) o.setPosition(cx + dx, cy + dy);
   }
 

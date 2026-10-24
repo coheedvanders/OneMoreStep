@@ -125,7 +125,8 @@
     "title": "Sprout Trail Shop",
     "items": [
       { "id": "mana", "price": 10, "amount": 50 },
-      { "id": "doubleJump", "price": 15, "amount": 1 }
+      { "id": "doubleJump", "price": 15, "amount": 1 },
+      { "id": "fastPlay", "price": 25, "amount": 1 }
     ]
   },
   "pusher": {

@@ -75,6 +75,8 @@ export class RunHud {
   private milestoneUntil = 0; // a stage's glow runs until then; plain increases leave it alone
   // The combo number's resting x (it shakes around it), and its running shake.
   private comboX = 20;
+  // 1: at the left edge, growing right; -1: at the right edge (left-handed controls).
+  private comboSide: 1 | -1 = 1;
   private comboShake?: Phaser.Tweens.Tween;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -142,7 +144,7 @@ export class RunHud {
     this.comboCount.setVisible(show || this.scene.tweens.isTweening(this.comboCount));
     const g = this.comboBar.clear();
     if (!show) return;
-    const x = this.comboLabel.x;
+    const x = this.comboSide > 0 ? this.comboLabel.x : this.comboLabel.x - COMBO_BAR.width;
     const y = this.comboCount.y + 52;
     g.fillStyle(0x1d3a2b, 0.7).fillRoundedRect(x, y, COMBO_BAR.width, COMBO_BAR.height, 5);
     if (windowLeft > 0) g.fillStyle(Phaser.Display.Color.HexStringToColor(COMBO_FEEDBACK.counter.colors[stage]).color, 1).fillRoundedRect(x, y, Math.max(COMBO_BAR.height, COMBO_BAR.width * windowLeft), COMBO_BAR.height, 5);
@@ -167,7 +169,7 @@ export class RunHud {
     this.comboCount.setText(text).setTint(colorOf(color)).setAlpha(1).setVisible(true).setScale(1);
     // The glow sits behind the number's middle, a little bigger than it.
     const w = this.comboCount.width;
-    this.comboGlow.setPosition(this.comboCount.x + w / 2, this.comboCount.y).setDisplaySize(w * 1.6 + 70, COMBO_SIZE * 1.9).setTint(colorOf(color));
+    this.comboGlow.setPosition(this.comboCount.x + (this.comboSide * w) / 2, this.comboCount.y).setDisplaySize(w * 1.6 + 70, COMBO_SIZE * 1.9).setTint(colorOf(color));
     const glowScale = { x: this.comboGlow.scaleX, y: this.comboGlow.scaleY };
     this.comboCount.setScale(punch);
     this.comboGlow.setScale(glowScale.x * punch, glowScale.y * punch);
@@ -196,7 +198,7 @@ export class RunHud {
     const cycles = COMBO_FEEDBACK.counter.shake.cycles;
     const count = this.comboCount;
     const glow = this.comboGlow;
-    const glowX = this.comboX + count.width / 2;
+    const glowX = this.comboX + (this.comboSide * count.width) / 2;
     this.comboShake?.stop();
     this.comboShake = this.scene.tweens.addCounter({
       from: 0,
@@ -262,9 +264,21 @@ export class RunHud {
     });
   }
 
-  // Screen position just right of the combo number (for its treat pop-ups).
+  // Screen position just beside the combo number, towards the centre (for its treat pop-ups).
   get comboAnchor(): { x: number; y: number } {
-    return { x: this.comboCount.x + this.comboCount.displayWidth + 75, y: this.comboCount.y };
+    return { x: this.comboCount.x + this.comboSide * (this.comboCount.displayWidth + 75), y: this.comboCount.y };
+  }
+
+  // The combo number's centre line on the screen (the lightning button sits level with it).
+  get comboCenterY(): number {
+    return this.comboCount.y;
+  }
+
+  // The combo's edge: the left, or the right with left-handed controls (owner, 2026-10-24).
+  setComboSide(right: boolean): void {
+    this.comboSide = right ? -1 : 1;
+    const ox = right ? 1 : 0;
+    for (const t of [this.comboLabel, this.comboCount, this.comboStageLabel]) t.setOrigin(ox, 0.5);
   }
 
   // A dashed line across the world at the record platform's height (world y), labelled BEST.
@@ -335,11 +349,11 @@ export class RunHud {
     this.floorMilestone.setPosition(width / 2, height * 0.34);
     // Left of the menu's pause button in the corner.
     this.timer.setPosition(width - 20 - RUN.menu.buttonSize - 14, top + 30);
-    this.comboLabel.setPosition(20, height * 0.3);
-    this.comboX = 20;
+    this.comboX = this.comboSide > 0 ? 20 : width - 20;
+    this.comboLabel.setPosition(this.comboX, height * 0.3);
     this.comboShake?.stop();
     this.comboCount.setPosition(this.comboX, height * 0.3 + 52);
-    this.comboGlow.setPosition(20, height * 0.3 + 52);
+    this.comboGlow.setPosition(this.comboX, height * 0.3 + 52);
     this.comboFinish.setPosition(width / 2, height * 0.42);
     this.panel?.setPosition(width / 2, height * 0.45);
   }

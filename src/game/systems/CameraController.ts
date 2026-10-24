@@ -10,6 +10,7 @@ import { LOGICAL_WIDTH } from '../config/gameConfig';
 export const CAMERA = {
   petScreenY: 0.62, // where the pet sits, as a fraction of screen height from the top
   lerpY: 0.12, // 0–1 per frame; lower = smoother, laggier
+  fastLerpY: 0.35, // during fast play (owner, 2026-10-24)
   deadzoneOfScreen: 0.1, // dead-zone height as a fraction of screen height
 };
 
@@ -46,6 +47,11 @@ export class CameraController {
     this.applyBounds();
     this.camera.setDeadzone(width, height * CAMERA.deadzoneOfScreen);
     this.camera.startFollow(this.target, true, 1, CAMERA.lerpY, 0, (CAMERA.petScreenY - 0.5) * height);
+  }
+
+  // Fast play: the camera keeps up with the pet blinking up platform after platform.
+  setFastFollow(on: boolean): void {
+    this.camera.setLerp(1, on ? CAMERA.fastLerpY : CAMERA.lerpY);
   }
 
   // Jump straight to the target instead of gliding there (a run starting mid-climb).

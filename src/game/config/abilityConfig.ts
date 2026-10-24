@@ -38,6 +38,12 @@ export const MANA = {
 // 5 mana and a treat). Mana stops at its max. TEMPORARY values (the owner's).
 export const SKIP_REWARDS = { treatFrom: 4, treats: 1, manaFrom: 5, manaBase: 3, manaPerExtra: 1 };
 
+// Fast play (owner, 2026-10-24; state/fastPlay.ts): combo landings of +5 floors or more
+// charge it, 3 charges make it ready; it lasts 5 s (every tap carries the pet onto the
+// next platform), then the pet is exhausted for 3 s with jumps and movement 25% weaker
+// (jump height and run speed). TEMPORARY values (the owner's).
+export const FAST_PLAY = { chargeFrom: 5, chargesToFill: 3, activeMs: 5000, exhaustedMs: 3000, exhaustedMove: 0.75, exhaustedJump: 0.75 };
+
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
 export const NITRO_POUNCE = {
   upSpeed: 900, // px/s, set (not added): about 150 px of extra rise

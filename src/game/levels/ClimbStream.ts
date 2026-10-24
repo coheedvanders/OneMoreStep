@@ -9,6 +9,7 @@ import { StoreStall, type StallArt } from '../platforms/StoreStall';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallPusher, type PusherArt } from '../platforms/WallPusher';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
+import { restsOn } from '../platforms/contact';
 import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
 import type { Climb, ClimbPlatform, ClimbPusher, ClimbWall } from './climb';
@@ -43,15 +44,21 @@ interface Spawned {
   stall?: StoreStall;
   label?: Phaser.GameObjects.Text;
   destroy(): void;
-  // The collapse wave (levels/collapse.ts): what a collapse moves and switches off,
-  // and how it stops the platform's own behaviour (timers, movement, launches).
+  // The collapse wave (levels/collapse.ts): what a collapse moves, its colliders (the
+  // platform's first, then its mushroom's), its body (which sinks with the art, so it
+  // can still be stood on), and how it stops the platform's own behaviour (timers,
+  // movement, launches).
   visuals(): Visual[];
   colliders: Phaser.Physics.Arcade.Collider[];
+  zone: Phaser.GameObjects.Zone;
+  // A mover's surface follows its body; the others' is fixed, so `sink` is added.
+  followsBody?: boolean;
+  sink?: number;
   freeze(): void;
   // Already gone by itself (a collapsed leaf, a dropped falling platform).
   gone?(): boolean;
   collapsed?: boolean; // shaking or dropping
-  dropped?: boolean; // no longer solid
+  dropped?: boolean; // dropping (still solid: it sinks with the pet on it)
 }
 
 interface Collapsing {
@@ -84,6 +91,7 @@ export interface ClimbStreamOptions {
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
+const STATIC_BODY = 1; // Phaser.Physics.Arcade.STATIC_BODY (Phaser is imported for types only)
 
 export class ClimbStream {
   // The climb's platforms followed by the Peak generated so far (index = number - 1).
@@ -174,8 +182,10 @@ export class ClimbStream {
   // then wall bounce. Returns the mover the pet stands on, if any.
   updatePlatforms(intent: MoveIntent, now: number, dt: number): GroundSupport | null {
     for (const mover of this.movers) mover.update(now);
+    this.updateCollapses(dt);
     let support: GroundSupport | null = null;
     for (const mover of this.movers) support ??= mover.supportFor(this.pet);
+    support ??= this.collapseSupport();
     this.pet.setSupport(support);
     for (const { mushroom, mover, at } of this.mushrooms) {
       if (mover) {
@@ -187,7 +197,6 @@ export class ClimbStream {
     for (const leaf of this.leaves) leaf.update(this.pet, now);
     for (const f of this.falling) f.update(this.pet, now, dt);
     for (const f of this.fading) f.update(now);
-    this.updateCollapses(dt);
     this.pusherMs += dt * 1000;
     for (const pusher of this.pusherSpawned.values()) pusher.update(this.pusherMs, this.pet);
     this.wallBounce.update(this.pet, intent, now, dt);
@@ -221,8 +230,7 @@ export class ClimbStream {
   standingNumber(): number | null {
     const b = this.pet.body;
     for (const s of this.spawned.values()) {
-      if (s.dropped) continue;
-      for (const top of [s.surface(), s.mushroom?.surface]) {
+      for (const top of [this.surfaceOf(s), s.dropped ? undefined : s.mushroom?.surface]) {
         if (top && Math.abs(top.top - b.bottom) < 3 && b.right > top.left && b.left < top.right) return s.index + 1;
       }
     }
@@ -265,17 +273,71 @@ export class ClimbStream {
       }
       if (!c.s.dropped) {
         c.s.dropped = true;
-        for (const collider of c.s.colliders) collider.active = false;
+        // Its mushroom stops being a launcher; the platform itself stays solid.
+        for (const collider of c.s.colliders.slice(1)) collider.active = false;
       }
       c.speed += c.gravity * dt;
-      c.drop += c.speed * dt;
+      const step = c.speed * dt;
+      c.drop += step;
       for (const p of c.parts) {
         p.o.x = p.x;
         p.o.y = p.y + c.drop;
       }
+      // The body sinks with the art, so the pet can still stand on it and ride it down.
+      this.sinkBody(c.s.zone, step);
+      c.s.sink = c.drop;
       // Gone below the screen: destroyed (the camera never comes back down).
       if (c.top + c.drop > this.viewBottomY) this.despawn(c.s.index);
     }
+  }
+
+  // Move a platform's body down by `dy`: a static body follows its zone, a mover's
+  // (dynamic) body is moved itself.
+  private sinkBody(zone: Phaser.GameObjects.Zone, dy: number): void {
+    const body = zone.body as Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody | null;
+    if (!body) return;
+    if (body.physicsType === STATIC_BODY) {
+      zone.y += dy;
+      (body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
+    } else {
+      (body as Phaser.Physics.Arcade.Body).position.y += dy;
+      (body as Phaser.Physics.Arcade.Body).updateCenter();
+    }
+  }
+
+  // A platform's current surface, a collapsing one where it has sunk to.
+  private surfaceOf(s: Spawned): { left: number; right: number; top: number } {
+    const top = s.surface();
+    return s.followsBody || !s.sink ? top : { ...top, top: top.top + s.sink };
+  }
+
+  // The pet standing on a sinking platform rides it down (like a mover): it matches the
+  // platform's speed and sits on its top, unless it is jumping off.
+  private collapseSupport(): GroundSupport | null {
+    const pet = this.pet;
+    for (const c of this.collapsing) {
+      if (!c.s.dropped) continue;
+      const s = this.surfaceOf(c.s);
+      if (pet.body.velocity.y < c.speed - 300 || !restsOn(pet, s.left, s.right, s.top)) continue;
+      return { vx: 0, vy: c.speed, top: s.top };
+    }
+    return null;
+  }
+
+  // Fast play: the next platform above `after` the pet can be put on (built, not
+  // collapsing, not gone, solid now: a fading one that has faded is passed over), with
+  // its number and surface.
+  dashTarget(after: number): { n: number; left: number; right: number; top: number } | null {
+    for (let n = after + 1; n <= after + 12; n++) {
+      const s = this.spawned.get(n - 1);
+      if (!s || s.collapsed || s.gone?.()) continue;
+      const body = s.zone.body as Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody | null;
+      if (body && !body.enable) continue;
+      // On the collision top (a leaf's sits a little off its drawn walkable top).
+      const surface = s.surface();
+      return { n, ...surface, top: body ? body.top : surface.top };
+    }
+    return null;
   }
 
   // Platform n's surface (world coordinates) if it is built and not collapsing.
@@ -341,6 +403,7 @@ export class ClimbStream {
         surface: () => ({ left: p.left, right: p.right, top: y }),
         visuals: () => leaf.visuals,
         colliders: [collider],
+        zone: leaf.zone,
         freeze: () => remove(this.leaves, leaf),
         gone: () => leaf.state === 'collapsing' || leaf.state === 'gone',
         destroy: () => {
@@ -364,6 +427,8 @@ export class ClimbStream {
         mushroom: mushroom?.mushroom,
         visuals: () => [...mover.visuals, ...(mushroom?.mushroom.visuals ?? [])],
         colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
+        zone: mover.zone,
+        followsBody: true,
         freeze: () => {
           remove(this.movers, mover);
           mover.freeze();
@@ -391,6 +456,7 @@ export class ClimbStream {
         surface: () => platform.surface,
         visuals: () => platform.visuals,
         colliders: [collider],
+        zone: platform.zone,
         freeze: () => remove(list, platform),
         gone: () => platform instanceof FallingPlatform && platform.isGone,
         destroy: () => {
@@ -415,6 +481,7 @@ export class ClimbStream {
       stall,
       visuals: () => [art, ...(mushroom?.mushroom.visuals ?? []), ...(stall?.visuals ?? [])],
       colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
+      zone,
       freeze: () => mushroom?.freeze(),
       destroy: () => {
         collider.destroy();

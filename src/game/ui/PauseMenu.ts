@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
-import type { GameSettings, SettingId } from '../state/settingsStore';
+import { SETTING_IDS, type GameSettings, type SettingId } from '../state/settingsStore';
+
+const SETTING_ROWS = SETTING_IDS;
 
 // The run's menu (owner, 2026-10-24): a pause button in the top-right corner, and a
 // panel that freezes the run and its timer (the scene does the freezing): RESUME,
@@ -86,7 +88,7 @@ export class PauseMenu {
     const scene = this.scene;
     const rowH = 84;
     const switchH = 72;
-    const boxH = 130 + this.actions.length * rowH + 40 + 4 * switchH + 40;
+    const boxH = 130 + this.actions.length * rowH + 40 + SETTING_ROWS.length * switchH + 40;
     const top = -boxH / 2;
     // The shade takes every tap outside the panel, so nothing under it reacts.
     this.add(scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.6).setInteractive(), 0, 0);
@@ -105,7 +107,7 @@ export class PauseMenu {
     }
     y += 30;
     const settings = this.handlers.settings();
-    for (const id of ['sound', 'shake', 'warnings', 'bestBadge'] as const) {
+    for (const id of SETTING_ROWS) {
       this.add(scene.add.text(0, 0, copy.switches[id], textStyle(30, COLORS.ink, false)).setOrigin(0, 0.5), -BOX_W / 2 + 50, y);
       const bg = this.add(scene.add.graphics(), 180, y);
       const label = this.add(scene.add.text(0, 0, '', textStyle(26, '#ffffff', false)).setOrigin(0.5), 180, y);
@@ -133,9 +135,11 @@ export class PauseMenu {
     const copy = RUN.copy.menu;
     for (const s of this.switches) {
       const on = settings[s.id];
-      s.bg.clear().fillStyle(on ? COLORS.on : COLORS.off, 1).fillRoundedRect(-80, -28, 160, 56, 28);
+      // Controls reads LEFT or RIGHT, both fine, so it keeps the "on" colour.
+      const hands = s.id === 'leftHanded';
+      s.bg.clear().fillStyle(on || hands ? COLORS.on : COLORS.off, 1).fillRoundedRect(-80, -28, 160, 56, 28);
       s.bg.lineStyle(3, 0xfff6e6, 1).strokeRoundedRect(-80, -28, 160, 56, 28);
-      s.label.setText(on ? copy.on : copy.off);
+      s.label.setText(hands ? (on ? copy.hands.left : copy.hands.right) : on ? copy.on : copy.off);
     }
   }
 

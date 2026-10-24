@@ -146,7 +146,7 @@ export interface StoreArt {
 }
 
 // A store's title and what it sells; item ids are the purchases the game knows.
-export const STORE_ITEMS = ['mana', 'doubleJump'] as const;
+export const STORE_ITEMS = ['mana', 'doubleJump', 'fastPlay'] as const;
 export type StoreItemId = (typeof STORE_ITEMS)[number];
 export interface StoreContent {
   title: string;

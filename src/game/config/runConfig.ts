@@ -79,6 +79,8 @@ export const RUN = {
     comboGain: (floors: number) => `+${floors}`,
     // A combo landing that skipped floors (2 or more gained): the big prompt above the pet.
     floorsSkipped: (floors: number) => `+${floors} FLOORS!`,
+    // Fast play (owner, 2026-10-24).
+    fastPlay: { ready: 'FAST PLAY READY!', start: 'FAST PLAY!', exhausted: 'DIZZY!', tapToDash: 'TAP TO DASH' },
     // Tutorial tips (TEMPORARY wording).
     tips: {
       treat: () => 'Treats! Spend them at shops for mana and double jumps.',
@@ -93,9 +95,11 @@ export const RUN = {
     menu: {
       title: 'PAUSED',
       actions: { resume: 'RESUME', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
-      switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best' },
+      switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',
+      // The Controls switch: which hand JUMP is under.
+      hands: { left: 'LEFT', right: 'RIGHT' },
     },
     // The counter warnings' wording (HUD font: letters, digits and + - ! ? : . , % / ' only).
     warnings: {
@@ -116,8 +120,12 @@ export const RUN = {
       close: 'CLOSE',
       full: 'FULL',
       tooPoor: 'NEED',
-      items: { mana: 'Mana refill', doubleJump: 'Double jump' } as Record<string, string>,
-      restores: { mana: (n: number) => `+${n} mana`, doubleJump: (n: number) => `+${n} double jump${n === 1 ? '' : 's'}` } as Record<string, (n: number) => string>,
+      items: { mana: 'Mana refill', doubleJump: 'Double jump', fastPlay: 'Fast play charge' } as Record<string, string>,
+      restores: {
+        mana: (n: number) => `+${n} mana`,
+        doubleJump: (n: number) => `+${n} double jump${n === 1 ? '' : 's'}`,
+        fastPlay: (n: number) => `+${n} fast play charge${n === 1 ? '' : 's'}`,
+      } as Record<string, (n: number) => string>,
     },
     skillButton: { nitroPounce: 'POUNCE', pawquake: 'QUAKE' } as Record<string, string>,
   },

@@ -208,6 +208,37 @@ export class Pet {
     return this.stunLeftMs > 0;
   }
 
+  // Exhausted after fast play (owner, 2026-10-24): run speed and jump height scaled
+  // (1 = normal). The double jump is weakened the same way.
+  private weak = { move: 1, jump: 1 };
+
+  setWeakness(move: number, jump: number): void {
+    this.weak = { move, jump };
+  }
+
+  // Fast play's wind form: the sprite pale and see-through (visual only).
+  private wind: { alpha: number; tint: number } | null = null;
+
+  setWindForm(form: { alpha: number; tint: number } | null): void {
+    this.wind = form;
+    this.sprite.setAlpha(form ? form.alpha : 1);
+  }
+
+  // Fast play: carried straight onto a platform (centre x, top), standing still there.
+  dashTo(x: number, top: number): void {
+    const body = this.body;
+    if (x !== body.center.x) this.facing = x > body.center.x ? 1 : -1;
+    body.reset(x, top - body.height / 2);
+    // Standing there already: no landing next frame (it would end the combo the dash
+    // just extended), and the physics step keeps it on the top from here.
+    body.blocked.down = true;
+    this.airborneBefore = false;
+    this.wasGrounded = true;
+    this.support = null;
+    this.trickJump = false;
+    this.launched = false;
+  }
+
   // A landing impact (owner, 2026-10-24): the sprite squashes `amount` (wider and
   // shorter, its feet planted) and springs back over `ms`. Visual only.
   squashOnLanding(amount: number, ms: number): void {
@@ -290,7 +321,7 @@ export class Pet {
     if (!locked) {
       // Walking speed plus momentum: up to MOMENTUM.runSpeed at full run. The speed
       // carries through the air until the pet lands or turns around.
-      const speed = MOVEMENT.runSpeed + this.momentum * Math.max(0, MOMENTUM.runSpeed - MOVEMENT.runSpeed);
+      const speed = (MOVEMENT.runSpeed + this.momentum * Math.max(0, MOMENTUM.runSpeed - MOVEMENT.runSpeed)) * this.weak.move;
       const target = intent.move * speed;
       if (this.grounded) {
         // On a moving platform, walk relative to it.
@@ -328,7 +359,7 @@ export class Pet {
       this.chain = chained ? this.chain + 1 : 0;
       this.lastJumpWasMomentum = isMomentumJump;
       this.lastMultiplier = Math.min(m.maxJumpMultiplier, 1 + this.momentum * (m.jumpBoost + m.chainBoost * this.chain));
-      body.setVelocityY(-MOVEMENT.jumpVelocity * Math.sqrt(this.lastMultiplier) + Math.min(0, support?.vy ?? 0));
+      body.setVelocityY(-MOVEMENT.jumpVelocity * Math.sqrt(this.lastMultiplier * this.weak.jump) + Math.min(0, support?.vy ?? 0));
       this.trickJump = this.momentum >= MOMENTUM.tricksAt;
       this.momentumAirJump = isMomentumJump;
       this.support = null;
@@ -382,7 +413,7 @@ export class Pet {
   // a mushroom or wall-bounce launch.
   doubleJump(): boolean {
     if (!this.airborneForAction) return false;
-    this.body.setVelocityY(-DOUBLE_JUMP.jumpVelocity);
+    this.body.setVelocityY(-DOUBLE_JUMP.jumpVelocity * Math.sqrt(this.weak.jump));
     this.support = null;
     this.trickJump = false;
     return true;
@@ -470,6 +501,9 @@ export class Pet {
       const on = this.stunFlickerMs <= 0 || Math.floor(this.stunLeftMs / this.stunFlickerMs) % 2 === 0;
       if (on) this.sprite.setTint(this.stunTint);
       else this.sprite.clearTint();
+      this.tinted = true;
+    } else if (this.wind) {
+      this.sprite.setTint(this.wind.tint);
       this.tinted = true;
     } else if (this.tinted) {
       this.sprite.clearTint();

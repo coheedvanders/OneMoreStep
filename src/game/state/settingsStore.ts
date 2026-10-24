@@ -1,20 +1,21 @@
 // The menu's switches (owner, 2026-10-24): sound, screen shake, the counter warnings
-// (the mana and double-jump bubbles) and the "floors to best" bubble. Saved on the
+// (the mana and double-jump bubbles), the "floors to best" bubble, and left-handed
+// controls (off: right-handed). Saved on the
 // device like the selected pet: one namespaced key, a versioned JSON value, validated
 // on read; a missing or broken value falls back to everything on, and blocked storage
 // never crashes (the choice then lasts the session). No imports, so it can be
 // unit-tested (tests/settingsStore.test.ts).
 
-export const SETTING_IDS = ['sound', 'shake', 'warnings', 'bestBadge'] as const;
+export const SETTING_IDS = ['sound', 'shake', 'warnings', 'bestBadge', 'leftHanded'] as const;
 export type SettingId = (typeof SETTING_IDS)[number];
 export type GameSettings = Record<SettingId, boolean>;
 
-export const DEFAULT_SETTINGS: GameSettings = { sound: true, shake: true, warnings: true, bestBadge: true };
+export const DEFAULT_SETTINGS: GameSettings = { sound: true, shake: true, warnings: true, bestBadge: true, leftHanded: false };
 export const SETTINGS_KEY = 'one-more-step:settings';
 const VERSION = 1;
 
 // The settings in a stored value: each switch saved as true or false, anything else
-// (a missing or new switch) on. Null when the value isn't ours at all.
+// (a missing or new switch) its default. Null when the value isn't ours at all.
 export function parseSettings(raw: string | null): GameSettings | null {
   if (raw === null) return null;
   try {
