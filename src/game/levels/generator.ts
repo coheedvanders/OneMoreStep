@@ -77,54 +77,31 @@ export function generateClimbPlatforms(
       });
       const first = range.from + offset;
       const last = range.to < length ? range.to + offset : Infinity;
-      // A tier after the first opens with a store platform: a plain standard one.
-      const opensTier = tierIndex > 0 && rangeIndex === 0;
-      if (opensTier) platforms.push(gen.store(platforms, first));
-      platforms.push(...gen.generate(platforms, opensTier ? count - 1 : count, opensTier ? first + 1 : first, last));
+      // Every 200th floor is a store platform (the generator places them).
+      platforms.push(...gen.generate(platforms, count, first, last));
       walls.push(...gen.walls.map((w) => ({ ...w, generated: true as const })));
     });
   });
-  const made = platforms.slice(0, length);
-  markTierStores(plan, made);
-  return { platforms: made, walls };
+  return { platforms: platforms.slice(0, length), walls };
 }
 
 // The endless part after a climb, one chunk at a time from the same generator (so its
-// gates and zig-zag carry on); the first chunk opens with the Peak's store.
-export function endlessChunk(gen: PlatformGenerator, context: readonly ClimbPlatform[], count: number, firstFloor: number, first: boolean): ClimbPlatform[] {
-  const made = first ? [gen.store(context, firstFloor)] : [];
-  return [...made, ...gen.generate([...context, ...made], count - made.length, firstFloor + made.length)];
+// gates, zig-zag and stores every 200 floors carry on).
+export function endlessChunk(gen: PlatformGenerator, context: readonly ClimbPlatform[], count: number, firstFloor: number): ClimbPlatform[] {
+  return gen.generate(context, count, firstFloor);
 }
 
 // A whole random climb over the world's default plan (the random run), from one
 // generator for the whole climb, so backgrounds, banners and stores follow the tiers
-// as usual. Returns the climb and its generator, which carries on for the endless
+// as usual (stores every 200 floors). Returns the climb and its generator, which carries on for the endless
 // part; the climb shares the generator's trunk list, so endless trunks show up too.
 export function randomClimb(world: string, tiers: readonly WorldTier[], seed: number, rules: PlacementRules, reach: PlacementReach): { climb: Climb; generator: PlatformGenerator } {
   const generator = new PlatformGenerator(rules, reach, mulberry32(seed));
   const plan = defaultPlan(tiers);
   const platforms: ClimbPlatform[] = [];
-  plan.forEach((tier, i) => {
-    let count = tier.to - tier.from + 1;
-    if (i > 0) {
-      platforms.push(generator.store(platforms, platforms.length + 1));
-      count--;
-    }
-    platforms.push(...generator.generate(platforms, count, platforms.length + 1));
-  });
-  markTierStores(plan, platforms);
+  for (const tier of plan) platforms.push(...generator.generate(platforms, tier.to - tier.from + 1, platforms.length + 1));
   const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls, pushers: generator.pushers };
   return { climb, generator };
-}
-
-// Store platforms (owner, 2026-10-23: one after every new tier): the first platform
-// of every planned tier after the first, when it is a plain static standard platform
-// (a kept hand-made range may open with something else; it is left as it is).
-export function markTierStores(plan: readonly TierPlan[], platforms: ClimbPlatform[]): void {
-  plan.forEach((tier, tierIndex) => {
-    const pl = platforms[tier.from - 1];
-    if (tierIndex > 0 && pl && pl.kind === 'standard' && !pl.mover && !pl.mushroom) pl.store = true;
-  });
 }
 
 function keptManual(

@@ -10,15 +10,24 @@ import { setActiveWorld } from '../content/content';
 import { editorModel, editorWorld } from './editorModel';
 import { attachPlayEditor } from './PlayEditor';
 import { loadCheats } from './testCheats';
+import { PropertiesModal } from './PropertiesModal';
 
 // World Generator view (dev only, ?editor): the climb drawn as a schematic, scrolled
 // vertically. Tier bands behind, the plan's ranges in the left gutter (yellow =
 // manual, grey = auto), platforms numbered, problems outlined (red = error, orange =
-// warning). World x runs 0–720 as in the game; world y = −height.
+// warning). World x runs 0–720 as in the game; world y = −height. The view fills the
+// screen; the World Generator's menu opens from its ☰ button (EditorPanel), a
+// double-click opens a platform's properties (PropertiesModal), and a selected
+// platform in a manual range can be resized by dragging its ends, a selected hand-placed
+// wallbounce by dragging its top or bottom (owner, 2026-10-24).
 
 const PLATFORM_THICKNESS = 16;
 const SNAP = 5;
 const TREAT_RADIUS = 14; // drawn size of a treat in the schematic, world px
+const EDGE_GRAB_PX = 12; // screen px around a selected platform's end that grabs it for resizing
+const MIN_WIDTH = 60;
+const MIN_WALL_HEIGHT = 150;
+const DOUBLE_CLICK_MS = 350;
 // Every platform's number is shown from this zoom up; further out, every 5th.
 const NUMBERS_ALL_FROM_ZOOM = 0.12;
 // Tier band colours, by the tier's position in the world's list (the last, endless
@@ -36,6 +45,8 @@ const KIND_COLOR: Record<ClimbPlatform['kind'], number> = { standard: 0x5fae63, 
 type Drag =
   | { type: 'pan'; startY: number; startH: number }
   | { type: 'platform'; index: number; dx: number; dh: number; moved: boolean }
+  | { type: 'resize'; index: number; side: -1 | 1; moved: boolean }
+  | { type: 'wallResize'; index: number; end: 'top' | 'bottom'; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dh: number; moved: boolean }
   | { type: 'treat'; index: number; dx: number; dh: number; moved: boolean };
 
@@ -43,6 +54,9 @@ export class EditorScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private labels: Phaser.GameObjects.Text[] = [];
   private panel!: EditorPanel;
+  private props!: PropertiesModal;
+  // The last press on something, for double-clicks.
+  private lastPress = { at: -Infinity, key: '' };
   private unsubscribe?: () => void;
   private drag?: Drag;
   private dirty = true;
@@ -59,6 +73,7 @@ export class EditorScene extends Phaser.Scene {
     this.g = this.add.graphics();
     this.labels = [];
     this.panel = new EditorPanel({ goTo: (n) => this.goTo(n), playFrom: (n) => this.playFrom(n) });
+    this.props = new PropertiesModal({ playFrom: (n) => this.playFrom(n) });
     this.unsubscribe = editorModel.subscribe(() => {
       this.panel.render();
       this.input.setDefaultCursor(editorModel.tool ? 'crosshair' : 'default');
@@ -81,6 +96,7 @@ export class EditorScene extends Phaser.Scene {
       window.removeEventListener('climbs-changed', onLibrary);
       this.unsubscribe?.();
       this.panel.destroy();
+      this.props.destroy();
     });
     if (import.meta.env.DEV) (window as unknown as { __editor?: unknown }).__editor = { scene: this, model: editorModel };
   }
@@ -156,7 +172,16 @@ export class EditorScene extends Phaser.Scene {
       const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
       g.fillStyle(0x8b5a3c, 0.85).fillRect(left, -w.topH, core, w.topH - w.bottomH);
       g.lineStyle(3 * px, 0x3d2616, 1).lineBetween(w.faceX, -w.topH, w.faceX, -w.bottomH);
-      if (selected?.type === 'wall' && selected.index === i) g.lineStyle(4 * px, 0xffffff, 1).strokeRect(left, -w.topH, core, w.topH - w.bottomH);
+      if (selected?.type === 'wall' && selected.index === i) {
+        g.lineStyle(4 * px, 0xffffff, 1).strokeRect(left, -w.topH, core, w.topH - w.bottomH);
+        // Resize handles at the top and the bottom (hand-placed ones only).
+        if (editorModel.isWallEditable(i)) {
+          for (const h of [w.topH, w.bottomH]) {
+            g.fillStyle(0xfff6e6, 1).fillRoundedRect(left - 6 * px, -h - 6 * px, core + 12 * px, 12 * px, 4 * px);
+            g.lineStyle(3 * px, 0x3f7a5a, 1).strokeRoundedRect(left - 6 * px, -h - 6 * px, core + 12 * px, 12 * px, 4 * px);
+          }
+        }
+      }
     });
 
     // Platforms.
@@ -198,7 +223,16 @@ export class EditorScene extends Phaser.Scene {
       }
       const issue = issueBy.get(i + 1);
       if (issue) g.lineStyle(4 * px, issue === 'error' ? 0xe53935 : 0xf39c12, 1).strokeRect(pl.left - 3 * px, -pl.h - 3 * px, w + 6 * px, PLATFORM_THICKNESS + 6 * px);
-      if (selected?.type === 'platform' && selected.index === i) g.lineStyle(4 * px, 0x111111, 1).strokeRect(pl.left - 6 * px, -pl.h - 6 * px, w + 12 * px, PLATFORM_THICKNESS + 12 * px);
+      if (selected?.type === 'platform' && selected.index === i) {
+        g.lineStyle(4 * px, 0x111111, 1).strokeRect(pl.left - 6 * px, -pl.h - 6 * px, w + 12 * px, PLATFORM_THICKNESS + 12 * px);
+        // Resize handles at both ends (manual ranges only).
+        if (editorModel.isEditable(i)) {
+          for (const x of [pl.left, pl.right]) {
+            g.fillStyle(0xfff6e6, 1).fillRoundedRect(x - 6 * px, -pl.h - 10 * px, 12 * px, PLATFORM_THICKNESS + 20 * px, 4 * px);
+            g.lineStyle(3 * px, 0x3f7a5a, 1).strokeRoundedRect(x - 6 * px, -pl.h - 10 * px, 12 * px, PLATFORM_THICKNESS + 20 * px, 4 * px);
+          }
+        }
+      }
       if (zoom >= NUMBERS_ALL_FROM_ZOOM || (i + 1) % 5 === 0) text(pl.left - 6 * px, -pl.h + PLATFORM_THICKNESS / 2, `#${i + 1}`, editorModel.isEditable(i) ? '#7a5b00' : '#24382c', 13);
     });
 
@@ -243,9 +277,55 @@ export class EditorScene extends Phaser.Scene {
     return null;
   }
 
+  // The end of the selected platform under the pointer (a manual range's), for resizing.
+  private edgeAt(x: number, h: number): { index: number; side: -1 | 1 } | null {
+    const sel = editorModel.selected;
+    if (sel?.type !== 'platform' || !editorModel.isEditable(sel.index)) return null;
+    const pl = editorModel.climb.platforms[sel.index];
+    const grab = EDGE_GRAB_PX / editorModel.zoom;
+    if (!pl || h > pl.h + grab || h < pl.h - PLATFORM_THICKNESS - grab) return null;
+    if (Math.abs(x - pl.left) <= grab) return { index: sel.index, side: -1 };
+    if (Math.abs(x - pl.right) <= grab) return { index: sel.index, side: 1 };
+    return null;
+  }
+
+  // The top or bottom end of the selected wallbounce (a hand-placed one), for resizing.
+  private wallEdgeAt(x: number, h: number): { index: number; end: 'top' | 'bottom' } | null {
+    const sel = editorModel.selected;
+    if (sel?.type !== 'wall' || !editorModel.isWallEditable(sel.index)) return null;
+    const w = editorModel.climb.walls[sel.index];
+    if (!w) return null;
+    const grab = EDGE_GRAB_PX / editorModel.zoom;
+    const core = wallCoreWidth(w.topH - w.bottomH);
+    const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+    if (x < left - grab || x > left + core + grab) return null;
+    if (Math.abs(h - w.topH) <= grab) return { index: sel.index, end: 'top' };
+    if (Math.abs(h - w.bottomH) <= grab) return { index: sel.index, end: 'bottom' };
+    return null;
+  }
+
   private onDown(pointer: Phaser.Input.Pointer): void {
     const { x, h } = this.worldAt(pointer);
+    const edge = this.edgeAt(x, h);
+    if (edge) {
+      this.drag = { type: 'resize', index: edge.index, side: edge.side, moved: false };
+      return;
+    }
+    const wallEdge = this.wallEdgeAt(x, h);
+    if (wallEdge) {
+      this.drag = { type: 'wallResize', index: wallEdge.index, end: wallEdge.end, moved: false };
+      return;
+    }
     const target = this.hit(x, h);
+    // A double-click on something opens its properties.
+    const key = target ? `${target.type}:${target.index}` : '';
+    const double = !!target && key === this.lastPress.key && pointer.downTime - this.lastPress.at < DOUBLE_CLICK_MS;
+    this.lastPress = { at: target && !double ? pointer.downTime : -Infinity, key };
+    if (target && double) {
+      editorModel.select(target);
+      this.props.open();
+      return;
+    }
     if (!target && editorModel.tool) {
       editorModel.addAt(editorModel.tool, x, h);
       return;
@@ -269,7 +349,14 @@ export class EditorScene extends Phaser.Scene {
 
   private onMove(pointer: Phaser.Input.Pointer): void {
     const drag = this.drag;
-    if (!drag || !pointer.isDown) return;
+    if (!drag || !pointer.isDown) {
+      // Over a selected platform's end: the resize cursor.
+      if (!drag) {
+        const { x, h } = this.worldAt(pointer);
+        this.input.setDefaultCursor(this.edgeAt(x, h) ? 'ew-resize' : this.wallEdgeAt(x, h) ? 'ns-resize' : editorModel.tool ? 'crosshair' : 'default');
+      }
+      return;
+    }
     if (drag.type === 'pan') {
       editorModel.viewH = drag.startH + (pointer.y - drag.startY) / editorModel.zoom;
       this.dirty = true;
@@ -278,7 +365,18 @@ export class EditorScene extends Phaser.Scene {
     const { x, h } = this.worldAt(pointer);
     const snap = (v: number) => Math.round(v / SNAP) * SNAP;
     drag.moved = true;
-    if (drag.type === 'platform') {
+    if (drag.type === 'resize') {
+      // Drag one end; the other stays. Never under MIN_WIDTH, never outside the world.
+      const pl = editorModel.climb.platforms[drag.index];
+      const edgeX = Math.min(WORLD_WIDTH, Math.max(0, snap(x)));
+      const patch = drag.side < 0 ? { left: Math.min(edgeX, pl.right - MIN_WIDTH) } : { right: Math.max(edgeX, pl.left + MIN_WIDTH) };
+      editorModel.updatePlatform(drag.index, patch, false);
+    } else if (drag.type === 'wallResize') {
+      // Drag the top or the bottom; the other end stays. Never under MIN_WALL_HEIGHT.
+      const w = editorModel.climb.walls[drag.index];
+      const patch = drag.end === 'top' ? { topH: Math.max(snap(h), w.bottomH + MIN_WALL_HEIGHT) } : { bottomH: Math.min(snap(h), w.topH - MIN_WALL_HEIGHT) };
+      editorModel.updateWall(drag.index, patch, false);
+    } else if (drag.type === 'platform') {
       const pl = editorModel.climb.platforms[drag.index];
       const half = (pl.right - pl.left) / 2;
       const center = Math.min(WORLD_WIDTH - half, Math.max(half, snap(x - drag.dx)));
@@ -316,7 +414,8 @@ export class EditorScene extends Phaser.Scene {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if ((event.target as HTMLElement | null)?.closest?.('#editor-panel')) return;
+    // Typing in the menu or a properties modal isn't for the view.
+    if ((event.target as HTMLElement | null)?.closest?.('.editor-card')) return;
     const sel = editorModel.selected;
     const step = event.shiftKey ? SNAP * 4 : SNAP;
     const screen = this.scale.height / editorModel.zoom;

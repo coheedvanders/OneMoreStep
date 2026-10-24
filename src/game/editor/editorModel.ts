@@ -35,7 +35,7 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'moverY', label: 'Mover ↕', title: 'Moving platform, up and down' },
   { kind: 'mushroom', label: 'Mushroom', title: 'Platform with a bouncy mushroom' },
   { kind: 'store', label: 'Store', title: 'Store platform (the world\'s shop)' },
-  { kind: 'trunk', label: 'Trunk', title: 'Wall-bounce trunk' },
+  { kind: 'trunk', label: 'Wallbounce', title: 'A wallbounce (wall-bounce trunk)' },
   { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
 ];
 

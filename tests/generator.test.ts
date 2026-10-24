@@ -68,7 +68,7 @@ test('generated platforms stay inside the world and keep climbing', () => {
   }
 });
 
-test('types unlock with height, stores open each tier, and manual drafts have no gates', () => {
+test('types unlock with height, a store every 200 floors, and manual drafts have no gates', () => {
   const plan = defaultPlan(TIERS);
   const { platforms } = generate(99, plan);
   for (const [i, pl] of platforms.entries()) {
@@ -77,7 +77,7 @@ test('types unlock with height, stores open each tier, and manual drafts have no
     if (n < 150) assert.ok(pl.mover?.axis !== 'y', `#${n}: no up-and-down mover before #150`);
     if (n < 250) assert.ok(!(pl.mover && pl.mushroom), `#${n}: no mushroom on a mover before #250`);
   }
-  assert.deepEqual(platforms.flatMap((p, i) => (p.store ? [i + 1] : [])), plan.slice(1).map((t) => t.from));
+  assert.deepEqual(platforms.flatMap((p, i) => (p.store ? [i + 1] : [])), [200, 400, 600, 800]);
   for (const tier of plan) {
     for (const r of tier.ranges.filter((r) => r.mode === 'manual')) {
       for (let n = r.from; n <= r.to; n++) assert.equal(platforms[n - 1].gate, undefined, `#${n} is in a manual range`);
@@ -123,9 +123,9 @@ test('the endless Peak keeps going in chunks after a climb, with its own trunks'
   const { platforms: climb, walls } = generate(11);
   const gen = new PlatformGenerator(RULES, reachFor(1150), mulberry32(77), { walls });
   const all = [...climb];
-  for (let chunk = 0; chunk < 4; chunk++) all.push(...endlessChunk(gen, all.slice(-20), 50, all.length + 1, chunk === 0));
+  for (let chunk = 0; chunk < 4; chunk++) all.push(...endlessChunk(gen, all.slice(-20), 50, all.length + 1));
   assert.equal(all.length, 1199);
-  assert.equal(all[999].store, true, 'the Peak opens with a store');
+  assert.deepEqual(all.flatMap((p, i) => (i >= 999 && p.store ? [i + 1] : [])), [1000], 'the Peak keeps a store every 200 floors (#1000, then #1200)');
   assert.ok(gen.gates.length > 0, 'the Peak has gates');
   assert.deepEqual(errorsOf(all, [...walls, ...gen.walls], reachFor(1150)), []);
 });

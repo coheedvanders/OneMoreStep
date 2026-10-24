@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { validateWorld } from '../src/game/content/schema.ts';
 import { defaultPlan, rangeOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { generateClimbPlatforms, markTierStores, mulberry32 } from '../src/game/levels/generator.ts';
+import { generateClimbPlatforms, mulberry32 } from '../src/game/levels/generator.ts';
 import { assistedReach, momentumReach } from '../src/game/levels/placement.ts';
 import { PLACEMENT as PLACEMENT_RULES } from '../src/game/config/placementConfig.ts';
 import { jumpRise, type ReachParams } from '../src/game/levels/reach.ts';
@@ -158,23 +158,19 @@ test('store: the double-jump item adds whole double jumps (15 treats = 1 double 
   assert.equal(storeOffer({ ...dj, amount: 2 }, { ...b, charges: 10 }).restores, 1);
 });
 
-test('every tier after the first opens with a store platform, a plain standard one', () => {
+test('every 200th floor is a store platform, a plain standard one', () => {
   const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
   const plan = defaultPlan(world.tiers);
   for (const seed of [1, 42, 977]) {
     const platforms = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT_RULES.rules, REACH).platforms;
     const stores = platforms.flatMap((p, i) => (p.store ? [i + 1] : []));
-    assert.deepEqual(stores, plan.slice(1).map((t) => t.from), `seed ${seed}`);
+    assert.deepEqual(stores, [200, 400, 600, 800], `seed ${seed}`);
     for (const n of stores) {
       const p = platforms[n - 1];
       assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `#${n} is plain`);
     }
     assert.equal(generateClimbTreats(plan, platforms, seed, PLACEMENT, P).filter((t) => stores.some((n) => Math.round((platforms[n - 1].left + platforms[n - 1].right) / 2) === t.x && t.h >= platforms[n - 1].h && t.h - platforms[n - 1].h < 400)).length, 0, 'no treats on stores');
   }
-  // A kept hand-made opener that isn't a plain platform is left as it is.
-  const platforms: ClimbPlatform[] = [{ kind: 'standard', left: 0, right: 100, h: 100 }, { kind: 'leaf', left: 0, right: 100, h: 200 }];
-  markTierStores([{ tier: 'starting', from: 1, to: 1, ranges: [] }, { tier: 'lower', from: 2, to: 2, ranges: [] }], platforms);
-  assert.equal(platforms[1].store, undefined);
 });
 
 test('the treat balance round-trips, falls back safely, and rejects nonsense', () => {

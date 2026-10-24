@@ -36,6 +36,8 @@ export class CameraController {
   }
 
   // World y of the screen's bottom edge, as last rendered.
+  private free = false;
+
   get viewBottom(): number {
     return this.camera.scrollY + this.height;
   }
@@ -63,6 +65,7 @@ export class CameraController {
   // no follow), or take it back: it snaps to the pet and follows again, rising only
   // from there.
   setFree(free: boolean): void {
+    this.free = free;
     if (free) {
       this.camera.stopFollow();
       this.camera.setBounds(-(this.width - LOGICAL_WIDTH) / 2, 0, this.width, this.worldHeight);
@@ -77,7 +80,8 @@ export class CameraController {
   // Call once per frame. In rise-only mode, pulls the bounds' bottom up to the
   // view's current bottom edge, so the follow can never take it back down.
   update(): void {
-    if (!this.riseOnly) return;
+    // Free (scrolled by hand): the rise-only bounds wait until it follows again.
+    if (!this.riseOnly || this.free) return;
     const bottom = this.camera.scrollY + this.height;
     if (bottom < this.floorY - 0.5) {
       this.floorY = bottom;

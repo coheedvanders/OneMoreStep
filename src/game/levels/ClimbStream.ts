@@ -87,7 +87,7 @@ export interface ClimbStreamOptions {
   // Makes the endless part (the Peak, generated during the run by the placement rules):
   // `count` platforms after `context`, and any new trunks and wall pushers; `first` is
   // true for the first chunk (it opens with the Peak's store).
-  generateEndless?: (context: ClimbPlatform[], count: number, first: boolean) => { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers?: ClimbPusher[] };
+  generateEndless?: (context: ClimbPlatform[], count: number) => { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers?: ClimbPusher[] };
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
@@ -376,7 +376,7 @@ export class ClimbStream {
   private generatePeak(): void {
     if (!this.options.generateEndless) return;
     const context = this.platforms.slice(-STREAM.peakContext);
-    const made = this.options.generateEndless(context, STREAM.peakChunk, this.peakGenerated === 0);
+    const made = this.options.generateEndless(context, STREAM.peakChunk);
     this.platforms.push(...made.platforms);
     this.trunks.push(...made.walls);
     this.pushers.push(...(made.pushers ?? []));

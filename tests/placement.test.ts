@@ -102,9 +102,9 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
       const doubles = gates.filter((g) => g.kind === 'doubleJump').map((g) => g.floor);
       assert.ok(doubles.length > 0 && doubles[0] >= RULES.gates.doubleJump.minHops, `seed ${seed}: double-jump gates`);
       for (let k = 1; k < doubles.length; k++) assert.ok(doubles[k] - doubles[k - 1] >= RULES.gates.doubleJump.minHops);
-      // Breathers every 50 floors, stores at the tiers, types phased in.
-      for (let f = 50; f <= 999; f += 50) assert.ok(ps[f - 1].right - ps[f - 1].left >= 400, `seed ${seed}: breather #${f}`);
-      assert.deepEqual(ps.flatMap((pl, i) => (pl.store ? [i + 1] : [])), climb.plan.slice(1).map((t) => t.from));
+      // Breathers every 50 floors (a store takes every 200th), types phased in.
+      for (let f = 50; f <= 999; f += 50) if (f % 200) assert.ok(ps[f - 1].right - ps[f - 1].left >= 400, `seed ${seed}: breather #${f}`);
+      assert.deepEqual(ps.flatMap((pl, i) => (pl.store ? [i + 1] : [])), [200, 400, 600, 800]);
       assert.ok(ps.slice(0, 29).every((pl) => pl.kind === 'standard' && !pl.mushroom), `seed ${seed}: only standard before #30`);
       assert.ok(ps.some((pl) => pl.kind === 'leaf') && ps.some((pl) => pl.mover?.axis === 'y') && ps.some((pl) => pl.kind === 'mover' && pl.mushroom));
     }

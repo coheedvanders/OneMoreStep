@@ -355,7 +355,9 @@ A world is played as a **climb**: one full layout of numbered platforms.
 
 In the World Generator (dev server, `?editor`):
 - A world list picks which world's climbs are edited and test-played.
-- For each planned tier the owner sets platform ranges and marks each one **manual** or **auto**.
+- Each tier has platform ranges marked **manual** or **auto**: the world's default plan (owner, 2026-10-24: the plan editor was removed, since Generate does the job; the panel lists the hand-editable stretches). The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), opened from a ☰ button over the full-screen view (and by itself the first time), closed with ✕, Esc or a click outside, so the view is easier to browse.
+- Double-click a platform, trunk or treat (in the view or while test-playing) for its properties in a modal: type, position, height, width, mushroom, store, behaviour, mover path, a trunk, delete, and Play from here (in the view). It replaced the panel's Selected section; a test-play waits while it is open.
+- A selected platform in a manual range shows handles at both ends: drag one to make it wider or narrower (at least 60 px, inside the world), in the view or while test-playing. A selected hand-placed wallbounce shows handles at its top and bottom: drag one to make it taller or shorter (at least 150 px; it grows wider with its height, as the art does).
 - **Generate** fills the plan. Auto ranges come from the generator, which only places reachable jumps. Manual ranges start with a draft the owner then arranges: move, change type, add mushrooms, set mover paths, add trunks.
 - Regenerating keeps manual ranges whose size hasn't changed; a kept range moves with the platform below it so it stays joined. The generated ranges keep their shape when only numbers shift.
 - A checker runs on every platform, manual ones included. It flags:
@@ -370,9 +372,13 @@ In the World Generator (dev server, `?editor`):
   - Treats: Generate places treats in auto ranges and keeps hand-placed ones (they move with their range like trunks). Generated treats are redone by Generate and can't be moved by hand.
   - Numbers follow height inside a manual range, so adding, deleting, or moving a platform renumbers it, and every later number shifts. Auto ranges stay generated and locked (Confirmed: free editing in manual ranges only).
 - Platform numbers show on every platform: in the editor view (every 5th when zoomed far out) and on the platforms themselves during test-play.
-- Editing while playing (owner, 2026-10-22): during a test-play, E (or Edit) freezes the run.
-  - Drag platforms and trunks, add from the same toolbox, delete, and pan the view; the level rebuilds in place.
-  - E (or Resume) carries on playing from where the pet stands. Esc returns to the editor with every edit kept.
+- Editing while playing (owner, 2026-10-22; revised 2026-10-24: a live edit, "I am like god here"): during a test-play the toolbox is always shown and nothing pauses.
+  - Drag platforms and wallbounces (the editor's name for the wall-bounce trunks) or their ends, add from the toolbox, delete, double-click for properties; the level rebuilds in place in an instant and play carries on.
+  - **Jump here** (with a platform selected, in the toolbox or its properties) puts the pet on it at once.
+  - Scrolling (the mouse wheel) or dragging empty space looks around while the run carries on: the pet can't fall out meanwhile, the platforms (the endless part too) are built as the view goes up, and the floors in view show big in the middle ("FLOORS 147-156", fading a moment after the last scroll). **Back to pet #N** makes the view follow the pet again.
+  - **EDITOR** (or Esc) opens the World Generator's menu over the live preview: Go to # and the problem list scroll the preview there, Generate rebuilds the level in place, Play from restarts the test-play there, the test-play helpers apply at once, and **Schematic view** leaves for the full World Generator view.
+  - **Hide tools / Show tools** folds the toolbox to one button (remembered), keeping Back to pet while looking around.
+  - Auto ranges stay locked, as before (free editing in manual ranges only).
 - Wall-bounce trunks are placed by hand in manual ranges, and generated for wall-bounce gates in auto ranges, the Peak and the random run (owner, 2026-10-23: trunks are extra fun, so generation must include them; this replaces the rule that trunks in saved climbs are hand-placed only). Generate redoes generated trunks and keeps hand-placed ones; a generated trunk can't be moved or deleted by hand. The checker can't model wall bounces: it warns at each wall gate and next to hand-placed trunks, and they are tested by playing.
 
 Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):
@@ -398,7 +404,7 @@ Outside gates, every hop is a normal jump (no momentum), so a climb can be climb
 
 Level rules found in testing (the generator follows them; the checker reports them):
 - Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so they are kept out of hop arcs like any platform.
-- Store platforms (owner, 2026-10-23: one after every new tier): every planned tier after the first opens with a store platform, and so does the Peak (its first platform, generated during the run). They are plain, wide standard platforms with no treats on them. A kept hand-made range keeps whatever opens it.
+- Store platforms (owner, 2026-10-24: every 200 floors, replacing one opening each new tier): every 200th floor is a store platform (#200, #400, #600, #800 in a saved climb, then #1000, #1200 … in the Peak, generated during the run). They are plain, wide standard platforms with no treats on them. The default hand-made stretches never include a 200th floor, so a store there is generated.
 - No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing. A leaf followed by a mover that is out of reach anywhere along its path is a checker error.
 - No two mushrooms in a row. After a mushroom, the launch target is a short step from the cap toward the side with more room, and the floors after it keep heading that way, clear of the launch's tall arc (found in testing: otherwise the floor after the target could find no room).
 - Floors keep out of trunks, and out from under them by a jump plus the pet's height, so a jump never hits a trunk's underside.
@@ -411,7 +417,7 @@ Random run (dev room, owner, 2026-10-23): where the placement rules were made an
 - A normal jump never skips a floor (owner, 2026-10-23: floors placed too tight made the floor count unfair): no platform sits where a recent normal hop could land on it, so only momentum, mushroom launches and help climb several floors at once.
 - Readable spacing (owner's notes from a played run, 2026-10-23): floors zig-zag across the screen instead of sticking to a wall; a floor straight above the last one is far enough up that the pet isn't squeezed under it; the floor after a store never sits above the store (its stall would hide it); and the next floor is spaced from a mover's highest point and kept out of a sideways mover's sweep.
 - Occasional gates that need help: a momentum jump, the pet's skill, or (rarely) a double jump. The platform before a gate is a wide plain runway. Gates never come back to back and none come before floor 20; a double-jump gate only comes once the player could have earned one. Each gate is reachable with exactly the help it allows, and not without it.
-- A ramp: every 100 floors platforms get a little narrower and hops a little taller, to a limit; every 50th floor is a wide breather. Platform types phase in with height (standard, then leaves, sideways movers, mushrooms, up-and-down movers, mushrooms on movers). Stores still open each tier.
+- A ramp: every 100 floors platforms get a little narrower and hops a little taller, to a limit; every 50th floor is a wide breather. Platform types phase in with height (standard, then leaves, sideways movers, mushrooms, up-and-down movers, mushrooms on movers). A store comes every 200 floors.
 - The first version (2026-10-23, every kind equally likely, about half the hops needing help) was too punishing (owner) and was replaced the same day.
 - Wall-bounce gates, the owner's three layouts (2026-10-23; the first version, a trunk right beside the runway, was grabbed too low to help or skipped with a momentum jump):
   - **Wide gap:** a free-standing trunk out across a wide gap from the runway. Run and jump at it, grab it near the top of the jump, and bounce back up onto the floor that hangs above the gap.
@@ -602,7 +608,7 @@ Behaviour:
 - The stall opens (and lights) while the pet stands on the platform, and closes when it leaves.
 - While the pet is grounded on it, `SHOP` appears. The store opens only when the player taps it (or presses Down / S), never just by landing.
 - The run pauses while the store is open. Closing it resumes exactly where the pet stood; a press made while it was open, or the tap that closed it, never fires a jump or a skill.
-- Placement: §6 (one opens every new tier, including the Peak; the owner can add more in manual ranges).
+- Placement: §6 (every 200 floors, the Peak included; the owner can add more in manual ranges).
 
 The store panel:
 - The world's store title (The Sprout Trail: "Sprout Trail Shop"), the treat balance, mana against its max, and double jumps with charges against the tier's capacity.

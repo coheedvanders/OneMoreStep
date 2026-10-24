@@ -67,8 +67,7 @@ test('the generator places them from #1000 only, like a gate, and leaves lower f
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, REACH);
     assert.equal(generator.pushers.length, 0, `seed ${seed}: none in the first 999`);
     const all = [...climb.platforms];
-    all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1, true));
-    for (let k = 0; k < 15; k++) all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1, false));
+    for (let k = 0; k < 16; k++) all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1));
     const pushers = generator.pushers;
     assert.ok(pushers.length >= 15, `seed ${seed}: ${pushers.length} pushers over ${all.length - 999} Peak floors`);
     let last = -Infinity;

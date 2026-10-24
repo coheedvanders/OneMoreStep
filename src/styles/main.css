@@ -18,13 +18,3 @@ body {
   width: 100%;
   height: 100%;
 }
-
-/* World Generator (dev, ?editor): the canvas sits beside the 360 px side panel,
-   and takes the whole window again while test-playing. It never gets narrower than
-   320 px: a canvas a few pixels wide can't start WebGL (seen in a phone-width window). */
-body.editor-mode:not(.editor-playing) #game {
-  position: absolute;
-  left: 360px;
-  top: 0;
-  width: max(320px, calc(100% - 360px));
-}

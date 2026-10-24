@@ -103,6 +103,7 @@ export interface PlacementRules {
   };
   ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
   breather: { everyFloors: number; width: number };
+  stores: { everyFloors: number };
   // A kind appears from floor `from` with relative weight `weight`.
   unlocks: { kind: PlacementKind; from: number; weight: number }[];
   moverRange: [number, number];
@@ -215,15 +216,16 @@ export class PlatformGenerator {
     const all = [...existing];
     const made: ClimbPlatform[] = [];
     for (let k = 0; k < count; k++) {
-      const p = this.next(all, firstFloor + k);
+      const floor = firstFloor + k;
+      const p = floor % this.rules.stores.everyFloors === 0 ? this.store(all, floor) : this.next(all, floor);
       all.push(p);
       made.push(p);
     }
     return made;
   }
 
-  // A store platform (opens each tier): wide, plain, an easy hop; it also works as a
-  // breather. A gate decided on the platform before is dropped.
+  // A store platform (every PLACEMENT.rules.stores.everyFloors floors): wide, plain, an
+  // easy hop; it also works as a breather. A gate decided on the platform before is dropped.
   store(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
     this.pendingGate = null;
     const p = this.backbone(all, floor, STORE_WIDTH, () => 'standard') ?? this.fallback(all, STORE_WIDTH[1]);

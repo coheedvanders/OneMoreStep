@@ -335,8 +335,8 @@ export class ClimbScene extends Phaser.Scene {
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
       if (playtest) {
-        this.devButtons.push(this.addDevButton(() => this.scene.start(SCENE_KEYS.editor)));
-        this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENE_KEYS.editor));
+        this.devButtons.push(this.addDevButton(() => this.openEditor()));
+        this.input.keyboard?.on('keydown-ESC', () => this.openEditor());
       }
       this.devButtons.push(this.addDevButton(() => this.restartRun()));
       this.input.keyboard?.on('keydown-R', () => this.restartRun());
@@ -378,6 +378,8 @@ export class ClimbScene extends Phaser.Scene {
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
     if (this.editing || this.storePanel || this.notesOpen || this.menuPausedAt !== null || this.run.state.status !== 'running') {
+      // Editing a test-play: platforms keep being built around the view.
+      if (this.editing) this.streamToView();
       this.bestBadge.update(now, this.run.state.platform, false);
       return;
     }
@@ -468,7 +470,8 @@ export class ClimbScene extends Phaser.Scene {
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
     this.bestBadge.update(now, this.run.state.platform, setting('bestBadge'));
     this.drawBestLine();
-    if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
+    // Looking around a test-play (the view scrolled away), the pet can't fall out.
+    if (!this.looking && this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
     // This frame's landing thump, for the render only.
     this.cameraController.endFrame(delta);
 
@@ -498,7 +501,38 @@ export class ClimbScene extends Phaser.Scene {
     return this.editing;
   }
 
-  // Freeze the run for editing (physics paused, free camera), or carry on playing.
+  // The platform the pet last stood on (the play editor's "back to pet").
+  get standingFloor(): number {
+    return this.standing;
+  }
+
+  // Whether a screen point is on a control button (the play editor leaves those to play).
+  touchHit(x: number, y: number): boolean {
+    return this.touch.hitTest(x, y) !== null;
+  }
+
+  // The platform numbers in view, lowest and highest (the play editor's floor readout).
+  floorsInView(): { from: number; to: number } | null {
+    // From the scroll itself (the camera's worldView only catches up when it renders).
+    const cam = this.cameras.main;
+    const view = { top: cam.scrollY, bottom: cam.scrollY + cam.height / cam.zoom };
+    let from = 0;
+    let to = 0;
+    this.stream.platforms.forEach((p, i) => {
+      const y = BASE_Y - p.h;
+      if (y < view.top || y > view.bottom) return;
+      if (!from) from = i + 1;
+      to = i + 1;
+    });
+    return from ? { from, to } : null;
+  }
+
+  // Editing: bring the view back to the pet (the camera stays free until editing ends).
+  lookAtPet(): void {
+    this.cameraController.snapToTarget();
+  }
+
+  // Freeze the run for an edit (physics paused, free camera), or carry on playing.
   setEditing(on: boolean): void {
     if (on === this.editing) return;
     this.editing = on;
@@ -506,9 +540,62 @@ export class ClimbScene extends Phaser.Scene {
       this.physics.pause();
       this.cameraController.setFree(true);
     } else {
-      this.cameraController.setFree(false);
+      // Still looking around: the view stays where it is.
+      if (!this.looking) this.cameraController.setFree(false);
+      // Build around the pet again before physics runs, so it lands on its platform.
+      this.streamToView();
       if (this.run.state.status === 'running') this.physics.resume();
     }
+  }
+
+  // A test-play's look-around (owner, 2026-10-24: a live edit): the view is scrolled by
+  // hand while the run carries on; the pet can't fall out meanwhile, and platforms are
+  // built around both the view and the pet. Off: the view follows the pet again.
+  private looking = false;
+
+  get isLooking(): boolean {
+    return this.looking;
+  }
+
+  setLooking(on: boolean): void {
+    if (on === this.looking) return;
+    this.looking = on;
+    if (!this.editing) this.cameraController.setFree(on);
+    this.streamToView();
+  }
+
+  // What opens the World Generator from a test-play (its EDITOR button and Esc). The play
+  // editor makes it open the World Generator's menu over the live preview.
+  openEditor: () => void = () => this.scene.start(SCENE_KEYS.editor);
+
+  // The test-play's own data (to restart it from another platform), and its helpers.
+  get playData(): ClimbSceneData {
+    return this.data_;
+  }
+
+  setCheats(cheats: ClimbSceneData['cheats']): void {
+    this.data_ = { ...this.data_, cheats };
+  }
+
+  // Test-play: put the pet on platform n at once ("Jump here"); the view follows it.
+  teleportTo(n: number): boolean {
+    const p = this.stream.platforms[n - 1];
+    if (!p) return false;
+    const x = (p.left + p.right) / 2;
+    this.pet.dashTo(x, BASE_Y - p.h);
+    this.standing = n;
+    this.lastGround = this.groundHere(n);
+    this.lastGroundFloor = n;
+    this.takeoff = null;
+    this.showCombo(this.combo.end());
+    this.looking = false;
+    if (!this.editing) this.cameraController.setFree(false);
+    this.cameraController.snapToTarget();
+    this.streamToView();
+    // On the built platform's own collision top (a leaf's sits a little off its drawn one).
+    const live = this.stream.dashTarget(n - 1);
+    if (live?.n === n) this.pet.dashTo(Math.min(live.right - 36, Math.max(live.left + 36, x)), live.top);
+    return true;
   }
 
   // Rebuild the level from an edited climb around the paused pet. Retries use it too.
@@ -592,7 +679,10 @@ export class ClimbScene extends Phaser.Scene {
   private streamToView(): void {
     const cam = this.cameras.main;
     const viewTopH = BASE_Y - cam.scrollY;
-    this.stream.update(viewTopH - this.scale.height, viewTopH);
+    if (!this.looking && !this.editing) return this.stream.update(viewTopH - this.scale.height, viewTopH);
+    // Looking around or editing: keep the pet's surroundings too, so it never loses its platform.
+    const petH = BASE_Y - this.pet.body.bottom;
+    this.stream.update(Math.min(viewTopH - this.scale.height, petH - this.scale.height * 0.5), Math.max(viewTopH, petH + this.scale.height * 0.6));
   }
 
   // Double-jump charges, mana and the pet's skill, from what happened in the pet's move
@@ -1165,15 +1255,15 @@ export class ClimbScene extends Phaser.Scene {
   // The endless part (the Peak), by the placement rules: the random run's generator
   // carries on; otherwise a new generator each run with a random seed (the Peak is
   // random each run, Confirmed), its gates fitted to the pet being played and clear of
-  // the climb's trunks. The first chunk opens with the Peak's store.
-  private readonly endless = (context: ClimbPlatform[], count: number, first: boolean): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
+  // the climb's trunks. Stores come every 200 floors, as in the climb.
+  private readonly endless = (context: ClimbPlatform[], count: number): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
     this.endlessGen ??=
       this.randomGen ??
       new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), { walls: this.climb.walls });
     const gen = this.endlessGen;
     const before = gen.walls.length;
     const pushersBefore = gen.pushers.length;
-    const platforms = endlessChunk(gen, context, count, this.stream.platforms.length + 1, first);
+    const platforms = endlessChunk(gen, context, count, this.stream.platforms.length + 1);
     return { platforms, walls: gen.walls.slice(before), pushers: gen.pushers.slice(pushersBefore) };
   };
 
@@ -1204,7 +1294,7 @@ export class ClimbScene extends Phaser.Scene {
     const label = `${this.climb.name}${this.data_.startAt ? ` from #${this.data_.startAt}` : ''}`;
     const [first, second] = this.devButtons;
     if (this.data_.playtest) {
-      first?.setText(`◀ EDITOR (Esc)   ${label}`);
+      first?.setText(`☰ EDITOR (Esc)   ${label}`);
       second?.setText('DEV  restart  ↺');
     } else {
       first?.setText(`DEV  new run  ↺   ${label}`);
