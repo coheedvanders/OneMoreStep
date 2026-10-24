@@ -63,6 +63,9 @@ export class Pet {
   // A storm trap's stun (phase C): the time left, whether it keeps the momentum, and
   // the tint shown meanwhile (flickering when flickerMs > 0).
   private stunLeftMs = 0;
+  // A landing squash (combo impacts): how much, when, for how long; the art's own scale.
+  private squash = { amount: 0, at: -Infinity, ms: 1 };
+  private baseScale = 1;
   private stunKeepsMomentum = false;
   private stunTint: number | null = null;
   private stunFlickerMs = 0;
@@ -203,6 +206,12 @@ export class Pet {
 
   get stunned(): boolean {
     return this.stunLeftMs > 0;
+  }
+
+  // A landing impact (owner, 2026-10-24): the sprite squashes `amount` (wider and
+  // shorter, its feet planted) and springs back over `ms`. Visual only.
+  squashOnLanding(amount: number, ms: number): void {
+    this.squash = { amount, at: this.scene.time.now, ms: Math.max(1, ms) };
   }
 
   // A wall pusher's arm (high-floor progression, phase D): pushed away at `speed` (at
@@ -453,6 +462,10 @@ export class Pet {
   syncVisual(): void {
     const body = this.body;
     this.sprite.setPosition(body.center.x, body.bottom);
+    const sq = this.squash;
+    const k = 1 - Math.min(1, (this.scene.time.now - sq.at) / sq.ms);
+    const s = sq.amount * k * k;
+    this.sprite.setScale(this.baseScale * (1 + s), this.baseScale * (1 - s));
     if (this.stunLeftMs > 0 && this.stunTint !== null) {
       const on = this.stunFlickerMs <= 0 || Math.floor(this.stunLeftMs / this.stunFlickerMs) % 2 === 0;
       if (on) this.sprite.setTint(this.stunTint);
@@ -497,6 +510,7 @@ export class Pet {
     const visual = getPetVisual(this.scene, this.pet);
     this.sprite.setTexture(visual.textureKey);
     this.sprite.setOrigin(visual.originX, visual.originY);
+    this.baseScale = visual.spriteScale;
     this.sprite.setScale(visual.spriteScale);
     const state = this.animState;
     this.animState = null;

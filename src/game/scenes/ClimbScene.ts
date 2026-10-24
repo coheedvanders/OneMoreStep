@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
 import { PLACEMENT, RANDOM_RUN } from '../config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
-import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL } from '../config/effectsConfig';
+import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
@@ -13,6 +13,7 @@ import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
+import { LandingImpact } from '../effects/LandingImpact';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
@@ -164,6 +165,7 @@ export class ClimbScene extends Phaser.Scene {
   private aura: ComboAura | null = null;
   // Dust puffs behind the pet on momentum jumps and jumps during a combo.
   private trail!: DustTrail;
+  private impact!: LandingImpact;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
@@ -175,6 +177,9 @@ export class ClimbScene extends Phaser.Scene {
   private lastGroundFloor: number | null = null;
   // The platforms behind the pet collapse one after another from #300 (levels/collapse.ts).
   private collapseWave = new CollapseWave(COLLAPSE_WAVE);
+  // How long (run time) the pet has stood on `standing`, for the collapse wave's grace.
+  private standingMs = 0;
+  private standingSeen = -1;
   private bestLineDrawn = false;
   private devButtons: Phaser.GameObjects.Text[] = [];
   private readout?: Phaser.GameObjects.Text;
@@ -237,6 +242,7 @@ export class ClimbScene extends Phaser.Scene {
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
     this.aura = ComboAura.create(this);
     this.trail = new DustTrail(this);
+    this.impact = new LandingImpact(this);
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
@@ -323,6 +329,8 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    // Last frame's landing thump out of the scroll, so everything below sees the real view.
+    this.cameraController.beginFrame();
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
@@ -371,7 +379,11 @@ export class ClimbScene extends Phaser.Scene {
       this.abilityHud.pop(at.x, at.y - 20, RUN.copy.manaGained(added), '#9fd0ff', false);
     }
     this.updateTreats(now, view);
-    const collapse = this.collapseWave.step(delta, this.standing, (n) => this.stream.canCollapse(n, view.bottom));
+    if (this.standing !== this.standingSeen) {
+      this.standingSeen = this.standing;
+      this.standingMs = 0;
+    } else this.standingMs += delta;
+    const collapse = this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
     this.updateStorm(delta, view);
 
@@ -399,12 +411,15 @@ export class ClimbScene extends Phaser.Scene {
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
     const b = this.pet.body;
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
+    this.impact.update(now, delta);
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
     this.bestBadge.update(now, this.run.state.platform, true);
     this.drawBestLine();
     if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
+    // This frame's landing thump, for the render only.
+    this.cameraController.endFrame(delta);
 
     if (this.readout) {
       const b = this.pet.body;
@@ -795,6 +810,7 @@ export class ClimbScene extends Phaser.Scene {
       if (event.floors >= RUN.combo.showFrom && gained > 0) {
         this.abilityHud.pop(this.pet.body.center.x, this.pet.body.top - 16, RUN.copy.comboGain(gained), COMBO_FEEDBACK.counter.colors[stage], false, COMBO_FEEDBACK.counter.floatSize);
       }
+      if (gained > 0) this.landingImpact(gained);
     }
     if (event?.type === 'extend' && event.rewards > 0) {
       const count = event.rewards * RUN.combo.treats;
@@ -802,6 +818,18 @@ export class ClimbScene extends Phaser.Scene {
       const at = this.run.hud.comboAnchor;
       this.abilityHud.pop(at.x, at.y, RUN.copy.comboTreats(count), '#ffd34d', true);
     }
+  }
+
+  // A combo landing's impact (owner, 2026-10-24; LANDING_IMPACT): a dust sprinkle from the
+  // feet, a squash of the pet and a tiny thump of the world, by the floors it gained
+  // (tiers 1, 2, 3, 4+).
+  private landingImpact(floors: number): void {
+    const tiers = LANDING_IMPACT.tiers;
+    const tier = tiers[Math.max(1, Math.min(tiers.length, floors)) - 1];
+    const b = this.pet.body;
+    this.impact.burst(this.time.now, b.center.x, b.bottom, floors);
+    this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
+    this.cameraController.kick(tier.thumpPx, tier.thumpMs);
   }
 
   private endRun(): void {

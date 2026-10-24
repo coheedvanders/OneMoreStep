@@ -3,9 +3,12 @@
 // shake, then drops away, slowly at first and faster as it falls (destroyed once off
 // screen); the next starts a moment after the one before, while it is still falling,
 // so several fall at once. Forgiving at #300: a long shake and a gentle drop. Only
-// platforms below the one the pet last stood on, and only ones on screen (the rest are
-// already gone). Higher floors shake shorter, drop faster and start sooner. Pure, no
-// Phaser (tests/collapse.test.ts); the values are COLLAPSE_WAVE in platformConfig.ts.
+// platforms on screen (the rest are already gone), up to and including the one the pet
+// last stood on (owner, 2026-10-24): that one waits a grace after the landing (shorter
+// higher up), and a store waits while the pet shops, up to a stay limit, so nobody
+// stays there for good. Higher floors shake shorter, drop faster and start sooner.
+// Pure, no Phaser (tests/collapse.test.ts); the values are COLLAPSE_WAVE in
+// platformConfig.ts.
 
 import { curveAt, type Curve } from './hazards.ts';
 
@@ -14,6 +17,8 @@ export interface CollapseTiming {
   shakeMs: Curve; // [floor, ms]
   dropGravity: Curve; // [floor, px/s²]
   nextAfterMs: Curve; // [floor, ms] from one starting to the next starting
+  standGraceMs: Curve; // [floor, ms] the platform stood on waits this long after the landing
+  storeStayMs: number; // a store stood on waits this long instead
 }
 
 export function collapseShakeMs(floor: number, t: CollapseTiming): number {
@@ -22,6 +27,11 @@ export function collapseShakeMs(floor: number, t: CollapseTiming): number {
 
 export function collapseGravity(floor: number, t: CollapseTiming): number {
   return Math.max(1, curveAt(floor, t.dropGravity));
+}
+
+// How long the platform the pet stands on waits after its landing before it can go.
+export function collapseGraceMs(floor: number, t: CollapseTiming): number {
+  return Math.max(0, curveAt(floor, t.standGraceMs));
 }
 
 // From one platform starting to shake to the next starting.
@@ -46,14 +56,18 @@ export class CollapseWave {
     return this.front;
   }
 
-  // `standing`: the platform the pet last stood on; `onScreen(n)`: platform n is still
-  // there and visible. Returns the platform number to collapse now, or null. Platforms
-  // below the pet that are off screen or already gone are passed over at once.
-  step(dtMs: number, standing: number, onScreen: (n: number) => boolean): number | null {
+  // `standing`: the platform the pet last stood on, `standingMs`: for how long (run
+  // time since it landed there); `onScreen(n)`: platform n is still there and visible;
+  // `isStore(n)`: platform n is a store. Returns the platform number to collapse now, or
+  // null. Platforms that are off screen or already gone are passed over at once; the
+  // one stood on waits its grace (a store its stay) first.
+  step(dtMs: number, standing: number, standingMs: number, onScreen: (n: number) => boolean, isStore: (n: number) => boolean = () => false): number | null {
     this.wait = Math.max(0, this.wait - dtMs);
     if (this.wait > 0) return null;
-    while (this.front < standing) {
-      const n = this.front++;
+    while (this.front <= standing) {
+      const n = this.front;
+      if (n === standing && standingMs < (isStore(n) ? this.timing.storeStayMs : collapseGraceMs(n, this.timing))) return null;
+      this.front++;
       if (!onScreen(n)) continue;
       this.wait = collapseIntervalMs(n, this.timing);
       return n;

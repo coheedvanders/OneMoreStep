@@ -54,17 +54,13 @@ export const COMBO_FEEDBACK = {
     floatSize: 40,
     // The number shakes sideways on every increase, harder on reaching a stage, and the
     // finish shakes as it pops (round 3: "add some shake to combo to make it satisfying").
-    // Only the HUD text moves, never the camera (a camera shake read as a stutter).
+    // Only the HUD text moves (the landing thump, LANDING_IMPACT, is the world's).
     shake: { px: 5, ms: 220, cycles: 3, stagePx: { none: 0, min: 8, mid: 10, max: 14 }, stageMs: 380, finishPx: 10, finishMs: 420 },
   },
-  // More combo excitement (playtest feedback, 2026-10-23: "the combo is a bit dull"):
-  // a glow on the screen's left, right and top edges in the stage's colour (mid and
-  // max), an edge flash on reaching each stage, and a big centre finish when a
-  // combo of `finish.from` floors or more ends.
-  edge: { widthPx: 130, alpha: { none: 0, min: 0, mid: 0.55, max: 0.65 }, pulseMs: 700, pulse: 0.25, fadeMs: 400 },
-  // Reaching a stage flashes the edges brighter for a moment (alpha added, fading out).
-  // It replaced a camera shake, which read as a stutter on a phone (playtest, 2026-10-23).
-  edgeFlash: { ms: 350, amount: { none: 0, min: 0.45, mid: 0.55, max: 0.75 } },
+  // More combo excitement (playtest feedback, 2026-10-23: "the combo is a bit dull"): a
+  // big centre finish when a combo of `finish.from` floors or more ends. (The coloured
+  // glow and flash on the screen's edges were removed on 2026-10-24: the owner found
+  // them distracting.)
   finish: { from: 10, size: 72, popMs: 220, holdMs: 700, fadeMs: 400 },
 } as const;
 
@@ -118,6 +114,35 @@ export const JUMP_TRAIL = {
   maxLive: 30,
   tintStrength: 0.45, // how far a combo stage's colour shades the dust (0 none, 1 full)
   bigEvery: { momentum: 0, combo: 0, mid: 4, max: 2 }, // 0: never
+} as const;
+
+// Landing impacts during a combo (owner, 2026-10-24; effects/LandingImpact.ts): every
+// combo landing sprinkles dust out from the feet, squashes the pet and thumps the world,
+// more for each floor the landing gained (tiers 1, 2, 3, 4+). The aim is that every jump
+// of a combo feels good, so players keep jumping: the action done most gets the most
+// feedback, and it grows with the reward. Dust `puffs` fly out in a fan (`fan`, degrees,
+// 0 = right, -90 = up) at `speed` px/s under `gravity`, shrinking and fading over
+// `lifeMs`, in a warm shade growing with the tier; tiers 2+ add `sparkles` (the motes'
+// burst). The thump: the world dips `thumpPx` and eases back over `thumpMs`, vertically
+// only and never the HUD (a camera shake once read as a stutter on the iPhone, so it is
+// kept tiny). The squash: `squash` of the pet's size, springing back over `squashMs`.
+// Existing dust art only. TEMPORARY values.
+export const LANDING_IMPACT = {
+  tiers: [
+    { puffs: 8, speed: [220, 380], size: 30, sparkles: 0, tint: '#ffffff', thumpPx: 1.5, thumpMs: 110, squash: 0.06 },
+    { puffs: 12, speed: [260, 440], size: 32, sparkles: 1, tint: '#fff3d1', thumpPx: 2.5, thumpMs: 130, squash: 0.09 },
+    { puffs: 16, speed: [300, 520], size: 35, sparkles: 2, tint: '#ffe8a8', thumpPx: 3.5, thumpMs: 150, squash: 0.12 },
+    { puffs: 22, speed: [340, 620], size: 38, sparkles: 3, tint: '#ffd978', thumpPx: 5, thumpMs: 170, squash: 0.15 },
+  ],
+  fan: [-172, -8],
+  gravity: 1300,
+  lifeMs: 560,
+  endScale: 0.35,
+  alpha: 1,
+  maxLive: 64,
+  sparkleSize: 64,
+  sparkleSpread: 46,
+  squashMs: 160,
 } as const;
 
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.

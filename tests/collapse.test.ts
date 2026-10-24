@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COLLAPSE_WAVE } from '../src/game/config/platformConfig.ts';
-import { CollapseWave, collapseGravity, collapseIntervalMs, collapseShakeMs } from '../src/game/levels/collapse.ts';
+import { CollapseWave, collapseGraceMs, collapseGravity, collapseIntervalMs, collapseShakeMs } from '../src/game/levels/collapse.ts';
 
 test('the wave speeds up with the floor, then holds, and the dominoes overlap', () => {
   const at = (n: number) => 1000 / collapseIntervalMs(n, COLLAPSE_WAVE);
@@ -22,35 +22,55 @@ test('the wave speeds up with the floor, then holds, and the dominoes overlap', 
   }
 });
 
-test('nothing collapses until the pet is past the first floor; then one by one, in order, below the pet only', () => {
+test('from the first floor, one by one, in order, up to the platform stood on after its grace', () => {
   const wave = new CollapseWave(COLLAPSE_WAVE);
   const all = () => true;
-  assert.equal(wave.step(16, 1, all), null);
-  assert.equal(wave.step(16, 300, all), null, 'never the platform stood on');
-  assert.equal(wave.step(16, 304, all), 300);
-  assert.equal(wave.step(16, 304, all), null, 'waits for #300 to fall');
+  assert.equal(wave.step(16, 1, 99999, all), null);
+  assert.equal(wave.step(16, 300, 0, all), null, 'the platform stood on waits its grace');
+  const grace = collapseGraceMs(300, COLLAPSE_WAVE);
+  assert.equal(wave.step(16, 300, grace - 1, all), null);
+  assert.equal(wave.step(16, 300, grace, all), 300, 'then it goes');
+  const w2 = new CollapseWave(COLLAPSE_WAVE);
+  assert.equal(w2.step(16, 304, 0, all), 300);
+  assert.equal(w2.step(16, 304, 0, all), null, 'waits for #300 to fall');
   const gap = collapseIntervalMs(300, COLLAPSE_WAVE);
-  assert.equal(wave.step(gap, 304, all), 301);
-  // It stops under the pet, and carries on when the pet climbs.
+  assert.equal(w2.step(gap, 304, 0, all), 301);
+  // It reaches the pet and waits for the grace, then takes its platform too.
   const got: number[] = [];
   for (let i = 0; i < 20; i++) {
-    const n = wave.step(1000, 304, all);
+    const n = w2.step(1000, 304, 100, all);
     if (n !== null) got.push(n);
   }
   assert.deepEqual(got, [302, 303]);
-  assert.equal(wave.step(1000, 306, all), 304);
+  assert.equal(w2.step(1000, 304, collapseGraceMs(304, COLLAPSE_WAVE), all), 304);
+  // The grace shrinks with the floor.
+  assert.equal(collapseGraceMs(300, COLLAPSE_WAVE), 800);
+  assert.equal(collapseGraceMs(2000, COLLAPSE_WAVE), 300);
+  assert.ok(collapseGraceMs(1000, COLLAPSE_WAVE) < 800 && collapseGraceMs(1000, COLLAPSE_WAVE) > 300);
+});
+
+test('a store waits while the pet stands on it, up to its stay; left behind, it goes in turn', () => {
+  const store = (n: number) => n === 301;
+  const all = () => true;
+  const wave = new CollapseWave(COLLAPSE_WAVE);
+  assert.equal(wave.step(16, 301, 5000, all, store), 300);
+  assert.equal(wave.step(5000, 301, 5000, all, store), null, 'shopping time');
+  assert.equal(wave.step(16, 301, COLLAPSE_WAVE.storeStayMs - 1, all, store), null);
+  assert.equal(wave.step(16, 301, COLLAPSE_WAVE.storeStayMs, all, store), 301, 'stayed too long');
+  const left = new CollapseWave(COLLAPSE_WAVE, 301);
+  assert.equal(left.step(16, 302, 0, all, store), 301, 'jumped off: the store goes at once');
 });
 
 test('off-screen and gone platforms are passed over at once', () => {
   const wave = new CollapseWave(COLLAPSE_WAVE);
   const visible = (n: number) => n >= 340 && n !== 342;
-  assert.equal(wave.step(16, 345, visible), 340, 'skips #300–#339, already below the screen');
-  assert.equal(wave.step(collapseIntervalMs(340, COLLAPSE_WAVE), 345, visible), 341);
-  assert.equal(wave.step(collapseIntervalMs(341, COLLAPSE_WAVE), 345, visible), 343, 'skips the gone #342');
+  assert.equal(wave.step(16, 345, 0, visible), 340, 'skips #300–#339, already below the screen');
+  assert.equal(wave.step(collapseIntervalMs(340, COLLAPSE_WAVE), 345, 0, visible), 341);
+  assert.equal(wave.step(collapseIntervalMs(341, COLLAPSE_WAVE), 345, 0, visible), 343, 'skips the gone #342');
 });
 
 test('a run starting above #300 starts the wave at its starting floor', () => {
   const wave = new CollapseWave(COLLAPSE_WAVE, 500);
-  assert.equal(wave.step(16, 500, () => true), null);
-  assert.equal(wave.step(16, 502, () => true), 500);
+  assert.equal(wave.step(16, 499, 99999, () => true), null);
+  assert.equal(wave.step(16, 502, 0, () => true), 500);
 });

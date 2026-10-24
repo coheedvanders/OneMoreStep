@@ -63,12 +63,7 @@ export class RunHud {
   // A soft glow behind the number (a tinted image), flashed on increases and stages.
   private readonly comboGlow: Phaser.GameObjects.Image;
   private readonly comboStageLabel: Phaser.GameObjects.BitmapText;
-  // The screen-edge glow (mid and max, and a flash on reaching any stage) and the big
-  // finish when a combo ends.
-  private readonly comboEdge: Phaser.GameObjects.Graphics;
-  private edgeStage: ComboStage = 'none';
-  private edgeFlashUntil = 0;
-  private edgeFlashAmount = 0;
+  // The big finish when a combo ends.
   private readonly comboFinish: Phaser.GameObjects.BitmapText;
   private readonly comboBar: Phaser.GameObjects.Graphics;
   private panel?: Phaser.GameObjects.Container;
@@ -95,7 +90,6 @@ export class RunHud {
     this.comboGlow = fixed(scene.add.image(0, 0, HUD_GLOW).setAlpha(0)).setDepth(DEPTH - 1);
     this.comboCount = fixed(hudText(scene, '', COMBO_SIZE, COMBO_FEEDBACK.counter.colors.none).setOrigin(0, 0.5).setVisible(false));
     this.comboStageLabel = fixed(hudText(scene, '', 32).setOrigin(0, 0.5).setAlpha(0));
-    this.comboEdge = fixed(scene.add.graphics()).setDepth(DEPTH - 2).setAlpha(0);
     this.comboFinish = fixed(hudText(scene, '', COMBO_FEEDBACK.finish.size, COMBO_FEEDBACK.counter.colors.max).setOrigin(0.5).setAlpha(0)).setDepth(DEPTH + 1);
     this.comboBar = fixed(scene.add.graphics());
     this.setFloor(0);
@@ -144,7 +138,6 @@ export class RunHud {
       if (reached) this.stageShown = reached;
     }
     if (show) this.comboShown = floors;
-    this.updateEdge(stage);
     this.comboLabel.setVisible(show).setAlpha(1);
     this.comboCount.setVisible(show || this.scene.tweens.isTweening(this.comboCount));
     const g = this.comboBar.clear();
@@ -189,9 +182,6 @@ export class RunHud {
       if (big) this.milestoneUntil = now + big.glowMs;
     }
     if (!reached || reached === 'none') return;
-    // A bright flash of the screen's edges (the camera never shakes: on a phone it read as a stutter).
-    this.edgeFlashUntil = now + COMBO_FEEDBACK.edgeFlash.ms;
-    this.edgeFlashAmount = COMBO_FEEDBACK.edgeFlash.amount[reached];
     const label = this.comboStageLabel;
     tweens.killTweensOf(label);
     const y = this.comboCount.y + 86;
@@ -223,46 +213,9 @@ export class RunHud {
     });
   }
 
-  // The screen-edge glow: drawn when the stage changes (strips fading inward on the left,
-  // right and top edges, clear of the touch controls at the bottom), breathing while shown.
-  private updateEdge(stage: ComboStage): void {
-    const cfg = COMBO_FEEDBACK.edge;
-    const g = this.comboEdge;
-    if (stage !== this.edgeStage) {
-      this.edgeStage = stage;
-      this.scene.tweens.killTweensOf(g);
-      this.drawEdge(stage);
-    }
-    const now = this.scene.time.now;
-    const flash = now < this.edgeFlashUntil ? this.edgeFlashAmount * ((this.edgeFlashUntil - now) / COMBO_FEEDBACK.edgeFlash.ms) : 0;
-    const base = cfg.alpha[stage];
-    if (base <= 0 && flash <= 0) {
-      if (!this.scene.tweens.isTweening(g)) g.setAlpha(0);
-      return;
-    }
-    const breathing = base * (1 - cfg.pulse / 2 + (cfg.pulse / 2) * Math.sin((now / cfg.pulseMs) * Math.PI * 2));
-    g.setAlpha(Math.min(1, breathing + flash));
-  }
-
-  private drawEdge(stage: ComboStage): void {
-    const g = this.comboEdge.clear();
-    if (stage === 'none') return;
-    const c = Phaser.Display.Color.HexStringToColor(COMBO_FEEDBACK.counter.colors[stage]).color;
-    const w = COMBO_FEEDBACK.edge.widthPx;
-    const { width, height } = this;
-    g.fillGradientStyle(c, c, c, c, 1, 0, 1, 0).fillRect(0, 0, w, height);
-    g.fillGradientStyle(c, c, c, c, 0, 1, 0, 1).fillRect(width - w, 0, w, height);
-    g.fillGradientStyle(c, c, c, c, 1, 1, 0, 0).fillRect(0, 0, width, w);
-  }
-
   // The combo ended: its total flashes and fades (if it was big enough to show); a big
-  // one also gets a centre finish, and the edge glow fades out.
+  // one also gets a centre finish.
   endCombo(floors: number): void {
-    if (this.edgeStage !== 'none') {
-      this.edgeStage = 'none';
-      this.scene.tweens.killTweensOf(this.comboEdge);
-      this.scene.tweens.add({ targets: this.comboEdge, alpha: 0, duration: COMBO_FEEDBACK.edge.fadeMs, onComplete: () => this.comboEdge.clear() });
-    }
     if (floors >= COMBO_FEEDBACK.finish.from) this.showComboFinish(floors);
     this.comboBar.clear();
     this.comboLabel.setVisible(false);
@@ -387,7 +340,6 @@ export class RunHud {
     this.comboCount.setPosition(this.comboX, height * 0.3 + 52);
     this.comboGlow.setPosition(20, height * 0.3 + 52);
     this.comboFinish.setPosition(width / 2, height * 0.42);
-    this.drawEdge(this.edgeStage);
     this.panel?.setPosition(width / 2, height * 0.45);
   }
 }

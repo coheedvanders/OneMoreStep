@@ -105,7 +105,9 @@ export const FADING_PLATFORM = {
 // screen, where it is destroyed. Forgiving at #300 (owner, 2026-10-24: a long shake,
 // a gentle drop), faster with every floor. The next starts `nextAfterMs` ([floor, ms])
 // after the one before began, while that one is still falling, so several fall at
-// once. TEMPORARY values.
+// once. The platform the pet stands on goes too (owner, 2026-10-24), after
+// `standGraceMs` ([floor, ms]) from its landing; a store after `storeStayMs` of
+// standing there (shopping pauses the run, so it doesn't count). TEMPORARY values.
 export const COLLAPSE_WAVE = {
   from: 300,
   shakeMs: [
@@ -124,6 +126,11 @@ export const COLLAPSE_WAVE = {
     [1000, 300],
     [2000, 150],
   ],
+  standGraceMs: [
+    [300, 800],
+    [2000, 300],
+  ],
+  storeStayMs: 6000,
   shakePx: 4,
   shakeHz: 24,
 } as const;

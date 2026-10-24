@@ -18,6 +18,10 @@ export class CameraController {
   private height = 0;
   // Rise-only mode: the lowest the view's bottom edge has been allowed to go.
   private floorY: number;
+  // A landing thump (owner, 2026-10-24): its strength, length and age, and the offset
+  // added to the scroll for the coming render.
+  private thump = { px: 0, ms: 1, t: 1 };
+  private thumpOffset = 0;
 
   // riseOnly (run mode, GAME_DESIGN.md §2 Core loop): the camera follows the pet up
   // and never scrolls back down.
@@ -73,6 +77,37 @@ export class CameraController {
       this.floorY = bottom;
       this.applyBounds();
     }
+  }
+
+  // A landing thump: the world dips `px` (in ~15% of `ms`) and eases back over `ms`,
+  // vertically only. Only the world moves: HUD objects ignore the scroll. A thump never
+  // stacks: a new one replaces the running one only if it is stronger than what's left.
+  kick(px: number, ms: number): void {
+    if (px >= this.thumpNow()) this.thump = { px, ms: Math.max(1, ms), t: 0 };
+  }
+
+  // First thing each frame: take last frame's thump out of the scroll, so the game
+  // (follow, rise-only bounds, the fall-out line) sees the real view.
+  beginFrame(): void {
+    this.camera.scrollY -= this.thumpOffset;
+    this.thumpOffset = 0;
+  }
+
+  // Last thing each frame: put this frame's thump into the scroll for the render. Up the
+  // scroll only (the view rises, so the world dips), never into the rise-only bounds.
+  endFrame(dtMs: number): void {
+    this.thump.t += dtMs;
+    const px = this.thumpNow();
+    if (px <= 0.05) return;
+    this.thumpOffset = -px;
+    this.camera.scrollY -= px;
+  }
+
+  private thumpNow(): number {
+    const k = Math.min(1, this.thump.t / this.thump.ms);
+    if (k >= 1) return 0;
+    const shape = k < 0.15 ? k / 0.15 : (1 - (k - 0.15) / 0.85) ** 2;
+    return this.thump.px * shape;
   }
 
   private applyBounds(): void {
