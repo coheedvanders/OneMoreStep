@@ -25,6 +25,10 @@ export const RUN = {
   bestBadge: { size: 24, padX: 12, padY: 5, alpha: 0.82, arrowPx: 9, arrowInsetPx: 22, belowNumberPx: -4, newBestMs: 2000 },
   // Tutorial tips (playtest feedback, 2026-10-23), each shown once per device: how long a
   // bubble stays, its look, and when mana counts as low (share of the max). TEMPORARY.
+  // Warnings by the counters (owner, 2026-10-24; state/hudWarnings.ts, ui/WarnBubble.ts):
+  // the "fewer double jumps" one arms at `lowArmAt` and fires at `lowAt` or fewer. The
+  // bubble: dark with an amber edge, the HUD font, `showMs` on screen. TEMPORARY.
+  warnings: { lowArmAt: 5, lowAt: 2, showMs: 2600, fadeMs: 250, gapMs: 250, maxQueued: 2, fontSize: 26, maxWidth: 440, padding: 16, arrow: 16, gap: 10, fill: 0x3a2a1f, fillAlpha: 0.93, edge: 0xffb347, textColor: '#fff1c9' },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
@@ -81,6 +85,12 @@ export const RUN = {
       doubleJump: () => 'JUMP is green: tap it in the air to double jump!',
       shop: () => 'Tap SHOP to spend your treats.',
       combo: () => 'Combo! Keep landing higher, quickly, to keep it going.',
+    },
+    // The counter warnings' wording (HUD font: letters, digits and + - ! ? : . , % / ' only).
+    warnings: {
+      manaShort: () => 'Not enough mana! Touch leaves and motes, or buy mana at a shop.',
+      doubleJumpsOut: () => 'No double jumps left! Land higher to charge more.',
+      doubleJumpsLow: (left: number) => `Only ${left} double jump${left === 1 ? '' : 's'} left!`,
     },
     comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
     bestCombo: 'BEST COMBO',

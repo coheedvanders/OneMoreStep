@@ -47,6 +47,8 @@ import { RunState } from '../state/runState';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { markTipSeen, tipSeen, type TipId } from '../state/tipsStore';
 import { TipBubble } from '../ui/TipBubble';
+import { WarnBubble } from '../ui/WarnBubble';
+import { HudWarnings, type WarningId } from '../state/hudWarnings';
 import { BestBadge } from '../ui/BestBadge';
 import { loadRunRecord, recordRun } from '../state/runRecordsStore';
 import { AmbientLife } from '../systems/AmbientLife';
@@ -170,6 +172,8 @@ export class ClimbScene extends Phaser.Scene {
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
   private tips!: TipBubble;
+  private warnBubble!: WarnBubble;
+  private warnings!: HudWarnings;
   // Floors left to the previous best, under the floor number.
   private bestBadge!: BestBadge;
   private hudTop = 0;
@@ -292,6 +296,8 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
     this.shopButton = this.addShopButton();
     this.tips = new TipBubble(this);
+    this.warnBubble = new WarnBubble(this);
+    this.warnings = new HudWarnings(RUN.warnings);
     // Keyboard: Down or S opens the store on a store platform, and closes it.
     this.input.keyboard?.on('keydown-DOWN', () => this.toggleStore());
     this.input.keyboard?.on('keydown-S', () => this.toggleStore());
@@ -366,6 +372,7 @@ export class ClimbScene extends Phaser.Scene {
     this.pet.setComboTurn(comboTurnMultiplier(this.combo.floors, COMBO_AIR_TURN));
     this.pet.move(intent, dt);
     this.applyAbilities(intent.jumpPressed);
+    for (const id of this.warnings.update(this.pet.petSkill ? this.mana.canAfford(this.skillCost()) : null, this.charges.jumps)) this.showWarning(id);
     this.pet.syncVisual();
     this.stream.syncArt();
     this.cameraController.update();
@@ -616,6 +623,15 @@ export class ClimbScene extends Phaser.Scene {
     const copy = RUN.copy.tips;
     const message = id === 'skill' ? copy.skill(args[0] ?? '', args[1] ?? 0) : copy[id]();
     this.tips.show(message, x, y);
+  }
+
+  // A warning by its counter (owner, 2026-10-24): mana no longer enough for the skill,
+  // no double jumps left, or few left after having several (state/hudWarnings.ts).
+  private showWarning(id: WarningId): void {
+    const copy = RUN.copy.warnings;
+    const at = id === 'manaShort' ? this.abilityHud.manaAnchor : this.abilityHud.doubleJumpAnchor;
+    const message = id === 'manaShort' ? copy.manaShort() : id === 'doubleJumpsOut' ? copy.doubleJumpsOut() : copy.doubleJumpsLow(this.charges.jumps);
+    this.warnBubble.show(message, at.x, at.y - 20);
   }
 
   // The selected pet's skill's mana cost (0 for a pet without one).
@@ -1022,6 +1038,7 @@ export class ClimbScene extends Phaser.Scene {
     this.hudTop = insets.top + 16;
     this.bestBadge?.layout(20, this.run.hud.floorNumberBottom + RUN.bestBadge.belowNumberPx);
     this.tips.layout(width);
+    this.warnBubble.layout(width);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.

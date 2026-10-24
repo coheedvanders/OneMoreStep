@@ -139,6 +139,15 @@ Rewards:
 - Hidden with no previous best (a first run), in a World Generator test-play and in the random run, while the store or notes are open, and after game over. A retry counts toward the newly saved best.
 - It is fixed to the screen with the rest of the HUD. Look and wording **Temporary**.
 
+### Counter warnings (**Confirmed**, owner, 2026-10-24)
+
+A small bubble pointing at the counter it is about, during play:
+- **Not enough mana:** when mana no longer pays for the pet's skill. It comes again only after mana has paid for it again.
+- **No double jumps left:** when they run out, after the player had at least one. Again only after earning one more.
+- **Fewer double jumps:** when the player had 5 or more and falls to 2 or fewer ("Only 2 double jumps left!"). Again only after getting back to 5.
+
+They look different from the tutorial tips (dark with an amber edge), stay about 2.5 s, come one at a time (a second one waits), and show in every run, test-plays included. The game keeps running underneath. Wording, thresholds and look **Temporary** (`RUN.warnings`, `RUN.copy.warnings`).
+
 ### Tutorial tips (**Confirmed**, owner, 2026-10-23)
 
 Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana, the double jump and its recharge). Approved: short tips during play, not a separate screen (no menu screens are approved).
