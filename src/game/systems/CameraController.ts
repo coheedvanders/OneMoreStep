@@ -79,8 +79,8 @@ export class CameraController {
     }
   }
 
-  // A landing thump: the world dips `px` (in ~15% of `ms`) and eases back over `ms`,
-  // vertically only. Only the world moves: HUD objects ignore the scroll. A thump never
+  // A landing thump: the world bounces down `px` (a dip, a smaller second dip, settling)
+  // over `ms`, vertically only. Only the world moves: HUD objects ignore the scroll. A thump never
   // stacks: a new one replaces the running one only if it is stronger than what's left.
   kick(px: number, ms: number): void {
     if (px >= this.thumpNow()) this.thump = { px, ms: Math.max(1, ms), t: 0 };
@@ -106,7 +106,8 @@ export class CameraController {
   private thumpNow(): number {
     const k = Math.min(1, this.thump.t / this.thump.ms);
     if (k >= 1) return 0;
-    const shape = k < 0.15 ? k / 0.15 : (1 - (k - 0.15) / 0.85) ** 2;
+    // |sin| makes the bounces (peaks near 20% and 60%), the falloff shrinks each one.
+    const shape = Math.abs(Math.sin(Math.PI * 2.5 * k)) * (1 - k) ** 1.3;
     return this.thump.px * shape;
   }
 

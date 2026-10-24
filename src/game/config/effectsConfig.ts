@@ -117,32 +117,44 @@ export const JUMP_TRAIL = {
 } as const;
 
 // Landing impacts during a combo (owner, 2026-10-24; effects/LandingImpact.ts): every
-// combo landing sprinkles dust out from the feet, squashes the pet and thumps the world,
-// more for each floor the landing gained (tiers 1, 2, 3, 4+). The aim is that every jump
-// of a combo feels good, so players keep jumping: the action done most gets the most
-// feedback, and it grows with the reward. Dust `puffs` fly out in a fan (`fan`, degrees,
-// 0 = right, -90 = up) at `speed` px/s under `gravity`, shrinking and fading over
-// `lifeMs`, in a warm shade growing with the tier; tiers 2+ add `sparkles` (the motes'
-// burst). The thump: the world dips `thumpPx` and eases back over `thumpMs`, vertically
-// only and never the HUD (a camera shake once read as a stutter on the iPhone, so it is
-// kept tiny). The squash: `squash` of the pet's size, springing back over `squashMs`.
-// Existing dust art only. TEMPORARY values.
+// combo landing bursts dust up along the platform it lands on, squashes the pet, shakes
+// the world and, for a skip of 2+ floors, pops "+n FLOORS!" above the pet, all bigger
+// for each floor the landing gained (tiers 1, 2, 3, 4+, and past 4 a little more per
+// floor, up to `beyond.max` more). The aim is that every jump of a combo feels good, so
+// players keep jumping: the action done most gets the most feedback, growing with the
+// reward. The first version (a small fan of dust at the feet, a 1.5–5 px dip) wasn't
+// felt at all (owner, the same day: "+7 and it doesn't feel satisfying").
+// - Dust: `puffs` spread evenly along the platform's top, each shot up at `rise` px/s
+//   (± `sideways`) under `gravity`, shrinking and fading over `lifeMs`, in a warm shade
+//   growing with the tier; tiers 2+ add `sparkles` (the motes' burst).
+// - Shake: the world bounces down `shakePx` (a dip, a smaller second dip, settling) over
+//   `shakeMs`, vertically, never the HUD, never stacking.
+// - Squash: `squash` of the pet's size, springing back over `squashMs`.
+// - Prompt: `prompt` px tall (0: none), punching in, then rising and fading.
+// Existing dust art and the HUD font only. TEMPORARY values.
 export const LANDING_IMPACT = {
   tiers: [
-    { puffs: 8, speed: [220, 380], size: 30, sparkles: 0, tint: '#ffffff', thumpPx: 1.5, thumpMs: 110, squash: 0.06 },
-    { puffs: 12, speed: [260, 440], size: 32, sparkles: 1, tint: '#fff3d1', thumpPx: 2.5, thumpMs: 130, squash: 0.09 },
-    { puffs: 16, speed: [300, 520], size: 35, sparkles: 2, tint: '#ffe8a8', thumpPx: 3.5, thumpMs: 150, squash: 0.12 },
-    { puffs: 22, speed: [340, 620], size: 38, sparkles: 3, tint: '#ffd978', thumpPx: 5, thumpMs: 170, squash: 0.15 },
+    { puffs: 10, rise: [160, 300], size: 34, sparkles: 0, tint: '#ffffff', shakePx: 3, shakeMs: 180, squash: 0.08, prompt: 0 },
+    { puffs: 14, rise: [260, 440], size: 38, sparkles: 1, tint: '#fff3d1', shakePx: 6, shakeMs: 230, squash: 0.12, prompt: 48 },
+    { puffs: 18, rise: [360, 560], size: 42, sparkles: 2, tint: '#ffe8a8', shakePx: 9, shakeMs: 270, squash: 0.15, prompt: 58 },
+    { puffs: 24, rise: [460, 700], size: 46, sparkles: 3, tint: '#ffd978', shakePx: 12, shakeMs: 310, squash: 0.18, prompt: 68 },
   ],
-  fan: [-172, -8],
-  gravity: 1300,
-  lifeMs: 560,
-  endScale: 0.35,
+  // Each floor past 4 adds this much, for up to `max` floors more (+12 is the strongest).
+  beyond: { max: 8, puffs: 2, risePx: 25, shakePx: 1, shakeMs: 10, prompt: 2 },
+  sideways: 70, // px/s either way
+  gravity: 1400,
+  lifeMs: 650,
+  endScale: 0.4,
   alpha: 1,
-  maxLive: 64,
-  sparkleSize: 64,
-  sparkleSpread: 46,
-  squashMs: 160,
+  maxLive: 80,
+  sparkleSize: 70,
+  squashMs: 180,
+  promptColor: { small: '#fff1c9', big: '#ffd34d' }, // 2–3 floors, 4+
+  promptAbovePx: 46, // above the pet's head
+  promptPunch: 1.8, // starts this big, settles to 1
+  promptHoldMs: 450,
+  promptFadeMs: 600,
+  promptRisePx: 60,
 } as const;
 
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.

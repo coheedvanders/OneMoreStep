@@ -13,7 +13,7 @@ import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
-import { LandingImpact } from '../effects/LandingImpact';
+import { impactFor, LandingImpact } from '../effects/LandingImpact';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
@@ -807,7 +807,8 @@ export class ClimbScene extends Phaser.Scene {
       // "+n" floats up from the pet: the floors this landing added to the combo.
       const gained = event.floors - this.comboFloorsShown;
       this.comboFloorsShown = event.floors;
-      if (event.floors >= RUN.combo.showFrom && gained > 0) {
+      // A skip of 2+ floors gets the big prompt instead (landingImpact).
+      if (event.floors >= RUN.combo.showFrom && gained === 1) {
         this.abilityHud.pop(this.pet.body.center.x, this.pet.body.top - 16, RUN.copy.comboGain(gained), COMBO_FEEDBACK.counter.colors[stage], false, COMBO_FEEDBACK.counter.floatSize);
       }
       if (gained > 0) this.landingImpact(gained);
@@ -820,16 +821,17 @@ export class ClimbScene extends Phaser.Scene {
     }
   }
 
-  // A combo landing's impact (owner, 2026-10-24; LANDING_IMPACT): a dust sprinkle from the
-  // feet, a squash of the pet and a tiny thump of the world, by the floors it gained
-  // (tiers 1, 2, 3, 4+).
+  // A combo landing's impact (owner, 2026-10-24; LANDING_IMPACT): dust bursting up along
+  // the platform, a squash of the pet, a shake of the world and, for a skip, "+n FLOORS!",
+  // by the floors it gained (tiers 1, 2, 3, 4+, a little more per floor past 4).
   private landingImpact(floors: number): void {
-    const tiers = LANDING_IMPACT.tiers;
-    const tier = tiers[Math.max(1, Math.min(tiers.length, floors)) - 1];
+    const tier = impactFor(floors);
     const b = this.pet.body;
-    this.impact.burst(this.time.now, b.center.x, b.bottom, floors);
+    const n = this.stream.standingNumber();
+    const surface = (n !== null && this.stream.liveSurface(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
+    this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
-    this.cameraController.kick(tier.thumpPx, tier.thumpMs);
+    this.cameraController.kick(tier.shakePx, tier.shakeMs);
   }
 
   private endRun(): void {

@@ -70,6 +70,8 @@ export const RUN = {
     newBestBadge: 'NEW BEST!',
     comboFinish: (floors: number) => `COMBO ${floors}!`,
     comboGain: (floors: number) => `+${floors}`,
+    // A combo landing that skipped floors (2 or more gained): the big prompt above the pet.
+    floorsSkipped: (floors: number) => `+${floors} FLOORS!`,
     // Tutorial tips (TEMPORARY wording).
     tips: {
       treat: () => 'Treats! Spend them at shops for mana and double jumps.',
