@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FAST_PLAY } from '../src/game/config/abilityConfig.ts';
-import { FastPlay } from '../src/game/state/fastPlay.ts';
+import { FastPlay, pickDashSkip } from '../src/game/state/fastPlay.ts';
 import { buyItem, storeOffer } from '../src/game/state/store.ts';
 
 test('three skips of +5 or more charge it; smaller ones do nothing', () => {
@@ -65,4 +65,19 @@ test('the fast play store item: 25 treats a charge, FULL unless charging', () =>
   assert.equal(one.charges, 0, 'double jumps untouched');
   assert.equal(buyItem(item, { ...one, treats: 20 }), null, 'too few treats');
   assert.equal(storeOffer(item, { ...b, fastRoom: 0 }).full, true, 'ready, running or exhausted: FULL');
+});
+
+test('a dash goes up 1 to 4 floors by the weights, never more than 4', () => {
+  const w = FAST_PLAY.dashSkipWeights;
+  assert.equal(w.length, 4, '4 at most');
+  assert.equal(pickDashSkip(w, 0), 1);
+  assert.equal(pickDashSkip(w, 0.54), 1);
+  assert.equal(pickDashSkip(w, 0.56), 2);
+  assert.equal(pickDashSkip(w, 0.85), 3);
+  assert.equal(pickDashSkip(w, 0.99), 4);
+  assert.equal(pickDashSkip(w, 0.999999), 4);
+  const counts = [0, 0, 0, 0, 0];
+  for (let i = 0; i < 1000; i++) counts[pickDashSkip(w, i / 1000)]++;
+  assert.deepEqual(counts, [0, 550, 250, 130, 70]);
+  assert.equal(pickDashSkip([], 0.5), 1, 'no weights: one floor');
 });

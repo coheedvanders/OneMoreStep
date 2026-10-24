@@ -2,6 +2,7 @@ import { endlessTier, planLength, type ClimbRange, type GateKind, type PlatformB
 import { climbsFor } from '../levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../levels/climb';
 import { editorModel, editorWorld, TOOLS } from './editorModel';
+import { loadCheats, saveCheats } from './testCheats';
 
 // World Generator side panel (DOM, dev only). Plan per tier (ranges, manual or
 // auto), Generate, problems, the selected platform's settings, test-play, and save.
@@ -62,7 +63,7 @@ function numberInput(value: number, onChange: (v: number) => void, step = 1): HT
 
 export class EditorPanel {
   private readonly root: HTMLDivElement;
-  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'tools' | 'selected', HTMLDivElement>;
+  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'tools' | 'selected' | 'cheats', HTMLDivElement>;
   private status = '';
   private planVersion = '';
 
@@ -71,7 +72,7 @@ export class EditorPanel {
       document.head.append(el('style', { id: 'editor-panel-style', textContent: CSS }));
     }
     document.getElementById('editor-panel')?.remove();
-    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), tools: el('div'), selected: el('div') };
+    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), tools: el('div'), selected: el('div'), cheats: el('div') };
     this.root = el(
       'div',
       { id: 'editor-panel' },
@@ -81,8 +82,10 @@ export class EditorPanel {
       this.sections.summary,
       this.sections.tools,
       this.sections.selected,
+      this.sections.cheats,
     );
     document.body.append(this.root);
+    this.renderCheats();
     this.render(true);
   }
 
@@ -105,6 +108,24 @@ export class EditorPanel {
     this.renderSummary();
     this.renderTools();
     this.renderSelected();
+  }
+
+  // Test-play helpers (dev only): unlimited fast play, mana and double jumps, remembered.
+  private renderCheats(): void {
+    const cheats = loadCheats();
+    const rows = (
+      [
+        ['fastPlay', 'Unlimited fast play', 'Ready again whenever it is charging (the 3 s dizzy spell still comes after each one)'],
+        ['mana', 'Unlimited mana', 'Mana kept full'],
+        ['doubleJumps', 'Unlimited double jumps', 'Double jumps kept at the cap'],
+        ['noCollapse', 'No collapse wave (#300+)', 'The platforms behind the pet stop falling away from #300 (falling and fading platforms still work)'],
+      ] as const
+    ).map(([key, label, title]) => {
+      const box = el('input', { type: 'checkbox', checked: cheats[key] });
+      box.addEventListener('change', () => saveCheats({ ...loadCheats(), [key]: box.checked }));
+      return el('label', { className: 'row', title }, box, label);
+    });
+    this.sections.cheats.replaceChildren(el('h2', {}, 'Test-play'), ...rows, el('div', { className: 'muted' }, 'For test-plays only; a normal run never gets them.'));
   }
 
   // The toolbox: pick a type, then click inside a manual range to place it.

@@ -16,6 +16,19 @@ export interface FastPlayRules {
 
 export type FastPlayPhase = 'charging' | 'ready' | 'active' | 'exhausted';
 
+// How many floors a dash goes up: 1 + the index picked by `weights` (the odds of +1,
+// +2, …; their count is the most it can skip), for a roll in [0, 1).
+export function pickDashSkip(weights: readonly number[], roll: number): number {
+  const total = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
+  if (total <= 0) return 1;
+  let at = roll * total;
+  for (let i = 0; i < weights.length; i++) {
+    at -= Math.max(0, weights[i]);
+    if (at < 0) return i + 1;
+  }
+  return weights.length;
+}
+
 export class FastPlay {
   phase: FastPlayPhase = 'charging';
   charges = 0;

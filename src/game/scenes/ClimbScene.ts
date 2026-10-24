@@ -17,7 +17,7 @@ import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormC
 import { impactFor, LandingImpact } from '../effects/LandingImpact';
 import { SkipEffects } from '../effects/SkipEffects';
 import { FastPlayFx } from '../effects/FastPlayFx';
-import { FastPlay } from '../state/fastPlay';
+import { FastPlay, pickDashSkip } from '../state/fastPlay';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
@@ -93,6 +93,9 @@ export interface ClimbSceneData {
   // Dev only: the World Generator's in-play editing layer, attached once the scene is
   // built. Passed in (not imported) so editor code never reaches the game build.
   attach?: (scene: ClimbScene) => void;
+  // Dev only: the World Generator's test-play helpers (editor/testCheats.ts); used only
+  // with `playtest`.
+  cheats?: { fastPlay: boolean; mana: boolean; doubleJumps: boolean; noCollapse: boolean };
 }
 
 // The jump trail's look for a momentum jump and per combo stage (made once, not every frame).
@@ -378,6 +381,7 @@ export class ClimbScene extends Phaser.Scene {
       this.bestBadge.update(now, this.run.state.platform, false);
       return;
     }
+    this.applyCheats();
     if (now < this.resumeGuardUntil) {
       intent.jumpPressed = false;
       intent.skillPressed = false;
@@ -426,7 +430,8 @@ export class ClimbScene extends Phaser.Scene {
       this.standingSeen = this.standing;
       this.standingMs = 0;
     } else this.standingMs += delta;
-    const collapse = this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
+    const noCollapse = !!(this.data_.playtest && this.data_.cheats?.noCollapse);
+    const collapse = noCollapse ? null : this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
     this.updateStorm(delta, view);
 
@@ -906,6 +911,25 @@ export class ClimbScene extends Phaser.Scene {
     }
   }
 
+  // World Generator test-play helpers: keep mana full, double jumps at the cap, and fast
+  // play ready whenever it is charging (its dizzy spell still follows each one).
+  private applyCheats(): void {
+    const cheats = this.data_.playtest ? this.data_.cheats : undefined;
+    if (!cheats) return;
+    if (cheats.mana && this.mana.value < this.mana.max) {
+      this.mana.restore(this.mana.max - this.mana.value);
+      this.abilityHud.setMana(this.mana.value);
+    }
+    if (cheats.doubleJumps) {
+      const max = this.charges.maxCharges(this.doubleJumpRules());
+      if (this.charges.charges < max) {
+        this.charges.restore(max - this.charges.charges, this.doubleJumpRules());
+        this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
+      }
+    }
+    if (cheats.fastPlay && this.fastPlay.addCharges(this.fastPlay.room)) this.fastPlayReadyPop();
+  }
+
   // FAST PLAY READY! over the lightning button, towards the screen's middle.
   private fastPlayReadyPop(): void {
     const at = this.touch.rectOf('fast');
@@ -920,16 +944,21 @@ export class ClimbScene extends Phaser.Scene {
     if (this.runStartedAt === null) this.runStartedAt = this.time.now;
   }
 
-  // One tap of fast play: straight onto the next platform that can hold the pet, which
-  // counts as a combo landing (+1 floor). Nothing above yet (the Peak not built): no move.
+  // One tap of fast play: straight onto the next platform that can hold the pet, or by a
+  // random chance 2, 3 or 4 floors up (FAST_PLAY.dashSkipWeights; a smaller skip when
+  // the one picked isn't built yet). It counts as a combo landing that gained those
+  // floors, impact, trail and rewards included. Nothing above yet: no move.
   private dash(): void {
     const b = this.pet.body;
-    const target = this.stream.dashTarget(this.standing);
+    let target = null;
+    for (let skip = pickDashSkip(FAST_PLAY.dashSkipWeights, Math.random()); !target && skip >= 1; skip--) target = this.stream.dashTarget(this.standing + skip - 1);
     if (!target) return;
     const from = { x: b.center.x, y: b.center.y };
+    const fromFeet = { x: b.center.x, y: b.bottom };
     const x = Phaser.Math.Clamp(b.center.x, target.left + b.width / 2, target.right - b.width / 2);
     this.pet.dashTo(target.left > target.right - b.width ? (target.left + target.right) / 2 : x, target.top);
     this.fastFx.dash(this.time.now, from, { x: b.center.x, y: b.center.y });
+    this.skipFx.setPath(fromFeet, { x: b.center.x, y: b.bottom });
     const before = this.lastGroundFloor;
     this.standing = target.n;
     this.lastGround = this.groundHere(target.n);

@@ -69,6 +69,14 @@ export class SkipEffects {
     }
   }
 
+  // A path set by hand: fast play's dash, a straight line from the feet at `from` to the
+  // landing (its trail lights up like a jump's).
+  setPath(from: Point, to: Point): void {
+    this.path.length = 0;
+    const steps = Math.min(SKIP_FX.maxPoints, Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SKIP_FX.spacingPx)));
+    for (let i = 0; i < steps; i++) this.path.push({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+  }
+
   // A combo landing that gained `floors` floors, on a platform whose top spans
   // left..right at world y `top`, the pet's feet at (x, y); `skyY` is the view's top
   // (where the lightning comes from).

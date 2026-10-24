@@ -9,6 +9,7 @@ import { EditorPanel } from './EditorPanel';
 import { setActiveWorld } from '../content/content';
 import { editorModel, editorWorld } from './editorModel';
 import { attachPlayEditor } from './PlayEditor';
+import { loadCheats } from './testCheats';
 
 // World Generator view (dev only, ?editor): the climb drawn as a schematic, scrolled
 // vertically. Tier bands behind, the plan's ranges in the left gutter (yellow =
@@ -368,6 +369,6 @@ export class EditorScene extends Phaser.Scene {
   playFrom(n: number): void {
     document.body.classList.add('editor-playing');
     editorModel.setTool(null);
-    this.scene.start(SCENE_KEYS.climb, { climb: structuredClone(editorModel.climb), startAt: n, playtest: true, attach: attachPlayEditor });
+    this.scene.start(SCENE_KEYS.climb, { climb: structuredClone(editorModel.climb), startAt: n, playtest: true, attach: attachPlayEditor, cheats: loadCheats() });
   }
 }

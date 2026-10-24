@@ -41,8 +41,10 @@ export const SKIP_REWARDS = { treatFrom: 4, treats: 1, manaFrom: 5, manaBase: 3,
 // Fast play (owner, 2026-10-24; state/fastPlay.ts): combo landings of +5 floors or more
 // charge it, 3 charges make it ready; it lasts 5 s (every tap carries the pet onto the
 // next platform), then the pet is exhausted for 3 s with jumps and movement 25% weaker
-// (jump height and run speed). TEMPORARY values (the owner's).
-export const FAST_PLAY = { chargeFrom: 5, chargesToFill: 3, activeMs: 5000, exhaustedMs: 3000, exhaustedMove: 0.75, exhaustedJump: 0.75 };
+// (jump height and run speed). TEMPORARY values (the owner's). Each dash goes up 1 floor,
+// or by a random chance 2, 3 or 4 (owner, 2026-10-24: 4 at most): `dashSkipWeights` are
+// the odds of +1, +2, +3, +4 (TEMPORARY: 55 / 25 / 13 / 7 %).
+export const FAST_PLAY = { chargeFrom: 5, chargesToFill: 3, activeMs: 5000, exhaustedMs: 3000, exhaustedMove: 0.75, exhaustedJump: 0.75, dashSkipWeights: [55, 25, 13, 7] };
 
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
 export const NITRO_POUNCE = {
