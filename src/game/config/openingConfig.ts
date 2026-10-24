@@ -26,11 +26,9 @@ export const OPENING = {
     },
   },
   petSelect: {
-    // Where START leads: world selection when content/ has two or more worlds, else
-    // the run, on a random saved climb (Confirmed, owner, 2026-10-22). A ?room= URL
-    // flag opens that dev test room instead.
-    destination: SCENE_KEYS.climb as SceneKey,
-    destinationWithWorlds: SCENE_KEYS.worldSelect as SceneKey,
+    // Where START leads: world selection, always (owner, 2026-10-24; it was skipped
+    // with one world). A ?room= URL flag opens that dev test room instead.
+    destination: SCENE_KEYS.worldSelect as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR PET',
     startButton: 'START',
@@ -44,7 +42,11 @@ export const OPENING = {
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
     startButton: 'START',
-    best: 'BEST',
+    bestFloor: 'BEST FLOOR',
+    noBest: 'No best yet',
+    // A greyed card after the worlds: more are coming (owner, 2026-10-24).
+    comingSoon: 'COMING SOON',
+    comingSoonNote: 'A new world is on the way',
     // {platform} and {world} are filled in.
     locked: 'Reach platform {platform} in {world}',
     fadeInMs: 300,

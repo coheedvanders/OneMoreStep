@@ -48,6 +48,8 @@ import { RunState } from '../state/runState';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { markTipSeen, tipSeen, type TipId } from '../state/tipsStore';
 import { TipBubble } from '../ui/TipBubble';
+import { PauseMenu, type MenuAction } from '../ui/PauseMenu';
+import { getSettings, setSetting, setting, type GameSettings, type SettingId } from '../state/settingsStore';
 import { WarnBubble } from '../ui/WarnBubble';
 import { HudWarnings, type WarningId } from '../state/hudWarnings';
 import { BestBadge } from '../ui/BestBadge';
@@ -175,6 +177,10 @@ export class ClimbScene extends Phaser.Scene {
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
   private tips!: TipBubble;
   private warnBubble!: WarnBubble;
+  // The menu (owner, 2026-10-24), and when it was opened (null: closed).
+  private menu!: PauseMenu;
+  private menuPausedAt: number | null = null;
+  private recordsSaved = false;
   private warnings!: HudWarnings;
   // Floors left to the previous best, under the floor number.
   private bestBadge!: BestBadge;
@@ -286,6 +292,9 @@ export class ClimbScene extends Phaser.Scene {
 
     const playtest = !!this.data_.playtest;
     const practice = this.practice;
+    this.sound.mute = !setting('sound');
+    this.recordsSaved = false;
+    this.menuPausedAt = null;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
     this.run = { state: new RunState(practice ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
@@ -299,10 +308,16 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
     this.shopButton = this.addShopButton();
     this.tips = new TipBubble(this);
+    // A test-play has no home, pet or world screens: only resume, restart and the switches.
+    const menuActions: MenuAction[] = playtest ? ['resume', 'restart'] : ['resume', 'restart', 'changePet', 'warpWorld', 'home'];
+    this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);
     this.warnBubble = new WarnBubble(this);
     this.warnings = new HudWarnings(RUN.warnings);
     // Keyboard: Down or S opens the store on a store platform, and closes it.
     this.input.keyboard?.on('keydown-DOWN', () => this.toggleStore());
+    this.input.keyboard?.on('keydown-P', () => this.toggleMenu());
+    // Esc goes back to the World Generator in a test-play, so there P only.
+    if (!playtest) this.input.keyboard?.on('keydown-ESC', () => this.toggleMenu());
     this.input.keyboard?.on('keydown-S', () => this.toggleStore());
 
     this.devButtons = [];
@@ -343,13 +358,14 @@ export class ClimbScene extends Phaser.Scene {
     const now = this.time.now;
     const dt = delta / 1000;
     const intent = this.controls.update();
-    if (this.run.state.status === 'running') {
+    // The menu freezes the timer too (the store doesn't: owner's choice).
+    if (this.run.state.status === 'running' && this.menuPausedAt === null) {
       if (this.runStartedAt === null && (intent.move !== 0 || intent.jumpPressed) && !this.editing && !this.storePanel) this.runStartedAt = now;
       this.updateTimer(this.runStartedAt === null ? 0 : now - this.runStartedAt);
     }
     // A finished run freezes the world until the player retries; an open store pauses
     // it (input is still read, so presses made meanwhile don't fire on closing).
-    if (this.editing || this.storePanel || this.notesOpen || this.run.state.status !== 'running') {
+    if (this.editing || this.storePanel || this.notesOpen || this.menuPausedAt !== null || this.run.state.status !== 'running') {
       this.bestBadge.update(now, this.run.state.platform, false);
       return;
     }
@@ -427,7 +443,7 @@ export class ClimbScene extends Phaser.Scene {
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
-    this.bestBadge.update(now, this.run.state.platform, true);
+    this.bestBadge.update(now, this.run.state.platform, setting('bestBadge'));
     this.drawBestLine();
     if (this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
     // This frame's landing thump, for the render only.
@@ -633,6 +649,7 @@ export class ClimbScene extends Phaser.Scene {
   // A warning by its counter (owner, 2026-10-24): mana no longer enough for the skill,
   // no double jumps left, or few left after having several (state/hudWarnings.ts).
   private showWarning(id: WarningId): void {
+    if (!setting('warnings')) return;
     const copy = RUN.copy.warnings;
     const at = id === 'manaShort' ? this.abilityHud.manaAnchor : this.abilityHud.doubleJumpAnchor;
     const message = id === 'manaShort' ? copy.manaShort() : id === 'doubleJumpsOut' ? copy.doubleJumpsOut() : copy.doubleJumpsLow(this.charges.jumps);
@@ -854,7 +871,7 @@ export class ClimbScene extends Phaser.Scene {
     this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
-    this.cameraController.kick(tier.shakePx, tier.shakeMs);
+    if (setting('shake')) this.cameraController.kick(tier.shakePx, tier.shakeMs);
   }
 
   private endRun(): void {
@@ -862,14 +879,10 @@ export class ClimbScene extends Phaser.Scene {
     if (state.status !== 'running') return;
     state.end();
     this.physics.world.pause();
+    this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
-    const world = currentWorld().id;
-    if (state.isNewBest && !this.practice) saveBestPlatform(world, state.platform, GAME.startWorld);
-    // Best combo and longest run per world (a test-play compares but saves nothing).
-    const before = this.practice ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
-    const run = { combo: this.combo.best, timeMs: Math.floor(this.runTimeMs) };
-    const after = this.practice ? run : recordRun(world, run);
+    const { run, before, after } = this.saveRunRecords();
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       hud.showSummary({
         title: RUN.copy.gameOver,
@@ -893,6 +906,58 @@ export class ClimbScene extends Phaser.Scene {
         this.input.keyboard?.once('keydown-ENTER', retry);
       });
     });
+  }
+
+  // The run's best floor, best combo and time, saved for the world (once; a test-play
+  // or the random run compares but saves nothing). Used at game over and when the run
+  // is left from the menu (owner, 2026-10-24: leaving keeps the records, like a game
+  // over).
+  private saveRunRecords(): { run: { combo: number; timeMs: number }; before: { combo: number; timeMs: number }; after: { combo: number; timeMs: number } } {
+    const world = currentWorld().id;
+    const run = { combo: this.combo.best, timeMs: Math.floor(this.runTimeMs) };
+    const save = !this.practice && !this.recordsSaved;
+    this.recordsSaved = true;
+    if (save && this.run.state.isNewBest) saveBestPlatform(world, this.run.state.platform, GAME.startWorld);
+    const before = this.practice ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
+    const after = save ? recordRun(world, run) : this.practice ? run : before;
+    return { run, before, after };
+  }
+
+  // The menu (owner, 2026-10-24): opening it freezes the run and its timer.
+  private toggleMenu(): void {
+    if (this.menu.isOpen) this.closeMenu();
+    else this.openMenu();
+  }
+
+  private openMenu(): void {
+    if (this.menu.isOpen || this.storePanel || this.editing || this.notesOpen || this.run.state.status !== 'running') return;
+    this.physics.pause();
+    this.menuPausedAt = this.time.now;
+    this.menu.show();
+  }
+
+  private closeMenu(): void {
+    if (!this.menu.isOpen) return;
+    this.menu.hide();
+    // The time spent in the menu doesn't count on the run's timer.
+    if (this.runStartedAt !== null && this.menuPausedAt !== null) this.runStartedAt += this.time.now - this.menuPausedAt;
+    this.menuPausedAt = null;
+    // A press still held from closing can't jump or use the skill.
+    this.resumeGuardUntil = this.time.now + RUN.storeResumeGuardMs;
+    this.physics.resume();
+  }
+
+  private menuAction(action: MenuAction): void {
+    if (action === 'resume') return this.closeMenu();
+    this.saveRunRecords();
+    if (action === 'restart') return this.restartRun();
+    this.scene.start(action === 'home' ? SCENE_KEYS.home : action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
+  }
+
+  private toggleSetting(id: SettingId, on: boolean): GameSettings {
+    const settings = setSetting(id, on);
+    if (id === 'sound') this.sound.mute = !on;
+    return settings;
   }
 
   // A test-play or the random run: nothing is saved (best, records, treat balance).
@@ -1046,6 +1111,7 @@ export class ClimbScene extends Phaser.Scene {
     this.bestBadge?.layout(20, this.run.hud.floorNumberBottom + RUN.bestBadge.belowNumberPx);
     this.tips.layout(width);
     this.warnBubble.layout(width);
+    this.menu.layout(width, height, insets.top);
     this.touch.layout(width, height, insets);
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     // SHOP: centred just above the control row.

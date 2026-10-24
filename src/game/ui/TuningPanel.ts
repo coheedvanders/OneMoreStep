@@ -40,7 +40,8 @@ let open = false; // remembered across scene restarts
 export function mountTuningPanel(scene: Phaser.Scene): void {
   const root = document.createElement('div');
   root.style.cssText =
-    'position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;z-index:10;' +
+    // Below the run's pause button in the corner (dev only).
+    'position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 56px);right:8px;z-index:10;' +
     'font:12px/1.35 system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;';
   const toggle = document.createElement('button');
   toggle.textContent = 'Tune';

@@ -3,7 +3,7 @@ import { DEV_FLAGS } from '../config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
-import { allWorlds, GAME, loadImage, textureKey } from '../content/content';
+import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { getPetVisual, loadPetSources, petAnimKey, preparePetVisuals } from '../pets/petAtlas';
 import { petIds, petName, type PetId } from '../pets/petIds';
@@ -127,11 +127,9 @@ export class PetSelectScene extends Phaser.Scene {
     this.ready = false;
     // Saving here too means a first-time player who keeps the default is remembered.
     setSelectedPet(this.selected);
-    // World selection appears only when there is more than one world to choose.
-    const next = allWorlds().length > 1 ? OPENING.petSelect.destinationWithWorlds : OPENING.petSelect.destination;
     // Dev switches: a playground room, or the random run (in the selected world).
     if (DEV_FLAGS.randomRun) return void this.scene.start(SCENE_KEYS.climb, { random: true });
-    this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : next);
+    this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : OPENING.petSelect.destination);
   }
 
   // Show which pet is selected: a bold outline and slightly larger; the others are

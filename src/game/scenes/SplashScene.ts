@@ -6,6 +6,7 @@ import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors } from '../loading';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY } from '../ui/logo';
+import { setting } from '../state/settingsStore';
 
 // Welcome splash (GAME_DESIGN.md §10.1): the artwork alone, no overlaid UI.
 // Leaves after the configured time or a tap, once the home image has loaded.
@@ -25,6 +26,8 @@ export class SplashScene extends Phaser.Scene {
   }
 
   create(): void {
+    // The menu's Sound switch, saved on the device, for the whole game.
+    this.sound.mute = !setting('sound');
     this.timeUp = false;
     this.homeLoaded = false;
     this.leaving = false;

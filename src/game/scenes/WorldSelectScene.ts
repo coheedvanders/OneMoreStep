@@ -12,9 +12,10 @@ import { createMenuButton } from '../ui/menuButton';
 import { safeAreaInsets } from '../ui/safeArea';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
-// screen after pet selection, shown only when content/ has two or more worlds. Every
-// world is a card, in world order: its name over its first tier's background, and
-// the player's best there. Worlds open in order (worldOrder.ts); a locked card is
+// screen after pet selection, always shown (owner, 2026-10-24; it was skipped with one
+// world). Every world is a card, in world order: its name over its first tier's
+// background, and the player's best floor there (or "No best yet"); after them a
+// greyed "Coming soon" card that can't be picked. Worlds open in order (worldOrder.ts); a locked card is
 // greyed out with what opens it and can't be picked. The choice is saved at once and
 // pre-selected next time. Wording, look, and the background are TEMPORARY.
 
@@ -31,6 +32,7 @@ export class WorldSelectScene extends Phaser.Scene {
   private shade!: Phaser.GameObjects.Rectangle;
   private title!: Phaser.GameObjects.Text;
   private cards: WorldCard[] = [];
+  private comingSoon!: Phaser.GameObjects.Container;
   private startButton!: Phaser.GameObjects.Container;
   private selected!: string;
   private ready = false;
@@ -68,6 +70,7 @@ export class WorldSelectScene extends Phaser.Scene {
 
     const best = loadBestPlatforms(GAME.startWorld);
     this.cards = worldsWithAccess().map((access) => this.createCard(access, best[access.world.id] ?? null));
+    this.comingSoon = this.createComingSoon();
     this.startButton = createMenuButton(this, OPENING.worldSelect.startButton, () => this.start());
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -110,14 +113,14 @@ export class WorldSelectScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
     const note = unlocked
       ? best !== null
-        ? `${worldSelect.best}  ${best}`
-        : ''
+        ? `${worldSelect.bestFloor}  ${best}`
+        : worldSelect.noBest
       : worldSelect.locked.replace('{platform}', String(needs!.platform)).replace('{world}', needs!.after.name);
     const detail = this.add
       .text(w / 2 - 24, -h / 2 + 22, note, {
         fontFamily: text.fontFamily,
         fontStyle: 'bold',
-        fontSize: unlocked ? '34px' : '28px',
+        fontSize: unlocked && best !== null ? '40px' : '28px',
         color: '#ffffff',
         stroke: '#10261b',
         strokeThickness: 6,
@@ -131,6 +134,22 @@ export class WorldSelectScene extends Phaser.Scene {
     container.setSize(w, h).setInteractive({ useHandCursor: unlocked });
     container.on(Phaser.Input.Events.POINTER_DOWN, () => this.choose(access));
     return { access, container, frame };
+  }
+
+  // The upcoming world: a plain greyed card with no art, not interactive.
+  private createComingSoon(): Phaser.GameObjects.Container {
+    const { text, worldSelect } = OPENING;
+    const { width: w, height: h, radius: r } = CARD;
+    const box = this.add.graphics();
+    box.fillStyle(0x55615a, 0.85).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+    box.lineStyle(5, 0xfff6e6, 0.6).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+    const title = this.add
+      .text(0, -18, worldSelect.comingSoon, { fontFamily: text.fontFamily, fontStyle: 'bold', fontSize: '50px', color: '#fff6e6', stroke: '#10261b', strokeThickness: 6 })
+      .setOrigin(0.5);
+    const note = this.add
+      .text(0, 40, worldSelect.comingSoonNote, { fontFamily: text.fontFamily, fontStyle: 'bold', fontSize: '28px', color: '#e6efe9' })
+      .setOrigin(0.5);
+    return this.add.container(0, 0, [box, title, note]).setAlpha(0.8);
   }
 
   private choose(access: WorldAccess): void {
@@ -175,7 +194,7 @@ export class WorldSelectScene extends Phaser.Scene {
 
     // One card per row between the title and START, shrunk to fit when there are
     // more worlds than room.
-    const rows = this.cards.length;
+    const rows = this.cards.length + 1; // and the coming-soon card
     const top = this.title.y + this.title.displayHeight + 30 * scale;
     const bottom = buttonY - 75 * scale;
     const fit = Math.min(1, (bottom - top) / ((rows * CARD.height + (rows - 1) * CARD.gap) * scale));
@@ -183,6 +202,7 @@ export class WorldSelectScene extends Phaser.Scene {
     const stepY = (CARD.height + CARD.gap) * this.layoutScale;
     const midY = (top + bottom) / 2;
     this.cards.forEach((card, i) => card.container.setPosition(width / 2, midY + (i - (rows - 1) / 2) * stepY));
+    this.comingSoon.setScale(this.layoutScale * 0.96).setPosition(width / 2, midY + (rows - 1 - (rows - 1) / 2) * stepY);
     this.refresh();
   }
 }

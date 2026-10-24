@@ -55,7 +55,7 @@ Adding a world, in the order used for World 1:
 4. In the World Generator, pick the world and build its 10 climbs.
 
 World selection and unlocking (**Confirmed**, owner, 2026-10-22):
-- The player picks a world on the world-selection screen after pet selection (§10.3). With only one world in `content/` the screen is skipped.
+- The player picks a world on the world-selection screen after pet selection (§10.3). It is always shown (owner, 2026-10-24; it used to be skipped with one world), each card with the best floor reached there, and after the worlds a greyed "Coming soon" card for the next one.
 - Worlds unlock in order, set by each world.json's `order`. The first (`game.json` `startWorld`, which must have the lowest order) is always open.
 - Each later world opens once the world before it is open and the player's best there reaches that world's Peak: the first platform of its endless tier (The Sprout Trail: 1000, from its tiers' default sizes). A world.json can set `unlockPlatform` to ask for a different platform.
 - Best scores are kept per world. The best saved before worlds existed counts as The Sprout Trail's.
@@ -108,7 +108,7 @@ Rewards:
 
 - **Floor counter:** the run's floor (the highest platform number stood on, the score) at the top left: a small `FLOOR` label over a big number (playtest feedback, 2026-10-23: the small "FLOOR 12" line went unnoticed).
 - **Every 100 floors** (playtest feedback, 2026-10-23): a big banner pops in at the centre ("100 FLOORS!", "200 FLOORS!" …) and the floor counter punches with it. A jump past a hundred (#99 → #101) still celebrates it; a test-play starting high skips the hundreds below its start.
-- **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice).
+- **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice), the menu excluded (owner, 2026-10-24: the menu freezes the timer).
 - **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
 - **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
@@ -271,6 +271,7 @@ Mobile touch controls:
 - Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing.
 - Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire and there is mana for it, dimmed otherwise.
 - `SHOP` (2026-10-23): shown above the counters over the control row only while the pet stands on a store platform (§7.6). Tapping it opens the store; landing alone never does.
+- A pause button in the top-right corner (2026-10-24) opens the run's menu (§10.5).
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
@@ -744,11 +745,12 @@ Application-rendered elements (**Confirmed**):
 
 **Confirmed:**
 - Pet selection is its own screen in the start flow, between the home screen and the run (2026-10-22). The behaviour in §3 (*Pet selection and persistence*) applies.
-- World selection is its own screen after pet selection, shown only when there are two or more worlds (2026-10-22). The behaviour in §1 (*World selection and unlocking*) applies.
+- World selection is its own screen after pet selection, always shown (2026-10-22; shown even with one world since 2026-10-24). The behaviour in §1 (*World selection and unlocking*) applies.
+- The run's menu (owner, 2026-10-24), below.
 - A retry after game over goes straight back into the run without either screen (§2).
 
 **Open:**
-- The complete menu structure. No menu screens, settings, shop, or other menu features are approved.
+- Any menu beyond the run's menu (below): no settings screen, shop menu, credits or other menu features are approved.
 - Both screens' wording, look, background, and transitions (temporary, below).
 
 Pet-selection screen (temporary wording and look):
@@ -772,11 +774,23 @@ Do not invent a menu structure or add unapproved menu features. Keep navigation 
 
 ```text
 Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> World selection ──(pick an open world, START)──> Gameplay (the selected world)
-(World selection is skipped while there is only one world: pet selection's START opens the run.)
+(World selection is always shown, with a "Coming soon" card for the next world.)
 
 Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base, same world, a climb picked at random)
 (No completion: the run is endless, §2.)
+
+Gameplay ──(pause button)──> Menu ──> RESUME (back to the run) | RESTART (a new run, same world) | CHANGE PET (pet selection → world selection → a new run) | WARP WORLD (world selection → a new run) | HOME (the home screen)
 ```
+
+### 10.5 The run's menu (**Confirmed**, owner, 2026-10-24)
+
+- A pause button in the run's top-right corner (the timer sits left of it) opens the menu; on a keyboard, P or Esc (P only in a World Generator test-play, where Esc returns to the editor).
+- Opening it freezes the game and the run's timer (the store pauses the game but not the timer: the owner's earlier choice). Closing it resumes exactly where the pet was; a press made while it was open never fires a jump or a skill.
+- Actions: **Resume**, **Restart** (a new run in the same world), **Change pet** (pet selection, then world selection, then a new run), **Warp world** (change world: world selection, then a new run), **Home** (the home screen).
+- Leaving the run (Restart, Change pet, Warp world, Home) keeps its records, like a game over: the best floor, best combo and longest run reached (treats are already saved as they are collected).
+- Switches, saved on the device (an approved exception to §13): **Sound** on/off (mutes all game sound; the game has no sounds yet, so it is ready for when it does), **Screen shake** on/off (the landing impacts' shake), **Tips messages** on/off (the "Out of mana!" and double-jump bubbles; the one-time tutorial tips are not affected), **Floors to best** on/off (the "250 best" bubble).
+- A World Generator test-play shows only Resume, Restart and the switches (it has no home, pet or world screens).
+- Look and wording **Temporary** (`RUN.menu`, `RUN.copy.menu`).
 
 ## 11. Asset Inventory
 
@@ -798,9 +812,9 @@ Do not build every special mechanic before basic movement feels reliable: tuning
 - Interactive cloud vines.
 - Any other use of the `tricks` animations beyond the momentum-jump flip (§5).
 - Temporary-leaf respawn during a run. (Not needed: every run rebuilds the level; §2.)
-- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), the best combo and longest run per world (§2), the tutorial tips already shown (§2), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
+- Checkpoints, save systems, or elaborate progression systems until their requirements are defined. (Exceptions, **Confirmed:** locally remembering the selected pet (§3), the selected world and the best platform per world (§1, §2), the treat balance (§2), the best combo and longest run per world (§2), the tutorial tips already shown (§2), the run menu's switches (§10.5), and unlocking worlds in order (§1). Starting a run from a reached tier is Recommended only.)
 - Ads, popups, or anything else between game over and the retry.
-- Menu screens or features beyond pet and world selection and the in-run store panel (settings, a shop menu, credits, etc.) until a menu design is approved.
+- Menu screens or features beyond pet and world selection, the in-run store panel and the run's menu (§10.5): a settings screen, a shop menu, credits, etc.
 - Text, logos, characters, or UI baked into the home-screen artwork, or added to the welcome splash artwork. (Exception, **Confirmed:** the title logo already in `welcome-splash.jpg` is accepted; see §10.1.)
 
 Approved since the first draft: additional worlds beyond The Sprout Trail (owner, 2026-10-22; §1 "Worlds"), whose art is the owner's to make; treats as a collectible currency, signature pet skills, and the earned double jump (owner, 2026-10-23; §2, §3, §5); mana and the store platform (owner, 2026-10-23; §3, §7.6).
@@ -860,7 +874,7 @@ Treats, skills, and the double jump:
 Screens and navigation:
 - Logo size and position; prompt typography, animation and placement.
 - Pet- and world-selection wording, look, and transitions.
-- Complete menu structure.
+- Anything beyond the run's menu; the menu's look and wording.
 
 Technical:
 - Project architecture beyond the confirmed engine (Phaser 3 + TypeScript + Vite; see `TECH_STACK.md`).

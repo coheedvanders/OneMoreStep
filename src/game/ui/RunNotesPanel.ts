@@ -32,7 +32,7 @@ export function mountRunNotes(scene: Phaser.Scene, handlers: RunNotesHandlers): 
   const root = document.createElement('div');
   root.style.cssText = 'font:13px/1.4 system-ui,sans-serif;color:#fff;';
   const notesButton = document.createElement('button');
-  notesButton.style.cssText = `position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 40px);right:8px;z-index:10;${BUTTON}`;
+  notesButton.style.cssText = `position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 96px);right:8px;z-index:10;${BUTTON}`;
   const panel = document.createElement('div');
   panel.style.cssText =
     // At the bottom, over the controls, so the floors being written about stay in view.

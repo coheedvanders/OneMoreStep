@@ -333,7 +333,8 @@ export class RunHud {
     this.floorLabel.setPosition(20, top + 22);
     this.floor.setPosition(20, top + 62);
     this.floorMilestone.setPosition(width / 2, height * 0.34);
-    this.timer.setPosition(width - 20, top + 30);
+    // Left of the menu's pause button in the corner.
+    this.timer.setPosition(width - 20 - RUN.menu.buttonSize - 14, top + 30);
     this.comboLabel.setPosition(20, height * 0.3);
     this.comboX = 20;
     this.comboShake?.stop();

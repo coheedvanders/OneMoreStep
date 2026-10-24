@@ -29,6 +29,9 @@ export const RUN = {
   // the "fewer double jumps" one arms at `lowArmAt` and fires at `lowAt` or fewer. The
   // bubble: dark with an amber edge, the HUD font, `showMs` on screen. TEMPORARY.
   warnings: { lowArmAt: 5, lowAt: 2, showMs: 2600, fadeMs: 250, gapMs: 250, maxQueued: 2, fontSize: 26, maxWidth: 440, padding: 16, arrow: 16, gap: 10, fill: 0x3a2a1f, fillAlpha: 0.93, edge: 0xffb347, textColor: '#fff1c9' },
+  // The run's menu (owner, 2026-10-24; ui/PauseMenu.ts): the pause button's size and its
+  // gap from the top-right corner. TEMPORARY.
+  menu: { buttonSize: 64, margin: 16 },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
@@ -85,6 +88,14 @@ export const RUN = {
       doubleJump: () => 'JUMP is green: tap it in the air to double jump!',
       shop: () => 'Tap SHOP to spend your treats.',
       combo: () => 'Combo! Keep landing higher, quickly, to keep it going.',
+    },
+    // The run's menu (owner, 2026-10-24). TEMPORARY wording.
+    menu: {
+      title: 'PAUSED',
+      actions: { resume: 'RESUME', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
+      switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best' },
+      on: 'ON',
+      off: 'OFF',
     },
     // The counter warnings' wording (HUD font: letters, digits and + - ! ? : . , % / ' only).
     warnings: {

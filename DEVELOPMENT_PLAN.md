@@ -733,6 +733,17 @@ Parts that do **not** depend on open decisions can be built first (10a); the res
 - Missing or corrupted stored data falls back safely without breaking the start flow.
 - No unapproved menu screens or features were added.
 
+## Milestone 10c — Start Flow and the Run's Menu
+
+Owner, 2026-10-24: complete the game flow (splash, which preloads the home screen; home → start → pet → world → game) and add a menu in the run: home, change pet, warp world (change world), restart, sound on/off, shake on/off, tips messages on/off (the mana and double-jump bubbles), floors to best on/off; the menu freezes the game and the timer. World selection shows the best floor per world. Owner's choices: always show world selection, with a "Coming soon" card for the next world; add the sound switch now; leaving a run keeps its records like a game over; the switches are saved on the device.
+
+- [x] Splash preloads the home screen's image and logo (already in place: it waits for them before fading).
+- [x] World selection always shown; each card shows BEST FLOOR n or No best yet; a greyed "Coming soon" card. *(375 × 812, dev build: The Sprout Trail with BEST FLOOR 400 above the coming-soon card.)*
+- [x] The menu. *(Pause button top right, the timer moved left of it. Opening froze the timer at 1.567 s for 2.5 s with physics paused and the pet still; resuming carried on from 1.567 s. Switches tapped off (Sound, Floors to best): saved as `{"v":1,"sound":false,…,"bestBadge":false}`, sound muted, bubble hidden. WARP WORLD → world selection; HOME → the home screen, and with the stored best lowered to 2 and combo to 1, leaving at floor 3 saved best 3 and combo 3 (originals restored after); RESTART → a fresh, unpaused run; CHANGE PET → pet selection; a test-play's menu showed only RESUME and RESTART.)*
+- [x] Settings store. *(`tests/settingsStore.test.ts`, 3 tests: round trip; missing or odd switches stay on; foreign values and blocked storage fall back to all on. 117 tests pass.)*
+- [ ] Not verified: on the iPhone (the pause button's reach under the notch, the panel's size on small screens); the Sound switch with real sounds (none exist yet).
+- [ ] Owner review: the menu's look and wording.
+
 ## Milestone 11 — Mobile Usability and Build Quality
 
 Started 2026-10-24 with the checks the browser pane can run; everything on a real phone is left for the owner's playtests, using [`PHONE_TEST_CHECKLIST.md`](PHONE_TEST_CHECKLIST.md).
@@ -824,7 +835,7 @@ Most of these are implemented; later rows below revise some of them.
 | Start interaction destination: the pet-selection screen (2026-10-22) | Confirmed |
 | Title and start-prompt typography and animation | Open; temporary: bold rounded system font, outline, no animation |
 | Exact start-prompt placement | Open; temporary: bottom centre over foreground grass |
-| Complete menu structure | Open — do not invent |
+| Complete menu structure | The run's menu Confirmed 2026-10-24 (owner): resume, restart, change pet, warp world, home, and saved switches for sound, shake, tips messages and floors to best; it freezes the game and the timer; leaving keeps the run's records. Implemented (Milestone 10c). Anything beyond it: Open |
 | Pet-selection placement: its own screen between the home screen and the run (2026-10-22) | Confirmed |
 | Pet-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR PET`, two cards, `START`, home background under a shade (`OPENING.petSelect`) |
 | Initial default pet for first-time players: Choco; after that, the player's last pick (2026-10-22) | Confirmed |
@@ -879,6 +890,7 @@ Most of these are implemented; later rows below revise some of them.
 | HUD placement: double jumps above JUMP, mana above the skill button, treats at the top centre (2026-10-23) | Confirmed (owner); implemented; look temporary |
 | Store platform: a standard platform with a shop stall; SHOP while grounded on it, opened only on a tap (or Down/S); the run pauses; mana refills and whole double jumps (15 treats = 1 double jump, owner) for treats, capped, one purchase per tap; one opens every new tier including the Peak; World Generator tool (2026-10-23) | Confirmed; implemented (Milestone 9j); prices, amounts, stall size and panel look temporary |
 | Store purchases capped by capacity still cost the full price | Temporary; Open (owner's call) |
+| World selection always shown, even with one world, with each world's best floor and a "Coming soon" card (owner, 2026-10-24) | Confirmed; implemented (Milestone 10c) |
 | World-selection screen wording, look, background | Open; temporary: `CHOOSE YOUR WORLD`, cards, `START`, home background under a shade (`OPENING.worldSelect`) |
 | Recommended plan: each tier starts with a short manual stretch (1–20, 101–115, 301–315, 601–620), the rest auto | Recommended; owner-editable in the World Generator |
 | Level completion behavior | Superseded 2026-10-22: the run is endless (was: reaching the Vinebound Peak completes World 1) |
