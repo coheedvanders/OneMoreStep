@@ -157,6 +157,31 @@ export const LANDING_IMPACT = {
   promptRisePx: 60,
 } as const;
 
+// Skip trails and the lightning strike (owner, 2026-10-24; effects/SkipEffects.ts), part
+// of a combo landing's impact: the path the pet just flew (recorded every `spacingPx` of
+// travel, at most `maxPoints`) lights up from the take-off to the landing over
+// `sweepMs`, then fades: dust for a landing that gained `dustFrom` floors, flames from
+// `flameFrom`. From `lightningFrom` floors, lightning strikes the platform too. Flames
+// and lightning are drawn in code (TEMPORARY until there is art): flames are the soft
+// glow image, a big orange puff with a smaller yellow core at each point (normal
+// blending: added, they washed out to white on the pale sky), rising, shrinking and
+// turning red as they fade;
+// the lightning is a few jagged bolts from above the screen onto the platform (a wide
+// blue glow, a navy edge and a white core, so they read on the pale sky), re-jagged a
+// few times, with a glow at the strike and the motes' sparkle burst. TEMPORARY values.
+export const SKIP_FX = {
+  dustFrom: 2,
+  flameFrom: 3,
+  lightningFrom: 5,
+  spacingPx: 22,
+  maxPoints: 60,
+  sweepMs: 220,
+  dust: { size: 46, lifeMs: 620, risePx: 30, alpha: 0.9, tint: '#fff3d1' },
+  flame: { outer: 78, core: 40, sizeJitter: 0.25, lifeMs: 600, risePx: 80, jitterPx: 10, outerColors: [0xffa53a, 0xff6a2a, 0xd8361e, 0x8a2a18], coreColors: [0xfff1a0, 0xffc04a, 0xff7a2a, 0xd8361e], alpha: 0.85, coreAlpha: 0.95 },
+  maxLive: 140,
+  lightning: { bolts: 3, segments: 9, jagPx: 26, spreadPx: 70, width: 5, edgeWidth: 10, glowWidth: 22, color: 0xffffff, edge: 0x2d3f9e, glow: 0x7fb8ff, glowAlpha: 0.55, rejagMs: 70, showMs: 300, fadeMs: 220, strikeGlow: 200, strikeAlpha: 0.75, sparkles: 4 },
+} as const;
+
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.
 export interface AmbientKindConfig {
   intervalMs: readonly [number, number]; // random gap between spawns

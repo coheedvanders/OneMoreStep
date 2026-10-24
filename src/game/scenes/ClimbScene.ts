@@ -14,6 +14,7 @@ import { EffectPlayer } from '../effects/EffectPlayer';
 import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
 import { impactFor, LandingImpact } from '../effects/LandingImpact';
+import { SkipEffects } from '../effects/SkipEffects';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
@@ -168,6 +169,7 @@ export class ClimbScene extends Phaser.Scene {
   // Dust puffs behind the pet on momentum jumps and jumps during a combo.
   private trail!: DustTrail;
   private impact!: LandingImpact;
+  private skipFx!: SkipEffects;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
@@ -247,6 +249,7 @@ export class ClimbScene extends Phaser.Scene {
     this.aura = ComboAura.create(this);
     this.trail = new DustTrail(this);
     this.impact = new LandingImpact(this);
+    this.skipFx = new SkipEffects(this);
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
@@ -419,6 +422,8 @@ export class ClimbScene extends Phaser.Scene {
     const b = this.pet.body;
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
     this.impact.update(now, delta);
+    this.skipFx.track(this.pet.grounded, b.center.x, b.bottom);
+    this.skipFx.update(now, delta);
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
@@ -839,13 +844,15 @@ export class ClimbScene extends Phaser.Scene {
 
   // A combo landing's impact (owner, 2026-10-24; LANDING_IMPACT): dust bursting up along
   // the platform, a squash of the pet, a shake of the world and, for a skip, "+n FLOORS!",
-  // by the floors it gained (tiers 1, 2, 3, 4+, a little more per floor past 4).
+  // by the floors it gained (tiers 1, 2, 3, 4+, a little more per floor past 4); from +2
+  // the flight path lights up with dust, from +3 with flames, and +5 brings lightning.
   private landingImpact(floors: number): void {
     const tier = impactFor(floors);
     const b = this.pet.body;
     const n = this.stream.standingNumber();
     const surface = (n !== null && this.stream.liveSurface(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
     this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
+    this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
     this.cameraController.kick(tier.shakePx, tier.shakeMs);
   }

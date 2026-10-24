@@ -58,7 +58,7 @@ export const RUN = {
     treatPlus: '+1',
     chargePlus: '+1',
     doubleJumpMax: 'MAX',
-    noMana: 'NO MANA',
+    noMana: 'OUT OF MANA',
     manaSpent: (cost: number) => `−${cost}`,
     manaGained: (amount: number) => `+${amount} mana`,
     // The storm cloud's traps (phase C): the label over a trap, and what pops when one is sprung.
@@ -88,8 +88,8 @@ export const RUN = {
     },
     // The counter warnings' wording (HUD font: letters, digits and + - ! ? : . , % / ' only).
     warnings: {
-      manaShort: () => 'Not enough mana! Touch leaves and motes, or buy mana at a shop.',
-      doubleJumpsOut: () => 'No double jumps left! Land higher to charge more.',
+      manaShort: () => 'Out of mana!',
+      doubleJumpsOut: () => 'No double jumps!',
       doubleJumpsLow: (left: number) => `Only ${left} double jump${left === 1 ? '' : 's'} left!`,
     },
     comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
