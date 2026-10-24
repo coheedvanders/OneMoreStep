@@ -33,6 +33,11 @@ export const MANA = {
   ambientRestore: { falling: 3, floating: 2 } as Record<string, number>,
 };
 
+// Rewards for a combo landing that skips floors (owner, 2026-10-24; state/skipRewards.ts):
+// from +4 floors gained, 1 treat; from +5, also 3 mana and 1 more per floor past 5 (+7:
+// 5 mana and a treat). Mana stops at its max. TEMPORARY values (the owner's).
+export const SKIP_REWARDS = { treatFrom: 4, treats: 1, manaFrom: 5, manaBase: 3, manaPerExtra: 1 };
+
 // Boba's Nitro Pounce: a directional burst, lift plus a sideways push.
 export const NITRO_POUNCE = {
   upSpeed: 900, // px/s, set (not added): about 150 px of extra rise

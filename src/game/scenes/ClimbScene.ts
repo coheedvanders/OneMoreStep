@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, MANA, PAWQUAKE, TREATS } from '../config/abilityConfig';
+import { DOUBLE_JUMP, MANA, PAWQUAKE, SKIP_REWARDS, TREATS } from '../config/abilityConfig';
+import { skipRewards } from '../state/skipRewards';
 import { PLACEMENT, RANDOM_RUN } from '../config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
@@ -872,6 +873,18 @@ export class ClimbScene extends Phaser.Scene {
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
     if (setting('shake')) this.cameraController.kick(tier.shakePx, tier.shakeMs);
+    // Skip rewards (owner, 2026-10-24): a treat from +4, mana from +5. They pop beside the
+    // pet, clear of the "+n FLOORS!" prompt above it.
+    const reward = skipRewards(floors, SKIP_REWARDS);
+    const added = reward.mana > 0 ? this.mana.restore(reward.mana) : 0;
+    if (added > 0) {
+      this.abilityHud.setMana(this.mana.value);
+      this.abilityHud.pop(b.center.x - 80, b.top + 10, RUN.copy.manaGained(added), '#9fd0ff', false);
+    }
+    if (reward.treats > 0) {
+      this.gainTreats(reward.treats);
+      this.abilityHud.pop(b.center.x + 80, b.top + 10, RUN.copy.comboTreats(reward.treats), '#ffd34d', false);
+    }
   }
 
   private endRun(): void {

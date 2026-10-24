@@ -113,6 +113,7 @@ Rewards:
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
 - **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
+- **Skip rewards** (owner, 2026-10-24): a combo landing that gains +4 floors or more earns 1 treat; from +5 it also restores mana, 3 for +5 and 1 more for each floor past 5 (+7: 5 mana and a treat). They pop beside the pet as `+5 mana` and `+1 treat`; mana stops at its max. Treats are saved like any other (not in a test-play). Values **Temporary** (the owner's; `SKIP_REWARDS`).
 - **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
 - **Combo turning** (owner, 2026-10-23): while a combo is going, turning in mid-air is faster and keeps the momentum, now heading the new way (§5). The turn gets faster as the combo grows, up to a maximum (temporary: 1.5× normal steering at the start, rising evenly to 3× at 50 floors, no higher).
 - **Combo aura and counter feedback** (owner, 2026-10-23; presentation only: the combo's rules, physics, charges, mana and treats are unchanged). As a combo grows it shows power building:
@@ -219,7 +220,7 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 
 - One mana pool, shared by every pet's active skill. Each skill has its own cost.
 - A skill that fires takes its cost once. Without enough mana it doesn't fire and nothing is taken; the mana counter flashes red with `NO MANA`. Mana spent pops by the counter.
-- No regeneration over time. A store refills it (§7.6), and touching a falling leaf or a floating mote restores a little (owner, 2026-10-23; §8). It never goes below 0 or above its max.
+- No regeneration over time. A store refills it (§7.6), touching a falling leaf or a floating mote restores a little (owner, 2026-10-23; §8), and so does a big skip in a combo (owner, 2026-10-24: a landing that gains +5 floors gives 3 mana, and 1 more for each floor past 5; §2). It never goes below 0 or above its max.
 - Separate from treats and double-jump charges.
 - Shown just above the skill button (owner, 2026-10-23: each reading over the button it is for): the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
