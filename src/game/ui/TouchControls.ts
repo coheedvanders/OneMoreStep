@@ -7,9 +7,9 @@ import { ensureHudFont, hudText } from './hudFont';
 // for left-handed play, owner 2026-10-24: < > lower-right, JUMP lower-left). JUMP
 // turns green while a double jump can be used (owner, 2026-10-23). A pet with an
 // active skill also gets a skill button just left of JUMP, lit while the skill can
-// fire. The lightning button, for fast play (owner, 2026-10-24), sits at mid-screen on
-// JUMP's side, level with the combo: hidden until the first charge, then a meter of its
-// charges, gold when ready (with TAP TO DASH until the first tap), blue and draining
+// fire. The lightning button, for fast play (owner, 2026-10-24), sits at the edge on
+// JUMP's side, just above the SHOP button's height (the scene passes its centre): hidden until the first charge, then a meter of its
+// charges, gold when ready (with TAP TO DASH for 3 s, a notice only), blue and draining
 // while it runs, fading out when it ends. Purely visual plus hit-testing;
 // InputController decides what is pressed.
 
@@ -31,9 +31,13 @@ export const TOUCH_LAYOUT = {
   hitSlop: 12, // extra touch area around each button
   skillGap: 32, // left of JUMP; more than two hit slops, so the touch areas never overlap
   fastSize: 83, // the lightning button, round (104 until 2026-10-24: 20% smaller)
+  fastAboveShop: 18, // its bottom this far above the SHOP button's top
   fastFadeInMs: 200,
   fastFadeOutMs: 550,
   fastPunch: { scale: 1.35, ms: 260 }, // on each new charge and when it turns ready
+  // TAP TO DASH: a notice that fast play is ready, shown this long (fading out at the end)
+  // or until the tap that starts it; the player may keep it for later (owner, 2026-10-24).
+  tapLabel: { showMs: 3000, popMs: 220, pulseMs: 450, fadeMs: 400 },
   depth: 100,
 } as const;
 
@@ -135,17 +139,26 @@ export class TouchControls {
     });
   }
 
-  // TAP TO DASH beside the button while it is ready; gone at the first tap.
+  // TAP TO DASH beside the button when it turns ready: pops in, pulses twice, holds, and
+  // fades out by TOUCH_LAYOUT.tapLabel.showMs; gone sooner at the tap that starts it.
   private showTapLabel(on: boolean): void {
     const label = this.tapLabel;
     this.scene.tweens.killTweensOf(label);
     if (!on) {
-      this.scene.tweens.add({ targets: label, alpha: 0, duration: 200 });
+      if (label.alpha > 0) this.scene.tweens.add({ targets: label, alpha: 0, duration: 200 });
       return;
     }
+    const t = TOUCH_LAYOUT.tapLabel;
     label.setAlpha(1).setScale(1.3);
-    this.scene.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.Out' });
-    this.scene.tweens.add({ targets: label, alpha: 0.45, delay: 300, duration: 450, yoyo: true, repeat: -1 });
+    this.scene.tweens.chain({
+      targets: label,
+      tweens: [
+        { scale: 1, duration: t.popMs, ease: 'Back.Out' },
+        { alpha: 0.45, duration: t.pulseMs, yoyo: true, repeat: 1 },
+        { alpha: 1, duration: Math.max(0, t.showMs - t.popMs - t.pulseMs * 4 - t.fadeMs) },
+        { alpha: 0, duration: t.fadeMs },
+      ],
+    });
   }
 
   // Whether JUMP would be a double jump right now (turns JUMP green).
@@ -162,7 +175,7 @@ export class TouchControls {
 
   // Lay out against the screen (not the world); insets are device safe areas in game px.
   // Left-handed mirrors the row: < > on the right, JUMP and the skill on the left.
-  // `fastCenterY`: the lightning button's centre (level with the combo).
+  // `fastCenterY`: the lightning button's centre (just above SHOP's height).
   layout(width: number, height: number, insets: { bottom: number }, options: { leftHanded?: boolean; fastCenterY?: number } = {}): void {
     const { size, jumpWidth, gap, margin, skillGap } = TOUCH_LAYOUT;
     const left = !!options.leftHanded;
@@ -178,7 +191,7 @@ export class TouchControls {
       this.buttons.jump.rect.setTo(width - margin - jumpWidth, y, jumpWidth, size);
       this.buttons.skill?.rect.setTo(width - margin - jumpWidth - skillGap - size, y, size, size);
     }
-    // The lightning button: at the screen's edge on JUMP's side, level with the combo.
+    // The lightning button: at the screen's edge on JUMP's side, at `fastCenterY`.
     const fs = TOUCH_LAYOUT.fastSize;
     const cy = options.fastCenterY ?? height * 0.4;
     this.buttons.fast?.rect.setTo(left ? margin : width - margin - fs, cy - fs / 2, fs, fs);

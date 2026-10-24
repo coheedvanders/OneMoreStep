@@ -67,7 +67,7 @@ import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
-import { TouchControls } from '../ui/TouchControls';
+import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
 import { mountTuningPanel } from '../ui/TuningPanel';
 import { fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
@@ -1225,10 +1225,13 @@ export class ClimbScene extends Phaser.Scene {
     this.tips.layout(width);
     this.warnBubble.layout(width);
     this.menu.layout(width, height, insets.top);
-    this.touch.layout(width, height, insets, { leftHanded, fastCenterY: this.run.hud.comboCenterY });
+    // SHOP: centred just above the control row. The lightning button sits at the edge on
+    // JUMP's side just above SHOP's height, within the thumb's reach (owner, 2026-10-24).
+    const shopY = height - insets.bottom - RUN.shopButtonAboveBottom;
+    const fastCenterY = shopY - this.shopButton.displayHeight / 2 - TOUCH_LAYOUT.fastAboveShop - TOUCH_LAYOUT.fastSize / 2;
+    this.touch.layout(width, height, insets, { leftHanded, fastCenterY });
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
-    // SHOP: centred just above the control row.
-    this.shopButton.setPosition(width / 2, height - insets.bottom - RUN.shopButtonAboveBottom);
+    this.shopButton.setPosition(width / 2, shopY);
     this.storePanel?.layout(width, height);
     // Below the floor counter and its best bubble, so they never cover them (dev server only).
     let y = insets.top + 200;

@@ -269,11 +269,6 @@ export class RunHud {
     return { x: this.comboCount.x + this.comboSide * (this.comboCount.displayWidth + 75), y: this.comboCount.y };
   }
 
-  // The combo number's centre line on the screen (the lightning button sits level with it).
-  get comboCenterY(): number {
-    return this.comboCount.y;
-  }
-
   // The combo's edge: the left, or the right with left-handed controls (owner, 2026-10-24).
   setComboSide(right: boolean): void {
     this.comboSide = right ? -1 : 1;
