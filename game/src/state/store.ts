@@ -11,16 +11,17 @@
 //   part of the restore (one double jump, or some mana). TEMPORARY: the full price is
 //   paid even when the restore is cut short by the capacity; the button shows what
 //   it will actually restore.
-// - The fast play charge (owner, 2026-10-24) adds fast play charges, only while fast
-//   play is charging (`fastRoom`, 0 otherwise: ready, running or exhausted is FULL).
+// - The ultimate charge (owner, 2026-10-24 as fast play's; 2026-10-25: +25 of the 75)
+//   adds to the ultimate's meter, only while it is charging and up to full (`ultimateRoom`,
+//   0 otherwise: ready, running or exhausted is FULL).
 // - Nothing is taken or added when it can't be bought, so balances never go negative.
 
-export type StoreItemKind = 'mana' | 'doubleJump' | 'fastPlay';
+export type StoreItemKind = 'mana' | 'doubleJump' | 'ultimate';
 
 export interface StoreItem {
   id: StoreItemKind;
   price: number; // treats
-  amount: number; // mana, double jumps, or fast play charges
+  amount: number; // mana, double jumps, or ultimate charge
 }
 
 export interface StoreBalances {
@@ -30,13 +31,13 @@ export interface StoreBalances {
   charges: number;
   chargesMax: number;
   chargesPerJump: number;
-  fastCharges?: number;
-  fastRoom?: number; // fast play charges that can be added now
+  ultimateCharge?: number;
+  ultimateRoom?: number; // ultimate charge that can be added now
 }
 
 export interface StoreOffer {
   item: StoreItem;
-  restores: number; // what buying now would add (mana, or double jumps)
+  restores: number; // what buying now would add (mana, double jumps, or ultimate charge)
   affordable: boolean;
   full: boolean; // no room for any of it
   canBuy: boolean;
@@ -45,7 +46,7 @@ export interface StoreOffer {
 export function storeOffer(item: StoreItem, b: StoreBalances): StoreOffer {
   const per = Math.max(1, b.chargesPerJump);
   const room =
-    item.id === 'mana' ? b.manaMax - b.mana : item.id === 'fastPlay' ? (b.fastRoom ?? 0) : Math.floor(b.chargesMax / per) - Math.floor(b.charges / per);
+    item.id === 'mana' ? b.manaMax - b.mana : item.id === 'ultimate' ? (b.ultimateRoom ?? 0) : Math.floor(b.chargesMax / per) - Math.floor(b.charges / per);
   const restores = Math.max(0, Math.min(item.amount, room));
   const affordable = b.treats >= item.price;
   const full = restores <= 0;
@@ -62,6 +63,6 @@ export function buyItem(item: StoreItem, b: StoreBalances): StoreBalances | null
     treats: b.treats - item.price,
     mana: item.id === 'mana' ? b.mana + offer.restores : b.mana,
     charges: item.id === 'doubleJump' ? Math.min(b.chargesMax, b.charges + offer.restores * per) : b.charges,
-    ...(item.id === 'fastPlay' ? { fastCharges: (b.fastCharges ?? 0) + offer.restores, fastRoom: (b.fastRoom ?? 0) - offer.restores } : {}),
+    ...(item.id === 'ultimate' ? { ultimateCharge: (b.ultimateCharge ?? 0) + offer.restores, ultimateRoom: (b.ultimateRoom ?? 0) - offer.restores } : {}),
   };
 }

@@ -31,7 +31,7 @@ A snapshot of the game as built, for anyone (person or AI) who needs context to 
 
 ## 4. Controls
 
-- **Touch (phone):** `<` and `>` bottom left; `JUMP` bottom right; the pet's skill button (`QUAKE` or `POUNCE`) just left of JUMP; `SHOP` appears above the controls only while standing on a store platform.
+- **Touch (phone):** `<` and `>` bottom left; `JUMP` bottom right; the pet's skill button (`QUAKE` or `CARROT`) just left of JUMP; the ultimate button (the pet's icon) at the edge above SHOP once it has charge; `SHOP` appears above the controls only while standing on a store platform.
 - **Keyboard (development):** arrows or A/D, Space/Up/W to jump, X or Shift for the skill, Down or S for the store.
 - **Touch robustness:** a lost finger release (Safari sometimes drops them) is detected from the browser's live touch list and released; presses are latched the moment a finger lands, so a quick tap during a slow frame still counts; 5 touch slots.
 
@@ -41,7 +41,8 @@ A snapshot of the game as built, for anyone (person or AI) who needs context to 
 - **Momentum jump (Icy Tower inspired):** holding a direction ramps speed from 400 to 600 px/s in 0.3 s. A full-speed jump is 1.5× higher; chained momentum jumps (re-jumping within 0.3 s of landing) go 1.75× then 2× (cap). Near-full-speed jumps play a flip animation. Turning around or stopping resets momentum, except mid-air during a combo.
 - **Wall bounce:** tree trunks can be grabbed from either side; the pet hangs briefly, slides, and JUMP bounces it away and up (≈177 px extra). Two facing trunks form a shaft you climb by bouncing side to side. Trunk tops can be stood on.
 - **The earned double jump:** no free double jump. Every jump from the ground that lands on a higher platform earns 1 charge; 5 charges = 1 double jump; cap 25 per run. JUMP turns green in the air when one is ready. A jump that used a double jump earns nothing (no farming).
-- **Signature skills (cost mana):** Boba's **Nitro Pounce**, a directional burst (lift + sideways push), and Choco's **Pawquake**, a strong vertical burst with a paw-print shockwave. Once per air time, 5 mana each.
+- **Signature skills (cost mana):** Boba's **carrot**, a platform under her in midair to stand on for 2 s (it doesn't break the combo), and Choco's **Pawquake**, a strong vertical burst that cracks the air.
+- **Ultimates (charged by combos, 75 to fill):** 5 s of Choco's **wind** (each tap dashes onto a platform 1–4 floors up) or Boba's **rocket** (each tap boosts her towards one; she steers), then 3 s dizzy. Once per air time, 5 mana each.
 - **Mana:** 100 max, starts full each run, no regeneration over time. Refills: touching falling leaves (+3) or floating pollen motes (+2), or buying at a store.
 
 ## 6. Platforms
@@ -107,7 +108,7 @@ The selected pet, the selected world, the best floor per world, the best combo a
 
 Good topics for an assessment:
 
-- **Feel and balance are untuned:** movement, momentum, combo window, skill balance (Pounce vs Pawquake), mana costs, store prices, gate frequency. Every value is temporary until playtests.
+- **Feel and balance are untuned:** movement, momentum, combo window, skill and ultimate balance (carrot vs Pawquake, rocket vs wind), mana costs, store prices, gate frequency. Every value is temporary until playtests.
 - **Run length:** reaching floor 1000 takes roughly 16+ minutes without a fall; whether that is too long for a casual phone game, and whether to allow starting from a reached tier, is open.
 - **Content:** one generated climb only; the owner's 10 hand-made climbs per world are still to be made; World 2 art doesn't exist yet.
 - **Menus:** none beyond pet and world selection and the in-run store (no settings, no way to replay tips, no pause menu).

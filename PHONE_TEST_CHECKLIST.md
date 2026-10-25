@@ -35,7 +35,8 @@ For each playtest on a real phone (Milestone 11). Tick what works, and write a s
 
 - [ ] `<` and `>` move the pet while held and stop the moment you lift your finger.
 - [ ] Holding a direction and tapping JUMP at the same time works (a running jump).
-- [ ] The skill button (POUNCE / QUAKE) works in the air while holding a direction.
+- [ ] The skill button (CARROT / QUAKE) works in the air while holding a direction; Boba can stand on her carrot and jump off it.
+- [ ] The ultimate button (wind or rocket icon) fills with combos, turns gold when full, and rapid taps dash (Choco) or boost (Boba, steering to land) for 5 s.
 - [ ] A quick tap on JUMP always jumps, even during busy moments (banners, combos, impacts).
 - [ ] Slide a finger off a button: the pet stops (no stuck movement).
 - [ ] Pull down Control Center or let a notification arrive mid-run, come back: the controls still work and the pet isn't running on by itself.

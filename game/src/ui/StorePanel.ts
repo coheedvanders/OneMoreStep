@@ -4,6 +4,8 @@ import { RUN } from '../config/runConfig';
 import { storeOffer, type StoreBalances, type StoreItem } from '../state/store';
 import { addIcon } from './AbilityHud';
 import type { ItemArt } from './itemArt';
+import { drawUltimateIcon } from './ultimateIcons';
+import type { PetUltimate } from '../../../shared/src/content/schema';
 
 // The store's panel (owner, 2026-10-23), shown while the run is paused on a store
 // platform: the store's title (world.json `store.title`), the player's treats, mana
@@ -30,18 +32,12 @@ function textStyle(size: number, color: string = OPENING.text.promptColor, strok
   };
 }
 
-// The lightning bolt of the fast play button, drawn (no art for it), radius `r`.
-function boltIcon(scene: Phaser.Scene, r: number): Phaser.GameObjects.Graphics {
+// The ultimate card's icon: a gold disc with the pet's ultimate drawn on it, radius r.
+function ultimateIcon(scene: Phaser.Scene, r: number, kind: PetUltimate | null): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
   g.fillStyle(0xffc93c, 1).fillCircle(0, 0, r);
   g.lineStyle(4, 0xffffff, 1).strokeCircle(0, 0, r);
-  const s = r * 0.62;
-  g.fillStyle(0xffffff, 1).fillPoints(
-    [
-      [0.15, -1], [-0.5, 0.12], [-0.02, 0.12], [-0.2, 1], [0.55, -0.2], [0.05, -0.2],
-    ].map(([x, y]) => new Phaser.Geom.Point(x * s, y * s)),
-    true,
-  );
+  if (kind) drawUltimateIcon(g, kind, 0, 0, r * 0.62, 0xffffff, 1);
   return g;
 }
 
@@ -76,6 +72,8 @@ export class StorePanel {
     title: string,
     items: readonly StoreItem[],
     private readonly chargesPerJump: number,
+    // The pet's ultimate, for the ultimate card's icon.
+    private readonly ultimate: PetUltimate | null,
     private readonly handlers: StorePanelHandlers,
   ) {
     const copy = RUN.copy.shop;
@@ -117,7 +115,7 @@ export class StorePanel {
       card.fillStyle(COLORS.card, 1).fillRoundedRect(-270, -75, 540, 150, 24);
       card.lineStyle(3, 0xd9c3a0, 1).strokeRoundedRect(-270, -75, 540, 150, 24);
       this.add(card, 0, dy);
-      if (item.id === 'fastPlay') this.add(boltIcon(scene, 44), -205, dy);
+      if (item.id === 'ultimate') this.add(ultimateIcon(scene, 44, this.ultimate), -205, dy);
       else this.add(addIcon(scene, item.id === 'mana' ? art.manaFlask : art.doubleJump, 96), -205, dy);
       this.add(scene.add.text(0, 0, copy.items[item.id] ?? item.id, textStyle(28, COLORS.ink, false)).setOrigin(0, 0.5), -145, dy - 28);
       const restore = scene.add.text(0, 0, '', textStyle(24, '#3f7a5a', false)).setOrigin(0, 0.5);

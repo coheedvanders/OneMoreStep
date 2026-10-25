@@ -4,6 +4,7 @@
   "name": "Choco",
   "order": 2,
   "skill": "pawquake",
+  "ultimate": "wind",
   "sizeScale": 0.9,
   "sheets": {
     "idle": {

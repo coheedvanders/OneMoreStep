@@ -79,8 +79,14 @@ export const RUN = {
     comboGain: (floors: number) => `+${floors}`,
     // A combo landing that skipped floors (2 or more gained): the big prompt above the pet.
     floorsSkipped: (floors: number) => `+${floors} FLOORS!`,
-    // Fast play (owner, 2026-10-24).
-    fastPlay: { ready: 'FAST PLAY READY!', start: 'FAST PLAY!', exhausted: 'DIZZY!', tapToDash: 'TAP TO DASH' },
+    // The ultimate (owner, 2026-10-24 as fast play; per pet since 2026-10-25), by the pet's
+    // ultimate: the pop when it starts and the notice beside its button when it is ready.
+    ultimate: {
+      ready: 'ULTIMATE READY!',
+      exhausted: 'DIZZY!',
+      start: { wind: 'WIND DASH!', rocket: 'ROCKET!' } as Record<string, string>,
+      tap: { wind: 'TAP TO DASH', rocket: 'TAP TO BOOST' } as Record<string, string>,
+    },
     // Tutorial tips (TEMPORARY wording).
     tips: {
       treat: () => 'Treats! Spend them at shops for mana and double jumps.',
@@ -120,13 +126,13 @@ export const RUN = {
       close: 'CLOSE',
       full: 'FULL',
       tooPoor: 'NEED',
-      items: { mana: 'Mana refill', doubleJump: 'Double jump', fastPlay: 'Fast play charge' } as Record<string, string>,
+      items: { mana: 'Mana refill', doubleJump: 'Double jump', ultimate: 'Ultimate charge' } as Record<string, string>,
       restores: {
         mana: (n: number) => `+${n} mana`,
         doubleJump: (n: number) => `+${n} double jump${n === 1 ? '' : 's'}`,
-        fastPlay: (n: number) => `+${n} fast play charge${n === 1 ? '' : 's'}`,
+        ultimate: (n: number) => `+${n} ultimate charge`,
       } as Record<string, (n: number) => string>,
     },
-    skillButton: { nitroPounce: 'POUNCE', pawquake: 'QUAKE' } as Record<string, string>,
+    skillButton: { carrot: 'CARROT', pawquake: 'QUAKE' } as Record<string, string>,
   },
 } as const;

@@ -4,7 +4,8 @@ import { JUMP_ASSIST, MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { petContent } from '../content/content';
 import type { PetSkill } from '../../../shared/src/content/schema';
 import { petBehavior, type PetBehavior } from '../pets/index';
-import type { SignatureSkill, SkillPet } from '../pets/skills';
+import type { Perch, SignatureSkill, SkillPet } from '../pets/skills';
+import type { PetUltimateDef } from '../pets/ultimate';
 import { petAnimations } from '../pets/petAnimations';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
@@ -14,9 +15,11 @@ import { selectPetAnimState, type PetAnimState } from './petAnimState';
 // What happened to the pet during the last move(), for the run's rules and effects:
 // a jump from the ground (with its place in a momentum chain), a landing (whether its
 // air time began with a momentum jump, and that jump's chain place), and a skill.
+// `perch`: the jump left, or the landing was on, a skill's perch (Boba's carrot), which
+// counts for nothing in the run's rules.
 export interface PetFrameEvents {
-  jumped: { chain: number; momentum: boolean } | null;
-  landed: { momentum: boolean; chain: number } | null;
+  jumped: { chain: number; momentum: boolean; perch: boolean } | null;
+  landed: { momentum: boolean; chain: number; perch: boolean } | null;
   skill: PetSkill | null;
 }
 
@@ -32,11 +35,12 @@ export interface GroundSupport {
 // state and can never change the body, its size, or its movement.
 //
 // Pets differ only by their signature skill (owner, 2026-10-22/23; pet.json `skill`),
-// on the skill button in midair, once per air time. Each pet's own code lives in its
-// folder (pets/<id>/behavior.ts and skills.ts; pets/index.ts): Boba's Nitro Pounce, a
-// burst up and toward the held direction; Choco's Pawquake, a stomp straight up. A skill
-// is not a jump: it doesn't touch the momentum chain. The earned double jump
-// (doubleJump, JUMP in midair) is separate from both.
+// on the skill button in midair, once per air time, and their ultimate (2026-10-25). Each
+// pet's own code lives in its folder (pets/<id>/behavior.ts, skills.ts, ultimate.ts;
+// pets/index.ts): Boba's carrot, a perch to stand on for 2 s; Choco's Pawquake, a stomp
+// straight up. A skill is not a jump: it doesn't touch the momentum chain. Standing on a
+// perch doesn't make the skill ready again; only a real landing does. The earned double
+// jump (doubleJump, JUMP in midair) is separate from both.
 export class Pet {
   readonly collider: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
@@ -96,6 +100,9 @@ export class Pet {
   // skill's per-air-time state.
   private behavior: PetBehavior;
   private skillUsedThisAir = false;
+  // Surfaces a skill put in the world (Boba's carrot), until they are gone.
+  private perches: Perch[] = [];
+  private onPerch = false;
   // Whether the pet was airborne at the end of the last move(), and what happened in it.
   private airborneBefore = false;
   private groundedAtFrameStart = true;
@@ -110,7 +117,7 @@ export class Pet {
     pet: PetId,
   ) {
     this.pet = pet;
-    this.behavior = petBehavior(pet, petContent(pet).skill);
+    this.behavior = this.behaviorOf(pet);
     this.collider = scene.add.zone(x, feetY - PET_BODY.height / 2, PET_BODY.width, PET_BODY.height);
     scene.physics.add.existing(this.collider);
     this.body = this.collider.body as Phaser.Physics.Arcade.Body;
@@ -120,6 +127,13 @@ export class Pet {
 
     this.sprite = scene.add.sprite(x, feetY, '__DEFAULT').setDepth(5);
     this.applyVisual();
+  }
+
+  private behaviorOf(pet: PetId): PetBehavior {
+    const content = petContent(pet);
+    const behavior = petBehavior(pet, content.skill, content.ultimate);
+    behavior.skill?.prepare?.(this.scene, content);
+    return behavior;
   }
 
   get petId(): PetId {
@@ -164,14 +178,34 @@ export class Pet {
     return this.behavior.skill;
   }
 
+  // The pet's ultimate (the run makes and drives it), or null.
+  get ultimate(): PetUltimateDef | null {
+    return this.behavior.ultimate;
+  }
+
   // What a skill may do to the pet (pets/skills.ts).
   private readonly skillPet: SkillPet = ((pet: Pet): SkillPet => ({
+    get scene() {
+      return pet.scene;
+    },
     get body() {
       return pet.body;
     },
+    get collider() {
+      return pet.collider;
+    },
+    get facing() {
+      return pet.facing;
+    },
     face: (dir) => (pet.facing = dir),
     lockSteering: (ms) => (pet.horizontalLockUntil = pet.scene.time.now + ms),
+    addPerch: (perch) => pet.perches.push(perch),
   }))(this);
+
+  // Standing on a skill's perch (Boba's carrot) rather than real ground.
+  get perched(): boolean {
+    return this.grounded && this.onPerch;
+  }
 
   // What happened in the last move() (valid until the next one).
   get events(): PetFrameEvents {
@@ -225,7 +259,7 @@ export class Pet {
     return this.stunLeftMs > 0;
   }
 
-  // Exhausted after fast play (owner, 2026-10-24): run speed and jump height scaled
+  // Exhausted after an ultimate (owner, 2026-10-24): run speed and jump height scaled
   // (1 = normal). The double jump is weakened the same way.
   private weak = { move: 1, jump: 1 };
 
@@ -233,7 +267,7 @@ export class Pet {
     this.weak = { move, jump };
   }
 
-  // Fast play's wind form: the sprite pale and see-through (visual only).
+  // Choco's wind ultimate: the sprite pale and see-through (visual only).
   private wind: { alpha: number; tint: number } | null = null;
 
   setWindForm(form: { alpha: number; tint: number } | null): void {
@@ -241,7 +275,7 @@ export class Pet {
     this.sprite.setAlpha(form ? form.alpha : 1);
   }
 
-  // Fast play: carried straight onto a platform (centre x, top), standing still there.
+  // A wind dash: carried straight onto a platform (centre x, top), standing still there.
   dashTo(x: number, top: number): void {
     const body = this.body;
     if (x !== body.center.x) this.facing = x > body.center.x ? 1 : -1;
@@ -301,7 +335,7 @@ export class Pet {
   setPet(pet: PetId): void {
     if (pet === this.pet) return;
     this.pet = pet;
-    this.behavior = petBehavior(pet, petContent(pet).skill);
+    this.behavior = this.behaviorOf(pet);
     this.applyVisual();
   }
 
@@ -321,12 +355,16 @@ export class Pet {
       }
     }
     body.setMaxVelocity(100000, MOVEMENT.maxFallSpeed);
+    // Perches age with run time; gone ones drop out.
+    this.onPerch = this.perches.some((p) => p.holds(body));
+    this.perches = this.perches.filter((p) => p.update(dt * 1000));
     // A landing: note how its air time began before that is cleared below.
     this.frame = { jumped: null, landed: null, skill: null };
     this.groundedAtFrameStart = this.grounded;
     if (this.groundedAtFrameStart) {
-      if (this.airborneBefore) this.frame.landed = { momentum: this.momentumAirJump, chain: this.chain };
-      this.skillUsedThisAir = false;
+      if (this.airborneBefore) this.frame.landed = { momentum: this.momentumAirJump, chain: this.chain, perch: this.onPerch };
+      // Only real ground makes the skill ready again (a perch isn't).
+      if (!this.onPerch) this.skillUsedThisAir = false;
     }
     if (this.grounded) {
       this.launched = false;
@@ -382,7 +420,7 @@ export class Pet {
       this.support = null;
       this.jumpedSinceGrounded = true;
       this.jumpQueuedAt = -Infinity;
-      this.frame.jumped = { chain: this.chain, momentum: isMomentumJump };
+      this.frame.jumped = { chain: this.chain, momentum: isMomentumJump, perch: this.onPerch };
     } else if (support) {
       // Ride the platform: match its vertical speed and sit exactly on its top, so a
       // descending platform can't leave the pet briefly falling (and flickering).
@@ -410,6 +448,16 @@ export class Pet {
     this.support = null;
     this.trickJump = false;
     return true;
+  }
+
+  // Boba's rocket ultimate: a boost straight up at `speed` (never slowing a faster rise);
+  // she steers and brakes as in a normal jump.
+  rocketBoost(speed: number): void {
+    this.body.setVelocityY(Math.min(this.body.velocity.y, -speed));
+    this.support = null;
+    this.launched = false;
+    this.trickJump = false;
+    this.momentumAirJump = false;
   }
 
   // Straight upward launch (bouncy mushroom); horizontal speed is left as it is.

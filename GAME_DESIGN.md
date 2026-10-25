@@ -26,7 +26,7 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 
 The game's worlds, pets, and opening screens are described by JSON files under `game/content/`, not by code:
 - `game/content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
-- `game/content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
+- `game/content/pets/<id>/pet.json`: a pet's name, selection order, signature skill and ultimate (§3) with any art they need (Boba's carrot and rocket), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
 - `game/content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
 - `game/content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
@@ -74,7 +74,8 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Build speed into higher momentum jumps (§5).
 - Collect treats along the climb (§2, "Treats").
 - Earn a double jump by landing higher, and spend it in the air (§5).
-- Play to your pet's signature skill, Boba's Nitro Pounce or Choco's Pawquake, paid for with mana (§3).
+- Play to your pet's signature skill, Boba's carrot or Choco's Pawquake, paid for with mana (§3).
+- Charge your pet's ultimate, Boba's rocket or Choco's wind, with combos and skips (§2, "The ultimate").
 - Spend treats at store platforms on mana and double jumps (§7.6).
 - Enjoy a cute, premium toy-like visual style with soft pastel colors and rounded shapes.
 
@@ -133,14 +134,14 @@ Rewards:
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 - How long a typical run should last, and so the size of a climb and its tiers. Not yet playtested: at about 1 s per platform, reaching #1000 takes 16 minutes or more of play without a fall.
 
-### Fast play (**Confirmed**, owner, 2026-10-24)
+### The ultimate (**Confirmed**, owner, 2026-10-25; it was fast play, 2026-10-24)
 
-- **Charging:** a combo landing that skips 5 floors or more (+5) is one charge; 3 charges make it ready. It doesn't charge while it runs or while the pet is exhausted. A store also sells charges (§7.6).
-- **The lightning button** (owner, 2026-10-24) sits at the edge on JUMP's side (the right, or the left with left-handed controls), just above the height of the SHOP button, where the thumb on JUMP reaches it easily (owner, 2026-10-24; it sat at mid-screen level with the combo at first), round, with its meter around it. It is hidden until the first charge, then fades in with a pop at each charge (one gold arc per charge). At 3 it turns gold, "FAST PLAY READY!" pops, and "TAP TO DASH" pulses beside it for about 3 s and fades (owner, 2026-10-24: only a notice that it is ready; the player may keep it and use it later), or goes at once with the tap that starts it. Tapping it when ready starts fast play, and the tap is the first dash (keyboard: F). It stays for the 5 s, a blue arc draining, so it can be tapped as fast as possible, then fades out; it is hidden while the pet is exhausted and until the next charge.
-- **5 seconds of fast play:** every tap of the lightning button (or JUMP) carries the pet instantly onto the next platform above the one it stands on, as fast as the player can tap. A platform that is collapsing, gone or faded out is passed over. Each dash goes up one floor, or by a random chance 2, 3 or 4 (owner, 2026-10-24: 4 at most; temporary odds 55 / 25 / 13 / 7 %). It counts as a combo landing that gained those floors, so the combo, score, tiers and records follow, and a skip gets its impact, trail along the dash and rewards (+4: a treat); the skill rests meanwhile. Moving left and right still works between taps. The camera follows faster while it runs.
-- Each world shows it its own way ("fast play" is the generic name). **The Sprout Trail:** the pet becomes a gust of wind: see-through and pale blue, wind circling it, and wind streaks from where it was to where it lands, with a soft puff at both ends.
+Every pet has an ultimate of its own (§3): Choco's wind and Boba's rocket. The meter that charges it, its length, the exhaustion after and its button are the same for every pet. (Until 2026-10-25 this was "fast play", the same for every pet: three +5 skips made it ready and every tap was a wind dash.)
+- **Charging:** a meter from 0 to 75. Each combo landing that gains floors adds 2 (configurable); a landing that skips 5 floors or more (+5) adds 10 instead of the 2; a store sells 25 (§7.6). It never goes past 75 and doesn't charge while the ultimate runs or the pet is exhausted.
+- **The ultimate button** (owner, 2026-10-24) sits at the edge on JUMP's side (the right, or the left with left-handed controls), just above the height of the SHOP button, where the thumb on JUMP reaches it easily (it sat at mid-screen level with the combo at first), round, with the pet's ultimate icon (owner, 2026-10-25: a wind icon for Choco, a rocket for Boba) and its meter around it. It is hidden until the meter has some charge, then fades in, the meter filling gold with a pop at each gain. Full, it turns gold, "ULTIMATE READY!" pops, and "TAP TO DASH" (Choco) or "TAP TO BOOST" (Boba) pulses beside it for about 3 s and fades (owner, 2026-10-24: only a notice that it is ready; the player may keep it and use it later), or goes at once with the tap that starts it. Tapping it when ready starts the ultimate, and the tap is also its first use (keyboard: F). It stays for the 5 s, a blue arc draining, so it can be tapped as fast as possible, then fades out; it is hidden while the pet is exhausted and until the meter charges again.
+- **5 seconds of ultimate:** every tap of the ultimate button (or JUMP) fires the pet's ultimate (§3): Choco dashes straight onto a platform, Boba boosts her rocket. Each aims 1 floor up, or by a random chance 2, 3 or 4 (owner, 2026-10-24: 4 at most; temporary odds 55 / 25 / 13 / 7 %); a platform that is collapsing, gone or faded out is passed over. The landing counts as a combo landing that gained those floors, so the combo, score, tiers and records follow, and a skip gets its impact, trail and rewards (+4: a treat); the skill rests meanwhile (its button dimmed). Moving left and right still works. The camera follows faster while it runs.
 - **Exhausted for 3 seconds** afterwards: dizzy stars circle above the pet's head under a bar draining for the 3 s, and its run speed and jump height (the double jump too) are 25% lower. No protection meanwhile (owner): the collapse wave, storms and falls work as usual.
-- It pauses with the run (menu, store, notes). Values and look **Temporary**; the wind and dizzy look are drawn in code until there is art (`FAST_PLAY` in `abilityConfig.ts`, `FAST_PLAY_FX` in `effectsConfig.ts`).
+- It pauses with the run (menu, store, notes). Values and look **Temporary**; the wind, the dizzy stars and the icons are drawn in code until there is art (`ULTIMATE` and `ROCKET` in `abilityConfig.ts`, `WIND_FX` and `DIZZY_FX` in `effectsConfig.ts`).
 
 ### "Floors to best" badge (**Confirmed**, owner, 2026-10-24)
 
@@ -172,7 +173,7 @@ Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana
 ### Treats — the collectible currency (**Confirmed**, owner, 2026-10-23)
 
 - Treats are collectibles placed in the climb, like coins in other platform games. Touching one collects it: it disappears for the rest of that run and adds 1 to the player's balance at once.
-- Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a double jump, or Boba's Nitro Pounce.
+- Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a double jump, or a pet's skill.
 - The balance is saved on the device as soon as a treat is collected, and survives reloads, retries, falls, world changes and pet changes. It is separate from the treats placed in a climb.
 - The balance is shown at the top centre of the run's screen; the game-over panel shows how many this run collected.
 - Treats in a World Generator test-play count for that run but are not added to the balance.
@@ -190,7 +191,7 @@ Research basis:
 
 ## 3. Playable Pets
 
-Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, double-jump rules, and level access. They differ in their art and their **signature skill** (owner, 2026-10-23; replaces "differences are visual only"). Another pet needs only its art and a `game/content/pets/<id>/pet.json` (see "Content files"); its `skill` names one of the skills below, or none.
+Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, double-jump rules, and level access. They differ in their art, their **signature skill** (owner, 2026-10-23; replaces "differences are visual only") and their **ultimate** (owner, 2026-10-25). Another pet needs only its art and a `game/content/pets/<id>/pet.json` (see "Content files"); its `skill` and `ultimate` name ones below, or none.
 
 ### Choco
 - A chocolate-brown dachshund.
@@ -206,24 +207,36 @@ Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics
 
 Both pets must stay viable for the whole game; neither skill should make the other pet strictly better. Both skills are separate from the shared double jump (§5): neither spends, earns, or refunds charges. Both are paid for with mana (below).
 
-**Boba — Nitro Pounce (active).**
-- Pressing the skill button (`POUNCE`, just left of JUMP; owner, 2026-10-23) while airborne gives a short burst: upward lift and a push toward the held direction (or the way Boba is moving).
-- Once per air time; it is ready again after landing. The button lights only while it can fire (airborne, not on a wall, not yet used this air time).
-- Meant for correcting a jump, reaching higher platforms, and reaching treats in harder places. It uses the normal physics and collision, so it can't pass through walls or platforms' rules.
+**Boba — Carrot (active; owner, 2026-10-25, replacing her Nitro Pounce).**
+- Pressing the skill button (`CARROT`, just left of JUMP) while airborne places a carrot platform under her feet (the owner's art, `boba-skill-carrot.png`). She can stand on it for 2 s; then it shakes briefly and drops away. Rising when she places it, she comes back down onto it.
+- It doesn't break the combo: landing on it neither extends nor ends the combo, and the combo's window waits while she stands there. It isn't a floor for the score, tiers or traps either, and landing on it earns no double-jump charge.
+- 5 mana, once per real landing (owner): jumping off the carrot doesn't make it ready again; only landing on a real platform does, so there are no carrot staircases.
+- Meant for giving the player time to line up the next jump: a place to stand in midair, and a fresh normal jump from there. Collision is a flat one-way top like any platform's.
+- (Nitro Pounce, 2026-10-23 to 25: a burst of lift and a push toward the held direction, once per air time.)
 
 **Choco — Pawquake (active; owner, 2026-10-23, replacing the passive Paw Bounce).**
 - Pressing the skill button (`QUAKE`, just left of JUMP) while airborne: a powerful midair paw stomp that propels Choco sharply upward.
 - Mostly vertical: a strong upward push and no sideways push (his horizontal speed is left as it is). It never slows a faster rise, such as just after a mushroom launch.
-- Same rules as Nitro Pounce: once per air time, ready again after landing; not on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, during a wall bounce's push, or while the run is paused or over.
+- Once per air time, ready again after landing; not on the ground, on a wall, on the frame of a mushroom or wall-bounce launch, during a wall bounce's push, or while the run is paused or over (the same rules hold for the carrot).
 - Meant for recovering height and reaching nearby higher platforms. It doesn't guarantee a landing.
 
-The two skills differ: Nitro Pounce is a directional burst for reaching distant platforms and changing course; Pawquake is a vertical burst for recovering height.
+The two skills differ: the carrot is a pause in midair to plan the next jump from; Pawquake is a vertical burst for recovering height.
 
 Neither skill is a jump: they don't extend or break a momentum chain, and they never spend or earn double-jump charges. A JUMP and a skill pressed on the same frame fire only the skill.
 
-Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba's Pounce shows the running plume (an existing effect). Pawquake shows a paw-print shockwave with mint, cream and gold sparks where Choco stomped: a **temporary drawing in code**, because no art for it exists (the sheet needed is listed in `ASSET_INVENTORY.md`). Choco keeps his midair animation during it: there are no stomp frames, and the `tricks` sheet stays reserved for the momentum flip (§13). No sound (no audio system) and no reduced-motion handling (no such setting exists).
+Values (Pawquake's lift; the carrot's size, 2 s and its shake and drop) are **Temporary** tuning, `abilityConfig.ts` (`PAWQUAKE`, `CARROT`). Feedback: Boba's carrot pops in with a small dust puff. Pawquake (owner, 2026-10-25: "a quake impact mid air, like cracking") cracks the air where Choco stomped: jagged cracks shoot out from his feet, some branching, with a flash and shards flying off, over a paw-print shockwave with mint, cream and gold sparks. Both are **temporary drawings in code**, because no art for them exists (listed in `ASSET_INVENTORY.md`). Choco keeps his midair animation during it: there are no stomp frames, and the `tricks` sheet stays reserved for the momentum flip (§13). No sound (no audio system) and no reduced-motion handling (no such setting exists).
 
 **Open:** whether the two skills are balanced, which needs playtests.
+
+### Ultimates (**Confirmed**, owner, 2026-10-25)
+
+Charged and started the same way for every pet (§2, "The ultimate"); what a tap does during its 5 s is the pet's own.
+
+**Choco — Wind (icon: wind).** He becomes a gust of wind: see-through and pale blue, wind circling him. Every tap carries him instantly onto a platform 1–4 floors up, with wind streaks from where he was to where he lands and a soft puff at both ends (fast play's dash, Choco's own since 2026-10-25).
+
+**Boba — Rocket (icon: rocket).** She wears a carrot rocket on her back (the owner's sheet, `boba-ultimate-rocket.png`). Every tap boosts her straight up, just enough to clear a platform 1–4 floors above (picked like Choco's dashes). She steers as in any jump, so landing on it is up to her and a boost can miss (owner's choice). Each boost plays the rocket's flame up (poses 2 → 6) and lets it die down again (6 → 2), a weakening boost; between boosts a small flame in the air, none on the ground.
+
+**Open:** the rocket's look on her back (ASSET_INVENTORY discrepancy 22), and whether the two ultimates are balanced.
 
 ### Mana (**Confirmed**, owner, 2026-10-23)
 
@@ -233,7 +246,7 @@ Values (lift, push) are **Temporary** tuning, `abilityConfig.ts`. Feedback: Boba
 - Separate from treats and double-jump charges.
 - Shown just above the skill button (owner, 2026-10-23: each reading over the button it is for): the flask icon, the amount, and a bar under it. The skill button lights only while the skill can fire and is affordable.
 
-**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; +3 per falling leaf and +2 per floating mote touched (owner); Nitro Pounce and Pawquake cost 5 each (owner's values, 2026-10-23). Mana is per run, like double-jump charges (not saved between runs).
+**Temporary** values (`abilityConfig.ts`, `MANA`): max 100; each run starts full; +3 per falling leaf and +2 per floating mote touched (owner); the carrot and Pawquake cost 5 each (owner's values, 2026-10-23 and 25). Mana is per run, like double-jump charges (not saved between runs).
 
 ### Pet art rules
 
@@ -279,15 +292,15 @@ Frame assignments per sheet are in each pet's `pet.json` and recorded in [`ASSET
 Mobile touch controls:
 - Left (`<`) and right (`>`) directional controls in the lower-left area.
 - Jump control (`JUMP`) in the lower-right area. In the air, JUMP is the double jump when one has been earned (§5): the button turns green while it would be one (owner, 2026-10-23). Otherwise a midair JUMP does nothing.
-- Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `POUNCE`, Choco's `QUAKE` (§3). Lit while the skill can fire and there is mana for it, dimmed otherwise.
-- The lightning button (2026-10-24) at the edge on JUMP's side, just above SHOP's height: fast play (§2).
-- Left-handed controls (owner, 2026-10-24; a menu switch, §10.5): the row is mirrored, `<` and `>` lower-right and JUMP with the skill button lower-left, their counters over them; the lightning button moves to the left edge and the combo to the right edge.
+- Skill control just left of JUMP (owner, 2026-10-23), for a pet with a skill: Boba's `CARROT`, Choco's `QUAKE` (§3). Lit while the skill can fire and there is mana for it, dimmed otherwise.
+- The ultimate button (2026-10-24) at the edge on JUMP's side, just above SHOP's height, with the pet's ultimate icon: the ultimate (§2).
+- Left-handed controls (owner, 2026-10-24; a menu switch, §10.5): the row is mirrored, `<` and `>` lower-right and JUMP with the skill button lower-left, their counters over them; the ultimate button moves to the left edge and the combo to the right edge.
 - `SHOP` (2026-10-23): shown above the counters over the control row only while the pet stands on a store platform (§7.6). Tapping it opens the store; landing alone never does.
 - A pause button in the top-right corner (2026-10-24) opens the run's menu (§10.5).
 - Support holding a direction while jumping.
 - Releasing a control must stop its corresponding input cleanly. Prevent stuck movement if a pointer is released outside a button or touch is interrupted.
 
-Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; the skill on X or Shift; the store on Down or S; fast play on F).
+Keyboard input may be supported for desktop development and testing, with a conventional, documented mapping and centralized input handling (current keys in `TECH_STACK.md`; the skill on X or Shift; the store on Down or S; the ultimate on F).
 
 Controls should be large enough for mobile use without obscuring the pet or the next landing area.
 
@@ -362,7 +375,8 @@ In the World Generator (the World Builder app, `world-builder/`, a development t
 - The generator only places reachable jumps.
 - A checker runs on every platform and lists the unreachable jumps (errors). (Owner, 2026-10-25: the warnings, such as platforms in a hop's arc or trunks in a hop's way, are no longer listed: the climb is tested by playing.)
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
-- Test-play helpers (owner, 2026-10-24): three switches in the panel, remembered, for easier testing: **unlimited fast play** (ready again whenever it is charging; the dizzy spell still follows each one), **unlimited mana** (kept full) and **unlimited double jumps** (kept at the cap), and **no collapse wave** (the platforms behind the pet stop falling away from #300; falling and fading platforms still work). Test-plays only; a normal run never gets them.
+- Test-play pet (owner, 2026-10-26): the menu's Test-play section picks the pet to test with (Boba or Choco, every pet with a pet.json), remembered like the game's choice; picked during a test-play, the test-play starts again with it from the floor the pet stands on.
+- Test-play helpers (owner, 2026-10-24): three switches in the panel, remembered, for easier testing: **unlimited ultimate** (full again whenever it is charging; the dizzy spell still follows each one), **unlimited mana** (kept full) and **unlimited double jumps** (kept at the cap), and **no collapse wave** (the platforms behind the pet stop falling away from #300; falling and fading platforms still work). Test-plays only; a normal run never gets them.
 - **Save** writes the climb into the repo (`game/content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
 - Toolbox, named by type (owner, 2026-10-25): **Standard, Mover, Temporary, Bounce, Wallbounce, Store, Treat**, and **Range generate**. Pick a type, click where it goes, anywhere. A new mover moves sideways (up and down is set in its properties). The properties' Type uses the same names (bounce: a platform with a mushroom; store: a plain one with the shop; a mover can carry a bounce).
   - Any platform, wallbounce or treat can be moved, resized, changed or deleted.
@@ -391,7 +405,7 @@ Types unlock by floor number, the same in every world (owner, 2026-10-23, replac
 Generated platforms follow the placement rules (owner, 2026-10-23: the random run's rules, below, for every generated climb: auto ranges, manual drafts and the Peak):
 - Auto ranges get the whole set: the comfortable backbone where a normal jump never skips a floor, readable spacing, gates (momentum, skill, double jump, the three wall-bounce layouts) after a wide runway, the ramp every 100 floors, a breather every 50, and types unlocking with height. Every platform type is generated, trunks, up-and-down movers and mushrooms on movers included.
 - A manual range's first draft is backbone hops only (no gates, no trunks), so the owner starts from something readable.
-- Saved climbs are played by every pet, so their skill and double-jump gates are sized for the weakest skill (today Boba's Nitro Pounce, about 148 px); Choco makes them more easily. The Peak, generated during the run, fits the pet being played.
+- Saved climbs are played by every pet, so their skill and double-jump gates are sized for the weakest skill (today Boba's carrot, a fresh normal jump of about 199 px from where she places it; Nitro Pounce, about 148 px, until 2026-10-25); Choco makes them more easily. Climbs saved before the carrot keep their gates, which are now easier. The Peak, generated during the run, fits the pet being played.
 - A gate platform is marked in the climb file (`gate`), and the checker checks the hop onto it with the help it allows.
 - The rules count floors as if every earlier tier had its default size, so adding or deleting a hand-made platform doesn't move the breathers and ramp of the tiers after it. Each range keeps its own random stream, and no gate lands on the last floor of a range that another follows.
 
@@ -608,10 +622,10 @@ Behaviour:
 The store panel:
 - The world's store title (The Sprout Trail: "Sprout Trail Shop"), the treat balance, mana against its max, and double jumps with charges against the tier's capacity.
 - One card per item with its icon, price and what it restores, and a BUY button; CLOSE.
-- Items: a mana refill, a double jump, and a fast play charge (owner, 2026-10-24: 25 treats a charge; it can only be bought while fast play is charging, so it is `FULL` while it is ready, running or the pet is exhausted). The double jump is sold whole (owner, 2026-10-23: "15 treats = 1 double jump"), not as charges; charges already earned towards the next one are kept. A purchase takes the price once and adds up to the item's amount, never past capacity (charges beyond the cap are dropped). An item can't be bought without enough treats (its price turns red) or when there is no room (`FULL`). A double tap buys once.
+- Items: a mana refill, a double jump, and an ultimate charge (owner, 2026-10-25: +25 of the meter's 75, for 25 treats; it can only be bought while the meter is charging, up to full, so it is `FULL` while the ultimate is ready, running or the pet is exhausted; the card shows the pet's ultimate icon). The double jump is sold whole (owner, 2026-10-23: "15 treats = 1 double jump"), not as charges; charges already earned towards the next one are kept. A purchase takes the price once and adds up to the item's amount, never past capacity (charges beyond the cap are dropped). An item can't be bought without enough treats (its price turns red) or when there is no room (`FULL`). A double tap buys once.
 - A World Generator test-play buys with a copy of the balance; the saved balance is untouched.
 
-**Temporary** (world.json `store`, `runConfig.ts`): mana refill 10 treats for +50 mana; double jump 15 treats for +1 double jump; fast play charge 25 treats for +1 charge (the owner's price). The full price is paid even when the capacity cuts the restore short; the card shows what it will actually add. Panel and SHOP look and wording.
+**Temporary** (world.json `store`, `runConfig.ts`): mana refill 10 treats for +50 mana; double jump 15 treats for +1 double jump; ultimate charge 25 treats for +25 charge (the owner's values). The full price is paid even when the capacity cuts the restore short; the card shows what it will actually add. Panel and SHOP look and wording.
 
 Art: the sheet is one long platform with six stalls standing on it (closed → opening → open → lit → closing → closed), not six self-contained frames (`ASSET_INVENTORY.md`). The game cuts the stalls only and stands them on the standard platform art.
 
@@ -859,7 +873,7 @@ Movement and platforms:
 - Moving-platform paths, speed, and pause behavior.
 - Falling and fading platforms: warning and drop times, the fade cycle, how often each appears per floor, and their look until art exists.
 - The collapse wave: its start floor, pace by floor, shake and drop, and the grace on the platform stood on.
-- Fast play: the skips that charge it and how many, its length, the exhaustion's length and strength, and the wind and dizzy look (drawn stand-ins until there is art).
+- The ultimate: the meter (75; +2 a combo landing, +10 a skip of +5), its length, the exhaustion's length and strength, the rocket's boost height and look, and the wind, dizzy and icon looks (drawn stand-ins until there is art).
 
 Look and feel:
 - Background transition thresholds and parallax speeds.
@@ -878,8 +892,8 @@ Treats, skills, and the double jump:
 - Store prices and amounts, whether a capped purchase should cost less, and whether anything else should be sold.
 - Mana: max, starting amount, skill costs, and whether it should carry between runs.
 - Treat placement rates; whether hand-made climbs should place treats in their manual ranges (`climb01` has none there).
-- Whether Nitro Pounce and Pawquake are balanced against each other; their values.
-- Pawquake's effect art and a stomp pose for Choco (temporary: a drawn burst, the midair frames).
+- Whether the carrot and Pawquake are balanced against each other; their values (the carrot's size and 2 s).
+- Pawquake's effect art and a stomp pose for Choco (temporary: a drawn crack and burst, the midair frames).
 - Double jump: starting charges, capacities per tier, reward, the minimum rise.
 - Store stall size next to the pet, and the SHOP and panel look.
 - The storm cloud: its waits, warning, trap length, Hold and freeze times, mana loss, how often each kind comes, and its look (rain, tints, crackle, labels).

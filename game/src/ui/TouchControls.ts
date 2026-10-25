@@ -1,26 +1,27 @@
 import Phaser from 'phaser';
 import { OPENING } from '../config/openingConfig';
-import { RUN } from '../config/runConfig';
+import type { PetUltimate } from '../../../shared/src/content/schema';
 import { ensureHudFont, hudText } from './hudFont';
+import { drawUltimateIcon } from './ultimateIcons';
 
 // On-screen buttons: < and > lower-left, JUMP lower-right (GAME_DESIGN.md §4; mirrored
 // for left-handed play, owner 2026-10-24: < > lower-right, JUMP lower-left). JUMP
 // turns green while a double jump can be used (owner, 2026-10-23). A pet with an
 // active skill also gets a skill button just left of JUMP, lit while the skill can
-// fire. The lightning button, for fast play (owner, 2026-10-24), sits at the edge on
-// JUMP's side, just above the SHOP button's height (the scene passes its centre): hidden until the first charge, then a meter of its
-// charges, gold when ready (with TAP TO DASH for 3 s, a notice only), blue and draining
-// while it runs, fading out when it ends. Purely visual plus hit-testing;
-// InputController decides what is pressed.
+// fire. The ultimate button (owner, 2026-10-24 as fast play's lightning button; the
+// pet's own icon since 2026-10-25: Choco's wind, Boba's rocket) sits at the edge on
+// JUMP's side, just above the SHOP button's height (the scene passes its centre): hidden
+// until the meter has some charge, then the meter around it, gold when full (with TAP TO
+// DASH or TAP TO BOOST for 3 s, a notice only), blue and draining while it runs, fading
+// out when it ends. Purely visual plus hit-testing; InputController decides what is
+// pressed.
 
-export type TouchButtonId = 'left' | 'right' | 'jump' | 'skill' | 'fast';
+export type TouchButtonId = 'left' | 'right' | 'jump' | 'skill' | 'ultimate';
 
-// What the lightning button shows (FastPlay's phase and meter).
-export interface FastButtonState {
+// What the ultimate button shows (the meter's phase and fill).
+export interface UltimateButtonState {
   phase: 'charging' | 'ready' | 'active' | 'exhausted';
-  fraction: number;
-  charges: number;
-  chargesToFill: number;
+  fraction: number; // the charge while charging, the time left while active or exhausted
 }
 
 export const TOUCH_LAYOUT = {
@@ -30,13 +31,14 @@ export const TOUCH_LAYOUT = {
   margin: 28,
   hitSlop: 12, // extra touch area around each button
   skillGap: 32, // left of JUMP; more than two hit slops, so the touch areas never overlap
-  fastSize: 83, // the lightning button, round (104 until 2026-10-24: 20% smaller)
-  fastAboveShop: 18, // its bottom this far above the SHOP button's top
-  fastFadeInMs: 200,
-  fastFadeOutMs: 550,
-  fastPunch: { scale: 1.35, ms: 260 }, // on each new charge and when it turns ready
-  // TAP TO DASH: a notice that fast play is ready, shown this long (fading out at the end)
-  // or until the tap that starts it; the player may keep it for later (owner, 2026-10-24).
+  ultimateSize: 83, // the ultimate button, round (104 until 2026-10-24: 20% smaller)
+  ultimateAboveShop: 18, // its bottom this far above the SHOP button's top
+  ultimateFadeInMs: 200,
+  ultimateFadeOutMs: 550,
+  ultimatePunch: { scale: 1.35, ms: 260 }, // on each gain of charge and when it turns ready
+  // TAP TO DASH / BOOST: a notice that the ultimate is ready, shown this long (fading out
+  // at the end) or until the tap that starts it; the player may keep it for later (owner,
+  // 2026-10-24).
   tapLabel: { showMs: 3000, popMs: 220, pulseMs: 450, fadeMs: 400 },
   depth: 100,
 } as const;
@@ -52,15 +54,18 @@ export class TouchControls {
   private readonly buttons: Partial<Record<TouchButtonId, Button>> & Record<'left' | 'right' | 'jump', Button>;
   private skillReady = false;
   private jumpBoost = false;
-  private fast: FastButtonState = { phase: 'charging', fraction: 0, charges: 0, chargesToFill: 3 };
-  // Shown (and tappable) only with a charge, ready or running; a punch scales its radius.
-  private fastShown = false;
-  private fastPunch = 1;
+  private ult: UltimateButtonState = { phase: 'charging', fraction: 0 };
+  // Shown (and tappable) only with some charge, ready or running; a punch scales its radius.
+  private ultShown = false;
+  private ultPunch = 1;
+  private readonly ultIcon: PetUltimate | null;
   private readonly tapLabel: Phaser.GameObjects.BitmapText;
   private readonly scene: Phaser.Scene;
 
   // `skillLabel`: the active skill's button text (no skill button without one).
-  constructor(scene: Phaser.Scene, options: { skillLabel?: string } = {}) {
+  // `ultimate`: the pet's ultimate, for its icon (no ultimate button without one), and
+  // `tapLabel` the notice shown when it turns ready.
+  constructor(scene: Phaser.Scene, options: { skillLabel?: string; ultimate?: PetUltimate | null; tapLabel?: string } = {}) {
     this.scene = scene;
     const make = (text: string): Button => ({
       rect: new Phaser.Geom.Rectangle(),
@@ -79,15 +84,17 @@ export class TouchControls {
         .setDepth(TOUCH_LAYOUT.depth + 1),
       pressed: false,
     });
-    this.buttons = { left: make('<'), right: make('>'), jump: make('JUMP'), fast: make('') };
+    this.buttons = { left: make('<'), right: make('>'), jump: make('JUMP') };
+    this.ultIcon = options.ultimate ?? null;
+    if (this.ultIcon) this.buttons.ultimate = make('');
     this.buttons.jump.label.setFontSize(36);
     if (options.skillLabel) {
       this.buttons.skill = make(options.skillLabel);
       this.buttons.skill.label.setFontSize(28);
     }
-    this.buttons.fast!.bg.setAlpha(0);
+    this.buttons.ultimate?.bg.setAlpha(0);
     ensureHudFont(scene);
-    this.tapLabel = hudText(scene, RUN.copy.fastPlay.tapToDash, 30, '#ffd34d').setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth + 1).setAlpha(0);
+    this.tapLabel = hudText(scene, options.tapLabel ?? '', 30, '#ffd34d').setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth + 1).setAlpha(0);
   }
 
   private get ids(): TouchButtonId[] {
@@ -101,45 +108,46 @@ export class TouchControls {
     this.redraw('skill');
   }
 
-  // The lightning button's meter (redrawn only when it changes visibly).
-  setFastState(state: FastButtonState): void {
-    const f = this.fast;
-    if (f.phase === state.phase && f.charges === state.charges && Math.abs(f.fraction - state.fraction) < 0.01) return;
-    const visible = (s: FastButtonState) => s.phase === 'ready' || s.phase === 'active' || (s.phase === 'charging' && s.charges > 0);
+  // The ultimate button's meter (redrawn only when it changes visibly).
+  setUltimateState(state: UltimateButtonState): void {
+    if (!this.buttons.ultimate) return;
+    const f = this.ult;
+    if (f.phase === state.phase && Math.abs(f.fraction - state.fraction) < 0.005) return;
+    const visible = (s: UltimateButtonState) => s.phase === 'ready' || s.phase === 'active' || (s.phase === 'charging' && s.fraction > 0);
     const turnedReady = state.phase === 'ready' && f.phase !== 'ready';
-    const gained = turnedReady || (state.phase === 'charging' && state.charges > f.charges);
-    this.fast = state;
-    if (visible(state) !== this.fastShown) this.fadeFast(visible(state));
-    if (gained && this.fastShown) this.punchFast();
+    const gained = turnedReady || (state.phase === 'charging' && f.phase === 'charging' && state.fraction > f.fraction);
+    this.ult = state;
+    if (visible(state) !== this.ultShown) this.fadeUltimate(visible(state));
+    if (gained && this.ultShown) this.punchUltimate();
     if (turnedReady) this.showTapLabel(true);
     else if (f.phase === 'ready' && state.phase !== 'ready') this.showTapLabel(false);
-    this.redraw('fast');
+    this.redraw('ultimate');
   }
 
-  // Fade the lightning button in (a charge came) or out (fast play is over). Hidden, it
+  // Fade the ultimate button in (charge came) or out (the ultimate is over). Hidden, it
   // takes no taps at once.
-  private fadeFast(on: boolean): void {
-    this.fastShown = on;
-    const bg = this.buttons.fast!.bg;
+  private fadeUltimate(on: boolean): void {
+    this.ultShown = on;
+    const bg = this.buttons.ultimate!.bg;
     this.scene.tweens.killTweensOf(bg);
-    this.scene.tweens.add({ targets: bg, alpha: on ? 1 : 0, duration: on ? TOUCH_LAYOUT.fastFadeInMs : TOUCH_LAYOUT.fastFadeOutMs, ease: on ? 'Quad.Out' : 'Quad.In' });
+    this.scene.tweens.add({ targets: bg, alpha: on ? 1 : 0, duration: on ? TOUCH_LAYOUT.ultimateFadeInMs : TOUCH_LAYOUT.ultimateFadeOutMs, ease: on ? 'Quad.Out' : 'Quad.In' });
   }
 
-  private punchFast(): void {
-    const p = TOUCH_LAYOUT.fastPunch;
+  private punchUltimate(): void {
+    const p = TOUCH_LAYOUT.ultimatePunch;
     this.scene.tweens.addCounter({
       from: p.scale,
       to: 1,
       duration: p.ms,
       ease: 'Back.Out',
       onUpdate: (tween) => {
-        this.fastPunch = tween.getValue() ?? 1;
-        this.redraw('fast');
+        this.ultPunch = tween.getValue() ?? 1;
+        this.redraw('ultimate');
       },
     });
   }
 
-  // TAP TO DASH beside the button when it turns ready: pops in, pulses twice, holds, and
+  // TAP TO DASH / BOOST beside the button when it turns ready: pops in, pulses twice, holds, and
   // fades out by TOUCH_LAYOUT.tapLabel.showMs; gone sooner at the tap that starts it.
   private showTapLabel(on: boolean): void {
     const label = this.tapLabel;
@@ -175,8 +183,8 @@ export class TouchControls {
 
   // Lay out against the screen (not the world); insets are device safe areas in game px.
   // Left-handed mirrors the row: < > on the right, JUMP and the skill on the left.
-  // `fastCenterY`: the lightning button's centre (just above SHOP's height).
-  layout(width: number, height: number, insets: { bottom: number }, options: { leftHanded?: boolean; fastCenterY?: number } = {}): void {
+  // `ultimateCenterY`: the ultimate button's centre (just above SHOP's height).
+  layout(width: number, height: number, insets: { bottom: number }, options: { leftHanded?: boolean; ultimateCenterY?: number } = {}): void {
     const { size, jumpWidth, gap, margin, skillGap } = TOUCH_LAYOUT;
     const left = !!options.leftHanded;
     const y = height - insets.bottom - margin - size;
@@ -191,19 +199,21 @@ export class TouchControls {
       this.buttons.jump.rect.setTo(width - margin - jumpWidth, y, jumpWidth, size);
       this.buttons.skill?.rect.setTo(width - margin - jumpWidth - skillGap - size, y, size, size);
     }
-    // The lightning button: at the screen's edge on JUMP's side, at `fastCenterY`.
-    const fs = TOUCH_LAYOUT.fastSize;
-    const cy = options.fastCenterY ?? height * 0.4;
-    this.buttons.fast?.rect.setTo(left ? margin : width - margin - fs, cy - fs / 2, fs, fs);
-    const r = this.buttons.fast!.rect;
-    this.tapLabel.setOrigin(left ? 0 : 1, 0.5).setPosition(left ? r.right + 22 : r.left - 22, r.centerY);
+    // The ultimate button: at the screen's edge on JUMP's side, at `ultimateCenterY`.
+    const us = TOUCH_LAYOUT.ultimateSize;
+    const cy = options.ultimateCenterY ?? height * 0.4;
+    const r = this.buttons.ultimate?.rect;
+    if (r) {
+      r.setTo(left ? margin : width - margin - us, cy - us / 2, us, us);
+      this.tapLabel.setOrigin(left ? 0 : 1, 0.5).setPosition(left ? r.right + 22 : r.left - 22, r.centerY);
+    }
     for (const id of this.ids) this.redraw(id);
   }
 
   hitTest(x: number, y: number): TouchButtonId | null {
     const s = TOUCH_LAYOUT.hitSlop;
     for (const id of this.ids) {
-      if (id === 'fast' && !this.fastShown) continue;
+      if (id === 'ultimate' && !this.ultShown) continue;
       const r = this.buttons[id]!.rect;
       if (x >= r.left - s && x <= r.right + s && y >= r.top - s && y <= r.bottom + s) return id;
     }
@@ -223,7 +233,7 @@ export class TouchControls {
   private redraw(id: TouchButtonId): void {
     const { rect, bg, label, pressed } = this.buttons[id]!;
     bg.clear();
-    if (id === 'fast') return this.drawFast(bg, rect, pressed);
+    if (id === 'ultimate') return this.drawUltimate(bg, rect, pressed);
     if (id === 'skill' || (id === 'jump' && this.jumpBoost)) {
       // Skill: coral when it can fire, faded when not. JUMP: green while a double jump
       // can be used.
@@ -244,47 +254,27 @@ export class TouchControls {
     label.setPosition(rect.centerX, rect.centerY);
   }
 
-  // The lightning button: a round button with a bolt, and around it the meter: one arc per
-  // charge while charging, full and gold when ready, a blue arc draining while fast play
-  // runs, a grey one while exhausted.
-  private drawFast(g: Phaser.GameObjects.Graphics, rect: Phaser.Geom.Rectangle, pressed: boolean): void {
-    const f = this.fast;
+  // The ultimate button: a round button with the pet's ultimate icon, and around it the
+  // meter: filling gold while charging, full when ready, a blue arc draining while the
+  // ultimate runs, a grey one while exhausted.
+  private drawUltimate(g: Phaser.GameObjects.Graphics, rect: Phaser.Geom.Rectangle, pressed: boolean): void {
+    const f = this.ult;
     const cx = rect.centerX;
     const cy = rect.centerY;
-    const r = (rect.width / 2) * this.fastPunch;
+    const r = (rect.width / 2) * this.ultPunch;
     const ready = f.phase === 'ready';
     const active = f.phase === 'active';
     const fill = ready ? 0xffc93c : active ? 0x6fd3ff : 0xffffff;
     g.fillStyle(fill, ready || active ? (pressed ? 0.95 : 0.8) : 0.18).fillCircle(cx, cy, r);
     g.lineStyle(4, 0xffffff, ready || active ? 0.95 : 0.4).strokeCircle(cx, cy, r);
-    // The bolt.
-    const s = r * 0.62;
-    g.fillStyle(ready || active ? 0xffffff : 0xfff6e6, ready || active ? 1 : 0.6);
-    g.fillPoints(
-      [
-        { x: cx + s * 0.15, y: cy - s },
-        { x: cx - s * 0.5, y: cy + s * 0.12 },
-        { x: cx - s * 0.02, y: cy + s * 0.12 },
-        { x: cx - s * 0.2, y: cy + s },
-        { x: cx + s * 0.55, y: cy - s * 0.2 },
-        { x: cx + s * 0.05, y: cy - s * 0.2 },
-      ].map((p) => new Phaser.Geom.Point(p.x, p.y)),
-      true,
-    );
+    // The pet's icon.
+    if (this.ultIcon) drawUltimateIcon(g, this.ultIcon, cx, cy, r * 0.62, ready || active ? 0xffffff : 0xfff6e6, ready || active ? 1 : 0.6);
     // The meter, a ring just outside the button.
     const ringR = r + 9;
     const start = -Math.PI / 2;
     g.lineStyle(7, 0x1d3a2b, 0.45).strokeCircle(cx, cy, ringR);
-    if (f.phase === 'charging') {
-      const gap = 0.18;
-      const seg = (Math.PI * 2) / f.chargesToFill;
-      for (let i = 0; i < f.charges; i++) {
-        g.lineStyle(7, 0xffc93c, 1).beginPath();
-        g.arc(cx, cy, ringR, start + i * seg + gap / 2, start + (i + 1) * seg - gap / 2);
-        g.strokePath();
-      }
-    } else if (f.fraction > 0) {
-      g.lineStyle(7, ready ? 0xffc93c : active ? 0x6fd3ff : 0x9a9a8c, 1).beginPath();
+    if (f.fraction > 0) {
+      g.lineStyle(7, ready || f.phase === 'charging' ? 0xffc93c : active ? 0x6fd3ff : 0x9a9a8c, 1).beginPath();
       g.arc(cx, cy, ringR, start, start + Math.PI * 2 * f.fraction);
       g.strokePath();
     }

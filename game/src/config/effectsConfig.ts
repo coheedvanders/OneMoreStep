@@ -183,17 +183,18 @@ export const SKIP_FX = {
   lightning: { bolts: 3, segments: 9, jagPx: 26, spreadPx: 70, width: 5, edgeWidth: 10, glowWidth: 22, color: 0xffffff, edge: 0x2d3f9e, glow: 0x7fb8ff, glowAlpha: 0.55, rejagMs: 70, showMs: 300, fadeMs: 220, strikeGlow: 200, strikeAlpha: 0.75, sparkles: 4 },
 } as const;
 
-// Fast play's look in The Sprout Trail (FastPlayFx; owner, 2026-10-24): drawn in code
-// until there is art. Wind streaks along each dash (fading from the tail) with a soft
-// puff at both ends; wind arcs circling the pet while it runs, which is also see-through
-// and pale blue; dizzy stars over the head and a draining bar while exhausted.
-// TEMPORARY values.
-export const FAST_PLAY_FX = {
+// Choco's wind ultimate's look (pets/choco/windFx.ts; owner, 2026-10-24 as fast play's):
+// drawn in code until there is art. Wind streaks along each dash (fading from the tail)
+// with a soft puff at both ends; wind arcs circling him while it runs, when he is also
+// see-through and pale blue. TEMPORARY values.
+export const WIND_FX = {
   wind: { streaks: 5, spreadPx: 22, wavePx: 12, segments: 10, width: 7, colors: [0xffffff, 0xcff2ff, 0x8fd8ff], alpha: 0.9, lifeMs: 360, maxStreaks: 8, puffs: 8, puffMs: 380, puffSize: 170, puffAlpha: 0.7, puffTint: 0xdaf5ff },
   swirl: { arcs: 3, arcLength: 2.2, radiusX: 62, radiusY: 78, spinPerSecond: 2.2, width: 5, color: 0xffffff, alpha: 0.8 },
   pet: { alpha: 0.6, tint: 0xc8efff },
-  dizzy: { stars: 3, radiusX: 40, radiusY: 11, abovePx: 24, spinPerSecond: 1.4, starSize: 15, color: 0xffd34d, edge: 0x6a4a10, bar: { width: 76, height: 10, gapPx: 12, fill: 0xffd34d, back: 0x1d3a2b, backAlpha: 0.75 } },
 } as const;
+
+// The dizzy stars after any pet's ultimate (effects/DizzyStars.ts). TEMPORARY look.
+export const DIZZY_FX = { stars: 3, radiusX: 40, radiusY: 11, abovePx: 24, spinPerSecond: 1.4, starSize: 15, color: 0xffd34d, edge: 0x6a4a10, bar: { width: 76, height: 10, gapPx: 12, fill: 0xffd34d, back: 0x1d3a2b, backAlpha: 0.75 } } as const;
 
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.
 export interface AmbientKindConfig {

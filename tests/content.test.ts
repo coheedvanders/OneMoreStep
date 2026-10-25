@@ -61,6 +61,8 @@ test('every asset a content file names exists under assets/', () => {
 test('frame boxes fit inside their images', () => {
   assertBoxesFit(game.opening.home.logo.image, [game.opening.home.logo.visibleBox], 'logo');
   for (const p of pets) for (const [name, sheet] of Object.entries(p.sheets)) assertBoxesFit(sheet.image, sheet.frames, `${p.id} ${name}`);
+  for (const p of pets) if (p.skillArt) assertBoxesFit(p.skillArt.image, [p.skillArt.box], `${p.id} skillArt`);
+  for (const p of pets) if (p.ultimateArt) assertBoxesFit(p.ultimateArt.image, p.ultimateArt.frames, `${p.id} ultimateArt`);
   for (const w of worlds) {
     const pl = w.platforms;
     assertBoxesFit(pl.standard.image, [pl.standard.bbox], `${w.id} standard`);

@@ -1,4 +1,4 @@
-import { NITRO_POUNCE, PAWQUAKE } from '../config/abilityConfig';
+import { PAWQUAKE } from '../config/abilityConfig';
 import { MOMENTUM, MOVEMENT, PET_BODY } from '../config/petConfig';
 import { MUSHROOM } from '../config/platformConfig';
 import { mushroomShape } from '../platforms/BouncyMushroom';
@@ -38,15 +38,15 @@ export function reachParamsFromConfig(): ReachParams {
 // jump, a pet's skill on a normal jump, and a double jump plus the skill. Built live
 // (the random run, the endless Peak) it uses the pet being played.
 export function placementReach(skill: PetSkill | undefined): PlacementReach {
-  return reachWithSkillRise(skill ? riseFor(SKILL_UP_SPEED[skill], reachParamsFromConfig()) : 0);
+  return reachWithSkillRise(skill ? skillRiseOf(skill, reachParamsFromConfig()) : 0);
 }
 
 // For saved climbs, which every pet plays (owner, 2026-10-23): the weakest pet's skill
-// (Boba's Nitro Pounce today), so its skill and double-jump gates can be made by
+// (Boba's carrot today), so its skill and double-jump gates can be made by
 // every pet. A pet without a skill makes it 0, and then skill gates can't be placed.
 export function climbReach(): PlacementReach {
   const p = reachParamsFromConfig();
-  const rises = allPets().map((pet) => (pet.skill ? riseFor(SKILL_UP_SPEED[pet.skill], p) : 0));
+  const rises = allPets().map((pet) => (pet.skill ? skillRiseOf(pet.skill, p) : 0));
   return reachWithSkillRise(rises.length ? Math.min(...rises) : 0);
 }
 
@@ -60,4 +60,8 @@ function reachWithSkillRise(skillRise: number): PlacementReach {
   };
 }
 
-const SKILL_UP_SPEED: Record<PetSkill, number> = { nitroPounce: NITRO_POUNCE.upSpeed, pawquake: PAWQUAKE.upSpeed };
+// The extra rise a pet's skill adds to a normal jump: Pawquake's stomp; the carrot (owner,
+// 2026-10-25), a perch to jump from again, so a fresh normal jump from where it was placed.
+function skillRiseOf(skill: PetSkill, p: ReachParams): number {
+  return riseFor(skill === 'pawquake' ? PAWQUAKE.upSpeed : MOVEMENT.jumpVelocity, p);
+}

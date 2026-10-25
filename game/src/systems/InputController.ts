@@ -34,21 +34,21 @@ export interface MoveIntent {
   // True only on the frame the skill input goes down (a separate button and keys, so
   // one press can never be both a jump and a skill).
   skillPressed: boolean;
-  // The lightning button (fast play), or F.
-  fastPressed: boolean;
+  // The ultimate button, or F.
+  ultimatePressed: boolean;
 }
 
 export class InputController {
   private readonly keys: Record<'left' | 'right' | 'a' | 'd' | 'up' | 'w' | 'space' | 'x' | 'shift' | 'f', Phaser.Input.Keyboard.Key> | null;
   private wasJumpHeld = false;
   private wasSkillHeld = false;
-  private wasFastHeld = false;
+  private wasUltimateHeld = false;
   // Identifiers of the fingers really down, from the latest touch event.
   private liveTouches: Set<number> | null = null;
   // JUMP and skill presses seen at touchstart, not yet read by update().
   private latchedJump = false;
   private latchedSkill = false;
-  private latchedFast = false;
+  private latchedUltimate = false;
   private readonly onTouchEvent = (event: TouchEvent) => {
     this.liveTouches = new Set(Array.from(event.touches, (t) => t.identifier));
     if (event.type !== 'touchstart') return;
@@ -57,7 +57,7 @@ export class InputController {
       const id = this.touch.hitTest(scale.transformX(t.pageX), scale.transformY(t.pageY));
       if (id === 'jump') this.latchedJump = true;
       if (id === 'skill') this.latchedSkill = true;
-      if (id === 'fast') this.latchedFast = true;
+      if (id === 'ultimate') this.latchedUltimate = true;
     }
   };
   private readonly onFocusLost = () => {
@@ -85,8 +85,8 @@ export class InputController {
           f: Phaser.Input.Keyboard.KeyCodes.F,
         }) as InputController['keys'])
       : null;
-    // Fast play is tapped as fast as possible: a quick F press between two frames still counts.
-    this.keys?.f.on('down', () => (this.latchedFast = true));
+    // The ultimate is tapped as fast as possible: a quick F press between two frames still counts.
+    this.keys?.f.on('down', () => (this.latchedUltimate = true));
 
     scene.game.events.on(Phaser.Core.Events.BLUR, this.onFocusLost);
     scene.game.events.on(Phaser.Core.Events.HIDDEN, this.onFocusLost);
@@ -95,7 +95,7 @@ export class InputController {
   }
 
   update(): MoveIntent {
-    const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, skill: false, fast: false };
+    const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, skill: false, ultimate: false };
     this.releaseLostTouches();
     for (const p of this.scene.input.manager.pointers) {
       if (!p.isDown) continue;
@@ -114,14 +114,14 @@ export class InputController {
     const skillHeld = touched.skill || !!(k && (k.x.isDown || k.shift.isDown));
     const skillPressed = (skillHeld && !this.wasSkillHeld) || this.latchedSkill;
     this.wasSkillHeld = skillHeld || this.latchedSkill;
-    const fastHeld = touched.fast || !!(k && k.f.isDown);
-    const fastPressed = (fastHeld && !this.wasFastHeld) || this.latchedFast;
-    this.wasFastHeld = fastHeld || this.latchedFast;
+    const ultimateHeld = touched.ultimate || !!(k && k.f.isDown);
+    const ultimatePressed = (ultimateHeld && !this.wasUltimateHeld) || this.latchedUltimate;
+    this.wasUltimateHeld = ultimateHeld || this.latchedUltimate;
     this.latchedJump = false;
     this.latchedSkill = false;
-    this.latchedFast = false;
+    this.latchedUltimate = false;
 
-    return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, skillPressed, fastPressed };
+    return { move: left === right ? 0 : left ? -1 : 1, jumpHeld, jumpPressed, skillPressed, ultimatePressed };
   }
 
   // Free every touch pointer the browser no longer lists as down (pointer 0 is the

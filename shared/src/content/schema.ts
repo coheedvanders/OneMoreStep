@@ -92,10 +92,36 @@ export interface PetAnimations {
 }
 
 // A pet's signature skill (owner, 2026-10-22/23), used with the skill button in midair;
-// the behaviour is in code (Pet.ts), shared by any pet that names it. A pet without one
-// plays with the shared moves only.
-export const PET_SKILLS = ['nitroPounce', 'pawquake'] as const;
+// the behaviour is in code (game/src/pets/<id>/skills.ts), shared by any pet that names
+// it. A pet without one plays with the shared moves only. Boba's carrot replaced her
+// Nitro Pounce (owner, 2026-10-25).
+export const PET_SKILLS = ['carrot', 'pawquake'] as const;
 export type PetSkill = (typeof PET_SKILLS)[number];
+
+// A pet's ultimate (owner, 2026-10-25; it was fast play, one look for every pet): fired
+// with the ultimate button once its meter is full (game/src/pets/<id>/ultimate.ts). A pet
+// without one has no ultimate button.
+export const PET_ULTIMATES = ['wind', 'rocket'] as const;
+export type PetUltimate = (typeof PET_ULTIMATES)[number];
+
+// The carrot skill's art: one image, its visible box, the source y of the walkable top
+// (the art's top tilts a little; the game stands it on one flat line) and the walkable
+// stretch across.
+export interface CarrotArt {
+  image: string;
+  box: Rect;
+  walkableTop: number;
+  surfaceX: Range;
+}
+
+// The rocket ultimate's art: six equal boxes (pose 1 no flame, 2–6 a growing flame) and
+// the source y of the rocket's top and of its nozzle (the same in every pose).
+export interface RocketArt {
+  image: string;
+  frames: Rect[];
+  top: number;
+  nozzle: number;
+}
 
 export interface PetContent {
   version: 1;
@@ -103,6 +129,10 @@ export interface PetContent {
   name: string;
   order: number; // position on the pet-selection screen
   skill?: PetSkill;
+  // Art the skill needs (the carrot), and the ultimate with the art it needs (the rocket).
+  skillArt?: CarrotArt;
+  ultimate?: PetUltimate;
+  ultimateArt?: RocketArt;
   // Visual-only size multiplier, so pets read as comparable sizes; never physics.
   sizeScale: number;
   sheets: Record<string, PetSheet>;
@@ -146,7 +176,7 @@ export interface StoreArt {
 }
 
 // A store's title and what it sells; item ids are the purchases the game knows.
-export const STORE_ITEMS = ['mana', 'doubleJump', 'fastPlay'] as const;
+export const STORE_ITEMS = ['mana', 'doubleJump', 'ultimate'] as const;
 export type StoreItemId = (typeof STORE_ITEMS)[number];
 export interface StoreContent {
   title: string;
@@ -252,7 +282,7 @@ export function gameAssetPaths(g: GameContent): string[] {
 }
 
 export function petAssetPaths(p: PetContent): string[] {
-  return Object.values(p.sheets).map((s) => s.image);
+  return [...Object.values(p.sheets).map((s) => s.image), ...(p.skillArt ? [p.skillArt.image] : []), ...(p.ultimateArt ? [p.ultimateArt.image] : [])];
 }
 
 export function worldAssetPaths(w: WorldContent): string[] {
@@ -402,6 +432,14 @@ export function validatePet(raw: unknown, file: string): PetContent {
   num(p, pet, 'order', '');
   num(p, pet, 'sizeScale', '', 0.1, 10);
   if (pet.skill !== undefined && !(PET_SKILLS as readonly unknown[]).includes(pet.skill)) p.add('skill', `should be one of ${PET_SKILLS.join(', ')} (or left out)`);
+  if (pet.ultimate !== undefined && !(PET_ULTIMATES as readonly unknown[]).includes(pet.ultimate)) p.add('ultimate', `should be one of ${PET_ULTIMATES.join(', ')} (or left out)`);
+  // The carrot and the rocket need their art.
+  if (pet.skill === 'carrot' || pet.skillArt !== undefined) art(p, pet.skillArt, 'skillArt', { box: 'rect', walkableTop: 'num', surfaceX: 'range' });
+  if (pet.ultimate === 'rocket' || pet.ultimateArt !== undefined) {
+    art(p, pet.ultimateArt, 'ultimateArt', { frames: 'rects', top: 'num', nozzle: 'num' });
+    const f = isObj(pet.ultimateArt) ? pet.ultimateArt.frames : undefined;
+    if (Array.isArray(f) && f.length !== 6) p.add('ultimateArt.frames', 'should be the 6 poses');
+  }
   const sheets = pet.sheets;
   if (!isObj(sheets) || Object.keys(sheets).length === 0) p.add('sheets', 'should name at least one sheet');
   else {

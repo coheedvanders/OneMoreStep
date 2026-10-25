@@ -8,8 +8,7 @@ import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
-import { playPawBurst } from '../effects/pawBurst';
-import { PAWQUAKE } from '../config/abilityConfig';
+import { loadPetAbilityArt } from '../pets/index';
 import { Pet, type GroundSupport } from '../entities/Pet';
 import { reportLoadErrors } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
@@ -56,6 +55,7 @@ export class PlaygroundScene extends Phaser.Scene {
   private controls!: InputController;
   private wallBounce!: WallBounce;
   private dust!: PetEffects;
+  private skillFx!: EffectPlayer;
   private mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
   private leaves: TemporaryLeaf[] = [];
   private movers: MovingPlatform[] = [];
@@ -83,6 +83,7 @@ export class PlaygroundScene extends Phaser.Scene {
     // Only the selected pet is needed. Usually its atlas already exists (built on
     // the pet-selection screen); this covers opening a test room directly.
     loadPetSources(this, [getSelectedPet()]);
+    loadPetAbilityArt(this, getSelectedPet());
     loadEffectSources(this);
   }
 
@@ -131,6 +132,7 @@ export class PlaygroundScene extends Phaser.Scene {
     preparePetVisuals(this, [getSelectedPet()]);
     this.pet = new Pet(this, room.spawnX, room.spawnY ?? floorY, getSelectedPet());
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
+    this.skillFx = new EffectPlayer(this);
 
     // Level progress for the background tiers: from the spawn height (0) up to the
     // highest platform (1).
@@ -202,7 +204,8 @@ export class PlaygroundScene extends Phaser.Scene {
     this.wallBounce.update(this.pet, intent, now, dt);
 
     this.pet.move(intent, dt);
-    if (this.pet.events.skill === 'pawquake') playPawBurst(this, this.pet.body.center.x, this.pet.body.bottom, PAWQUAKE.burst, 4);
+    // Skills are free here (no mana); their look as in a run.
+    if (this.pet.events.skill) this.pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: this.pet.body.center.x, feetY: this.pet.body.bottom, facing: this.pet.facingDirection });
     this.touch.setSkillReady(this.pet.skillUsable);
     this.pet.syncVisual();
     for (const mover of this.movers) mover.syncArt();

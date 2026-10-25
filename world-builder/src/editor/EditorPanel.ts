@@ -6,6 +6,8 @@ import { el, Modal, numberInput } from './editorDom';
 import { RangeModal } from './RangeModal';
 import { DEFAULT_PLATFORMS, editorModel, editorWorld, TOOLS } from './editorModel';
 import { loadCheats, saveCheats } from './testCheats';
+import { allPets } from '../../../game/src/content/content';
+import { getSelectedPet, setSelectedPet } from '../../../game/src/state/petSelectionStore';
 
 // World Generator menu (DOM, dev only; owner, 2026-10-24: a modal like the run menu,
 // opened from the ☰ button over the full-screen view, so the view is easier to browse).
@@ -20,6 +22,8 @@ export interface PanelActions {
   // Over a test-play: the full World Generator view, and the test-play helpers changed.
   toSchematic?(): void;
   cheatsChanged?(): void;
+  // Another pet picked to test with (a running test-play restarts with it).
+  petChanged?(): void;
 }
 
 export interface PanelOptions {
@@ -96,12 +100,26 @@ export class EditorPanel {
     this.renderTools();
   }
 
-  // Test-play helpers (dev only): unlimited fast play, mana and double jumps, remembered.
+  // Test-play helpers (dev only): the pet to test with (owner, 2026-10-26; the selected
+  // pet, saved like the game's choice), unlimited ultimate, mana and double jumps, no
+  // collapse wave, remembered.
   private renderCheats(): void {
+    const pets = el('div', { className: 'row' });
+    for (const pet of [...allPets()].sort((a, b) => a.order - b.order)) {
+      const chosen = getSelectedPet() === pet.id;
+      const button = el('button', { className: chosen ? 'armed' : 'secondary', textContent: pet.name, title: `Test-play as ${pet.name}` });
+      button.addEventListener('click', () => {
+        if (chosen) return;
+        setSelectedPet(pet.id);
+        this.renderCheats();
+        this.actions.petChanged?.();
+      });
+      pets.append(button);
+    }
     const cheats = loadCheats();
     const rows = (
       [
-        ['fastPlay', 'Unlimited fast play', 'Ready again whenever it is charging (the 3 s dizzy spell still comes after each one)'],
+        ['ultimate', 'Unlimited ultimate', 'Full again whenever it is charging (the 3 s dizzy spell still comes after each one)'],
         ['mana', 'Unlimited mana', 'Mana kept full'],
         ['doubleJumps', 'Unlimited double jumps', 'Double jumps kept at the cap'],
         ['noCollapse', 'No collapse wave (#300+)', 'The platforms behind the pet stop falling away from #300 (falling and fading platforms still work)'],
@@ -114,7 +132,7 @@ export class EditorPanel {
       });
       return el('label', { className: 'row', title }, box, label);
     });
-    this.sections.cheats.replaceChildren(el('h2', {}, 'Test-play'), ...rows, el('div', { className: 'muted' }, 'For test-plays only; a normal run never gets them.'));
+    this.sections.cheats.replaceChildren(el('h2', {}, 'Test-play'), el('div', { className: 'muted' }, 'Pet'), pets, ...rows, el('div', { className: 'muted' }, 'For test-plays only; a normal run never gets them.'));
   }
 
   // The toolbox: pick a type, then click inside a manual range to place it.

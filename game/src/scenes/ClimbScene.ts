@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, FAST_PLAY, MANA, SKIP_REWARDS, TREATS } from '../config/abilityConfig';
+import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE } from '../config/abilityConfig';
 import { skipRewards } from '../state/skipRewards';
 import { PLACEMENT, RANDOM_RUN } from '../../../shared/src/config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
-import { COMBO_FEEDBACK, EFFECT_DEPTH, FAST_PLAY_FX, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
+import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
@@ -16,8 +16,10 @@ import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
 import { impactFor, LandingImpact } from '../effects/LandingImpact';
 import { SkipEffects } from '../effects/SkipEffects';
-import { worldBehavior, type FastPlayLookFx } from '../worlds/index';
-import { FastPlay, pickDashSkip } from '../state/fastPlay';
+import { pickSkip, UltimateMeter } from '../state/ultimate';
+import type { SkipTarget, UltimateHost, UltimateRun } from '../pets/ultimate';
+import { loadPetAbilityArt } from '../pets/index';
+import { DizzyStars } from '../effects/DizzyStars';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { Pet } from '../entities/Pet';
 import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
@@ -94,7 +96,7 @@ export interface ClimbSceneData {
   attach?: (scene: ClimbScene) => void;
   // Dev only: the World Generator's test-play helpers (editor/testCheats.ts); used only
   // with `playtest`.
-  cheats?: { fastPlay: boolean; mana: boolean; doubleJumps: boolean; noCollapse: boolean };
+  cheats?: { ultimate: boolean; mana: boolean; doubleJumps: boolean; noCollapse: boolean };
 }
 
 // The jump trail's look for a momentum jump and per combo stage (made once, not every frame).
@@ -177,10 +179,12 @@ export class ClimbScene extends Phaser.Scene {
   private trail!: DustTrail;
   private impact!: LandingImpact;
   private skipFx!: SkipEffects;
-  // Fast play (owner, 2026-10-24): charged by +5 skips, then 5 s of dashing up platform
-  // after platform, then 3 s exhausted.
-  private fastPlay = new FastPlay(FAST_PLAY);
-  private fastFx!: FastPlayLookFx;
+  // The ultimate (owner, 2026-10-25; it was fast play): a meter charged by combo landings
+  // and skips, then 5 s of the pet's own ultimate (pets/<id>/ultimate.ts), then 3 s
+  // exhausted with dizzy stars. null run: the pet has no ultimate.
+  private ultimate = new UltimateMeter(ULTIMATE);
+  private ultimateRun: UltimateRun | null = null;
+  private dizzy!: DizzyStars;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
@@ -232,6 +236,7 @@ export class ClimbScene extends Phaser.Scene {
     loadBackgrounds(this);
     loadPlatformArt(this);
     loadPetSources(this, [getSelectedPet()]);
+    loadPetAbilityArt(this, getSelectedPet());
     loadEffectSources(this);
     loadItemArt(this);
     loadStoreStall(this);
@@ -265,9 +270,10 @@ export class ClimbScene extends Phaser.Scene {
     this.trail = new DustTrail(this);
     this.impact = new LandingImpact(this);
     this.skipFx = new SkipEffects(this);
-    this.fastPlay = new FastPlay(FAST_PLAY);
-    // Fast play looks different in each world (worlds/<id>/world.ts).
-    this.fastFx = worldBehavior(currentWorld().id).fastPlayLook(this);
+    this.ultimate = new UltimateMeter(ULTIMATE);
+    this.dizzy = new DizzyStars(this);
+    // The pet's own ultimate (pets/<id>/ultimate.ts), if it has one.
+    this.ultimateRun = this.pet.ultimate?.create(this.ultimateHost()) ?? null;
     // Dust and ambient objects get separate pools, so one can't crowd out the other.
     this.dust = new PetEffects(new EffectPlayer(this), this.pet);
     this.ambient = new AmbientLife(this, new EffectPlayer(this), this.pet, LOGICAL_WIDTH);
@@ -315,7 +321,8 @@ export class ClimbScene extends Phaser.Scene {
 
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
     const skill = this.pet.petSkill;
-    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined });
+    const ultimate = this.pet.ultimate?.id ?? null;
+    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined, ultimate, tapLabel: ultimate ? RUN.copy.ultimate.tap[ultimate] : undefined });
     this.controls = new InputController(this, this.touch);
     this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
     this.shopButton = this.addShopButton();
@@ -394,11 +401,11 @@ export class ClimbScene extends Phaser.Scene {
       intent.jumpPressed = false;
       intent.skillPressed = false;
     }
-    // Fast play: the lightning button starts it when ready; while it runs, every tap of
-    // it (or JUMP) carries the pet onto the next platform, and the skill rests.
-    if (intent.fastPressed && !this.pet.stunned && this.fastPlay.start()) this.startFastPlay();
-    if (this.fastPlay.active) {
-      if ((intent.fastPressed || intent.jumpPressed) && !this.pet.stunned) this.dash();
+    // The ultimate: its button starts it when full; while it runs, every tap of it (or
+    // JUMP) fires the pet's ultimate (Choco's dash, Boba's boost), and the skill rests.
+    if (intent.ultimatePressed && !this.pet.stunned && this.ultimateRun && this.ultimate.start()) this.startUltimate();
+    if (this.ultimate.active) {
+      if ((intent.ultimatePressed || intent.jumpPressed) && !this.pet.stunned) this.ultimateRun?.tap();
       intent.jumpPressed = false;
       intent.skillPressed = false;
     }
@@ -437,8 +444,9 @@ export class ClimbScene extends Phaser.Scene {
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
     this.updateStorm(delta, view);
 
-    // Score, tiers, and backgrounds follow the platform the pet stands on.
-    if (this.pet.grounded) {
+    // Score, tiers, and backgrounds follow the platform the pet stands on (a skill's perch,
+    // Boba's carrot, isn't one).
+    if (this.pet.grounded && !this.pet.perched) {
       const n = this.stream.standingNumber();
       if (n !== null) this.standing = n;
       this.lastGround = this.groundHere(n);
@@ -456,15 +464,16 @@ export class ClimbScene extends Phaser.Scene {
         this.nextFloorMilestone = hundred + RUN.floorMilestone.every;
       }
     }
-    // A storm trap pauses the combo's window while it holds the pet.
-    this.showCombo(this.combo.update(this.pet.stunned ? 0 : delta, this.pet.grounded));
+    // A storm trap pauses the combo's window while it holds the pet; on a perch (Boba's
+    // carrot) it waits too, as in the air.
+    this.showCombo(this.combo.update(this.pet.stunned ? 0 : delta, this.pet.grounded && !this.pet.perched));
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
     const b = this.pet.body;
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
     this.impact.update(now, delta);
     this.skipFx.track(this.pet.grounded, b.center.x, b.bottom);
     this.skipFx.update(now, delta);
-    this.updateFastPlay(now, delta);
+    this.updateUltimate(now, delta);
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
@@ -694,7 +703,9 @@ export class ClimbScene extends Phaser.Scene {
     const pet = this.pet;
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
-    if (landed) {
+    // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
+    // leaves the charges, the combo and the take-off as they were.
+    if (landed && !landed.perch) {
       const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
       this.takeoff = null;
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
@@ -707,7 +718,7 @@ export class ClimbScene extends Phaser.Scene {
       }
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
-    if (jumped) {
+    if (jumped && !jumped.perch) {
       this.charges.groundJump();
       this.takeoff = this.lastGround;
     }
@@ -724,7 +735,8 @@ export class ClimbScene extends Phaser.Scene {
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
     }
     this.touch.setJumpBoost(this.charges.canUse(pet.airborneForAction));
-    this.touch.setSkillReady(pet.skillUsable && this.mana.canAfford(this.skillCost()));
+    // The skill rests while the ultimate runs.
+    this.touch.setSkillReady(pet.skillUsable && this.mana.canAfford(this.skillCost()) && !this.ultimate.active);
     this.offerAbilityTips();
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
     this.abilityHud.setMana(this.mana.value);
@@ -817,7 +829,9 @@ export class ClimbScene extends Phaser.Scene {
     if (this.storePanel || !store || this.editing || this.run.state.status !== 'running' || this.stream.storeUnderPet() === null) return;
     this.physics.pause();
     this.shopButton.setVisible(false);
-    this.storePanel = new StorePanel(this, this.itemArt, store.title, store.items, DOUBLE_JUMP.chargesPerJump, {
+    // A pet without an ultimate isn't offered its charge.
+    const items = store.items.filter((item) => item.id !== 'ultimate' || this.ultimateRun);
+    this.storePanel = new StorePanel(this, this.itemArt, store.title, items, DOUBLE_JUMP.chargesPerJump, this.pet.ultimate?.id ?? null, {
       balances: () => this.storeBalances(),
       buy: (item) => this.buy(item),
       close: () => this.closeStore(),
@@ -835,7 +849,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private storeBalances(): StoreBalances {
-    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()), chargesPerJump: this.charges.chargesPerJump, fastCharges: this.fastPlay.charges, fastRoom: this.fastPlay.room };
+    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()), chargesPerJump: this.charges.chargesPerJump, ultimateCharge: this.ultimate.charge, ultimateRoom: this.ultimateRun ? this.ultimate.room : 0 };
   }
 
   // Buy one item: the treats are taken once, the restore never goes past capacity.
@@ -847,7 +861,7 @@ export class ClimbScene extends Phaser.Scene {
     else if (spendTreats(item.price) === null) return;
     this.mana.restore(after.mana - before.mana);
     this.charges.restore(after.charges - before.charges, this.doubleJumpRules());
-    if (this.fastPlay.addCharges((after.fastCharges ?? 0) - (before.fastCharges ?? 0))) this.fastPlayReadyPop();
+    if (this.ultimate.add((after.ultimateCharge ?? 0) - (before.ultimateCharge ?? 0))) this.ultimateReadyPop();
     this.abilityHud.setTreats(this.treatTotal());
     this.abilityHud.setMana(this.mana.value);
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
@@ -986,7 +1000,7 @@ export class ClimbScene extends Phaser.Scene {
     // Skip rewards (owner, 2026-10-24): a treat from +4, mana from +5. They pop beside the
     // pet, clear of the "+n FLOORS!" prompt above it.
     const reward = skipRewards(floors, SKIP_REWARDS);
-    if (this.fastPlay.landing(floors)) this.fastPlayReadyPop();
+    if (this.ultimate.landing(floors)) this.ultimateReadyPop();
     const added = reward.mana > 0 ? this.mana.restore(reward.mana) : 0;
     if (added > 0) {
       this.abilityHud.setMana(this.mana.value);
@@ -998,8 +1012,8 @@ export class ClimbScene extends Phaser.Scene {
     }
   }
 
-  // World Generator test-play helpers: keep mana full, double jumps at the cap, and fast
-  // play ready whenever it is charging (its dizzy spell still follows each one).
+  // World Generator test-play helpers: keep mana full, double jumps at the cap, and the
+  // ultimate ready whenever it is charging (its dizzy spell still follows each one).
   private applyCheats(): void {
     const cheats = this.data_.playtest ? this.data_.cheats : undefined;
     if (!cheats) return;
@@ -1014,37 +1028,62 @@ export class ClimbScene extends Phaser.Scene {
         this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
       }
     }
-    if (cheats.fastPlay && this.fastPlay.addCharges(this.fastPlay.room)) this.fastPlayReadyPop();
+    if (cheats.ultimate && this.ultimateRun && this.ultimate.add(this.ultimate.room)) this.ultimateReadyPop();
   }
 
-  // FAST PLAY READY! over the lightning button, towards the screen's middle.
-  private fastPlayReadyPop(): void {
-    const at = this.touch.rectOf('fast');
-    if (at) this.abilityHud.pop(Phaser.Math.Clamp(at.centerX, 200, this.scale.width - 200), at.y - 30, RUN.copy.fastPlay.ready, '#ffd34d', true);
+  // ULTIMATE READY! over the ultimate button, towards the screen's middle.
+  private ultimateReadyPop(): void {
+    const at = this.touch.rectOf('ultimate');
+    if (at) this.abilityHud.pop(Phaser.Math.Clamp(at.centerX, 200, this.scale.width - 200), at.y - 30, RUN.copy.ultimate.ready, '#ffd34d', true);
   }
 
-  private startFastPlay(): void {
-    this.cameraController.setFastFollow(true);
-    this.pet.setWindForm(FAST_PLAY_FX.pet);
+  private startUltimate(): void {
     const b = this.pet.body;
-    this.abilityHud.pop(b.center.x, b.top - 40, RUN.copy.fastPlay.start, '#bff0ff', false, 56);
+    const id = this.pet.ultimate?.id ?? '';
+    this.abilityHud.pop(b.center.x, b.top - 40, RUN.copy.ultimate.start[id] ?? '', '#bff0ff', false, 56);
     if (this.runStartedAt === null) this.runStartedAt = this.time.now;
+    this.ultimateRun?.start();
   }
 
-  // One tap of fast play: straight onto the next platform that can hold the pet, or by a
-  // random chance 2, 3 or 4 floors up (FAST_PLAY.dashSkipWeights; a smaller skip when
-  // the one picked isn't built yet). It counts as a combo landing that gained those
-  // floors, impact, trail and rewards included. Nothing above yet: no move.
-  private dash(): void {
+  // What a pet's ultimate may use from the run (pets/ultimate.ts).
+  private ultimateHost(): UltimateHost {
+    return {
+      scene: this,
+      pet: this.pet,
+      content: petContent(this.pet.petId),
+      skipTarget: () => this.skipTarget(),
+      dashOnto: (target) => this.dashOnto(target),
+      setFastFollow: (on) => this.cameraController.setFastFollow(on),
+    };
+  }
+
+  // The platform a dash or a boost aims at: the next one above the floor the pet stands
+  // on or is flying over, or by a random chance 2, 3 or 4 floors up (ULTIMATE.skipWeights;
+  // a smaller skip when the one picked isn't built yet). null: nothing above yet.
+  private skipTarget(): SkipTarget | null {
+    const base = this.floorBelowFeet();
+    let target: SkipTarget | null = null;
+    for (let skip = pickSkip(ULTIMATE.skipWeights, Math.random()); !target && skip >= 1; skip--) target = this.stream.dashTarget(base + skip - 1);
+    return target;
+  }
+
+  // The highest floor at or below the pet's feet, from the one last stood on up (in the
+  // air after a boost, the pet may be above floors it never stood on).
+  private floorBelowFeet(): number {
+    const feetH = BASE_Y - this.pet.body.bottom;
+    const list = this.stream.platforms;
+    let n = this.standing;
+    while (n < list.length && list[n].h <= feetH + 4) n++;
+    return n;
+  }
+
+  // Straight onto a platform, standing (Choco's wind dash). It counts as a combo landing
+  // that gained those floors, impact, trail and rewards included.
+  private dashOnto(target: SkipTarget): void {
     const b = this.pet.body;
-    let target = null;
-    for (let skip = pickDashSkip(FAST_PLAY.dashSkipWeights, Math.random()); !target && skip >= 1; skip--) target = this.stream.dashTarget(this.standing + skip - 1);
-    if (!target) return;
-    const from = { x: b.center.x, y: b.center.y };
     const fromFeet = { x: b.center.x, y: b.bottom };
     const x = Phaser.Math.Clamp(b.center.x, target.left + b.width / 2, target.right - b.width / 2);
     this.pet.dashTo(target.left > target.right - b.width ? (target.left + target.right) / 2 : x, target.top);
-    this.fastFx.dash(this.time.now, from, { x: b.center.x, y: b.center.y });
     this.skipFx.setPath(fromFeet, { x: b.center.x, y: b.bottom });
     const before = this.lastGroundFloor;
     this.standing = target.n;
@@ -1054,20 +1093,20 @@ export class ClimbScene extends Phaser.Scene {
     this.showCombo(this.combo.land(target.n, before));
   }
 
-  // Fast play's clock (paused with the run, like everything after the early return), the
-  // exhaustion it leaves, its look and the lightning button.
-  private updateFastPlay(now: number, delta: number): void {
-    const change = this.fastPlay.update(delta);
+  // The ultimate's clock (paused with the run, like everything after the early return),
+  // the exhaustion it leaves, its look, the dizzy stars and the ultimate button.
+  private updateUltimate(now: number, delta: number): void {
+    const change = this.ultimate.update(delta);
     const b = this.pet.body;
     if (change === 'exhausted') {
-      this.cameraController.setFastFollow(false);
-      this.pet.setWindForm(null);
-      this.pet.setWeakness(this.fastPlay.moveScale, this.fastPlay.jumpScale);
-      this.abilityHud.pop(b.center.x, b.top - 60, RUN.copy.fastPlay.exhausted, '#ffd34d', false);
+      this.ultimateRun?.end();
+      this.pet.setWeakness(this.ultimate.moveScale, this.ultimate.jumpScale);
+      this.abilityHud.pop(b.center.x, b.top - 60, RUN.copy.ultimate.exhausted, '#ffd34d', false);
     } else if (change === 'recovered') this.pet.setWeakness(1, 1);
-    const phase = this.fastPlay.phase;
-    this.fastFx.update(now, b.center.x, b.center.y, b.top, phase === 'active' || phase === 'exhausted' ? phase : null, this.fastPlay.fraction);
-    this.touch.setFastState({ phase, fraction: this.fastPlay.fraction, charges: this.fastPlay.charges, chargesToFill: FAST_PLAY.chargesToFill });
+    const phase = this.ultimate.phase;
+    this.ultimateRun?.update(now, delta, phase);
+    this.dizzy.update(now, b.center.x, b.top, phase === 'exhausted', this.ultimate.fraction);
+    this.touch.setUltimateState({ phase, fraction: this.ultimate.fraction });
   }
 
   private endRun(): void {
@@ -1316,11 +1355,11 @@ export class ClimbScene extends Phaser.Scene {
     this.tips.layout(width);
     this.warnBubble.layout(width);
     this.menu.layout(width, height, insets.top);
-    // SHOP: centred just above the control row. The lightning button sits at the edge on
+    // SHOP: centred just above the control row. The ultimate button sits at the edge on
     // JUMP's side just above SHOP's height, within the thumb's reach (owner, 2026-10-24).
     const shopY = height - insets.bottom - RUN.shopButtonAboveBottom;
-    const fastCenterY = shopY - this.shopButton.displayHeight / 2 - TOUCH_LAYOUT.fastAboveShop - TOUCH_LAYOUT.fastSize / 2;
-    this.touch.layout(width, height, insets, { leftHanded, fastCenterY });
+    const ultimateCenterY = shopY - this.shopButton.displayHeight / 2 - TOUCH_LAYOUT.ultimateAboveShop - TOUCH_LAYOUT.ultimateSize / 2;
+    this.touch.layout(width, height, insets, { leftHanded, ultimateCenterY });
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     this.shopButton.setPosition(width / 2, shopY);
     this.storePanel?.layout(width, height);

@@ -1,10 +1,8 @@
 import type { WorldBehavior } from '../index';
-import { FastPlayFx } from './fastPlayWind';
 
 // The Sprout Trail's own behaviour (its content and art are in
-// game/content/worlds/the-sprout-trail/world.json and assets/world/the-sprout-trail/):
-// fast play turns the pet into a gust of wind (fastPlayWind.ts).
+// game/content/worlds/the-sprout-trail/world.json and assets/world/the-sprout-trail/).
+// Nothing of its own in code yet: its fast play wind became Choco's ultimate (2026-10-25).
 export const sproutTrail: WorldBehavior = {
   id: 'the-sprout-trail',
-  fastPlayLook: (scene) => new FastPlayFx(scene),
 };

@@ -114,6 +114,8 @@ class PlayEditor {
         playFrom: (n) => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: n, cheats: loadCheats() }),
         toSchematic: () => this.scene.scene.start(SCENE_KEYS.editor),
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
+        // A new pet: the test-play starts again with it, from the floor the pet stands on.
+        petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
       },
       { menuButton: false, autoOpen: false },
     );
