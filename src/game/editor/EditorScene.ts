@@ -155,7 +155,7 @@ export class EditorScene extends Phaser.Scene {
         const b = hAt(range.to);
         g.fillStyle(range.mode === 'manual' ? 0xf6c945 : 0x8794a0, range.mode === 'manual' ? 0.9 : 0.55).fillRect(-80, -b, 26, b - a);
         g.lineStyle(px, 0x24382c, 0.4).strokeRect(-80, -b, 26, b - a);
-        if (a < hi && b > lo) text(-86, -Math.max(a + 30 * px, Math.min(b, (lo + hi) / 2)), `${range.from}–${range.to} ${range.mode}`, '#24382c', 12);
+        if (a < hi && b > lo) text(-86, -Math.max(a + 30 * px, Math.min(b, (lo + hi) / 2)), `${range.from}–${range.to}`, '#24382c', 12);
       }
     }
     const peakFrom = hAt(climb.platforms.length);

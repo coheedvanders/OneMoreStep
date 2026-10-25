@@ -1,8 +1,10 @@
-import { planLength } from '../levels/climb';
+import { planLength, storeEveryOf } from '../levels/climb';
+import { PLACEMENT } from '../config/placementConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { editorModel, editorWorld, TOOLS } from './editorModel';
+import { RangeModal } from './RangeModal';
+import { DEFAULT_PLATFORMS, editorModel, editorWorld, TOOLS } from './editorModel';
 import { loadCheats, saveCheats } from './testCheats';
 
 // World Generator menu (DOM, dev only; owner, 2026-10-24: a modal like the run menu,
@@ -29,6 +31,7 @@ export interface PanelOptions {
 // rounded green buttons, and checkboxes drawn as the menu's ON/OFF pills.
 export class EditorPanel {
   private readonly modal: Modal;
+  private readonly range = new RangeModal();
   private readonly menuButton: HTMLButtonElement;
   private readonly sections: Record<'climb' | 'plan' | 'summary' | 'tools' | 'cheats', HTMLDivElement>;
   private status = '';
@@ -74,6 +77,7 @@ export class EditorPanel {
   destroy(): void {
     this.menuButton.remove();
     this.modal.destroy();
+    this.range.destroy();
   }
 
   setStatus(text: string): void {
@@ -122,7 +126,13 @@ export class EditorPanel {
       button.addEventListener('click', () => editorModel.setTool(armed ? null : tool.kind));
       row.append(button);
     }
-    const hint = editorModel.tool ? 'Click inside a manual range to place it. Esc or click the type again to stop.' : 'Pick a type, then click inside a manual range (yellow strip). Delete removes the selection.';
+    const range = el('button', { textContent: '⇅ Range generate', title: 'Generate a range of floors afresh (past the end, the climb grows)' });
+    range.addEventListener('click', () => {
+      this.close();
+      this.range.open();
+    });
+    row.append(range);
+    const hint = editorModel.tool ? 'Click where it goes. Esc or click the type again to stop.' : 'Pick a type, then click where it goes. Delete removes the selection.';
     this.sections.tools.replaceChildren(el('h2', {}, 'Add'), row, el('div', { className: 'muted' }, hint), editorModel.notice ? el('div', { className: 'warning' }, editorModel.notice) : '');
   }
 
@@ -172,29 +182,31 @@ export class EditorPanel {
   // the world's default: its hand-editable (manual) stretches are listed for reference.
   private renderPlan(): void {
     const plan = editorModel.climb.plan;
+    // Number of platforms → the world's tiers, a fifth each (owner, 2026-10-25).
+    const count = numberInput(planLength(plan) || DEFAULT_PLATFORMS, () => undefined, 50);
+    count.min = String(editorWorld().tiers.length);
     const generate = el('button', { textContent: 'Generate' });
-    generate.title = 'Auto ranges from the seed; manual ranges keep their edits';
-    generate.addEventListener('click', () => editorModel.generate(false));
-    const reset = el('button', { className: 'secondary', textContent: 'Regenerate all' });
-    reset.title = 'Also replace manual ranges with fresh drafts';
-    reset.addEventListener('click', () => {
-      if (confirm('Replace every manual range with a fresh draft? Your manual edits are lost.')) editorModel.generate(true);
+    generate.title = 'Make the whole climb afresh: platforms, wallbounces, treats';
+    generate.addEventListener('click', () => {
+      const total = Math.round(Number(count.value));
+      if (!Number.isFinite(total) || total < editorWorld().tiers.length) return;
+      if (editorModel.climb.platforms.length && !confirm(`Generate ${total} platforms afresh? Every edit to this climb is replaced.`)) return;
+      editorModel.generateCount(total);
     });
-    const manual = plan.flatMap((t) => t.ranges.filter((r) => r.mode === 'manual').map((r) => `${r.from}–${r.to}`));
-    const problems = editorModel.planIssues.map((p) => el('div', { className: 'error', textContent: p }));
+    const tiers = plan.map((t) => `${t.from}–${t.to} ${editorWorld().tiers.find((w) => w.id === t.tier)?.name ?? t.tier}`);
+    const every = storeEveryOf(plan, editorWorld().tiers, PLACEMENT.rules.stores.everyFloors);
     this.sections.plan.replaceChildren(
       el('h2', {}, 'Generate'),
-      el('div', { className: 'row' }, generate, reset),
-      el('div', { className: 'muted' }, `Hand-editable: ${manual.join(', ') || 'none'}. A store every 200 floors. The Peak (${planLength(plan) + 1}+) is generated during play.`),
-      ...problems,
+      el('div', { className: 'row' }, 'Platforms', count, generate),
+      el('div', { className: 'muted' }, `Tiers: ${tiers.join(' · ')}. A store every ${every} floors; endless after #${planLength(plan)}.`),
+      ...editorModel.planIssues.map((p) => el('div', { className: 'error', textContent: p })),
     );
-    generate.disabled = reset.disabled = editorModel.planIssues.length > 0;
   }
 
   private renderSummary(): void {
     const { climb, issues } = editorModel;
+    // Errors only (the climb is tested by playing).
     const errors = issues.filter((i) => i.severity === 'error');
-    const warnings = issues.filter((i) => i.severity === 'warning');
     const top = climb.platforms.length ? climb.platforms[climb.platforms.length - 1].h : 0;
     const goInput = el('input', { type: 'number', value: '1', min: '1' });
     const go = el('button', { className: 'secondary', textContent: 'Go to #' });
@@ -203,7 +215,7 @@ export class EditorPanel {
       this.actions.goTo(Number(goInput.value));
     });
     const list = el('div', { className: 'issues' });
-    for (const issue of [...errors, ...warnings].slice(0, 300)) {
+    for (const issue of errors.slice(0, 300)) {
       const line = el('div', { className: issue.severity, textContent: `${issue.severity === 'error' ? '✖' : '⚠'} ${issue.message}` });
       line.addEventListener('click', () => {
         this.close();
@@ -214,7 +226,7 @@ export class EditorPanel {
     this.sections.summary.replaceChildren(
       el('h2', {}, 'Climb'),
       el('div', {}, `${climb.platforms.length} platforms, ${Math.round(top)} px tall · ${climb.walls.length} wallbounces`),
-      el('div', {}, el('span', { className: errors.length ? 'error' : 'muted', textContent: `${errors.length} errors` }), ' · ', el('span', { className: warnings.length ? 'warning' : 'muted', textContent: `${warnings.length} warnings` })),
+      el('div', {}, el('span', { className: errors.length ? 'error' : 'muted', textContent: `${errors.length} errors` })),
       el('div', { className: 'row' }, go, goInput),
       list,
       el('div', { className: 'row' }, ...this.playButtons()),

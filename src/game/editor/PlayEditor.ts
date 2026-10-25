@@ -5,8 +5,9 @@ import { wallCoreWidth } from '../platforms/WallBounceSurface';
 import type { ClimbScene } from '../scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../ui/hudFont';
 import { EditorPanel } from './EditorPanel';
-import { editorModel, TOOLS } from './editorModel';
+import { editorModel, TOOLS, typeNameOf } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
+import { RangeModal } from './RangeModal';
 import { loadCheats } from './testCheats';
 
 // The World Generator's play editor (dev only; owner, 2026-10-22, revised 2026-10-24: a
@@ -74,6 +75,7 @@ class PlayEditor {
   private readonly unsubscribe: () => void;
   private readonly props: PropertiesModal;
   private readonly panel: EditorPanel;
+  private readonly range = new RangeModal();
   private drag?: Drag;
   // The run is frozen only for a drag in progress (its rebuild comes on release).
   private frozenForDrag = false;
@@ -135,6 +137,7 @@ class PlayEditor {
     this.unsubscribe();
     this.props.destroy();
     this.panel.destroy();
+    this.range.destroy();
     this.bar.remove();
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.draw, this);
   }
@@ -189,6 +192,7 @@ class PlayEditor {
         const armed = editorModel.tool === t.kind;
         return button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
       }),
+      button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
     );
     const sel = editorModel.selected;
     const remove = button('Delete', () => this.removeSelected(), 'danger');
@@ -196,15 +200,14 @@ class PlayEditor {
     const jump = button('⤒ Jump here', () => sel?.type === 'platform' && this.jumpTo(sel.index + 1), '', 'Put the pet on the selected platform');
     jump.disabled = sel?.type !== 'platform';
     const errors = editorModel.issues.filter((i) => i.severity === 'error').length;
-    const warnings = editorModel.issues.length - errors;
     const children: Node[] = [
       row(toggle),
       line('Live: drag platforms (or their ends), scroll to look around, double-click for properties.', ''),
       tools,
       row(remove, jump, this.backButton),
-      line(editorModel.tool ? 'Click inside a manual range to place it; click the type again to stop.' : 'EDITOR or Esc: the World Generator menu.'),
+      line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'EDITOR or Esc: the World Generator menu.'),
       line(this.selectionText()),
-      line(`${errors} errors · ${warnings} warnings`, errors ? 'error' : 'muted'),
+      line(`${errors} errors`, errors ? 'error' : 'muted'),
     ];
     if (editorModel.notice) children.push(line(editorModel.notice, 'warning'));
     this.bar.replaceChildren(...children);
@@ -217,9 +220,9 @@ class PlayEditor {
     if (sel.type === 'treat') return 'Treat selected (move it in the World Generator).';
     const p = editorModel.climb.platforms[sel.index];
     if (!p) return 'Nothing selected.';
-    const kind = p.kind === 'mover' ? `mover ${p.mover?.axis === 'y' ? '↕' : '↔'}` : p.kind;
-    const mode = editorModel.isEditable(sel.index) ? 'manual' : 'auto: regenerate to change';
-    return `#${sel.index + 1} ${kind}${p.mushroom ? ' + mushroom' : ''}${p.store ? ' + store' : ''} (${mode})`;
+    const type = typeNameOf(p);
+    const kind = type === 'mover' ? `mover ${p.mover?.axis === 'y' ? '↕' : '↔'}${p.mushroom ? ' + bounce' : ''}` : type;
+    return `#${sel.index + 1} ${kind}${p.behavior ? ` (${p.behavior})` : ''}`;
   }
 
   // ---- editing ----

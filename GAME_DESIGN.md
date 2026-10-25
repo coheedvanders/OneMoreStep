@@ -355,22 +355,18 @@ A world is played as a **climb**: one full layout of numbered platforms.
 
 In the World Generator (dev server, `?editor`):
 - A world list picks which world's climbs are edited and test-played.
-- Each tier has platform ranges marked **manual** or **auto**: the world's default plan (owner, 2026-10-24: the plan editor was removed, since Generate does the job; the panel lists the hand-editable stretches). The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), opened from a ☰ button over the full-screen view (and by itself the first time), closed with ✕, Esc or a click outside, so the view is easier to browse.
+- **The process** (owner, 2026-10-25): create or open a climb, type the **number of platforms**, and Generate. The number is split evenly into the world's five tiers (1000 → 200 each: The Starting Tree #1–200 … The Vinebound Peak #801–1000), and past the last platform the run carries on endlessly in the Vinebound Peak. A store platform stands on every multiple of a tier's share (#200, #400 … #1000, then #1200 … in the endless part). Everything is editable afterwards; Generate replaces the whole climb. (It replaced, the same day, the default plan's manual and auto ranges and their lock; the plan editor had gone on 2026-10-24.)
+- **Range generate** (toolbox): type a range of floors and it is generated afresh, carrying on from the floor below; the floors above move with it so they stay joined. A range past the last platform makes the climb longer (e.g. #1001–1100 on a climb of 1000): the Vinebound Peak takes the new floors, and the tiers stay as first generated. The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), opened from a ☰ button over the full-screen view (and by itself the first time), closed with ✕, Esc or a click outside, so the view is easier to browse.
 - Double-click a platform, trunk or treat (in the view or while test-playing) for its properties in a modal: type, position, height, width, mushroom, store, behaviour, mover path, a trunk, delete, and Play from here (in the view). It replaced the panel's Selected section; a test-play waits while it is open.
 - A selected platform in a manual range shows handles at both ends: drag one to make it wider or narrower (at least 60 px, inside the world), in the view or while test-playing. A selected hand-placed wallbounce shows handles at its top and bottom: drag one to make it taller or shorter (at least 150 px; it grows wider with its height, as the art does).
-- **Generate** fills the plan. Auto ranges come from the generator, which only places reachable jumps. Manual ranges start with a draft the owner then arranges: move, change type, add mushrooms, set mover paths, add trunks.
-- Regenerating keeps manual ranges whose size hasn't changed; a kept range moves with the platform below it so it stays joined. The generated ranges keep their shape when only numbers shift.
-- A checker runs on every platform, manual ones included. It flags:
-  - unreachable jumps (errors);
-  - platforms sitting where a hop could land on them by accident (warnings);
-  - trunks standing in a hop's way (warnings; trunks are solid, so the pet's head or side hits them).
+- The generator only places reachable jumps.
+- A checker runs on every platform and lists the unreachable jumps (errors). (Owner, 2026-10-25: the warnings, such as platforms in a hop's arc or trunks in a hop's way, are no longer listed: the climb is tested by playing.)
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
 - Test-play helpers (owner, 2026-10-24): three switches in the panel, remembered, for easier testing: **unlimited fast play** (ready again whenever it is charging; the dizzy spell still follows each one), **unlimited mana** (kept full) and **unlimited double jumps** (kept at the cap), and **no collapse wave** (the platforms behind the pet stop falling away from #300; falling and fading platforms still work). Test-plays only; a normal run never gets them.
 - **Save** writes the climb into the repo (`content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
-- Toolbox (owner, 2026-10-22): standard platform, leaf, sideways mover, up-and-down mover, mushroom platform, store platform (2026-10-23), trunk, and treat (2026-10-23) can be added freely inside manual ranges: pick a type, click where it goes. A selected standard platform can be made a store, or not, with its Store box.
-  - Selected platforms, trunks and hand-placed treats can be deleted (a range keeps at least one platform).
-  - Treats: Generate places treats in auto ranges and keeps hand-placed ones (they move with their range like trunks). Generated treats are redone by Generate and can't be moved by hand.
-  - Numbers follow height inside a manual range, so adding, deleting, or moving a platform renumbers it, and every later number shifts. Auto ranges stay generated and locked (Confirmed: free editing in manual ranges only).
+- Toolbox, named by type (owner, 2026-10-25): **Standard, Mover, Temporary, Bounce, Wallbounce, Store, Treat**, and **Range generate**. Pick a type, click where it goes, anywhere. A new mover moves sideways (up and down is set in its properties). The properties' Type uses the same names (bounce: a platform with a mushroom; store: a plain one with the shop; a mover can carry a bounce).
+  - Any platform, wallbounce or treat can be moved, resized, changed or deleted.
+  - Platforms are numbered by height, so adding, deleting, or moving one renumbers it, and every later number shifts.
 - Platform numbers show on every platform: in the editor view (every 5th when zoomed far out) and on the platforms themselves during test-play.
 - Editing while playing (owner, 2026-10-22; revised 2026-10-24: a live edit, "I am like god here"): during a test-play the toolbox is always shown and nothing pauses.
   - Drag platforms and wallbounces (the editor's name for the wall-bounce trunks) or their ends, add from the toolbox, delete, double-click for properties; the level rebuilds in place in an instant and play carries on.
@@ -378,7 +374,6 @@ In the World Generator (dev server, `?editor`):
   - Scrolling (the mouse wheel) or dragging empty space looks around while the run carries on: the pet can't fall out meanwhile, the platforms (the endless part too) are built as the view goes up, and the floors in view show big in the middle ("FLOORS 147-156", fading a moment after the last scroll). **Back to pet #N** makes the view follow the pet again.
   - **EDITOR** (or Esc) opens the World Generator's menu over the live preview: Go to # and the problem list scroll the preview there, Generate rebuilds the level in place, Play from restarts the test-play there, the test-play helpers apply at once, and **Schematic view** leaves for the full World Generator view.
   - **Hide tools / Show tools** folds the toolbox to one button (remembered), keeping Back to pet while looking around.
-  - Auto ranges stay locked, as before (free editing in manual ranges only).
 - Wall-bounce trunks are placed by hand in manual ranges, and generated for wall-bounce gates in auto ranges, the Peak and the random run (owner, 2026-10-23: trunks are extra fun, so generation must include them; this replaces the rule that trunks in saved climbs are hand-placed only). Generate redoes generated trunks and keeps hand-placed ones; a generated trunk can't be moved or deleted by hand. The checker can't model wall bounces: it warns at each wall gate and next to hand-placed trunks, and they are tested by playing.
 
 Recommended plan (owner-editable; **Recommended**, the numbers are the owner's to change):
@@ -404,7 +399,7 @@ Outside gates, every hop is a normal jump (no momentum), so a climb can be climb
 
 Level rules found in testing (the generator follows them; the checker reports them):
 - Mushrooms are jump-through (§7.2), and their caps count as surfaces a hop's arc can catch, so they are kept out of hop arcs like any platform.
-- Store platforms (owner, 2026-10-24: every 200 floors, replacing one opening each new tier): every 200th floor is a store platform (#200, #400, #600, #800 in a saved climb, then #1000, #1200 … in the Peak, generated during the run). They are plain, wide standard platforms with no treats on them. The default hand-made stretches never include a 200th floor, so a store there is generated.
+- Store platforms (owner, 2026-10-25: on every multiple of a tier's share; it was every 200 floors from 2026-10-24, and one opening each tier before): with 1000 platforms #200, #400, #600, #800, #1000, then #1200 … in the endless part, generated during the run. They are plain, wide standard platforms with no treats on them. A climb saved before (the old plan) and the random run keep a store every 200 floors.
 - No mover right after a leaf or another mover. The pet would have to wait for the mover to come into reach, and a leaf collapses about 1 s after landing. A leaf followed by a mover that is out of reach anywhere along its path is a checker error.
 - No two mushrooms in a row. After a mushroom, the launch target is a short step from the cap toward the side with more room, and the floors after it keep heading that way, clear of the launch's tall arc (found in testing: otherwise the floor after the target could find no room).
 - Floors keep out of trunks, and out from under them by a jump plus the pet's height, so a jump never hits a trunk's underside.
@@ -608,7 +603,7 @@ Behaviour:
 - The stall opens (and lights) while the pet stands on the platform, and closes when it leaves.
 - While the pet is grounded on it, `SHOP` appears. The store opens only when the player taps it (or presses Down / S), never just by landing.
 - The run pauses while the store is open. Closing it resumes exactly where the pet stood; a press made while it was open, or the tap that closed it, never fires a jump or a skill.
-- Placement: §6 (every 200 floors, the Peak included; the owner can add more in manual ranges).
+- Placement: §6 (on every multiple of a tier's share, the endless part included; the owner can add more anywhere).
 
 The store panel:
 - The world's store title (The Sprout Trail: "Sprout Trail Shop"), the treat balance, mana against its max, and double jumps with charges against the tier's capacity.

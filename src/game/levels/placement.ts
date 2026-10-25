@@ -186,6 +186,8 @@ export class PlatformGenerator {
   private pendingWall: { variant: WallVariant; s: 1 | -1; inner: number; bounces: number; rise: number; gap: number } | null = null;
 
   private readonly gatesOn: boolean;
+  // A store platform on every multiple of this floor (the climb's tier share).
+  private readonly storeEvery: number;
   // Trunks already in the climb (hand-placed, or from an earlier range), kept clear of.
   private readonly known: readonly ClimbWall[];
   // Last floor a gate target may be on (generate's `lastFloor` − 1).
@@ -193,8 +195,9 @@ export class PlatformGenerator {
 
   // `gates: false` makes backbone hops only, no gates or trunks (a manual range's first
   // draft). `walls`: trunks already in the climb, which new floors keep out of.
-  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[] } = {}) {
+  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[]; storeEvery?: number } = {}) {
     this.rules = rules;
+    this.storeEvery = options.storeEvery ?? rules.stores.everyFloors;
     this.reach = reach;
     this.rng = rng;
     this.gatesOn = options.gates ?? true;
@@ -217,14 +220,14 @@ export class PlatformGenerator {
     const made: ClimbPlatform[] = [];
     for (let k = 0; k < count; k++) {
       const floor = firstFloor + k;
-      const p = floor % this.rules.stores.everyFloors === 0 ? this.store(all, floor) : this.next(all, floor);
+      const p = floor % this.storeEvery === 0 ? this.store(all, floor) : this.next(all, floor);
       all.push(p);
       made.push(p);
     }
     return made;
   }
 
-  // A store platform (every PLACEMENT.rules.stores.everyFloors floors): wide, plain, an
+  // A store platform (on every multiple of the store spacing): wide, plain, an
   // easy hop; it also works as a breather. A gate decided on the platform before is dropped.
   store(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
     this.pendingGate = null;

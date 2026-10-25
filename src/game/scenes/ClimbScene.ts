@@ -21,7 +21,7 @@ import { FastPlay, pickDashSkip } from '../state/fastPlay';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { playPawBurst } from '../effects/pawBurst';
 import { Pet } from '../entities/Pet';
-import { centerOf, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../levels/climb';
+import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../levels/climb';
 import { mix, stageTints } from '../levels/stages';
 import { canTarget, StormScheduler } from '../levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../levels/collapse';
@@ -1259,7 +1259,11 @@ export class ClimbScene extends Phaser.Scene {
   private readonly endless = (context: ClimbPlatform[], count: number): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
     this.endlessGen ??=
       this.randomGen ??
-      new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), { walls: this.climb.walls });
+      new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), {
+        walls: this.climb.walls,
+        // Stores carry on at the climb's spacing (a tier's share in an evenly split climb).
+        storeEvery: storeEveryOf(this.climb.plan, this.tiers, PLACEMENT.rules.stores.everyFloors),
+      });
     const gen = this.endlessGen;
     const before = gen.walls.length;
     const pushersBefore = gen.pushers.length;

@@ -1,6 +1,6 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { editorModel, editorWorld } from './editorModel';
+import { editorModel, editorWorld, typeNameOf, type TypeName } from './editorModel';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
 // it, in the World Generator view or while test-playing). It edits the selection through
@@ -73,9 +73,18 @@ export class PropertiesModal {
       editorModel.updatePlatform(index, patch);
       this.edited();
     };
+    // The type by its name (owner, 2026-10-25): bounce is a platform with a mushroom, store
+    // a plain one with the shop; a mover can carry a bounce too (below).
+    const TYPE_PATCH: Record<TypeName, Parameters<typeof editorModel.updatePlatform>[1]> = {
+      standard: { kind: 'standard', mushroom: undefined, store: undefined },
+      mover: { kind: 'mover', store: undefined },
+      temporary: { kind: 'leaf', mushroom: undefined, store: undefined },
+      bounce: { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined },
+      store: { kind: 'standard', mushroom: undefined, store: true, behavior: undefined },
+    };
     const kind = el('select', { disabled: !editable });
-    for (const k of ['standard', 'leaf', 'mover'] as const) kind.append(el('option', { value: k, textContent: k, selected: k === p.kind }));
-    kind.addEventListener('change', () => update({ kind: kind.value as typeof p.kind }));
+    for (const t of Object.keys(TYPE_PATCH) as TypeName[]) kind.append(el('option', { value: t, textContent: t, selected: t === typeNameOf(p) }));
+    kind.addEventListener('change', () => update(TYPE_PATCH[kind.value as TypeName]));
     const width = numberInput(p.right - p.left, (v) => {
       const c = (p.left + p.right) / 2;
       const w = Math.max(60, v);
@@ -86,24 +95,23 @@ export class PropertiesModal {
       update({ left: Math.round(v - half), right: Math.round(v + half) });
     }, 5);
     const h = numberInput(p.h, (v) => update({ h: Math.round(v) }), 5);
-    const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable || p.kind === 'leaf' });
+    // A mover can carry a bounce mushroom.
+    const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable });
     mushroom.addEventListener('change', () => update({ mushroom: mushroom.checked ? { at: 0.65 } : undefined }));
     const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
-    const store = el('input', { type: 'checkbox', checked: !!p.store, disabled: !editable || p.kind !== 'standard' || !!p.mushroom });
-    store.addEventListener('change', () => update({ store: store.checked ? true : undefined }));
     // Falling or fading (phase B): plain standard platforms only.
     const behavior = el('select', { disabled: !editable || p.kind !== 'standard' || !!p.mushroom || !!p.store || !!p.mover });
     for (const [v, label] of [['', 'none'], ['falling', 'falling'], ['fading', 'fading']] as const) behavior.append(el('option', { value: v, textContent: label, selected: (p.behavior ?? '') === v }));
     behavior.addEventListener('change', () => update({ behavior: (behavior.value || undefined) as PlatformBehavior | undefined }));
     const rows: Node[] = [
-      el('div', {}, `${where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name} · `, el('span', { className: `mode-${where?.range.mode ?? 'auto'}`, textContent: where?.range.mode ?? 'auto' }), editable ? '' : el('span', { className: 'muted', textContent: ' (auto: regenerate to change)' })),
+      el('div', { className: 'muted' }, where ? tierLabel(where.tier) : endlessTier(editorWorld().tiers).name),
       ...(p.gate ? [el('div', { className: 'muted', textContent: `Gate: ${GATE_LABELS[p.gate]}` })] : []),
       ...editorModel.issuesFor(n).map((i) => el('div', { className: i.severity, textContent: i.message })),
       el('div', { className: 'row' }, 'Type', kind),
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
       el('div', { className: 'row' }, 'Width', width, el('span', { className: 'muted' }, 'or drag its ends')),
-      el('label', { className: 'row' }, mushroom, 'Mushroom', p.mushroom ? el('span', {}, ' at %', at) : ''),
-      el('label', { className: 'row', title: "A plain standard platform with the world's shop on it" }, store, 'Store'),
+      ...(p.kind === 'mover' ? [el('label', { className: 'row' }, mushroom, 'Bounce on it')] : []),
+      ...(p.mushroom ? [el('div', { className: 'row' }, 'Bounce at %', at)] : []),
       el('div', { className: 'row', title: 'Falling: drops after you land. Fading: fades out and back in.' }, 'Behaviour', behavior),
     ];
     if (p.kind === 'mover' && p.mover) {

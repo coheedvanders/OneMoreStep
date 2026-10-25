@@ -1,4 +1,4 @@
-import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
+import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
 import { mulberry32, PlatformGenerator, type PlacementReach, type PlacementRules } from './placement.ts';
 
 export { mulberry32 } from './placement.ts';
@@ -32,6 +32,16 @@ export interface GeneratedClimb {
   platforms: ClimbPlatform[];
   // The trunks of the auto ranges' wall-bounce gates, marked `generated`.
   walls: ClimbWall[];
+  // Wall pushers (from #1000).
+  pushers: ClimbPusher[];
+}
+
+export interface GenerateOptions {
+  // A store on every multiple of this (storeEveryOf); default the rules' spacing.
+  storeEvery?: number;
+  // The plan whose tier starts the rules count floors from; default the world's default
+  // plan (an evenly split plan passes itself, so its floors count as they are).
+  reference?: readonly TierPlan[];
 }
 
 // Fill a plan: auto ranges are generated, with gates; manual ranges keep the platforms
@@ -53,10 +63,12 @@ export function generateClimbPlatforms(
   previous?: Pick<Climb, 'plan' | 'platforms'>,
   onKept?: (kept: KeptRange) => void,
   handWalls: readonly ClimbWall[] = [],
+  options: GenerateOptions = {},
 ): GeneratedClimb {
   const platforms: ClimbPlatform[] = [];
   const walls: ClimbWall[] = [];
-  const defaults = defaultPlan(tiers);
+  const pushers: ClimbPusher[] = [];
+  const defaults = options.reference ?? defaultPlan(tiers);
   const length = planLength(plan);
   plan.forEach((tier, tierIndex) => {
     if (!tiers.some((t) => t.id === tier.tier)) throw new Error(`The plan's tier "${tier.tier}" is not one of the world's tiers`);
@@ -74,15 +86,35 @@ export function generateClimbPlatforms(
       const gen = new PlatformGenerator(rules, reach, mulberry32(rangeSeed(seed, tierIndex, rangeIndex)), {
         gates: range.mode === 'auto',
         walls: [...handWalls, ...walls],
+        storeEvery: options.storeEvery,
       });
       const first = range.from + offset;
       const last = range.to < length ? range.to + offset : Infinity;
       // Every 200th floor is a store platform (the generator places them).
       platforms.push(...gen.generate(platforms, count, first, last));
       walls.push(...gen.walls.map((w) => ({ ...w, generated: true as const })));
+      pushers.push(...gen.pushers);
     });
   });
-  return { platforms: platforms.slice(0, length), walls };
+  return { platforms: platforms.slice(0, length), walls, pushers };
+}
+
+// Floors from..to generated afresh, carrying on from the platforms below them (the World
+// Generator's Range generate; owner, 2026-10-25). The caller puts them in place of the
+// old ones, or after the last platform to make the climb longer.
+export function generateRange(
+  below: readonly ClimbPlatform[],
+  from: number,
+  to: number,
+  seed: number,
+  rules: PlacementRules,
+  reach: PlacementReach,
+  storeEvery: number,
+  walls: readonly ClimbWall[] = [],
+): GeneratedClimb {
+  const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery });
+  const platforms = gen.generate(below, Math.max(0, to - from + 1), from);
+  return { platforms, walls: gen.walls.map((w) => ({ ...w, generated: true as const })), pushers: gen.pushers };
 }
 
 // The endless part after a climb, one chunk at a time from the same generator (so its

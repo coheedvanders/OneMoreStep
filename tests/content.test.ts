@@ -93,8 +93,9 @@ test('saved climbs belong to their world, use its tiers, and number at most 10',
       assert.equal(climb.version, 1, where);
       assert.equal(climb.world, w.id, `${where}: world should be "${w.id}"`);
       assert.equal(`${climb.id}.json`, file, `${where}: id should match the file name`);
-      const planned = w.tiers.filter((t) => !t.endless).map((t) => t.id);
-      for (const t of climb.plan) assert.ok(planned.includes(t.tier), `${where}: tier "${t.tier}" is not one of ${w.id}'s planned tiers`);
+      // Any of the world's tiers, the endless one too (an evenly split climb's last fifth).
+      const tierIds = w.tiers.map((t) => t.id);
+      for (const t of climb.plan) assert.ok(tierIds.includes(t.tier), `${where}: tier "${t.tier}" is not one of ${w.id}'s tiers`);
       assert.deepEqual(planProblems(climb.plan), [], where);
       assert.equal(climb.platforms.length, planLength(climb.plan), `${where}: platform count should match the plan`);
       for (const [i, p] of climb.platforms.entries()) if (p.store) assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `${where}: store platform #${i + 1} should be a plain standard platform`);

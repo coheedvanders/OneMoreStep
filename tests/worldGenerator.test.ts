@@ -1,0 +1,96 @@
+// Unit tests for the World Generator's process (owner, 2026-10-25): a number of platforms
+// split evenly into the world's tiers, a store on every multiple of a tier's share, and
+// Range generate.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { PLACEMENT } from '../src/game/config/placementConfig.ts';
+import { validateWorld } from '../src/game/content/schema.ts';
+import { defaultPlan, evenPlan, planLength, planProblems, progressForPlatform, storeEveryOf, tierOf } from '../src/game/levels/climb.ts';
+import { generateClimbPlatforms, generateRange } from '../src/game/levels/generator.ts';
+import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../src/game/levels/placement.ts';
+import { checkClimb, type ReachParams } from '../src/game/levels/reach.ts';
+
+const WORLD_FILE = 'content/worlds/the-sprout-trail/world.json';
+const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
+
+const P: ReachParams = {
+  jumpVelocity: 1040,
+  gravity: 2600,
+  runSpeed: 400,
+  bodyWidth: 72,
+  bodyHeight: 116,
+  launchVelocity: 1500,
+  capOfHost: 0.5,
+  bodyOfCap: 0.8,
+  mushroomHeightPerHostWidth: 0.5 * 0.9229,
+  // platform-wallbounce.png: solid width 431 and top inset 16 of a 1215 px tall trunk.
+  trunkCorePerHeight: 431 / 1215,
+  trunkTopInsetPerHeight: 16 / 1215,
+  jumpEfficiency: 199 / 208,
+  launchEfficiency: 389 / 433,
+  riseSafety: 0.85,
+  reachSafety: 0.8,
+};
+const reachFor = (skillUp: number): PlacementReach => ({
+  normal: P,
+  momentum: momentumReach(P, 0.5, 600),
+  skill: assistedReach(P, { doubleJumps: 0, skillRise: riseFor(skillUp, P) }),
+  doubleJump: assistedReach(P, { doubleJumps: 1, skillRise: riseFor(skillUp, P) }),
+});
+// Saved climbs use the weakest pet's skill (Boba's Nitro Pounce, 900 px/s up).
+const CLIMB = reachFor(900);
+const RULES = PLACEMENT.rules;
+const stores = (ps: readonly { store?: boolean }[]) => ps.flatMap((p, i) => (p.store ? [i + 1] : []));
+const errors = (platforms: Parameters<typeof checkClimb>[0]['platforms'], walls: Parameters<typeof checkClimb>[0]['walls']) =>
+  checkClimb({ platforms, walls }, P, CLIMB).filter((i) => i.severity === 'error');
+
+test('N platforms make five tiers of N/5, the endless one included, endless after N', () => {
+  const plan = evenPlan(TIERS, 1000);
+  assert.deepEqual(
+    plan.map((t) => [t.tier, t.from, t.to]),
+    TIERS.map((t, i) => [t.id, i * 200 + 1, (i + 1) * 200]),
+  );
+  assert.deepEqual(planProblems(plan), []);
+  assert.equal(planLength(plan), 1000);
+  assert.equal(tierOf(plan, 801, TIERS), TIERS[4].id, 'the Peak is the last fifth');
+  assert.equal(tierOf(plan, 1500, TIERS), TIERS[4].id, 'and endless after');
+  assert.ok(progressForPlatform(plan, 800, TIERS) < progressForPlatform(plan, 801, TIERS));
+  assert.ok(progressForPlatform(plan, 801, TIERS) >= TIERS[4].backgroundStart);
+  // A remainder goes to the last tier.
+  const odd = evenPlan(TIERS, 1003);
+  assert.equal(odd[3].to, 800);
+  assert.equal(odd[4].to, 1003);
+  assert.equal(storeEveryOf(plan, TIERS, 200), 200);
+  assert.equal(storeEveryOf(evenPlan(TIERS, 500), TIERS, 200), 100);
+  assert.equal(storeEveryOf(defaultPlan(TIERS), TIERS, 200), 200, 'an old plan keeps the rules spacing');
+});
+
+test('Generate: a store on every multiple of N/5, and no errors', () => {
+  for (const [total, seed] of [[1000, 3], [500, 8]]) {
+    const plan = evenPlan(TIERS, total);
+    const every = storeEveryOf(plan, TIERS, RULES.stores.everyFloors);
+    const made = generateClimbPlatforms(plan, TIERS, seed, RULES, CLIMB, undefined, undefined, [], { storeEvery: every, reference: plan });
+    assert.equal(made.platforms.length, total);
+    assert.deepEqual(stores(made.platforms), [1, 2, 3, 4, 5].map((k) => k * every), `${total}: stores on every ${every}th floor`);
+    assert.deepEqual(errors(made.platforms, made.walls), [], `${total} (seed ${seed})`);
+  }
+});
+
+test('Range generate carries on from the floor below, and past the end grows the climb', () => {
+  const plan = evenPlan(TIERS, 1000);
+  const { platforms, walls } = generateClimbPlatforms(plan, TIERS, 5, RULES, CLIMB, undefined, undefined, [], { storeEvery: 200, reference: plan });
+  // A middle range: as many floors as asked, the store kept on its multiple.
+  const mid = generateRange(platforms.slice(0, 389), 390, 410, 77, RULES, CLIMB, 200, walls);
+  assert.equal(mid.platforms.length, 21);
+  assert.deepEqual(stores(mid.platforms).map((i) => i + 389), [400]);
+  // Past the end: #1001–#1100 (no store until #1200).
+  const more = generateRange(platforms, 1001, 1100, 9, RULES, CLIMB, 200, walls);
+  assert.equal(more.platforms.length, 100);
+  assert.deepEqual(stores(more.platforms), []);
+  const grown = [...platforms, ...more.platforms];
+  assert.ok(grown[1000].h > grown[999].h, 'carries on above the old top');
+  assert.deepEqual(errors(grown, [...walls, ...more.walls]), []);
+  const toStore = generateRange(grown, 1101, 1200, 4, RULES, CLIMB, 200, walls);
+  assert.equal(toStore.platforms[99].store, true, '#1200 is a store');
+});

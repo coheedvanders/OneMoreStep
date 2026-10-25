@@ -160,6 +160,29 @@ export function defaultPlan(tiers: readonly WorldTier[]): TierPlan[] {
   return plan;
 }
 
+// The World Generator's plan for a number of platforms (owner, 2026-10-25): every tier
+// of the world, the endless one too, gets an equal share (the last takes any remainder),
+// one generated range each; past the last platform the run carries on endlessly in the
+// last tier. 1000 → five tiers of 200.
+export function evenPlan(tiers: readonly WorldTier[], total: number): TierPlan[] {
+  const count = Math.max(tiers.length, Math.round(total));
+  const share = Math.floor(count / tiers.length);
+  return tiers.map((t, i) => {
+    const from = i * share + 1;
+    const to = i === tiers.length - 1 ? count : (i + 1) * share;
+    return { tier: t.id, from, to, ranges: [{ from, to, mode: 'auto' as const }] };
+  });
+}
+
+// How often a store platform comes: a tier's share in a climb laid out by evenPlan (its
+// plan includes the endless tier), on every multiple of it, the endless part included;
+// otherwise `fallback` (PLACEMENT.rules.stores.everyFloors).
+export function storeEveryOf(plan: readonly TierPlan[], tiers: readonly WorldTier[], fallback: number): number {
+  const endless = endlessTier(tiers).id;
+  if (!plan.length || !plan.some((t) => t.tier === endless)) return fallback;
+  return Math.max(1, plan[0].to - plan[0].from + 1);
+}
+
 // Problems with a plan's numbers, or [] if it tiles 1…N with no gaps or overlaps.
 export function planProblems(plan: readonly TierPlan[]): string[] {
   const problems: string[] = [];
@@ -205,7 +228,9 @@ export function progressForPlatform(plan: readonly TierPlan[], n: number, tiers:
   const tierIndex = tierIndexOf(plan, n, tiers);
   const start = tiers[tierIndex].backgroundStart;
   if (tierIndex === tiers.length - 1) {
-    const into = n - planLength(plan);
+    // From the endless tier's first platform (in the plan, or just after it).
+    const peak = plan.find((t) => t.tier === tiers[tierIndex].id);
+    const into = n - (peak ? peak.from - 1 : planLength(plan));
     return Math.min(1, start + (1 - start) * Math.min(1, into / endlessSpan));
   }
   const tier = plan.find((t) => t.tier === tiers[tierIndex].id);
