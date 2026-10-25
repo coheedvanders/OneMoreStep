@@ -7,15 +7,22 @@
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
+  "workspaces": [
+    "game",
+    "world-builder",
+    "shared",
+    "api"
+  ],
   "scripts": {
-    "dev": "vite",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "npm run dev -w game --",
+    "dev:game": "npm run dev -w game --",
+    "dev:builder": "npm run dev -w world-builder --",
+    "dev:api": "npm run dev -w api --",
+    "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p game && tsc --noEmit -p world-builder && tsc --noEmit -p api",
+    "build": "npm run typecheck && npm run build -w game",
+    "build:builder": "npm run build -w world-builder",
+    "preview": "npm run preview -w game --",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
-  },
-  "dependencies": {
-    "phaser": "3.90.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",

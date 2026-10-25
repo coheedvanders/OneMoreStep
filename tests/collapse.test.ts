@@ -1,8 +1,8 @@
 // Unit tests for the collapse wave: its pace by floor, and which platform goes next.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLLAPSE_WAVE } from '../src/game/config/platformConfig.ts';
-import { CollapseWave, collapseGraceMs, collapseGravity, collapseIntervalMs, collapseShakeMs } from '../src/game/levels/collapse.ts';
+import { COLLAPSE_WAVE } from '../game/src/config/platformConfig.ts';
+import { CollapseWave, collapseGraceMs, collapseGravity, collapseIntervalMs, collapseShakeMs } from '../shared/src/levels/collapse.ts';
 
 test('the wave speeds up with the floor, then holds, and the dominoes overlap', () => {
   const at = (n: number) => 1000 / collapseIntervalMs(n, COLLAPSE_WAVE);

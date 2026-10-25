@@ -1,7 +1,7 @@
 // Unit tests for the best-platform store's read/validate logic.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEST_PLATFORM_KEY, loadBestPlatform, loadBestPlatforms, parseBestPlatforms, saveBestPlatform, serializeBestPlatforms } from '../src/game/state/bestPlatformStore.ts';
+import { BEST_PLATFORM_KEY, loadBestPlatform, loadBestPlatforms, parseBestPlatforms, saveBestPlatform, serializeBestPlatforms } from '../game/src/state/bestPlatformStore.ts';
 
 const LEGACY = 'the-sprout-trail';
 

@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { crossCheck, validateGame, validateWorld, type WorldContent } from '../src/game/content/schema.ts';
-import { endlessStart, sortWorlds, worldAccess } from '../src/game/content/worldOrder.ts';
-import { loadSelectedWorld, parseSelectedWorld, saveSelectedWorld, SELECTED_WORLD_KEY, serializeSelectedWorld } from '../src/game/state/worldSelectionStorage.ts';
+import { crossCheck, validateGame, validateWorld, type WorldContent } from '../shared/src/content/schema.ts';
+import { endlessStart, sortWorlds, worldAccess } from '../shared/src/content/worldOrder.ts';
+import { loadSelectedWorld, parseSelectedWorld, saveSelectedWorld, SELECTED_WORLD_KEY, serializeSelectedWorld } from '../game/src/state/worldSelectionStorage.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
-const sprout = validateWorld(read('content/worlds/the-sprout-trail/world.json'), 'world.json');
-const game = validateGame(read('content/game.json'));
+const sprout = validateWorld(read('game/content/worlds/the-sprout-trail/world.json'), 'world.json');
+const game = validateGame(read('game/content/game.json'));
 
 function world(id: string, order: number, extra: Partial<WorldContent> = {}): WorldContent {
   return { ...structuredClone(sprout), id, name: id.toUpperCase(), order, ...extra };

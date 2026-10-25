@@ -24,11 +24,11 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 
 ### Content files: worlds, pets, opening screens (**Confirmed**, owner, 2026-10-22)
 
-The game's worlds, pets, and opening screens are described by JSON files under `content/`, not by code:
-- `content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
-- `content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
-- `content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
+The game's worlds, pets, and opening screens are described by JSON files under `game/content/`, not by code:
+- `game/content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
+- `game/content/pets/<id>/pet.json`: a pet's name, selection order, signature skill (§3), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
+- `game/content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
+- `game/content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
 
@@ -51,7 +51,7 @@ content/worlds/the-sprout-trail/
 Adding a world, in the order used for World 1:
 1. The owner makes the art under `assets/world/<world-id>/` (backgrounds per tier, the five platform images, effect sheets).
 2. Run the audit (`python tools/asset_audit.py`) and record the measurements in `ASSET_INVENTORY.md`: sizes, frame boxes, walkable tops, discrepancies.
-3. Write `content/worlds/<world-id>/world.json` from those measurements: order, tiers, platform art, effects. `npm test` checks it, including that every asset exists and every frame box fits its image.
+3. Write `game/content/worlds/<world-id>/world.json` from those measurements: order, tiers, platform art, effects. `npm test` checks it, including that every asset exists and every frame box fits its image.
 4. In the World Generator, pick the world and build its 10 climbs.
 
 World selection and unlocking (**Confirmed**, owner, 2026-10-22):
@@ -190,7 +190,7 @@ Research basis:
 
 ## 3. Playable Pets
 
-Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, double-jump rules, and level access. They differ in their art and their **signature skill** (owner, 2026-10-23; replaces "differences are visual only"). Another pet needs only its art and a `content/pets/<id>/pet.json` (see "Content files"); its `skill` names one of the skills below, or none.
+Two pets are in play: Boba and Choco. Every pet shares the same gameplay physics, collision behavior, movement, platform systems, double-jump rules, and level access. They differ in their art and their **signature skill** (owner, 2026-10-23; replaces "differences are visual only"). Another pet needs only its art and a `game/content/pets/<id>/pet.json` (see "Content files"); its `skill` names one of the skills below, or none.
 
 ### Choco
 - A chocolate-brown dachshund.
@@ -353,7 +353,7 @@ A world is played as a **climb**: one full layout of numbered platforms.
 - Platforms 1000 and up (the endless tier) are generated randomly during each run.
 - A world has 10 climbs (Confirmed, owner, 2026-10-22). Every run picks one at random.
 
-In the World Generator (dev server, `?editor`):
+In the World Generator (the World Builder app, `world-builder/`, a development tool never published with the game; owner, 2026-10-25):
 - A world list picks which world's climbs are edited and test-played.
 - **The process** (owner, 2026-10-25): create or open a climb, type the **number of platforms**, and Generate. The number is split evenly into the world's five tiers (1000 → 200 each: The Starting Tree #1–200 … The Vinebound Peak #801–1000), and past the last platform the run carries on endlessly in the Vinebound Peak. A store platform stands on every multiple of a tier's share (#200, #400 … #1000, then #1200 … in the endless part). Everything is editable afterwards; Generate replaces the whole climb. (It replaced, the same day, the default plan's manual and auto ranges and their lock; the plan editor had gone on 2026-10-24.)
 - **Range generate** (toolbox): type a range of floors and it is generated afresh, carrying on from the floor below; the floors above move with it so they stay joined. A range past the last platform makes the climb longer (e.g. #1001–1100 on a climb of 1000): the Vinebound Peak takes the new floors, and the tiers stay as first generated. The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), opened from a ☰ button over the full-screen view (and by itself the first time), closed with ✕, Esc or a click outside, so the view is easier to browse.
@@ -363,7 +363,7 @@ In the World Generator (dev server, `?editor`):
 - A checker runs on every platform and lists the unreachable jumps (errors). (Owner, 2026-10-25: the warnings, such as platforms in a hop's arc or trunks in a hop's way, are no longer listed: the climb is tested by playing.)
 - **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
 - Test-play helpers (owner, 2026-10-24): three switches in the panel, remembered, for easier testing: **unlimited fast play** (ready again whenever it is charging; the dizzy spell still follows each one), **unlimited mana** (kept full) and **unlimited double jumps** (kept at the cap), and **no collapse wave** (the platforms behind the pet stop falling away from #300; falling and fading platforms still work). Test-plays only; a normal run never gets them.
-- **Save** writes the climb into the repo (`content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
+- **Save** writes the climb into the repo (`game/content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
 - Toolbox, named by type (owner, 2026-10-25): **Standard, Mover, Temporary, Bounce, Wallbounce, Store, Treat**, and **Range generate**. Pick a type, click where it goes, anywhere. A new mover moves sideways (up and down is set in its properties). The properties' Type uses the same names (bounce: a platform with a mushroom; store: a plain one with the shop; a mover can carry a bounce).
   - Any platform, wallbounce or treat can be moved, resized, changed or deleted.
   - Platforms are numbered by height, so adding, deleting, or moving one renumbers it, and every later number shifts.

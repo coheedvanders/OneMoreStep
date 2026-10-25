@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PLACEMENT } from '../src/game/config/placementConfig.ts';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { defaultPlan, WORLD_WIDTH, type ClimbWall } from '../src/game/levels/climb.ts';
-import { endlessChunk, generateClimbPlatforms, mulberry32 } from '../src/game/levels/generator.ts';
-import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach } from '../src/game/levels/placement.ts';
-import { checkClimb, trunkBox, type ReachParams } from '../src/game/levels/reach.ts';
+import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { defaultPlan, WORLD_WIDTH, type ClimbWall } from '../shared/src/levels/climb.ts';
+import { endlessChunk, generateClimbPlatforms, mulberry32 } from '../shared/src/levels/generator.ts';
+import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
+import { checkClimb, trunkBox, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The World Generator's Generate and the endless Peak, by the placement rules (owner,
 // 2026-10-23: the random run's rules for every generated climb).
 
 // The real world's tiers (content/worlds/the-sprout-trail/world.json).
-const WORLD_FILE = 'content/worlds/the-sprout-trail/world.json';
+const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
 
 const P: ReachParams = {

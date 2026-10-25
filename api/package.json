@@ -1,0 +1,14 @@
+{
+  "name": "@one-more-step/api",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP API: prepared for a future API (nothing uses it yet).",
+  "type": "module",
+  "scripts": {
+    "dev": "node --experimental-strip-types --no-warnings src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2"
+  }
+}

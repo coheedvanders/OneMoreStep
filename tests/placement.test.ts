@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PLACEMENT } from '../src/game/config/placementConfig.ts';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { mulberry32, randomClimb } from '../src/game/levels/generator.ts';
-import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../src/game/levels/placement.ts';
-import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../src/game/levels/reach.ts';
+import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { mulberry32, randomClimb } from '../shared/src/levels/generator.ts';
+import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
+import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The game's physics values (reachConfig.ts), without Phaser.
 const P: ReachParams = {
@@ -26,7 +26,7 @@ const BOBA = reachFor(900);
 const CHOCO = reachFor(1150);
 // The shipped rules.
 const RULES: PlacementRules = PLACEMENT.rules;
-const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
 
 test('assisted reach: a normal jump plus a double jump plus the skill; momentum: 1.5× height at run speed', () => {
   const pounce = riseFor(900, P);

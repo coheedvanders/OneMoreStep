@@ -1,0 +1,35 @@
+import Phaser from 'phaser';
+import './styles/main.css';
+import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './config/gameConfig';
+import { HomeScene } from './scenes/HomeScene';
+import { PetSelectScene } from './scenes/PetSelectScene';
+import { WorldSelectScene } from './scenes/WorldSelectScene';
+import { ClimbScene } from './scenes/ClimbScene';
+import { PlaygroundScene } from './scenes/PlaygroundScene';
+import { SplashScene } from './scenes/SplashScene';
+
+// The game. The World Generator is its own app (world-builder/), so none of it is here.
+function start(): void {
+  // The first scene listed starts automatically.
+  const scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, WorldSelectScene, ClimbScene, PlaygroundScene];
+
+  new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    width: LOGICAL_WIDTH,
+    height: LOGICAL_HEIGHT,
+    backgroundColor: BACKGROUND_COLOR,
+    scale: {
+      // TEMPORARY (scaling strategy is Open): EXPAND keeps the whole 720×1280 area
+      // visible and grows the canvas to fill the rest of the screen, so full-screen
+      // art covers tall phones without bands. Scenes lay out from this.scale.width/height.
+      mode: Phaser.Scale.EXPAND,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+    },
+    // Touch: a direction, JUMP, the skill and SHOP at once, plus one spare.
+    input: { activePointers: 5 },
+    scene: scenes,
+  });
+}
+
+start();

@@ -1,0 +1,18 @@
+{
+  "name": "@one-more-step/world-builder",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP World Builder: the World Generator and the live builder (a development tool, never published with the game). It saves climbs into game/content.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

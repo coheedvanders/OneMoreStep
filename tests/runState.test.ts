@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RunState } from '../src/game/state/runState.ts';
+import { RunState } from '../game/src/state/runState.ts';
 
 test('the score only goes up', () => {
   const run = new RunState(null);

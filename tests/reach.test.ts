@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../src/game/levels/reach.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../shared/src/levels/climb.ts';
+import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The real world's tiers (content/worlds/the-sprout-trail/world.json).
-const WORLD_FILE = 'content/worlds/the-sprout-trail/world.json';
+const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
 
 // The game's current values (petConfig MOVEMENT_DEFAULTS, PET_BODY, MUSHROOM).
@@ -121,7 +121,7 @@ test('gaps and overlaps in a plan are reported', () => {
 });
 
 test('background progress follows platform numbers tier by tier', async () => {
-  const { progressForPlatform } = await import('../src/game/levels/climb.ts');
+  const { progressForPlatform } = await import('../shared/src/levels/climb.ts');
   const plan = defaultPlan(TIERS);
   assert.equal(progressForPlatform(plan, 0, TIERS), 0);
   assert.equal(progressForPlatform(plan, 1, TIERS), 0);

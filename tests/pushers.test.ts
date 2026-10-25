@@ -3,15 +3,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { PUSHER } from '../src/game/config/platformConfig.ts';
-import { PLACEMENT } from '../src/game/config/placementConfig.ts';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { surfacePositions, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher } from '../src/game/levels/climb.ts';
-import { endlessChunk, randomClimb } from '../src/game/levels/generator.ts';
-import { isTimeLimited } from '../src/game/levels/hazards.ts';
-import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../src/game/levels/placement.ts';
-import { pusherCycleMs, pusherExtension, pusherFor, pusherZone } from '../src/game/levels/pushers.ts';
-import type { ReachParams } from '../src/game/levels/reach.ts';
+import { PUSHER } from '../game/src/config/platformConfig.ts';
+import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { surfacePositions, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher } from '../shared/src/levels/climb.ts';
+import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
+import { isTimeLimited } from '../shared/src/levels/hazards.ts';
+import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
+import { pusherCycleMs, pusherExtension, pusherFor, pusherZone } from '../shared/src/levels/pushers.ts';
+import type { ReachParams } from '../shared/src/levels/reach.ts';
 
 const P: ReachParams = {
   jumpVelocity: 1040, gravity: 2600, runSpeed: 400, bodyWidth: 72, bodyHeight: 116, launchVelocity: 1500,
@@ -25,7 +25,7 @@ const REACH: PlacementReach = {
   doubleJump: assistedReach(P, { doubleJumps: 1, skillRise: riseFor(1150, P) }),
 };
 const R = PLACEMENT.rules.pushers;
-const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
 
 test('the arm: in the wall, out over 0.5 s, holds 1.2 s, back over 0.5 s', () => {
   const p: ClimbPusher = { side: -1, h: 1000, reach: 300, floor: 1000, waitMs: 2000, offsetMs: 0 };

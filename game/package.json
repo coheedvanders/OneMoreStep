@@ -1,0 +1,19 @@
+{
+  "name": "@one-more-step/game",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP: the game (the only app that is published)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

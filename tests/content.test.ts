@@ -13,8 +13,8 @@ import {
   type PetContent,
   type Rect,
   type WorldContent,
-} from '../src/game/content/schema.ts';
-import { CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../src/game/levels/climb.ts';
+} from '../shared/src/content/schema.ts';
+import { CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 
 // Every content file (content/**), checked the way the game loads it, plus what only
 // the files on disk can tell: the assets exist and frame boxes fit their images.
@@ -23,9 +23,9 @@ const root = new URL('../', import.meta.url);
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 const dirs = (path: string) => readdirSync(new URL(path, root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 
-const game = validateGame(read('content/game.json'), 'content/game.json');
-const worlds: WorldContent[] = dirs('content/worlds/').map((id) => validateWorld(read(`content/worlds/${id}/world.json`), `content/worlds/${id}/world.json`));
-const pets: PetContent[] = dirs('content/pets/').map((id) => validatePet(read(`content/pets/${id}/pet.json`), `content/pets/${id}/pet.json`));
+const game = validateGame(read('game/content/game.json'), 'content/game.json');
+const worlds: WorldContent[] = dirs('game/content/worlds/').map((id) => validateWorld(read(`game/content/worlds/${id}/world.json`), `content/worlds/${id}/world.json`));
+const pets: PetContent[] = dirs('game/content/pets/').map((id) => validatePet(read(`game/content/pets/${id}/pet.json`), `content/pets/${id}/pet.json`));
 
 // Width and height of a PNG, from its IHDR chunk.
 function pngSize(path: string): [number, number] {
@@ -42,8 +42,8 @@ function assertBoxesFit(path: string, boxes: readonly Rect[], label: string): vo
 
 test('content files validate, and ids match their folders', () => {
   assert.ok(worlds.length >= 1 && pets.length >= 1);
-  for (const id of dirs('content/worlds/')) assert.equal(worlds.find((w) => w.id === id)?.id, id, `content/worlds/${id}: world.json id should be "${id}"`);
-  for (const id of dirs('content/pets/')) assert.equal(pets.find((p) => p.id === id)?.id, id, `content/pets/${id}: pet.json id should be "${id}"`);
+  for (const id of dirs('game/content/worlds/')) assert.equal(worlds.find((w) => w.id === id)?.id, id, `content/worlds/${id}: world.json id should be "${id}"`);
+  for (const id of dirs('game/content/pets/')) assert.equal(pets.find((p) => p.id === id)?.id, id, `content/pets/${id}: pet.json id should be "${id}"`);
   assert.deepEqual(crossCheck(game, worlds, pets), []);
 });
 
@@ -83,7 +83,7 @@ test('frame boxes fit inside their images', () => {
 
 test('saved climbs belong to their world, use its tiers, and number at most 10', () => {
   for (const w of worlds) {
-    const folder = `content/worlds/${w.id}/climb/`;
+    const folder = `game/content/worlds/${w.id}/climb/`;
     if (!existsSync(new URL(folder, root))) continue;
     const files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json'));
     assert.ok(files.length <= CLIMBS_PER_WORLD, `${folder}: ${files.length} climbs, at most ${CLIMBS_PER_WORLD}`);

@@ -3,17 +3,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { defaultPlan, rangeOf, type ClimbPlatform } from '../src/game/levels/climb.ts';
-import { generateClimbPlatforms, mulberry32 } from '../src/game/levels/generator.ts';
-import { assistedReach, momentumReach } from '../src/game/levels/placement.ts';
-import { PLACEMENT as PLACEMENT_RULES } from '../src/game/config/placementConfig.ts';
-import { jumpRise, type ReachParams } from '../src/game/levels/reach.ts';
-import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../src/game/levels/treats.ts';
-import { DoubleJumpCharges } from '../src/game/state/doubleJumpCharges.ts';
-import { ManaPool } from '../src/game/state/manaPool.ts';
-import { buyItem, storeOffer, type StoreBalances } from '../src/game/state/store.ts';
-import { loadTreats, parseTreats, saveTreats, serializeTreats, TREATS_KEY } from '../src/game/state/treatStore.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { defaultPlan, rangeOf, type ClimbPlatform } from '../shared/src/levels/climb.ts';
+import { generateClimbPlatforms, mulberry32 } from '../shared/src/levels/generator.ts';
+import { assistedReach, momentumReach } from '../shared/src/levels/placement.ts';
+import { PLACEMENT as PLACEMENT_RULES } from '../shared/src/config/placementConfig.ts';
+import { jumpRise, type ReachParams } from '../shared/src/levels/reach.ts';
+import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../shared/src/levels/treats.ts';
+import { DoubleJumpCharges } from '../game/src/state/doubleJumpCharges.ts';
+import { ManaPool } from '../game/src/state/manaPool.ts';
+import { buyItem, storeOffer, type StoreBalances } from '../game/src/state/store.ts';
+import { loadTreats, parseTreats, saveTreats, serializeTreats, TREATS_KEY } from '../game/src/state/treatStore.ts';
 
 // Capacity in double jumps (3 = 15 charges); 1 charge per qualifying landing.
 const rules = { capacity: 3, reward: 1 };
@@ -159,7 +159,7 @@ test('store: the double-jump item adds whole double jumps (15 treats = 1 double 
 });
 
 test('every 200th floor is a store platform, a plain standard one', () => {
-  const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+  const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
   const plan = defaultPlan(world.tiers);
   for (const seed of [1, 42, 977]) {
     const platforms = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT_RULES.rules, REACH).platforms;
@@ -209,7 +209,7 @@ test('treats go on standard and leaf platforms only, route ones just above, bonu
 });
 
 test('generated climbs get treats in auto ranges only, the same every time', () => {
-  const world = validateWorld(JSON.parse(readFileSync(new URL('../content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+  const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
   const plan = defaultPlan(world.tiers);
   const platforms = generateClimbPlatforms(plan, world.tiers, 42, PLACEMENT_RULES.rules, REACH).platforms;
   const a = generateClimbTreats(plan, platforms, 42, PLACEMENT, P);

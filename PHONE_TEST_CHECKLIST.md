@@ -11,10 +11,10 @@ For each playtest on a real phone (Milestone 11). Tick what works, and write a s
    ```
 
    ```bash
-   npx vite preview --host
+   npx vite preview game --host
    ```
 
-   (In PowerShell use `npx`, not `npm run … -- --host`: PowerShell drops the `--`.)
+   (Use `npx vite preview game`, not `npm run … -- --host`: PowerShell drops the `--`.)
 2. Open the "Network" address it prints (for example `http://192.168.1.5:4173`) in Safari on the phone, on the same Wi-Fi.
 3. Write down: phone model, iOS version, the commit tested (`git log --oneline -1`), and the date.
 

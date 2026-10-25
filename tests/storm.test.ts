@@ -1,10 +1,10 @@
 // Unit tests for the storm cloud: which platforms it may target, and its cycle.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STORM_CLOUD } from '../src/game/config/platformConfig.ts';
-import type { ClimbPlatform } from '../src/game/levels/climb.ts';
-import { canTarget, StormScheduler } from '../src/game/levels/storm.ts';
-import { ManaPool } from '../src/game/state/manaPool.ts';
+import { STORM_CLOUD } from '../game/src/config/platformConfig.ts';
+import type { ClimbPlatform } from '../shared/src/levels/climb.ts';
+import { canTarget, StormScheduler } from '../shared/src/levels/storm.ts';
+import { ManaPool } from '../game/src/state/manaPool.ts';
 
 const plain = (h: number): ClimbPlatform => ({ kind: 'standard', left: 100, right: 300, h });
 

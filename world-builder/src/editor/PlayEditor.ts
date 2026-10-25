@@ -1,0 +1,531 @@
+import Phaser from 'phaser';
+import { SCENE_KEYS } from '../../../game/src/config/sceneKeys';
+import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
+import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
+import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
+import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
+import { EditorPanel } from './EditorPanel';
+import { editorModel, TOOLS, typeNameOf } from './editorModel';
+import { PropertiesModal } from './PropertiesModal';
+import { RangeModal } from './RangeModal';
+import { loadCheats } from './testCheats';
+
+// The World Generator's play editor (dev only; owner, 2026-10-22, revised 2026-10-24: a
+// live edit, "I am like god here"). While test-playing, the toolbox is always shown:
+// drag platforms and wallbounces in manual ranges (or their ends, to resize them), add
+// any type from the toolbox, delete the selection, double-click for the properties
+// modal, or put the pet on a platform (Jump here). There is no pausing: an edit freezes
+// the run only for the instant the level is rebuilt. Scrolling (wheel) or dragging empty
+// space looks around while the run carries on (the pet can't fall out meanwhile, and the
+// platforms are built as the view goes up); Back to pet follows it again. EDITOR (or
+// Esc) opens the World Generator's menu over the live preview. Every edit goes into the
+// World Generator's draft and the level is rebuilt in place. The toolbox folds away to
+// one button (remembered).
+
+// In the run menu's look (owner, 2026-10-24), like the World Generator's panel.
+const CSS = `
+#play-editor { position: fixed; top: 52px; right: 8px; z-index: 20; max-width: 310px; font: 13px/1.35 "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #3f2a1a;
+  background: rgba(255, 246, 230, 0.96); border: 4px solid #3f7a5a; border-radius: 18px; padding: 8px 10px; box-shadow: 0 4px 0 rgba(63, 42, 26, .2); }
+#play-editor .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+#play-editor button { font: inherit; font-weight: 700; background: #3f7a5a; color: #fff; border: 0; border-radius: 14px; padding: 5px 10px; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(63, 42, 26, .25); }
+#play-editor button.primary { background: #3f7a5a; }
+#play-editor button.secondary { background: #7a6a55; }
+#play-editor button.armed { background: #f6c945; color: #3f2a1a; }
+#play-editor button.danger { background: #b5503f; }
+#play-editor button:disabled { opacity: .45; cursor: default; }
+#play-editor .muted { color: #7a6a55; }
+#play-editor .warning { color: #a85d00; }
+#play-editor .error { color: #c0392b; }
+`;
+
+const SNAP = 5;
+const OPEN_KEY = 'one-more-step:play-editor-open';
+// The floor readout while scrolling: shown this long after the last scroll, then fading.
+const FLOORS_READOUT = { size: 64, holdMs: 900, fadeMs: 500 };
+const PLATFORM_HIT_ABOVE = 24; // px above a platform's surface that still selects it
+const PLATFORM_HIT_BELOW = 30;
+const EDGE_GRAB = 16; // px around a selected platform's end (or a wallbounce's) that grabs it for resizing
+const MIN_WIDTH = 60;
+const MIN_WALL_HEIGHT = 150;
+const DOUBLE_CLICK_MS = 350;
+
+function loadOpen(): boolean {
+  try {
+    return localStorage.getItem(OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+type Drag =
+  | { type: 'pan'; startY: number; startScroll: number }
+  | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
+  | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
+  | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
+  | { type: 'wallResize'; index: number; end: 'top' | 'bottom'; bottom: number; top: number; moved: boolean };
+
+export function attachPlayEditor(scene: ClimbScene): void {
+  new PlayEditor(scene);
+}
+
+class PlayEditor {
+  private readonly bar: HTMLDivElement;
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly unsubscribe: () => void;
+  private readonly props: PropertiesModal;
+  private readonly panel: EditorPanel;
+  private readonly range = new RangeModal();
+  private drag?: Drag;
+  // The run is frozen only for a drag in progress (its rebuild comes on release).
+  private frozenForDrag = false;
+  private lastPress = { at: -Infinity, key: '' };
+  private backButton?: HTMLButtonElement;
+  private shownFloor = -1;
+  // The toolbox shown (or folded to its toggle).
+  private open = loadOpen();
+  // "FLOORS 120-128" while scrolling (the floors in view), and when it last changed.
+  private readonly floorsText: Phaser.GameObjects.BitmapText;
+  private floorsAt = -Infinity;
+  // The climb the level was built from: a Generate (or another climb) rebuilds it.
+  private built = { climb: editorModel.climb, platforms: editorModel.climb.platforms, walls: editorModel.climb.walls };
+
+  constructor(private readonly scene: ClimbScene) {
+    if (!document.getElementById('play-editor-style')) {
+      const style = document.createElement('style');
+      style.id = 'play-editor-style';
+      style.textContent = CSS;
+      document.head.append(style);
+    }
+    document.getElementById('play-editor')?.remove();
+    this.bar = document.createElement('div');
+    this.bar.id = 'play-editor';
+    document.body.append(this.bar);
+    this.g = scene.add.graphics().setDepth(7);
+    this.props = new PropertiesModal({
+      edited: () => this.live(() => this.reload()),
+      jumpHere: (n) => this.jumpTo(n),
+      closed: () => this.render(),
+    });
+    // The World Generator's menu, over the live preview (EDITOR or Esc).
+    this.panel = new EditorPanel(
+      {
+        goTo: (n) => this.lookAt(n),
+        playFrom: (n) => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: n, cheats: loadCheats() }),
+        toSchematic: () => this.scene.scene.start(SCENE_KEYS.editor),
+        cheatsChanged: () => this.scene.setCheats(loadCheats()),
+      },
+      { menuButton: false, autoOpen: false },
+    );
+    scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
+    ensureHudFont(scene);
+    this.floorsText = hudText(scene, '', FLOORS_READOUT.size, '#fff6e6').setOrigin(0.5).setScrollFactor(0).setDepth(160).setAlpha(0);
+
+    scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
+    scene.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
+    scene.input.on(Phaser.Input.Events.POINTER_UP, this.onUp, this);
+    scene.input.on(Phaser.Input.Events.POINTER_WHEEL, this.onWheel, this);
+    scene.input.keyboard?.on('keydown-DELETE', this.removeSelected, this);
+    scene.input.keyboard?.on('keydown-BACKSPACE', this.removeSelected, this);
+    scene.events.on(Phaser.Scenes.Events.UPDATE, this.draw, this);
+    this.unsubscribe = editorModel.subscribe(() => this.onModel());
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+    this.render();
+  }
+
+  private destroy(): void {
+    this.unsubscribe();
+    this.props.destroy();
+    this.panel.destroy();
+    this.range.destroy();
+    this.bar.remove();
+    this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.draw, this);
+  }
+
+  // The World Generator's model changed: a new climb (Generate, another saved climb)
+  // rebuilds the level; another world starts the test-play again.
+  private onModel(): void {
+    this.render();
+    const { climb } = editorModel;
+    if (climb === this.built.climb && climb.platforms === this.built.platforms && climb.walls === this.built.walls) return;
+    this.built = { climb, platforms: climb.platforms, walls: climb.walls };
+    if (climb.world !== this.scene.playData.climb?.world) {
+      this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(climb), startAt: 0, cheats: loadCheats() });
+      return;
+    }
+    this.live(() => this.reload());
+  }
+
+  // ---- toolbar ----
+
+  private render(): void {
+    const button = (text: string, onClick: () => void, className = '', title = '') => {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.className = className;
+      b.title = title;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const row = (...children: (Node | string)[]) => {
+      const r = document.createElement('div');
+      r.className = 'row';
+      r.append(...children);
+      return r;
+    };
+    const line = (text: string, className = 'muted') => {
+      const d = document.createElement('div');
+      d.className = className;
+      d.textContent = text;
+      return d;
+    };
+    const toggle = button(this.open ? '▾ Hide tools' : '▸ Show tools', () => this.toggleOpen(), 'secondary', 'Show or hide the toolbox');
+    this.shownFloor = this.scene.standingFloor;
+    this.backButton = button(`⤓ Back to pet #${this.shownFloor}`, () => this.backToPet(), '', 'The view follows the pet again');
+    if (!this.open) {
+      // Folded: still the way back to the pet while looking around.
+      this.bar.replaceChildren(row(toggle, ...(this.scene.isLooking ? [this.backButton] : [])));
+      return;
+    }
+    const tools = row(
+      ...TOOLS.map((t) => {
+        const armed = editorModel.tool === t.kind;
+        return button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
+      }),
+      button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
+    );
+    const sel = editorModel.selected;
+    const remove = button('Delete', () => this.removeSelected(), 'danger');
+    remove.disabled = !sel || (sel.type === 'platform' && !editorModel.isEditable(sel.index));
+    const jump = button('⤒ Jump here', () => sel?.type === 'platform' && this.jumpTo(sel.index + 1), '', 'Put the pet on the selected platform');
+    jump.disabled = sel?.type !== 'platform';
+    const errors = editorModel.issues.filter((i) => i.severity === 'error').length;
+    const children: Node[] = [
+      row(toggle),
+      line('Live: drag platforms (or their ends), scroll to look around, double-click for properties.', ''),
+      tools,
+      row(remove, jump, this.backButton),
+      line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'EDITOR or Esc: the World Generator menu.'),
+      line(this.selectionText()),
+      line(`${errors} errors`, errors ? 'error' : 'muted'),
+    ];
+    if (editorModel.notice) children.push(line(editorModel.notice, 'warning'));
+    this.bar.replaceChildren(...children);
+  }
+
+  private selectionText(): string {
+    const sel = editorModel.selected;
+    if (!sel) return 'Nothing selected.';
+    if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
+    if (sel.type === 'treat') return 'Treat selected (move it in the World Generator).';
+    const p = editorModel.climb.platforms[sel.index];
+    if (!p) return 'Nothing selected.';
+    const type = typeNameOf(p);
+    const kind = type === 'mover' ? `mover ${p.mover?.axis === 'y' ? '↕' : '↔'}${p.mushroom ? ' + bounce' : ''}` : type;
+    return `#${sel.index + 1} ${kind}${p.behavior ? ` (${p.behavior})` : ''}`;
+  }
+
+  // ---- editing ----
+
+  private toggleOpen(): void {
+    this.open = !this.open;
+    try {
+      localStorage.setItem(OPEN_KEY, this.open ? '1' : '0');
+    } catch {
+      // Blocked storage: the choice lasts this page.
+    }
+    this.render();
+  }
+
+  // Back to pet: the view follows the pet again.
+  private backToPet(): void {
+    this.scene.setLooking(false);
+    this.render();
+  }
+
+  // Jump here: the pet on platform n at once.
+  private jumpTo(n: number): void {
+    this.live(() => {
+      if (!this.scene.teleportTo(n)) editorModel.notice = `#${n} isn't built yet.`;
+    });
+  }
+
+  // From the menu's Go to # and its problem list: look at floor n.
+  private lookAt(n: number): void {
+    const p = editorModel.climb.platforms[n - 1];
+    if (!p) return;
+    this.scene.setLooking(true);
+    editorModel.select({ type: 'platform', index: n - 1 });
+    const cam = this.scene.cameras.main;
+    cam.scrollY = this.scene.baseY - p.h - this.scene.scale.height * 0.55;
+    this.showFloors();
+  }
+
+  // An edit: the run freezes just for it (the level is rebuilt), then carries on.
+  private live(edit: () => void): void {
+    const wasRunning = !this.scene.isEditing;
+    if (wasRunning) this.scene.setEditing(true);
+    edit();
+    if (wasRunning) this.scene.setEditing(false);
+    this.render();
+  }
+
+  private reload(): void {
+    this.scene.reloadClimb(structuredClone(editorModel.climb));
+  }
+
+  private removeSelected(): void {
+    // Backspace while typing in a modal edits the field, not the climb.
+    if ((document.activeElement as HTMLElement | null)?.closest?.('.editor-card')) return;
+    const sel = editorModel.selected;
+    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'wall' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
+    if (!sel || !canRemove) return;
+    this.live(() => {
+      if (sel.type === 'platform') editorModel.removePlatform(sel.index);
+      else if (sel.type === 'wall') editorModel.removeWall(sel.index);
+      else editorModel.removeTreat(sel.index);
+      this.reload();
+    });
+  }
+
+  private worldAt(pointer: Phaser.Input.Pointer): { x: number; y: number; h: number } {
+    const p = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    return { x: p.x, y: p.y, h: this.scene.baseY - p.y };
+  }
+
+  private hit(x: number, h: number): { type: 'platform' | 'wall'; index: number } | null {
+    const { climb } = editorModel;
+    for (let i = climb.platforms.length - 1; i >= 0; i--) {
+      const p = climb.platforms[i];
+      const above = PLATFORM_HIT_ABOVE + (p.mushroom ? (p.right - p.left) * 0.5 : 0);
+      if (x >= p.left - 8 && x <= p.right + 8 && h <= p.h + above && h >= p.h - PLATFORM_HIT_BELOW) return { type: 'platform', index: i };
+    }
+    for (let i = climb.walls.length - 1; i >= 0; i--) {
+      const w = climb.walls[i];
+      const core = wallCoreWidth(w.topH - w.bottomH);
+      const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+      if (x >= left && x <= left + core && h >= w.bottomH && h <= w.topH) return { type: 'wall', index: i };
+    }
+    return null;
+  }
+
+  // The end of the selected platform under the pointer (a manual range's), for resizing.
+  private edgeAt(x: number, h: number): { index: number; side: -1 | 1 } | null {
+    const sel = editorModel.selected;
+    if (sel?.type !== 'platform' || !editorModel.isEditable(sel.index)) return null;
+    const p = editorModel.climb.platforms[sel.index];
+    if (!p || h > p.h + EDGE_GRAB || h < p.h - PLATFORM_HIT_BELOW) return null;
+    if (Math.abs(x - p.left) <= EDGE_GRAB) return { index: sel.index, side: -1 };
+    if (Math.abs(x - p.right) <= EDGE_GRAB) return { index: sel.index, side: 1 };
+    return null;
+  }
+
+  // The top or bottom end of the selected wallbounce (a hand-placed one), for resizing.
+  private wallEdgeAt(x: number, h: number): { index: number; end: 'top' | 'bottom' } | null {
+    const sel = editorModel.selected;
+    if (sel?.type !== 'wall' || !editorModel.isWallEditable(sel.index)) return null;
+    const w = editorModel.climb.walls[sel.index];
+    if (!w) return null;
+    const core = wallCoreWidth(w.topH - w.bottomH);
+    const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+    if (x < left - EDGE_GRAB || x > left + core + EDGE_GRAB) return null;
+    if (Math.abs(h - w.topH) <= EDGE_GRAB) return { index: sel.index, end: 'top' };
+    if (Math.abs(h - w.bottomH) <= EDGE_GRAB) return { index: sel.index, end: 'bottom' };
+    return null;
+  }
+
+  private freezeForDrag(): void {
+    if (this.scene.isEditing) return;
+    this.frozenForDrag = true;
+    this.scene.setEditing(true);
+  }
+
+  private onDown(pointer: Phaser.Input.Pointer): void {
+    // A touch on the control buttons is play, not editing.
+    if (this.scene.touchHit(pointer.x, pointer.y)) return;
+    const { x, h } = this.worldAt(pointer);
+    const edge = this.edgeAt(x, h);
+    if (edge) {
+      const p = editorModel.climb.platforms[edge.index];
+      this.freezeForDrag();
+      this.drag = { type: 'resize', index: edge.index, side: edge.side, left: p.left, right: p.right, moved: false };
+      return;
+    }
+    const wallEdge = this.wallEdgeAt(x, h);
+    if (wallEdge) {
+      const w = editorModel.climb.walls[wallEdge.index];
+      this.freezeForDrag();
+      this.drag = { type: 'wallResize', index: wallEdge.index, end: wallEdge.end, bottom: w.bottomH, top: w.topH, moved: false };
+      return;
+    }
+    const target = this.hit(x, h);
+    // A double-click on something opens its properties (the run carries on).
+    const key = target ? `${target.type}:${target.index}` : '';
+    const double = !!target && key === this.lastPress.key && pointer.downTime - this.lastPress.at < DOUBLE_CLICK_MS;
+    this.lastPress = { at: target && !double ? pointer.downTime : -Infinity, key };
+    if (target && double) {
+      editorModel.select(target);
+      this.props.open();
+      return;
+    }
+    if (!target && editorModel.tool) {
+      const tool = editorModel.tool;
+      this.live(() => {
+        if (editorModel.addAt(tool, x, h) === null) this.reload();
+      });
+      return;
+    }
+    if (!target) {
+      // Dragging empty space looks around (the run carries on).
+      this.scene.setLooking(true);
+      this.drag = { type: 'pan', startY: pointer.y, startScroll: this.scene.cameras.main.scrollY };
+      this.render();
+      return;
+    }
+    editorModel.select(target);
+    if (target.type === 'platform') {
+      const p = editorModel.climb.platforms[target.index];
+      if (!editorModel.isEditable(target.index)) return;
+      this.freezeForDrag();
+      this.drag = { type: 'platform', index: target.index, dx: x - (p.left + p.right) / 2, dy: h - p.h, x: (p.left + p.right) / 2, h: p.h, moved: false };
+    } else {
+      const w = editorModel.climb.walls[target.index];
+      this.freezeForDrag();
+      this.drag = { type: 'wall', index: target.index, dx: x - w.faceX, dy: h - w.bottomH, x: w.faceX, bottom: w.bottomH, moved: false };
+    }
+  }
+
+  private onMove(pointer: Phaser.Input.Pointer): void {
+    const drag = this.drag;
+    if (!drag || !pointer.isDown) return;
+    if (drag.type === 'pan') {
+      this.scene.cameras.main.scrollY = drag.startScroll - (pointer.y - drag.startY);
+      this.showFloors();
+      return;
+    }
+    const { x, h } = this.worldAt(pointer);
+    const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+    drag.moved = true;
+    if (drag.type === 'resize') {
+      const edgeX = Math.min(WORLD_WIDTH, Math.max(0, snap(x)));
+      if (drag.side < 0) drag.left = Math.min(edgeX, drag.right - MIN_WIDTH);
+      else drag.right = Math.max(edgeX, drag.left + MIN_WIDTH);
+    } else if (drag.type === 'wallResize') {
+      if (drag.end === 'top') drag.top = Math.max(snap(h), drag.bottom + MIN_WALL_HEIGHT);
+      else drag.bottom = Math.min(snap(h), drag.top - MIN_WALL_HEIGHT);
+    } else if (drag.type === 'platform') {
+      drag.x = snap(x - drag.dx);
+      drag.h = snap(h - drag.dy);
+    } else {
+      drag.x = snap(x - drag.dx);
+      drag.bottom = snap(h - drag.dy);
+    }
+  }
+
+  private onUp(): void {
+    const drag = this.drag;
+    this.drag = undefined;
+    if (drag && drag.type !== 'pan' && drag.moved) this.drop(drag);
+    if (this.frozenForDrag) {
+      this.frozenForDrag = false;
+      this.scene.setEditing(false);
+    }
+    this.render();
+  }
+
+  private drop(drag: Exclude<Drag, { type: 'pan' }>): void {
+    if (drag.type === 'resize') {
+      editorModel.updatePlatform(drag.index, { left: drag.left, right: drag.right });
+    } else if (drag.type === 'wallResize') {
+      editorModel.updateWall(drag.index, { bottomH: drag.bottom, topH: drag.top });
+    } else if (drag.type === 'platform') {
+      const p = editorModel.climb.platforms[drag.index];
+      const half = (p.right - p.left) / 2;
+      const center = Math.min(WORLD_WIDTH - half, Math.max(half, drag.x));
+      editorModel.updatePlatform(drag.index, { left: Math.round(center - half), right: Math.round(center + half), h: drag.h });
+    } else {
+      const w = editorModel.climb.walls[drag.index];
+      editorModel.updateWall(drag.index, { faceX: drag.x, bottomH: drag.bottom, topH: drag.bottom + (w.topH - w.bottomH) });
+    }
+    this.reload();
+  }
+
+  // Scrolling looks around while the run carries on (Back to pet follows it again).
+  private onWheel(_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number): void {
+    if (!this.scene.isLooking) {
+      this.scene.setLooking(true);
+      this.render();
+    }
+    this.scene.cameras.main.scrollY += dy;
+    this.showFloors();
+  }
+
+  // Which floors are in view, big in the middle of the screen while scrolling.
+  private showFloors(): void {
+    const floors = this.scene.floorsInView();
+    // (The HUD font has letters, digits and a few signs, no #.)
+    const text = floors ? (floors.from === floors.to ? `FLOOR ${floors.from}` : `FLOORS ${floors.from}-${floors.to}`) : '';
+    const { width, height } = this.scene.scale;
+    this.floorsText.setText(text).setPosition(width / 2, height * 0.45);
+    this.floorsAt = this.scene.time.now;
+  }
+
+  // The selection, its resize handles, and where a dragged thing will land.
+  private draw(): void {
+    const g = this.g;
+    g.clear();
+    // The floor readout fades out a moment after the last scroll.
+    const since = this.scene.time.now - this.floorsAt;
+    this.floorsText.setAlpha(since < FLOORS_READOUT.holdMs ? 1 : Math.max(0, 1 - (since - FLOORS_READOUT.holdMs) / FLOORS_READOUT.fadeMs));
+    // Keep Back to pet naming the floor the pet stands on.
+    if (this.backButton && this.scene.standingFloor !== this.shownFloor) {
+      this.shownFloor = this.scene.standingFloor;
+      this.backButton.textContent = `⤓ Back to pet #${this.shownFloor}`;
+    }
+    const baseY = this.scene.baseY;
+    const handle = (x: number, y: number, w: number, h: number) => {
+      g.fillStyle(0xfff6e6, 1).fillRoundedRect(x, y, w, h, 5);
+      g.lineStyle(3, 0x3f7a5a, 1).strokeRoundedRect(x, y, w, h, 5);
+    };
+    const sel = editorModel.selected;
+    if (sel?.type === 'platform') {
+      const p = editorModel.climb.platforms[sel.index];
+      if (p) {
+        g.lineStyle(4, 0xffffff, 1).strokeRect(p.left - 6, baseY - p.h - 6, p.right - p.left + 12, 28);
+        // Resize handles at both ends (manual ranges only).
+        if (editorModel.isEditable(sel.index)) for (const x of [p.left, p.right]) handle(x - 7, baseY - p.h - 12, 14, 40);
+      }
+    } else if (sel?.type === 'wall') {
+      const w = editorModel.climb.walls[sel.index];
+      if (w) {
+        const core = wallCoreWidth(w.topH - w.bottomH);
+        const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+        g.lineStyle(4, 0xffffff, 1).strokeRect(left, baseY - w.topH, core, w.topH - w.bottomH);
+        // Resize handles at the top and the bottom (hand-placed ones only).
+        if (editorModel.isWallEditable(sel.index)) for (const h of [w.topH, w.bottomH]) handle(left - 6, baseY - h - 7, core + 12, 14);
+      }
+    }
+    const drag = this.drag;
+    if (drag?.type === 'resize' && drag.moved) {
+      const p = editorModel.climb.platforms[drag.index];
+      g.fillStyle(0xf6c945, 0.55).fillRect(drag.left, baseY - p.h, drag.right - drag.left, 18);
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.left, baseY - p.h, drag.right - drag.left, 18);
+    } else if (drag?.type === 'wallResize' && drag.moved) {
+      const w = editorModel.climb.walls[drag.index];
+      const core = wallCoreWidth(drag.top - drag.bottom);
+      const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - drag.top, core, drag.top - drag.bottom);
+    } else if (drag?.type === 'platform' && drag.moved) {
+      const p = editorModel.climb.platforms[drag.index];
+      const w = p.right - p.left;
+      g.fillStyle(0xf6c945, 0.55).fillRect(drag.x - w / 2, baseY - drag.h, w, 18);
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - w / 2, baseY - drag.h, w, 18);
+    } else if (drag?.type === 'wall' && drag.moved) {
+      const w = editorModel.climb.walls[drag.index];
+      const core = wallCoreWidth(w.topH - w.bottomH);
+      const left = w.faceDir === 1 ? drag.x - core : drag.x;
+      const height = w.topH - w.bottomH;
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - drag.bottom - height, core, height);
+    }
+  }
+}

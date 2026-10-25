@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { validateWorld } from '../src/game/content/schema.ts';
-import { hex, mix, stageFloor, stageIndex, stageTints, type WorldStages } from '../src/game/levels/stages.ts';
+import { validateWorld } from '../shared/src/content/schema.ts';
+import { hex, mix, stageFloor, stageIndex, stageTints, type WorldStages } from '../shared/src/levels/stages.ts';
 
-const WORLD_FILE = 'content/worlds/the-sprout-trail/world.json';
+const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const world = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE);
 const STAGES = world.stages!;
 

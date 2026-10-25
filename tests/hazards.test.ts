@@ -2,9 +2,9 @@
 // the look, and which platforms may get a behaviour.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FADING_PLATFORM, FALLING_PLATFORM } from '../src/game/config/platformConfig.ts';
-import { PLACEMENT } from '../src/game/config/placementConfig.ts';
-import { behaviorChance, canTakeBehavior, curveAt, fadingCycleMs, fadingOffsetMs, fadingState, fallingPhase, fallingWarnMs, isTimeLimited } from '../src/game/levels/hazards.ts';
+import { FADING_PLATFORM, FALLING_PLATFORM } from '../game/src/config/platformConfig.ts';
+import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { behaviorChance, canTakeBehavior, curveAt, fadingCycleMs, fadingOffsetMs, fadingState, fallingPhase, fallingWarnMs, isTimeLimited } from '../shared/src/levels/hazards.ts';
 
 const CHANCES = PLACEMENT.rules.hazards;
 

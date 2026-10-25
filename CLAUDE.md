@@ -28,12 +28,14 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 ## Engineering rules
 
 - Engine is **Confirmed**: Phaser 3 (pinned 3.x, not Phaser 4) + TypeScript + Vite. Keep the gameplay loop inside Phaser.
-- Worlds, pets, and the opening screens are content (owner, 2026-10-22): JSON under `content/` names every asset by its path inside `assets/` and carries its measured data (frame boxes, anchors, walkable tops, tiers). No asset path or art measurement is hardcoded in `src/`; `src/game/content/content.ts` is the only code that turns a path into a URL. Never copy art into `public/` or elsewhere in the repo.
-- A new world or pet is a new folder and JSON file, not code. `npm test` validates every content file and checks that its assets exist and its frame boxes fit.
-- Pin dependency versions exactly; run `npm run build` (typecheck + production build) and `npm test` (unit tests) before reporting work as done.
+- Structure (owner, 2026-10-25): npm workspaces. `game/` is the game, the only app published. `world-builder/` is the World Generator and the live builder, its own app, never published: the game must never import from it, and its output is `game/content/`. `shared/` is engine-free code both use (no Phaser, no Vite). `api/` is a prepared scaffold. `assets/` stays at the root, untouched. Packages import each other by relative paths.
+- Each world's and pet's own code lives in its folder (`game/src/worlds/<id>/world.ts`, `game/src/pets/<id>/behavior.ts` and `skills.ts`), behind the registries in `worlds/index.ts` and `pets/index.ts`; shared rules never branch on a world or pet id.
+- Worlds, pets, and the opening screens are content (owner, 2026-10-22): JSON under `game/content/` names every asset by its path inside `assets/` and carries its measured data (frame boxes, anchors, walkable tops, tiers). No asset path or art measurement is hardcoded in code; `game/src/content/content.ts` is the only code that turns a path into a URL. Never copy art into `public/` or elsewhere in the repo.
+- A new world or pet is a new content folder and JSON file; it needs code only for what it does differently (its folder under `game/src/worlds/` or `game/src/pets/`). `npm test` validates every content file and checks that its assets exist and its frame boxes fit.
+- Pin dependency versions exactly; run `npm run build` (typechecks every package, then builds the game) and `npm test` (unit tests) before reporting work as done; for World Builder changes also check it runs (`npm run dev:builder`).
 - Prefer project-local dependencies; no global installs or system changes.
 - Keep tuning values (movement, bounce, timers, parallax, UI copy, default pet) in configuration, not scattered magic numbers.
-- All pets share identical physics, movement, collision, and the double-jump rules; they differ only in art and their signature skill (pet.json `skill`, behaviour in `Pet.ts`; owner, 2026-10-23).
+- All pets share identical physics, movement, collision, and the double-jump rules; they differ only in art and their signature skill (pet.json `skill`, the skill's code in `game/src/pets/<id>/skills.ts`; owner, 2026-10-23).
 - Selected-pet state lives in one small module with safe local persistence (missing, invalid, or blocked storage falls back without crashing).
 - Keep input handling centralized; releasing or cancelling a touch must never leave movement stuck.
 - Keep the first implementation small; add abstractions only when they solve a real problem.

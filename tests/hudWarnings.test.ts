@@ -1,7 +1,7 @@
 // Unit tests for the counter warnings: when each fires and when it re-arms.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HudWarnings } from '../src/game/state/hudWarnings.ts';
+import { HudWarnings } from '../game/src/state/hudWarnings.ts';
 
 const RULES = { lowArmAt: 5, lowAt: 2 };
 

@@ -1,0 +1,10 @@
+{
+  "name": "@one-more-step/shared",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP shared code: engine-free logic used by the game and the World Builder (content schema, climbs, generation, placement rules, the checker).",
+  "type": "module",
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

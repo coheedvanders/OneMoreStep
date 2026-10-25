@@ -1,8 +1,8 @@
 // Unit tests for the rewards of a combo landing that skips floors.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SKIP_REWARDS } from '../src/game/config/abilityConfig.ts';
-import { skipRewards } from '../src/game/state/skipRewards.ts';
+import { SKIP_REWARDS } from '../game/src/config/abilityConfig.ts';
+import { skipRewards } from '../game/src/state/skipRewards.ts';
 
 test('a treat from +4, mana from +5 (3, then 1 more per floor)', () => {
   const at = (n: number) => skipRewards(n, SKIP_REWARDS);

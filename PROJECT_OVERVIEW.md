@@ -79,7 +79,7 @@ Seven one-time tips during play (no tutorial screen; no menus are approved yet).
 
 ## 10. Worlds, art and content
 
-- **Content-driven:** worlds, pets and opening screens are JSON under `content/`; every asset is named by its path in `assets/`. Adding a pet or world is a folder and a JSON file, no code. Tests reject broken content (missing files, frame boxes outside images).
+- **Content-driven:** worlds, pets and opening screens are JSON under `game/content/`; every asset is named by its path in `assets/`. Adding a pet or world is a folder and a JSON file, no code. Tests reject broken content (missing files, frame boxes outside images).
 - **The Sprout Trail:** five background tiers by floor (Starting Tree 1–100, Lower Canopy 101–300, High Canopy 301–600, Cloudline 601–999, Vinebound Peak 1000+), blended gradually with parallax.
 - **Ambient life:** falling leaves and rising pollen motes; touching one throws it like a real object (and restores a little mana).
 - **Effects:** landing puffs (a bigger burst after a momentum jump), walking and running dust, take-off puffs, the jump dust trail, the Pawquake shockwave (drawn in code until art exists).
@@ -88,7 +88,7 @@ Seven one-time tips during play (no tutorial screen; no menus are approved yet).
 
 ## 11. Level generation
 
-- **World Generator (dev tool, `?editor`):** plan a climb as tiers of ranges, each **manual** (hand-arranged with a toolbox: platforms, leaves, movers, mushrooms, stores, trunks, treats) or **auto** (generated). A checker flags unreachable jumps (errors), platforms a hop could land on by accident, and trunks in a hop's way. Test-play from any platform, edit while playing, save climbs into the repo (10 per world).
+- **World Generator (the World Builder app, `world-builder/`):** plan a climb as tiers of ranges, each **manual** (hand-arranged with a toolbox: platforms, leaves, movers, mushrooms, stores, trunks, treats) or **auto** (generated). A checker flags unreachable jumps (errors), platforms a hop could land on by accident, and trunks in a hop's way. Test-play from any platform, edit while playing, save climbs into the repo (10 per world).
 - **Placement rules (all generated levels):** an easy backbone where a normal jump never skips a floor; readable zig-zag spacing; occasional **gates** after a wide runway that need help (a momentum jump, the skill, a double jump, or a wall bounce in one of three layouts: a trunk across a wide gap, a trunk on the screen edge, two facing trunks); a ramp every 100 floors (slightly narrower, taller); a wide breather every 50; platform types unlocking with height (leaves at 30, sideways movers 60, mushrooms 90, up-and-down movers 150, mushrooms on movers 250). Saved climbs size skill gates for the weakest pet's skill; the live Peak fits the pet being played.
 - **Random run (dev, `?random`):** a whole climb generated every run, with a notes panel and a copyable JSON report (seed, settings, floors, notes) used to tune the rules from playtests.
 
@@ -118,10 +118,10 @@ Good topics for an assessment:
 
 ## 15. Where things are
 
-- `src/game/scenes/` — splash, home, pet/world selection, the run (`ClimbScene`), test rooms.
-- `src/game/levels/` — climb format, reach model and checker, generator and placement rules, the level streamer.
-- `src/game/state/` — pure game state (combo, charges, mana, store, records, storage).
-- `src/game/ui/`, `src/game/effects/`, `src/game/systems/` — HUD, effects, input, camera, backgrounds.
-- `src/game/config/` — all tuning values.
-- `content/` — game, pet and world JSON, saved climbs.
+- `game/src/scenes/` — splash, home, pet/world selection, the run (`ClimbScene`), test rooms.
+- `game/src/levels/` — climb format, reach model and checker, generator and placement rules, the level streamer.
+- `game/src/state/` — pure game state (combo, charges, mana, store, records, storage).
+- `game/src/ui/`, `game/src/effects/`, `game/src/systems/` — HUD, effects, input, camera, backgrounds.
+- `game/src/config/` — all tuning values.
+- `game/content/` — game, pet and world JSON, saved climbs.
 - `tests/` — unit tests. `tools/asset_audit.py` — art measurement script.

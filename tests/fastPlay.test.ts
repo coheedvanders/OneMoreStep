@@ -1,9 +1,9 @@
 // Unit tests for fast play: charging, the 5 s of play, the 3 s of exhaustion.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAST_PLAY } from '../src/game/config/abilityConfig.ts';
-import { FastPlay, pickDashSkip } from '../src/game/state/fastPlay.ts';
-import { buyItem, storeOffer } from '../src/game/state/store.ts';
+import { FAST_PLAY } from '../game/src/config/abilityConfig.ts';
+import { FastPlay, pickDashSkip } from '../game/src/state/fastPlay.ts';
+import { buyItem, storeOffer } from '../game/src/state/store.ts';
 
 test('three skips of +5 or more charge it; smaller ones do nothing', () => {
   const f = new FastPlay(FAST_PLAY);

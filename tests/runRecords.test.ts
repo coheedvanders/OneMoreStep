@@ -1,9 +1,9 @@
 // Unit tests for the floor combo, the run records, and the run timer's format.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COMBO_FEEDBACK } from '../src/game/config/effectsConfig.ts';
-import { comboStage, comboTurnMultiplier, FloorCombo } from '../src/game/state/floorCombo.ts';
-import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../src/game/state/runRecordsStore.ts';
+import { COMBO_FEEDBACK } from '../game/src/config/effectsConfig.ts';
+import { comboStage, comboTurnMultiplier, FloorCombo } from '../game/src/state/floorCombo.ts';
+import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../game/src/state/runRecordsStore.ts';
 
 test('combo: floors climbed over landings higher than the take-off and the last combo floor', () => {
   const c = new FloorCombo(1000, 50);

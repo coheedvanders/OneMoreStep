@@ -1,7 +1,7 @@
 // Unit tests for the menu's saved switches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_SETTINGS, loadSettings, parseSettings, saveSettings, SETTINGS_KEY } from '../src/game/state/settingsStore.ts';
+import { DEFAULT_SETTINGS, loadSettings, parseSettings, saveSettings, SETTINGS_KEY } from '../game/src/state/settingsStore.ts';
 
 function memoryStorage() {
   const data = new Map<string, string>();

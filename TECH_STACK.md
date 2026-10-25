@@ -39,149 +39,175 @@ Do not install global packages or system-level tools unnecessarily. Prefer proje
 
 ### Current run/build state (verified 2026-10-21, Milestone 2)
 
-Pinned versions (exact, in `package.json` and `package-lock.json`): `phaser` 3.90.0 (last Phaser 3 release), `vite` 8.3.4, `typescript` 7.0.2. Requires Node.js `^20.19.0 || >=22.12.0`; verified with Node.js v22.13.1 and npm 10.9.2.
+Pinned versions (exact, in the packages' `package.json` and the one `package-lock.json`): `phaser` 3.90.0 (last Phaser 3 release), `vite` 8.3.4, `typescript` 7.0.2, `@types/node` 22.20.5 (the API only). Requires Node.js `^20.19.0 || >=22.12.0`; verified with Node.js v22.13.1 and npm 10.9.2.
+
+Repository structure (owner, 2026-10-25): npm workspaces, two apps, shared code and an API.
+
+| Folder | What it is |
+|---|---|
+| `assets/` | The art, unchanged; both apps read it from here (`game/src/content/content.ts` globs it). |
+| `game/` | The game (`@one-more-step/game`), the only app that is published: `index.html`, `vite.config.ts`, `src/` (scenes, entities, platforms, systems, ui, effects, state, config, the pets' and worlds' own code), `content/` (the JSON the World Builder publishes into). |
+| `world-builder/` | The World Builder (`@one-more-step/world-builder`): the World Generator and the live builder, its own app, never published with the game (the game's build contains none of it). It imports the game's code (the climb scene for the live builder, the content loader) and writes climbs into `game/content/worlds/<world>/climb/` through its dev server. |
+| `shared/` | `@one-more-step/shared`: engine-free code both apps use (`src/content/schema.ts`, `worldOrder.ts`; `src/levels/` climb, reach (checker), generator, placement, treats, stages, collapse, hazards, storm, pushers; `src/config/placementConfig.ts`). No Phaser, no Vite. |
+| `api/` | `@one-more-step/api`: prepared for a future API; a Node `http` scaffold answering `GET /health` (port 5180). |
+| `tests/` | Unit tests for all packages, run from the root. |
+
+Packages import each other by relative paths (e.g. `../../../shared/src/levels/climb`), not by package name, so the Node test runner runs the pure modules directly. TypeScript: `tsconfig.base.json` and one `tsconfig.json` per package (shared without Vite types; the API with Node's).
 
 | Command | What it does |
 |---|---|
 | `npm install` | Install the pinned project-local dependencies. |
-| `npm run dev` | Vite dev server at `http://localhost:5173`, serving art directly from `assets/`. Add `-- --host` to reach it from a phone on the same network. |
-| `npm run typecheck` | `tsc --noEmit` over `src/`. |
-| `npm run build` | Typecheck, then a production build into `dist/` (git-ignored) with fingerprinted asset copies. |
-| `npm run preview` | Serve the production build at `http://localhost:4173`. |
-| `npm run dev`, then open `http://localhost:5173/?editor` | The World Generator (dev server only): make, check, test-play, and save climbs. |
+| `npm run dev:game` (or `npm run dev`) | The game's dev server at `http://localhost:5173`, serving art directly from `assets/`. On the network: `npx vite game --host` (PowerShell drops `--` from `npm run … -- --host`). |
+| `npm run dev:builder` | The World Builder at `http://localhost:5174`: make, check, test-play (the live builder) and save climbs into `game/content`. On the network: `npx vite world-builder --host`. |
+| `npm run dev:api` | The API scaffold at `http://localhost:5180` (`GET /health`). |
+| `npm run typecheck` | `tsc --noEmit` for shared, game, world-builder and api. |
+| `npm run build` | Typecheck everything, then the game's production build into `game/dist/` (git-ignored) with fingerprinted asset copies. |
+| `npm run build:builder` | The World Builder's build into `world-builder/dist/`, only to check it builds (it is never published). |
+| `npm run preview` | Serve the game's production build at `http://localhost:4173` (on the network: `npx vite preview game --host`). |
 | `npm test` | Unit tests in `tests/` with Node's built-in test runner and type stripping (no extra dependency). Files under test must avoid TypeScript-only runtime syntax (parameter properties, enums). |
 
 Project layout:
 
 ```text
-index.html                  # page shell, #game mount point
-vite.config.ts              # base './', publicDir disabled (art comes from assets/)
-tsconfig.json               # strict TypeScript over src/
-src/main.ts                 # creates the Phaser.Game
-src/styles/main.css         # full-viewport canvas, no browser touch gestures
-content/game.json           # start world (first in world order), default pet, opening screens (splash, home, logo, pet-select background), item art, combo aura sheets
-content/pets/<id>/pet.json  # a pet: sheets (image, anchor, frame boxes), animations, size scale, order
-content/worlds/<id>/world.json  # a world: order (+ optional unlockPlatform), tiers, platform art measurements, effect sheets
-content/worlds/<id>/climb/  # the world's climbs, climb01.json … climb10.json (written by the World Generator)
-src/game/content/schema.ts  # content types + validators (pure, unit-tested)
-src/game/content/content.ts # loads and validates content; the only path → URL / texture key resolver
-src/game/loading.ts         # logs failed asset loads
-src/game/config/gameConfig.ts     # logical resolution (TEMPORARY default)
-src/game/config/sceneKeys.ts      # scene key constants
-src/game/config/openingConfig.ts  # splash timing, home copy, text anchors, typography
-src/game/ui/coverImage.ts   # cover-scale full-screen art, map image fractions to screen, fit camera
-src/game/ui/logo.ts         # home-screen logo: cut to its visible box, downscaled once, source freed
-src/game/ui/safeArea.ts     # device safe-area insets in game pixels
-src/game/config/petConfig.ts      # pet size, shared body, movement, animation thresholds (TEMPORARY values)
-src/game/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
-src/game/ui/TouchControls.ts      # < > JUMP buttons (JUMP green while a double jump is ready), skill button left of JUMP (drawing + hit-testing)
-src/game/systems/InputController.ts  # keyboard + touch → one MoveIntent
-src/game/state/petSelectionStore.ts  # the single selected-pet value; saved on selection, restored on startup
-src/game/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
-src/game/state/bestPlatformStore.ts  # best platform number: versioned localStorage value, validated, safe fallback
-src/game/state/runState.ts           # one run: platform number, furthest tier, running / over
-src/game/config/runConfig.ts         # RUN: run-loop timings and copy (TEMPORARY values; tier names come from world.json)
-src/game/ui/RunHud.ts                # tier banner, best line, floor counter and 100-floor banner, run timer, combo widget (finish), game-over panel
-src/game/ui/WarnBubble.ts            # a counter warning: a dark, amber-edged bubble pointing at the mana or double-jump counter, in the HUD font (no texture made); one at a time, queued
-src/game/state/skipRewards.ts        # treats and mana for a combo landing that skips floors (pure, unit-tested)
-src/game/state/hudWarnings.ts        # when the counter warnings fire and re-arm (pure, unit-tested)
-src/game/ui/TipBubble.ts             # a tutorial tip: a bubble with an arrow pointing at what it explains; one at a time, queued
-src/game/ui/hudFont.ts               # the HUD font (a bitmap font baked once at startup) and the soft glow image: no GPU uploads when HUD text changes
-src/game/levels/stages.ts            # visual sub-stages: platform and background tints by floor, blended and looped (pure, unit-tested)
-src/game/state/bestProgress.ts       # floors left to the previous best (pure, unit-tested)
-src/game/ui/BestBadge.ts             # the "floors to best" bubble under the floor number (HUD font)
-src/game/effects/LandingImpact.ts    # combo landing impacts: the dust sprinkle (pooled, the world's dust art); the squash is Pet's, the thump the camera's
-src/game/state/fastPlay.ts           # fast play: charges from +5 skips, 5 s active, 3 s exhausted with its weakness (pure, unit-tested)
-src/game/effects/FastPlayFx.ts       # fast play's wind look (dash streaks, puffs, swirl) and the dizzy stars and bar; drawn in code
-src/game/effects/SkipEffects.ts      # skip trails (the flight path lit with dust at +2, flames from +3) and the lightning strike from +5; drawn flames and bolts
-src/game/effects/DustTrail.ts        # dust puffs behind the pet on momentum and combo jumps (the world's dust art, pooled)
-src/game/state/tipsStore.ts          # tutorial tips already shown: versioned localStorage value, validated, safe fallback (pure, unit-tested)
-src/game/state/floorCombo.ts         # the floor combo: qualifying landings, the window on the ground, best (pure, unit-tested)
-src/game/state/runRecordsStore.ts    # best combo and longest run per world (versioned localStorage value); run time format (pure, unit-tested)
+package.json                # the workspaces (game, world-builder, shared, api) and the root scripts
+tsconfig.base.json          # strict TypeScript shared by the packages
+game/index.html             # the game's page shell, #game mount point
+game/vite.config.ts         # base './', publicDir disabled (art comes from assets/), no save route
+world-builder/index.html    # the World Builder's page
+world-builder/vite.config.ts # its dev server (port 5174) and the save route into game/content/worlds
+world-builder/src/main.ts   # boots the World Builder: the World Generator view and the game's climb scene (the live builder)
+api/src/index.ts            # the API scaffold (GET /health)
+game/src/main.ts                 # creates the Phaser.Game (the game's scenes only)
+game/src/styles/main.css         # full-viewport canvas, no browser touch gestures
+game/src/pets/index.ts           # the pets' own code: behaviour registry (pet.json's skill is the source of truth)
+game/src/pets/skills.ts          # the signature-skill interface (physics through a narrow pet view, and its look)
+game/src/pets/<id>/behavior.ts   # a pet's own behaviour (boba, choco)
+game/src/pets/<id>/skills.ts     # its signature skill (boba: Nitro Pounce; choco: Pawquake)
+game/src/worlds/index.ts         # the worlds' own code: WorldBehavior registry (a content-only world gets the default)
+game/src/worlds/the-sprout-trail/world.ts # The Sprout Trail's own code: its fast play look
+game/content/game.json           # start world (first in world order), default pet, opening screens (splash, home, logo, pet-select background), item art, combo aura sheets
+game/content/pets/<id>/pet.json  # a pet: sheets (image, anchor, frame boxes), animations, size scale, order
+game/content/worlds/<id>/world.json  # a world: order (+ optional unlockPlatform), tiers, platform art measurements, effect sheets
+game/content/worlds/<id>/climb/  # the world's climbs, climb01.json … climb10.json (written by the World Builder)
+shared/src/content/schema.ts  # content types + validators (pure, unit-tested)
+game/src/content/content.ts # loads and validates content; the only path → URL / texture key resolver
+game/src/loading.ts         # logs failed asset loads
+game/src/config/gameConfig.ts     # logical resolution (TEMPORARY default)
+game/src/config/sceneKeys.ts      # scene key constants
+game/src/config/openingConfig.ts  # splash timing, home copy, text anchors, typography
+game/src/ui/coverImage.ts   # cover-scale full-screen art, map image fractions to screen, fit camera
+game/src/ui/logo.ts         # home-screen logo: cut to its visible box, downscaled once, source freed
+game/src/ui/safeArea.ts     # device safe-area insets in game pixels
+game/src/config/petConfig.ts      # pet size, shared body, movement, animation thresholds (TEMPORARY values)
+game/src/config/devFlags.ts       # ?debug, ?pet=, ?dev URL switches
+game/src/ui/TouchControls.ts      # < > JUMP buttons (JUMP green while a double jump is ready), skill button left of JUMP (drawing + hit-testing)
+game/src/systems/InputController.ts  # keyboard + touch → one MoveIntent
+game/src/state/petSelectionStore.ts  # the single selected-pet value; saved on selection, restored on startup
+game/src/state/petSelectionStorage.ts # selected pet: versioned localStorage value, validated, safe fallback
+game/src/state/bestPlatformStore.ts  # best platform number: versioned localStorage value, validated, safe fallback
+game/src/state/runState.ts           # one run: platform number, furthest tier, running / over
+game/src/config/runConfig.ts         # RUN: run-loop timings and copy (TEMPORARY values; tier names come from world.json)
+game/src/ui/RunHud.ts                # tier banner, best line, floor counter and 100-floor banner, run timer, combo widget (finish), game-over panel
+game/src/ui/WarnBubble.ts            # a counter warning: a dark, amber-edged bubble pointing at the mana or double-jump counter, in the HUD font (no texture made); one at a time, queued
+game/src/state/skipRewards.ts        # treats and mana for a combo landing that skips floors (pure, unit-tested)
+game/src/state/hudWarnings.ts        # when the counter warnings fire and re-arm (pure, unit-tested)
+game/src/ui/TipBubble.ts             # a tutorial tip: a bubble with an arrow pointing at what it explains; one at a time, queued
+game/src/ui/hudFont.ts               # the HUD font (a bitmap font baked once at startup) and the soft glow image: no GPU uploads when HUD text changes
+shared/src/levels/stages.ts            # visual sub-stages: platform and background tints by floor, blended and looped (pure, unit-tested)
+game/src/state/bestProgress.ts       # floors left to the previous best (pure, unit-tested)
+game/src/ui/BestBadge.ts             # the "floors to best" bubble under the floor number (HUD font)
+game/src/effects/LandingImpact.ts    # combo landing impacts: the dust sprinkle (pooled, the world's dust art); the squash is Pet's, the thump the camera's
+game/src/state/fastPlay.ts           # fast play: charges from +5 skips, 5 s active, 3 s exhausted with its weakness (pure, unit-tested)
+game/src/worlds/the-sprout-trail/fastPlayWind.ts       # fast play's wind look (dash streaks, puffs, swirl) and the dizzy stars and bar; drawn in code
+game/src/effects/SkipEffects.ts      # skip trails (the flight path lit with dust at +2, flames from +3) and the lightning strike from +5; drawn flames and bolts
+game/src/effects/DustTrail.ts        # dust puffs behind the pet on momentum and combo jumps (the world's dust art, pooled)
+game/src/state/tipsStore.ts          # tutorial tips already shown: versioned localStorage value, validated, safe fallback (pure, unit-tested)
+game/src/state/floorCombo.ts         # the floor combo: qualifying landings, the window on the ground, best (pure, unit-tested)
+game/src/state/runRecordsStore.ts    # best combo and longest run per world (versioned localStorage value); run time format (pure, unit-tested)
 tests/                               # unit tests (npm test)
-src/game/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
-src/game/levels/reach.ts             # jump model + checker: reachability, hop arcs (pure, unit-tested)
-src/game/levels/generator.ts         # fills a climb's plan (auto ranges, manual drafts, kept ranges), the Peak's chunks, the random run's climb (pure, unit-tested)
-src/game/levels/placement.ts         # the placement rules (PlatformGenerator): easy backbone, gates needing momentum / skill / double jump / wall bounce, ramp, unlocks (pure, unit-tested)
-src/game/config/placementConfig.ts   # PLACEMENT: backbone, ramp, breathers, type unlocks, gate rates, wall layouts (TEMPORARY); RANDOM_RUN: the random run's report
-src/game/levels/reachConfig.ts       # the jump model's inputs from the live game config
-src/game/levels/climbPlacements.ts   # climb surface → art and body placement per platform kind
-src/game/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
-src/game/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
-src/game/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climb/*.json)
-src/game/platforms/platformArt.ts    # queues the world's platform images for loading (not the store stall)
-src/game/platforms/StoreStall.ts     # store stall: frames cut from the store sheet, baked small, open/close animations; visual only
-src/game/editor/PlayEditor.ts        # in-play editing during test-play (dev only, passed to ClimbScene)
+shared/src/levels/climb.ts             # climb format: numbered platforms, tiers and ranges (pure, unit-tested)
+shared/src/levels/reach.ts             # jump model + checker: reachability, hop arcs (pure, unit-tested)
+shared/src/levels/generator.ts         # fills a climb's plan (auto ranges, manual drafts, kept ranges), the Peak's chunks, the random run's climb (pure, unit-tested)
+shared/src/levels/placement.ts         # the placement rules (PlatformGenerator): easy backbone, gates needing momentum / skill / double jump / wall bounce, ramp, unlocks (pure, unit-tested)
+shared/src/config/placementConfig.ts   # PLACEMENT: backbone, ramp, breathers, type unlocks, gate rates, wall layouts (TEMPORARY); RANDOM_RUN: the random run's report
+game/src/levels/reachConfig.ts       # the jump model's inputs from the live game config
+game/src/levels/climbPlacements.ts   # climb surface → art and body placement per platform kind
+game/src/levels/ClimbStream.ts       # builds platforms near the view, removes them below, generates the Peak
+game/src/scenes/ClimbScene.ts        # the run: a random saved climb, streamed, endless; also editor test-play
+game/src/levels/climbLibrary.ts      # every saved climb (content/worlds/<world>/climb/*.json)
+game/src/platforms/platformArt.ts    # queues the world's platform images for loading (not the store stall)
+game/src/platforms/StoreStall.ts     # store stall: frames cut from the store sheet, baked small, open/close animations; visual only
+world-builder/src/editor/PlayEditor.ts        # in-play editing during test-play (dev only, passed to ClimbScene)
 tests/content.test.ts                # validates every content file; assets exist; frame boxes fit
-src/game/editor/EditorScene.ts       # World Generator view (dev only, ?editor)
-src/game/editor/EditorPanel.ts       # World Generator side panel (DOM)
-src/game/editor/editorModel.ts       # World Generator state, draft autosave, save to repo
-src/game/editor/editorDom.ts         # the World Generator's shared DOM: the run menu's look for its cards, element helpers, the Modal (card over a shade, ✕ / shade / Esc)
-src/game/editor/PropertiesModal.ts   # a platform's, wallbounce's or treat's properties in a modal (double-click), editing through editorModel
-src/game/editor/RangeModal.ts        # Range generate: a range of floors generated afresh (past the end, the climb grows)
-src/game/editor/testCheats.ts        # the test-play helpers' switches (unlimited fast play, mana, double jumps; no collapse wave), remembered in localStorage
-src/game/pets/petIds.ts           # pet ids = content/pets folder names
-src/game/pets/petSheets.ts        # a pet's sheets and frame rectangles, from its pet.json
-src/game/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump / trick, from its pet.json
-src/game/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
-src/game/entities/Pet.ts          # physics body (invisible zone) + following sprite
-src/game/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
-src/game/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles (one-way option)
-src/game/platforms/WallBounceSurface.ts # wall art mirrored to its straight face + solid body: two bounce faces and a standable top
-src/game/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing; mounted on a host platform
-src/game/platforms/WallPusher.ts        # a wall pusher in the run: the arm (world.json `pusher.arm`, baked small) sliding out of its base (stand-in drawn in code), pushing the pet away; no body
-src/game/levels/pushers.ts              # wall pushers: the arm's cycle and sweep, and where one fits (pure, unit-tested)
-src/game/platforms/TemporaryLeaf.ts     # leaf state machine (available → bending → shaking → collapsing → gone)
-src/game/platforms/MovingPlatform.ts    # immovable body on a back-and-forth path; supportFor() lets the pet ride it
-src/game/platforms/BehaviorPlatforms.ts # falling and fading platforms: standard art + one-way body, collision switched by levels/hazards.ts
-src/game/levels/collapse.ts             # the collapse wave: pace by floor, which platform collapses next (pure, unit-tested)
-src/game/levels/hazards.ts              # falling / fading rules: per-floor curves, which platforms may take one, timing and phases (pure, unit-tested)
-src/game/platforms/contact.ts           # shared "is the pet resting on this top?" check
-src/game/config/platformConfig.ts       # MUSHROOM / LEAF / MOVER values (TEMPORARY)
-src/game/scenes/playgroundRooms.ts      # dev test rooms: one per platform type + the Little Gap route
-src/game/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and JUMP_ASSIST (Tune button)
-src/game/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
-src/game/systems/CameraController.ts    # camera: vertical smooth follow (Confirmed), bounds per world/screen size
-src/game/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
-src/game/effects/effectSheets.ts        # the world's effect sheets by role, from world.json
-src/game/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
-src/game/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
-src/game/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
-src/game/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin) and is reported for mana
-src/game/config/effectsConfig.ts        # PET_DUST, AMBIENT, depths, atlas (TEMPORARY values; looks are in world.json)
-src/game/scenes/SplashScene.ts  # welcome splash → fades to home
-src/game/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
-src/game/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
-src/game/scenes/WorldSelectScene.ts # world selection after pet selection (always): a card per world with its best floor, locked ones greyed, a coming-soon card, START
-src/game/ui/PauseMenu.ts           # the run's menu: the pause button and the panel (resume, restart, change pet, warp world, home, switches)
-src/game/state/settingsStore.ts    # the menu's switches (sound, shake, warnings, floors to best): versioned localStorage value, safe fallback (pure, unit-tested)
-src/game/content/worldOrder.ts     # world order and unlocking (pure, unit-tested)
-src/game/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
-src/game/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
-src/game/ui/menuButton.ts          # the selection screens' START button
-src/game/config/abilityConfig.ts   # DOUBLE_JUMP, MANA, NITRO_POUNCE, PAWQUAKE, TREATS (TEMPORARY values)
-src/game/state/manaPool.ts         # mana: spend once if affordable, restore up to max (pure, unit-tested)
-src/game/state/store.ts            # store purchases: offer (restore, affordable, full), buy (pure, unit-tested)
-src/game/ui/StorePanel.ts          # the store's panel: balances, item cards with BUY, CLOSE; double-tap lock
-src/game/ui/itemArt.ts             # item art (treat spin, mana flask, double jump) from game.json, baked small once
-src/game/ui/bakeFrames.ts          # cut boxes out of a large image into one small canvas texture (optionally fading each cell's sides)
-src/game/effects/ComboAura.ts      # the combo aura behind the pet: three baked loop sheets, crossfades, idle pulse, max swell (presentation only)
-src/game/effects/StormCloud.ts     # the storm cloud (world.json `storm`, baked small) and its trap: rain onto the marked platform, crackle and label; visual only
-src/game/levels/storm.ts           # the storm: which platforms it may target, its cycle (wait, warn, strike, trap, expire), springing a trap (pure, unit-tested)
-src/game/effects/pawBurst.ts       # TEMPORARY drawn paw-print shockwave (Pawquake), reusable by any skill
-src/game/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, higher-landing rewards, anti-farming, cap, store refill (pure, unit-tested)
-src/game/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup and per purchase (pure parts unit-tested)
-src/game/levels/treats.ts          # treat placement: route and bonus treats, per auto range (pure, unit-tested)
-src/game/levels/TreatField.ts      # treats in the run: drawn near the view (spinning treat art), picked up by the pet, Peak treats
-src/game/ui/AbilityHud.ts          # treats at the top centre; double jumps (charge dots) above JUMP and mana (bar) above the skill button; +1 / MAX / mana pop-ups, NO MANA flash
-src/game/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
+world-builder/src/editor/EditorScene.ts       # World Generator view (the World Builder app)
+world-builder/src/editor/EditorPanel.ts       # World Generator side panel (DOM)
+world-builder/src/editor/editorModel.ts       # World Generator state, draft autosave, save to repo
+world-builder/src/editor/editorDom.ts         # the World Generator's shared DOM: the run menu's look for its cards, element helpers, the Modal (card over a shade, ✕ / shade / Esc)
+world-builder/src/editor/PropertiesModal.ts   # a platform's, wallbounce's or treat's properties in a modal (double-click), editing through editorModel
+world-builder/src/editor/RangeModal.ts        # Range generate: a range of floors generated afresh (past the end, the climb grows)
+world-builder/src/editor/testCheats.ts        # the test-play helpers' switches (unlimited fast play, mana, double jumps; no collapse wave), remembered in localStorage
+game/src/pets/petIds.ts           # pet ids = content/pets folder names
+game/src/pets/petSheets.ts        # a pet's sheets and frame rectangles, from its pet.json
+game/src/pets/petAnimations.ts    # which frames play in idle / walk / rise / apex / fall / grab / wallJump / trick, from its pet.json
+game/src/pets/petAtlas.ts         # runtime frame extraction → one downscaled atlas per pet
+game/src/entities/Pet.ts          # physics body (invisible zone) + following sprite
+game/src/entities/petAnimState.ts # animation state from grounded + velocity (pure function)
+game/src/platforms/StandardPlatform.ts  # platform art placed on its measured walkable top + collision rectangles (one-way option)
+game/src/platforms/WallBounceSurface.ts # wall art mirrored to its straight face + solid body: two bounce faces and a standable top
+game/src/platforms/BouncyMushroom.ts    # mushroom frames, flat collision top, launch on valid landing; mounted on a host platform
+game/src/platforms/WallPusher.ts        # a wall pusher in the run: the arm (world.json `pusher.arm`, baked small) sliding out of its base (stand-in drawn in code), pushing the pet away; no body
+shared/src/levels/pushers.ts              # wall pushers: the arm's cycle and sweep, and where one fits (pure, unit-tested)
+game/src/platforms/TemporaryLeaf.ts     # leaf state machine (available → bending → shaking → collapsing → gone)
+game/src/platforms/MovingPlatform.ts    # immovable body on a back-and-forth path; supportFor() lets the pet ride it
+game/src/platforms/BehaviorPlatforms.ts # falling and fading platforms: standard art + one-way body, collision switched by levels/hazards.ts
+shared/src/levels/collapse.ts             # the collapse wave: pace by floor, which platform collapses next (pure, unit-tested)
+shared/src/levels/hazards.ts              # falling / fading rules: per-floor curves, which platforms may take one, timing and phases (pure, unit-tested)
+game/src/platforms/contact.ts           # shared "is the pet resting on this top?" check
+game/src/config/platformConfig.ts       # MUSHROOM / LEAF / MOVER values (TEMPORARY)
+game/src/scenes/playgroundRooms.ts      # dev test rooms: one per platform type + the Little Gap route
+game/src/ui/TuningPanel.ts              # dev-only live sliders for MOVEMENT and JUMP_ASSIST (Tune button)
+game/src/systems/WallBounce.ts          # wall hold → slide → JUMP bounce: contact detection, guards, launch
+game/src/systems/CameraController.ts    # camera: vertical smooth follow (Confirmed), bounds per world/screen size
+game/src/systems/BackgroundController.ts # five background tiers: load, cover, crossfade by climb progress, parallax drift
+game/src/effects/effectSheets.ts        # the world's effect sheets by role, from world.json
+game/src/effects/effectAtlas.ts         # runtime atlas + animations for those sheets; sources freed
+game/src/effects/EffectPlayer.ts        # pooled effect sprites: one-shot (with fade) or looping
+game/src/systems/PetEffects.ts          # landing / multiplier landing / walking / running dust from pet state
+game/src/systems/AmbientLife.ts         # falling leaves and rising motes; a touch throws them (velocity, gravity, drag, spin) and is reported for mana
+game/src/config/effectsConfig.ts        # PET_DUST, AMBIENT, depths, atlas (TEMPORARY values; looks are in world.json)
+game/src/scenes/SplashScene.ts  # welcome splash → fades to home
+game/src/scenes/HomeScene.ts    # home screen: title + TAP TO START, tap anywhere
+game/src/scenes/PetSelectScene.ts  # pet selection (own screen, Confirmed): two cards, stored pet pre-selected, START
+game/src/scenes/WorldSelectScene.ts # world selection after pet selection (always): a card per world with its best floor, locked ones greyed, a coming-soon card, START
+game/src/ui/PauseMenu.ts           # the run's menu: the pause button and the panel (resume, restart, change pet, warp world, home, switches)
+game/src/state/settingsStore.ts    # the menu's switches (sound, shake, warnings, floors to best): versioned localStorage value, safe fallback (pure, unit-tested)
+shared/src/content/worldOrder.ts     # world order and unlocking (pure, unit-tested)
+game/src/state/worldSelectionStore.ts   # the selected world (falls back to startWorld if missing or locked)
+game/src/state/worldSelectionStorage.ts # selected world: versioned localStorage value, validated, safe fallback
+game/src/ui/menuButton.ts          # the selection screens' START button
+game/src/config/abilityConfig.ts   # DOUBLE_JUMP, MANA, NITRO_POUNCE, PAWQUAKE, TREATS (TEMPORARY values)
+game/src/state/manaPool.ts         # mana: spend once if affordable, restore up to max (pure, unit-tested)
+game/src/state/store.ts            # store purchases: offer (restore, affordable, full), buy (pure, unit-tested)
+game/src/ui/StorePanel.ts          # the store's panel: balances, item cards with BUY, CLOSE; double-tap lock
+game/src/ui/itemArt.ts             # item art (treat spin, mana flask, double jump) from game.json, baked small once
+game/src/ui/bakeFrames.ts          # cut boxes out of a large image into one small canvas texture (optionally fading each cell's sides)
+game/src/effects/ComboAura.ts      # the combo aura behind the pet: three baked loop sheets, crossfades, idle pulse, max swell (presentation only)
+game/src/effects/StormCloud.ts     # the storm cloud (world.json `storm`, baked small) and its trap: rain onto the marked platform, crackle and label; visual only
+shared/src/levels/storm.ts           # the storm: which platforms it may target, its cycle (wait, warn, strike, trap, expire), springing a trap (pure, unit-tested)
+game/src/effects/pawBurst.ts       # TEMPORARY drawn paw-print shockwave (Pawquake), reusable by any skill
+game/src/state/doubleJumpCharges.ts # double-jump charges: 5 per double jump, higher-landing rewards, anti-farming, cap, store refill (pure, unit-tested)
+game/src/state/treatStore.ts       # treat balance: versioned localStorage value, saved per pickup and per purchase (pure parts unit-tested)
+shared/src/levels/treats.ts          # treat placement: route and bonus treats, per auto range (pure, unit-tested)
+game/src/levels/TreatField.ts      # treats in the run: drawn near the view (spinning treat art), picked up by the pet, Peak treats
+game/src/ui/AbilityHud.ts          # treats at the top centre; double jumps (charge dots) above JUMP and mana (bar) above the skill button; +1 / MAX / mana pop-ups, NO MANA flash
+game/src/scenes/PlaygroundScene.ts  # dev test rooms only (?room=)
 tools/asset_audit.py        # read-only asset audit (Python 3.8+ with Pillow), not part of the build
 ```
 
 Development URL switches:
 - `?debug` shows physics bodies and a state readout.
 - `?pet=boba` or `?pet=choco` picks the pet for this session without saving it (for opening a test room directly).
-- `?editor` opens the World Generator instead of the game. Dev server only: it is loaded with a dynamic import behind `import.meta.env.DEV`, so production builds don't contain it.
+- The World Generator is the World Builder app (`npm run dev:builder`, port 5174) since 2026-10-25; the game no longer has an `?editor` switch, and its build contains none of the editor.
 - `?room=1`–`9` opens a playground test room (5 is the Milestone 3 Little Gap route, 6 the Milestone 4 tall climb, 7 the Milestone 5 wall route, 8 a freestanding trunk for both faces and the top, 9 the Milestone 9 sample route through every platform type).
 - `?dev` shows the dev buttons in a production build.
 - `?random` (dev server, or with `?dev`): pet selection's START opens the random run in the selected world (`ClimbScene` data `{ random: true }`).
@@ -326,7 +352,7 @@ Notes:
 - Combo extras (`COMBO_FEEDBACK.counter.floatSize`, `.finish`; 2026-10-23): every extending landing pops `+n` (40 px) at the pet's head in the stage's colour (`AbilityHud.pop`, now with a size); a combo of 10+ ending pops `COMBO n!` (72 px) at 42% of the screen height for about 1.3 s. The edge glow (gradient strips on the left, right and top in the stage's colour at mid and max) and its stage flash were removed on 2026-10-24 (owner: distracting).
 - Landing impacts (owner, 2026-10-24; `LANDING_IMPACT`, `effects/LandingImpact.ts`): on every combo `extend` that gained floors (`ClimbScene.landingImpact`; `impactFor(floors)` picks the tier, 1–4, and adds per floor past 4, up to 8 more: +2 puffs, +25 px/s rise, +1 px and +10 ms shake, +2 px prompt). Dust: 10 / 14 / 18 / 24 walking-dust puffs (the world's effect atlas, pooled, at most 80 live, depth 4 behind the pet), 34 / 38 / 42 / 46 px, spread evenly along the landed platform's top (`ClimbStream.liveSurface`), each shot up at 160–300 / 260–440 / 360–560 / 460–700 px/s (±70 px/s sideways) under 1400 px/s², shrinking to 40% and fading over 650 ms, tinted white / #fff3d1 / #ffe8a8 / #ffd978; 0 / 1 / 2 / 3 sparkles (the mote's burst, 70 px) above the platform. Prompt (2+ floors): `RUN.copy.floorsSkipped` ("+7 FLOORS!") in the HUD font, 48 / 58 / 68 px (+2 per floor past 4), cream-gold for 2–3, gold from 4, 46 px above the pet's head and kept inside the world's width, punching from ×1.8 to 1 (220 ms, Back.Out), holding 450 ms, then rising 60 px and fading over 600 ms; it replaces the small `+n` float, which stays for 1-floor landings. Squash: `Pet.squashOnLanding(0.08 / 0.12 / 0.15 / 0.18, 180 ms)`: the sprite (origin at the feet) widens and shortens, easing back (k²). Shake: `CameraController.kick(3 / 6 / 9 / 12 px, 180 / 230 / 270 / 310 ms)`: the scroll rises by |sin(2.5πk)| · (1 − k)^1.3 of it (a dip, a smaller second dip, settling); `beginFrame()` (first thing in `update`) takes the last frame's offset out and `endFrame(delta)` (after the fall-out check) puts this frame's in, so the follow, the rise-only bounds and the fall-out line never see it, and HUD objects (scroll factor 0) don't move; a new shake only replaces a weaker remaining one. Measured in test-plays: a +6 skip shook 10.5 px, then 4.6 px, settled by 0.3 s; a +7 skip burst 30 dust puffs along #127 with "+7 FLOORS!" (seen in a frozen frame). The first version (8–22 puffs in a fan at the feet, a 1.5–5 px single dip) wasn't felt, owner, the same day.
 - Floor counter (`RUN.floorCounterSize` 48, `RUN.floorMilestone`): `FLOOR` at 22 px over the number at 48 px, top left; every 100 floors `n FLOORS!` (84 px, gold) pops in at 34% of the screen height (260 ms), holds 1.3 s and fades over 400 ms, and the counter punches ×1.6 in gold. `ClimbScene.nextFloorMilestone` starts at the first hundred above the start floor. On the dev server the DEV buttons now start 110 px below the top, under the counter.
-- Fast play (owner, 2026-10-24; `FAST_PLAY` in `abilityConfig.ts`, `state/fastPlay.ts`, `effects/FastPlayFx.ts`, `FAST_PLAY_FX` in `effectsConfig.ts`):
+- Fast play (owner, 2026-10-24; `FAST_PLAY` in `abilityConfig.ts`, `state/fastPlay.ts`, `worlds/the-sprout-trail/fastPlayWind.ts`, `FAST_PLAY_FX` in `effectsConfig.ts`):
   - `FastPlay`: `landing(floors)` (called in `ClimbScene.landingImpact`) adds a charge from `chargeFrom` 5 floors, only while charging; `chargesToFill` 3 make it ready (a `FAST PLAY READY!` pop over the button). `start()` → active for `activeMs` 5000, then `update` returns `exhausted` (`exhaustedMs` 3000, `moveScale` / `jumpScale` `exhaustedMove` / `exhaustedJump` 0.75), then `recovered`. `fraction` feeds the button's meter. Its clock runs in `ClimbScene.updateFastPlay`, after the update's early return, so it pauses with the menu, store, notes and editing.
   - Input: `MoveIntent.fastPressed` (the lightning button, latched at touchstart like JUMP; F, latched on keydown). Before `pet.move`: a press when ready starts it (`startFastPlay`: camera `setFastFollow(true)`, lerp 0.35 instead of 0.12; the pet's wind form; the run timer starts if it hadn't). While active, a lightning or JUMP press dashes, and JUMP and the skill are cleared.
   - Dash skips (owner, 2026-10-24): `pickDashSkip(FAST_PLAY.dashSkipWeights, Math.random())` picks +1 to +4 (weights 55 / 25 / 13 / 7, their count the most it skips); the dash asks `dashTarget(standing + skip − 1)`, trying a smaller skip when that isn't built yet. `SkipEffects.setPath` lays a straight path from the old feet to the new before the combo landing, so a +2 lights dust and +3/+4 flames along the dash (without it, the last jump's stale path would have been drawn). Checked in a test-play from #120: 29 dashes → #163, gains `2,4,1,1,1,1,1,2,1,2,1,1,1,1,2,2,1,2,1,2,1,4,2,1,1,1,1,1,1`, the combo 42; a forced +4 (#162 → #166) popped "+4 FLOORS!", a treat, and 58 flame puffs along the dash.
@@ -341,7 +367,7 @@ Notes:
 - Pet size: `PET_SIZE.standingHeightOfViewport` 0.105 (was 0.12; Boba 11.6%, Choco 9.5% of 1280 with their sizeScale), atlas and sprite only.
 - Combo aura (`effects/ComboAura.ts`, `COMBO_FEEDBACK.aura` in `effectsConfig.ts`; owner, 2026-10-23, presentation only):
   - Stage: `comboStage(floors, COMBO_FEEDBACK.stageFrom)` in `floorCombo.ts` (pure, unit-tested): `none` below 5 floors, `min` from 5, `mid` from 25, `max` from 50. The combo only grows until it ends, so the stage only rises during one.
-  - Art: `content/game.json` `aura` (optional): per stage a sheet, six equal frame boxes centred on the rings, 10 fps; `ringHole` 220 source px. `loadAuraArt` queues the sheets in the run's preload (skipped once baked); `ComboAura.create` bakes each with `bakeFrames(..., edgeFade 0.14)` at `min(1, scale × 1.12 × 1.5)` of the source (2436 × 435 / 355 / 815 px, ~16 MB of GPU memory together), frees the sources, registers `aura:<stage>-loop`, and returns null when there is no aura content or a sheet failed to load (the run plays without it). A fresh bake replaces any animation left from an older texture.
+  - Art: `game/content/game.json` `aura` (optional): per stage a sheet, six equal frame boxes centred on the rings, 10 fps; `ringHole` 220 source px. `loadAuraArt` queues the sheets in the run's preload (skipped once baked); `ComboAura.create` bakes each with `bakeFrames(..., edgeFade 0.14)` at `min(1, scale × 1.12 × 1.5)` of the source (2436 × 435 / 355 / 815 px, ~16 MB of GPU memory together), frees the sources, registers `aura:<stage>-loop`, and returns null when there is no aura content or a sheet failed to load (the run plays without it). A fresh bake replaces any animation left from an older texture.
   - Size: on screen a source pixel is `PET_BODY.height × holeOfBody (1) / ringHole`, so the hole is the body's height for every pet; per stage ×1 / ×1.08 / ×1.12 and alpha 0.6 / 0.72 / 0.75.
   - Three sprites per run (scene-owned, destroyed with the scene), at the pet body's centre every frame, playing only while visible. `update(stage, x, y, now, dt)` moves each stage's weight toward 1 (shown) or 0 over `transitionMs` 260 (`fadeOutMs` 320 when the combo ends); alpha = stage alpha × weight, scale grows from `enterScale` 0.8 with the weight; idle pulse ±3% (±5% at max) over 900 ms, computed from the clock; reaching max swells to ×1.2 and back over 380 ms. No tweens or listeners.
   - Measured in the browser (both pets): the aura stayed exactly on the body centre through a jump (46 airborne frames, 0 px off); the end of a combo hid it after 334 ms; three restarts in a row left 3 aura sprites, 86 scene objects and 51 textures each time.
@@ -359,7 +385,7 @@ Preserve the current asset paths. The full list, with measurements, is in [`ASSE
 
 Asset serving (**Confirmed**, 2026-10-21; content-driven since 2026-10-22):
 - Vite serves the art directly from `assets/`; no copies are kept in the repository. Production builds emit hashed copies into `dist/` (build output, git-ignored).
-- Which file plays which part is content (owner, 2026-10-22). JSON under `content/` names each asset by its path inside `assets/`, and `src/game/content/content.ts` resolves paths to URLs through one `import.meta.glob` of `assets/`.
+- Which file plays which part is content (owner, 2026-10-22). JSON under `game/content/` names each asset by its path inside `assets/`, and `game/src/content/content.ts` resolves paths to URLs through one `import.meta.glob` of `assets/`.
 - A path that matches no file fails loudly: at startup with the file and field, and in `npm test`. No asset path is hardcoded in `src/`.
 - Texture keys are `asset:<path>`, so an image used by several pets or worlds loads once.
 - An approved build step may generate downscaled or repacked derivatives of the art into a separate, generated output folder, never into `assets/`. Not implemented yet; add it when texture size or the `boba-walk` frame overlap requires it (see `ASSET_INVENTORY.md`).
@@ -419,15 +445,15 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
 
 ### Opening screens (splash and home)
 - Splash, home, pet selection and world selection are separate scenes, so each transition can be changed in one place (`openingConfig.ts`).
-- The splash scene renders only its image from `content/game.json`; it adds no pets, buttons, menus, or gameplay UI.
+- The splash scene renders only its image from `game/content/game.json`; it adds no pets, buttons, menus, or gameplay UI.
 - The home scene renders its image and draws the logo (an image, `ui/logo.ts`) and the start prompt (Phaser text) as application UI. Never bake text into the image or composite it into a new image file.
 - UI copy (start prompt, selection screens, run panel) lives in configuration (`openingConfig.ts`, `runConfig.ts`) so wording can change without code changes.
 
 ### Pet selection state and persistence
-- Hold the selected pet (an id from `content/pets`) in one small module that every screen reads (`petSelectionStore.ts`); do not duplicate it in scene state.
+- Hold the selected pet (an id from `game/content/pets`) in one small module that every screen reads (`petSelectionStore.ts`); do not duplicate it in scene state.
 - Persist it locally (e.g., `localStorage` under a single namespaced key, with a version field if the stored shape may grow). No backend is involved.
 - On read, validate the stored value against the known pet IDs. Treat missing, invalid, or inaccessible storage (private mode, blocked storage, thrown exceptions) as "no previous selection" without crashing.
-- The initial default for a first-time player is Choco (Confirmed 2026-10-22): `defaultPet` in `content/game.json`.
+- The initial default for a first-time player is Choco (Confirmed 2026-10-22): `defaultPet` in `game/content/game.json`.
 - The selected world works the same way (`worldSelectionStore.ts`, `worldSelectionStorage.ts`), validated against the known worlds and their unlock state; it falls back to `startWorld`.
 - Whenever the selection interface opens, initialize it from the stored value.
 - If the game is later packaged with Capacitor, re-verify that web storage persists as expected in the packaged app before relying on it; switch to a native preferences API only if testing shows it is needed.
@@ -440,8 +466,8 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
   - `climbPlacements.ts` turns a surface into art and body placement, deriving leaf art width and position from the measured walkable fraction (`leafSurface()`, from world.json).
   - Mushroom size comes from `mushroomShape()`, trunk width from `wallCoreWidth()` (both from world.json).
 - **Tiers are the world's** (world.json `tiers`, the last endless). `defaultPlan(tiers)`, `tierOf(plan, n, tiers)`, `progressForPlatform(plan, n, tiers)`, and `generateClimbPlatforms(plan, tiers, …)` take the list. Generated platforms follow the placement rules, shared by every world (world.json tiers no longer carry `generator` or `introWeights`; the schema rejects them).
-- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `content/worlds/<world>/climb/<id>.json`.
-  - It accepts only lowercase names and only an existing world (one with a world.json), refuses an 11th climb for a world, never writes outside `content/worlds`, and writes one platform per line.
+- **Saving:** a Vite dev-server route, `POST /__climbs/save` (`vite.config.ts`), writes `game/content/worlds/<world>/climb/<id>.json`.
+  - It accepts only lowercase names and only an existing world (one with a world.json), refuses an 11th climb for a world, never writes outside `game/content/worlds`, and writes one platform per line.
 - **World selection (2026-10-22):** `worldAccess(worlds, best)` in `worldOrder.ts` sorts by `order` and marks each world open or locked with what opens it (`unlockPlatform`, else `endlessStart(previous)`: the previous world's planned tier sizes + 1). A world is open only if the one before it is. `crossCheck` requires unique orders and `startWorld` first.
   - Selected world key: `one-more-step:selected-world`, value `{"v":1,"world":"<id>"}`. Kept in memory too, so it holds for the session if storage is blocked.
   - The world screen loads each world's first background (2752 × 1536 in The Sprout Trail, ~17 MB of GPU memory each). Fine for a few worlds; many worlds would want the approved downscaling step.
@@ -457,7 +483,7 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
 - **Panel (2026-10-24, owner):** the plan editor is gone (`renderPlan` shows Generate, Regenerate all and the hand-editable stretches); the panel and the play editor's bar use the run menu's look (cream #fff6e6 card with a #3f7a5a edge, ink #3f2a1a, rounded green buttons, brown #7a6a55 secondary ones, checkboxes drawn as ON/OFF pills). The play editor's floor readout: a 64 px HUD-font "FLOORS a-b" (the HUD font has no #) at 45% of the screen while scrolling or panning (`ClimbScene.floorsInView`), held 900 ms after the last scroll, then fading over 500 ms. Hide tools / Show tools folds the bar (key `one-more-step:play-editor-open`), keeping a Resume button while paused. Checked: the readout read "FLOORS 147-156" after a scroll from #150; hiding left one button, remembered after a reload; a scroll then added Resume, which resumed play.
 - **Test-play helpers (2026-10-24):** the panel's Test-play section has four switches (key `one-more-step:editor-cheats`, `{fastPlay, mana, doubleJumps, noCollapse}`); `noCollapse` skips `CollapseWave.step`, so nothing collapses (falling and fading platforms are untouched); `EditorScene.playFrom` passes them as `cheats`, and `ClimbScene.applyCheats()` (each running frame, after the pause early return and before input is gated, only with `playtest`) refills mana to the max, double-jump charges to the cap, and fast play's missing charges whenever it is charging (`FastPlay.addCharges(room)`, popping FAST PLAY READY!). Checked: QUAKE spent 5 mana and it was back at 100; two double jumps used and back at 25; fast play ready at the start and again right after its dizzy spell.
 - **Test-play:** `ClimbScene` accepts `{ climb, startAt, playtest: true }`: it plays that climb from platform `startAt`, keeps it on retry, saves no best, and returns to the editor on Esc. In editor mode only `EditorScene` and `ClimbScene` are registered.
-- **Editor layout:** the game canvas keeps at least 320 px of width beside the 360 px panel (`src/styles/main.css`). On narrower windows the canvas shrank to about 15 px and WebGL failed with "Framebuffer status: Incomplete Attachment".
+- **Editor layout:** the game canvas keeps at least 320 px of width beside the 360 px panel (`game/src/styles/main.css`). On narrower windows the canvas shrank to about 15 px and WebGL failed with "Framebuffer status: Incomplete Attachment".
 - **Checker rules from the full climb test (2026-10-22):** mushroom caps count in hop arcs; a leaf → mover pair is an error when the mover is out of reach anywhere on its path. The generator never puts a mover after a leaf or a mover.
 - **Trunks in the way (2026-10-22):** `trunkConflicts()` in `reach.ts` warns when a trunk's solid body (`trunkBox()`) overlaps a reachable hop's swept box.
   - The box is `HopArc.span` (the corridor without the overshoot margin), from 4 px above the take-off up to `peakH + bodyHeight`.
@@ -504,7 +530,7 @@ The actual layout is listed in §3. It grew from the original suggestion (folder
   - `TreatField` keeps the run's treats (the climb's, plus Peak treats placed as chunks appear), draws those within 500 px below / 700 px above the view, and collects a treat when its circle touches the pet's body. Collected keys (`x,h`) are kept by the scene, so rebuilding the level while editing a test-play doesn't bring them back.
   - Treat balance key: `one-more-step:treats`, value `{"v":1,"total":<int>}`, saved on every pickup (`addTreats`), also kept in memory for the session. Not saved in test-play.
   - Climb files gain an optional `treats` list (`{x, h, hand?}`), written one per line by the save route. `hand` marks a hand-placed treat, which Generate keeps.
-  - Treat art: `content/game.json` `items.treat` (six measured frames of `assets/item/treats.png`), baked to 96 px cells and played as `item:treat-spin`, each treat starting at its own point.
+  - Treat art: `game/content/game.json` `items.treat` (six measured frames of `assets/item/treats.png`), baked to 96 px cells and played as `item:treat-spin`, each treat starting at its own point.
 - **Store platforms (2026-10-23):**
   - Climb platforms may carry `store: true` (a plain standard platform). Since 2026-10-24 (owner) `PlatformGenerator.generate` places a store (`store()`: 220–240 px wide, plain, an easy hop) on every floor divisible by `PLACEMENT.rules.stores.everyFloors` (200), in auto ranges, manual drafts, the Peak (`endlessChunk`) and the random run alike; the tier-opening stores and `markTierStores()` are gone. A store takes a breather's place on every 200th floor. Kept hand-made ranges are left as they are. Checked: 5 generated climbs and the random run have stores at exactly #200, #400, #600, #800, the Peak at #1000 (unit tests). The save route writes the flag like any field.
   - `ClimbStream` stands a `StoreStall` on each store platform it builds (only when the world has `platforms.store` and `store`), `storeUnderPet()` gives the store the grounded pet stands on, and `setOpenStore(n)` opens that stall and closes the rest each frame.

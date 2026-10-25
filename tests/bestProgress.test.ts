@@ -1,8 +1,8 @@
 // Unit tests for the "floors to best" badge's progress toward the previous best.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestProgress } from '../src/game/state/bestProgress.ts';
-import { RunState } from '../src/game/state/runState.ts';
+import { bestProgress } from '../game/src/state/bestProgress.ts';
+import { RunState } from '../game/src/state/runState.ts';
 
 test('floors to best: the previous best minus the current floor, never below zero', () => {
   assert.deepEqual(bestProgress(650, 400), { kind: 'toGo', floors: 250 });

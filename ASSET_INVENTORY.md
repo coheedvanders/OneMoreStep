@@ -2,7 +2,7 @@
 
 Audited 2026-10-21. Measurements come from `tools/asset_audit.py` (Python + Pillow). Facing direction, frame meaning, and content checks were confirmed by looking at every image. The script never writes to `assets/`. No art was changed.
 
-Since 2026-10-22 the game reads these measurements from the content files (`content/game.json`, `content/pets/*/pet.json`, `content/worlds/*/world.json`), which name each asset by its path. This inventory stays the record of how they were measured. Keep the two in step, and re-run the audit after any art change; `npm test` checks that every content frame box fits its image.
+Since 2026-10-22 the game reads these measurements from the content files (`game/content/game.json`, `game/content/pets/*/pet.json`, `game/content/worlds/*/world.json`), which name each asset by its path. This inventory stays the record of how they were measured. Keep the two in step, and re-run the audit after any art change; `npm test` checks that every content frame box fits its image.
 
 Re-run:
 
@@ -181,7 +181,7 @@ Notes:
 
 ## Ambient and effects — The Sprout Trail
 
-Added 2026-10-22. All PNG RGBA, 2752 × 1536, alpha used, one horizontal row. The prompts ask for **six equal frames**; only `falling` and `floating` come close (six poses, each inside its 458.67 px cell). The rest have fewer poses, packed toward the left, and some poses cross cell lines, so every sheet is cut from explicit rectangles (`src/game/effects/effectSheets.ts`).
+Added 2026-10-22. All PNG RGBA, 2752 × 1536, alpha used, one horizontal row. The prompts ask for **six equal frames**; only `falling` and `floating` come close (six poses, each inside its 458.67 px cell). The rest have fewer poses, packed toward the left, and some poses cross cell lines, so every sheet is cut from explicit rectangles (`game/src/effects/effectSheets.ts`).
 
 Frames below are **poses as cut for the game**: runs of visible columns (alpha > 16), with runs less than 12 px apart joined (a pose's detached specks). Every pose has at least 26 fully empty columns on each side, so plain rectangles cut them with no neighbour bleed. Boxes are `[x0, y0, x1, y1)`.
 
@@ -202,7 +202,7 @@ Notes:
 
 ## Items and the store (2026-10-23)
 
-Added 2026-10-23. All PNG RGBA with real transparency. Python isn't installed on the development machine, so these were measured in the browser (canvas pixel reads, alpha > 16 for visible) instead of with `tools/asset_audit.py`; re-run the audit when Python is available. The game reads the boxes from `content/game.json` `items` and world.json `platforms.store`; `npm test` checks they fit.
+Added 2026-10-23. All PNG RGBA with real transparency. Python isn't installed on the development machine, so these were measured in the browser (canvas pixel reads, alpha > 16 for visible) instead of with `tools/asset_audit.py`; re-run the audit when Python is available. The game reads the boxes from `game/content/game.json` `items` and world.json `platforms.store`; `npm test` checks they fit.
 
 | File | Size | Bytes | What it is | Boxes used by the game (source px) |
 |---|---|---|---|---|
@@ -215,7 +215,7 @@ Each image is cut to these boxes and baked once into a small texture (96 px tall
 
 ## Combo aura (2026-10-23)
 
-Added 2026-10-23 in `assets/aura/` (the owner's names `aura-min`, `aura-mid`, `aura-max`; the first request named `assets/world/the-sprout-trail/effects/*-aura.png`, corrected by the owner). All 2752 × 1536, PNG RGBA with real transparency, no prompts file. Python isn't installed, so they were measured with a Node script that decodes the PNGs (alpha ≥ 16 for visible; each ring's centre is the centroid of its hole, found by flood-filling the transparent pixels inside it). The game reads the boxes from `content/game.json` `aura`; `npm test` checks they fit.
+Added 2026-10-23 in `assets/aura/` (the owner's names `aura-min`, `aura-mid`, `aura-max`; the first request named `assets/world/the-sprout-trail/effects/*-aura.png`, corrected by the owner). All 2752 × 1536, PNG RGBA with real transparency, no prompts file. Python isn't installed, so they were measured with a Node script that decodes the PNGs (alpha ≥ 16 for visible; each ring's centre is the centroid of its hole, found by flood-filling the transparent pixels inside it). The game reads the boxes from `game/content/game.json` `aura`; `npm test` checks they fit.
 
 | File | Bytes | What it is | Measured | Boxes used by the game (source px) |
 |---|---|---|---|---|
@@ -238,7 +238,7 @@ Added 2026-10-24 for the high-floor progression (GAME_DESIGN "High-floor progres
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.
 
-- **Pawquake burst** (Choco's skill effect). Suggested `assets/world/the-sprout-trail/effects/pawquake.png`, or under `assets/pets/choco/` if it should belong to the pet: a radial paw-print shockwave, 5–6 frames in one row on a transparent background, roughly the size of `landing-multiplier.png`'s poses. Soft mint, cream and warm gold, in the style guide's look. Stand-in: a paw print, ring and sparks drawn in code (`src/game/effects/pawBurst.ts`).
+- **Pawquake burst** (Choco's skill effect). Suggested `assets/world/the-sprout-trail/effects/pawquake.png`, or under `assets/pets/choco/` if it should belong to the pet: a radial paw-print shockwave, 5–6 frames in one row on a transparent background, roughly the size of `landing-multiplier.png`'s poses. Soft mint, cream and warm gold, in the style guide's look. Stand-in: a paw print, ring and sparks drawn in code (`game/src/effects/pawBurst.ts`).
 - **Choco stomp pose** (optional). 2–4 frames of a midair paw stomp, like the other pet sheets. Stand-in: his midair frames (the `tricks` sheet is reserved for the momentum flip).
 - **Pusher wall base** (2026-10-24): the fixed wall-mounted base with an empty socket the arm slides out of (the spec's two-part pusher; only the arm exists, discrepancy 19). Suggested `assets/world/the-sprout-trail/platform/platform-pusher-base.png`, in the same style as the arm. Stand-in (phase D, built 2026-10-24): a stone block with a dark socket drawn in code (`PUSHER.base`); adding the art as world.json `pusher.base` with its box replaces it without code changes.
 - **Falling and fading platforms** (optional, 2026-10-24): a cracked or crumbling variant of the standard platform (and, if wanted, 3–4 frames of it breaking apart), and a misty or translucent variant for the fading one. Stand-in: the standard art with a dusty tint and drawn cracks; the fading one is the standard art faded by code.
@@ -251,7 +251,7 @@ Mismatches are reported, not fixed. The art is unchanged.
 1. ~~**File count: 20, not 22.**~~ **Resolved 2026-10-21:** 20 files is the complete set. **Later the same day** the owner added `boba-wallgrab.png` and `choco-wallgrab.png`, so there are now 22.
 2. ~~**Splash has a baked-in title logo.**~~ **Resolved 2026-10-21:** the logo is accepted as-is; GAME_DESIGN §10.1 and §13 were amended.
 3. **No sheet is an equal grid.** The design said not to assume equal cells, and that is confirmed: 458.67 px cells, uneven spacing, and frames that cross cell boundaries. Animation setup needs explicit per-frame rectangles, plus per-frame origins where baselines drift.
-4. **`boba-walk.png` frames overlap horizontally.** Frames 4/5 overlap by 19 px with 1,809 visible pixels in the shared area; frames 5/6 by 1 px. Cutting rectangles straight from the source shows slivers of the neighbouring frame. **Resolved 2026-10-21:** frames are cut at runtime from explicit rectangles, and blobs that intrude from a neighbour are cleared (`src/game/pets/petAtlas.ts`). Verified in the game: no cropping, no bleed.
+4. **`boba-walk.png` frames overlap horizontally.** Frames 4/5 overlap by 19 px with 1,809 visible pixels in the shared area; frames 5/6 by 1 px. Cutting rectangles straight from the source shows slivers of the neighbouring frame. **Resolved 2026-10-21:** frames are cut at runtime from explicit rectangles, and blobs that intrude from a neighbour are cleared (`game/src/pets/petAtlas.ts`). Verified in the game: no cropping, no bleed.
 5. **Bouncy frame 5 ("rebound") is not an over-stretch.** It is a near-rest pose, 10 px shorter than rest, so frames 5 and 6 read almost the same. This is not a frame-count mismatch, but the rebound will look subtle.
 6. **choco-idle frame 4 is a hop.** The feet lift ~59 px off the baseline. In a looping idle, Choco will hop periodically. Boba's idle has no hop. The hop is kept as authored (idle loop 1–5 at a temporary 6 fps, so roughly one hop per 0.8 s); flag it if it reads as too busy.
 7. **Midair sheets mix take-off, airborne and landing poses.** Most clearly choco-midair: crouch → air → landing crouch → standing. There are no separate rising and falling sets. **Resolved 2026-10-21** (GAME_DESIGN §3): on closer inspection both sheets do have distinct poses. Boba: 1 take-off, 2–3 rising, 4 apex (ears-up float), 5 falling, 6 ≈ copy of 1 (unused). Choco: 1 crouched push-off, 2–3 rising, 4 apex (stretched glide), 5 falling (paws reaching down), 6 standing settle (unused). Rise plays 1→3 once; apex and fall are chosen from vertical velocity.

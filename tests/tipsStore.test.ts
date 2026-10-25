@@ -1,7 +1,7 @@
 // Unit tests for the tutorial tips' saved progress.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadTipsSeen, parseTipsSeen, saveTipsSeen, serializeTipsSeen, TIP_IDS, TIPS_KEY } from '../src/game/state/tipsStore.ts';
+import { loadTipsSeen, parseTipsSeen, saveTipsSeen, serializeTipsSeen, TIP_IDS, TIPS_KEY } from '../game/src/state/tipsStore.ts';
 
 function memoryStorage() {
   const data = new Map<string, string>();

@@ -7,7 +7,7 @@ import {
   saveSelectedPet,
   SELECTED_PET_KEY,
   serializeSelectedPet,
-} from '../src/game/state/petSelectionStorage.ts';
+} from '../game/src/state/petSelectionStorage.ts';
 
 const PETS = ['boba', 'choco'] as const;
 
