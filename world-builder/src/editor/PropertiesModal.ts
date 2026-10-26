@@ -1,6 +1,8 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
 import { editorModel, editorWorld, typeNameOf, type TypeName } from './editorModel';
+import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
+import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
 // it, in the World Generator view or while test-playing). It edits the selection through
@@ -60,6 +62,7 @@ export class PropertiesModal {
     if (!sel) return this.modal.close();
     if (sel.type === 'wall') return this.renderWall(sel.index);
     if (sel.type === 'treat') return this.renderTreat(sel.index);
+    if (sel.type === 'text') return this.renderText(sel.index);
     this.renderPlatform(sel.index);
   }
 
@@ -76,11 +79,13 @@ export class PropertiesModal {
     // The type by its name (owner, 2026-10-25): bounce is a platform with a mushroom, store
     // a plain one with the shop; a mover can carry a bounce too (below).
     const TYPE_PATCH: Record<TypeName, Parameters<typeof editorModel.updatePlatform>[1]> = {
-      standard: { kind: 'standard', mushroom: undefined, store: undefined },
-      mover: { kind: 'mover', store: undefined },
-      temporary: { kind: 'leaf', mushroom: undefined, store: undefined },
-      bounce: { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined },
-      store: { kind: 'standard', mushroom: undefined, store: true, behavior: undefined },
+      standard: { kind: 'standard', mushroom: undefined, store: undefined, anchor: undefined },
+      mover: { kind: 'mover', store: undefined, anchor: undefined },
+      temporary: { kind: 'leaf', mushroom: undefined, store: undefined, anchor: undefined },
+      bounce: { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined, anchor: undefined },
+      store: { kind: 'standard', mushroom: undefined, store: true, behavior: undefined, anchor: undefined },
+      // A branch from the nearer edge (owner, 2026-10-26).
+      'side anchor': { kind: 'standard', mushroom: undefined, store: undefined, behavior: undefined, anchor: p.anchor ?? ((p.left + p.right) / 2 < WORLD_WIDTH / 2 ? 'left' : 'right') },
     };
     const kind = el('select', { disabled: !editable });
     for (const t of Object.keys(TYPE_PATCH) as TypeName[]) kind.append(el('option', { value: t, textContent: t, selected: t === typeNameOf(p) }));
@@ -114,6 +119,12 @@ export class PropertiesModal {
       ...(p.mushroom ? [el('div', { className: 'row' }, 'Bounce at %', at)] : []),
       el('div', { className: 'row', title: 'Falling: drops after you land. Fading: fades out and back in.' }, 'Behaviour', behavior),
     ];
+    if (p.anchor) {
+      const side = el('select', { disabled: !editable });
+      for (const s of ['left', 'right'] as const) side.append(el('option', { value: s, textContent: `${s} edge`, selected: s === p.anchor }));
+      side.addEventListener('change', () => update({ anchor: side.value as 'left' | 'right' }));
+      rows.push(el('div', { className: 'row' }, 'Grows from the', side), el('div', { className: 'muted' }, 'A side anchor stays flush with its edge; its width sets how far it reaches.'));
+    }
     if (p.kind === 'mover' && p.mover) {
       const axis = el('select', { disabled: !editable });
       for (const a of ['x', 'y'] as const) axis.append(el('option', { value: a, textContent: a === 'x' ? 'sideways' : 'up/down', selected: a === p.mover.axis }));
@@ -150,6 +161,44 @@ export class PropertiesModal {
     rows.push(el('div', { className: 'row' }, ...buttons, addWall, remove));
     this.modal.setContent(`Platform #${n}`, ...rows);
     if (!editable) for (const input of this.modal.card.querySelectorAll('input, select')) (input as HTMLInputElement).disabled = true;
+  }
+
+  // Free text (owner, 2026-10-26): what it says, its font (one of five), size, angle,
+  // colour and place; drag it to move it.
+  private renderText(index: number): void {
+    const t = editorModel.climb.texts?.[index];
+    if (!t) return this.modal.close();
+    const update = (patch: Partial<typeof t>) => {
+      editorModel.updateText(index, patch);
+      this.edited();
+    };
+    const words = el('input', { type: 'text', value: t.text });
+    words.addEventListener('change', () => update({ text: words.value || 'Text' }));
+    const font = el('select');
+    for (const f of TEXT_FONTS) {
+      const option = el('option', { value: f.id, textContent: f.label, selected: f.id === t.font });
+      option.style.fontFamily = f.family;
+      option.style.fontWeight = String(f.weight);
+      font.append(option);
+    }
+    font.addEventListener('change', () => update({ font: font.value }));
+    const color = el('input', { type: 'color', value: t.color });
+    color.addEventListener('change', () => update({ color: color.value }));
+    const remove = el('button', { className: 'danger', textContent: 'Delete text' });
+    remove.addEventListener('click', () => {
+      editorModel.removeText(index);
+      this.edited();
+      this.modal.close();
+    });
+    this.modal.setContent(
+      'Text',
+      el('label', {}, 'Text', words),
+      el('div', { className: 'row' }, 'Font', font, 'Colour', color),
+      el('div', { className: 'row' }, 'Size', numberInput(t.size, (v) => update({ size: v }), 2), 'Angle °', numberInput(t.angle, (v) => update({ angle: v }), 5)),
+      el('div', { className: 'row' }, 'x', numberInput(t.x, (v) => update({ x: v }), 5), 'height', numberInput(t.h, (v) => update({ h: v }), 5)),
+      el('div', { className: 'muted' }, 'Drag the text to move it.'),
+      el('div', { className: 'row' }, remove),
+    );
   }
 
   private renderTreat(index: number): void {

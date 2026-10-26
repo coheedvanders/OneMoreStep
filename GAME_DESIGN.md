@@ -27,8 +27,8 @@ Whether something is implemented, and how it was verified, is recorded in `DEVEL
 The game's worlds, pets, and opening screens are described by JSON files under `game/content/`, not by code:
 - `game/content/game.json`: the start world (first in the world order, always open, selected for a first-time player), the default pet, the splash, home and logo images (with the logo's visible box and where the logo and prompt sit on the home image), and the item art shared by every world (the treat's spin sheet, the mana-flask and double-jump icons; 2026-10-23).
 - `game/content/pets/<id>/pet.json`: a pet's name, selection order, signature skill and ultimate (§3) with any art they need (Boba's carrot and rocket), visual size, sheets with their measured frame boxes and anchors, and which frames play in each animation state.
-- `game/content/worlds/<id>/world.json`: a world's order and unlock rule, its tiers (name, background, background start, default platform count, hand-made intro; the last tier is endless), its platform art measurements (with the store stall sheet), its effect sheets, and optionally its store (title and items, §7.6).
-- `game/content/worlds/<id>/climb/climb01.json` … `climb10.json`: the world's climbs (platforms, trunks, treats), saved by the World Generator.
+- `game/content/worlds/<id>/world.json` (version 2, the owner's structure, 2026-10-26): its `uniqueName` (the folder), name, description and order (and optional unlock platform); its interactive ambients `falling` and `floating` (a main and a collide sheet each), its dangers `punisher` (the storm cloud) and `chaser` (the bees); its `atlas` book sheet; its `stages` (title, index, background; how many floors and a hand-made intro; the last is endless); its colour `tints` by floor; its `effects` (landing, landing-multiplier, running, walking); its `platform` art (standard, moving, bouncy, temporary, wallbounce, store, pusher-blocker, side-anchor); and its store (title and items, §7.6). Every platform, ambient, danger and store item also carries a name and description, the atlas's pages (§1, "Atlas and endless climbs"). It is made and changed in the World Builder's world editor (§6).
+- `game/content/worlds/<id>/climb/<id>-<type>-climbNN.json` (2026-10-26; e.g. `the-sprout-trail-atlas-climb01.json`): the world's climbs, atlas or endless (platforms, trunks, treats, texts, hazard ranges), saved by the World Generator.
 
 Every asset is named by its path inside `assets/`. Adding a pet or a world means adding a folder and its JSON, with no code changes; the tests reject a file with a wrong field, a missing asset, or a frame box outside its image. Behaviour (physics, mechanics, timers) stays in code and is shared by every world and pet.
 
@@ -40,19 +40,19 @@ The owner will add more worlds; The Sprout Trail is the first. Each world is one
 content/worlds/the-sprout-trail/
 ├── world.json
 └── climb/
-    ├── climb01.json
-    ├── climb02.json
-    └── …  up to climb10.json
+    ├── the-sprout-trail-atlas-climb01.json
+    ├── the-sprout-trail-endless-climb01.json
+    └── …  up to climb10 of each type
 ```
 
-- Each world has 10 climbs. Every run picks one of them at random.
-- The World Generator works on one world at a time, chosen from a list of every world folder. It numbers new climbs `climb01` to `climb10` and won't make or save an 11th.
+- Each world has up to 10 climbs of each type, atlas and endless (2026-10-26). Every run picks one of its type at random.
+- The World Builder works on one world at a time, picked (or made) on its start screen. It numbers new climbs `climb01` to `climb10` per type and won't make or save an 11th.
 
 Adding a world, in the order used for World 1:
 1. The owner makes the art under `assets/world/<world-id>/` (backgrounds per tier, the five platform images, effect sheets).
 2. Run the audit (`python tools/asset_audit.py`) and record the measurements in `ASSET_INVENTORY.md`: sizes, frame boxes, walkable tops, discrepancies.
-3. Write `game/content/worlds/<world-id>/world.json` from those measurements: order, tiers, platform art, effects. `npm test` checks it, including that every asset exists and every frame box fits its image.
-4. In the World Generator, pick the world and build its 10 climbs.
+3. Make the world in the World Builder (since 2026-10-26): **+ New world** starts as a copy of the first world; give it its unique name, name and description, then pick each asset from `assets/` (its frames, box and walkable top are measured from the image as it is picked: check them against the audit) and set its stages and the atlas's names and descriptions. Saving checks it with the game's validator and writes `game/content/worlds/<world-id>/world.json`; `npm test` checks it again, including that every asset exists and every frame box fits its image.
+4. In the World Builder, pick the world and build its climbs: an atlas climb first, then endless ones.
 
 World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - The player picks a world on the world-selection screen after pet selection (§10.3). It is always shown (owner, 2026-10-24; it used to be skipped with one world), each card with the best floor reached there, and after the worlds a greyed "Coming soon" card for the next one.
@@ -61,6 +61,17 @@ World selection and unlocking (**Confirmed**, owner, 2026-10-22):
 - Best scores are kept per world. The best saved before worlds existed counts as The Sprout Trail's.
 - The selected world is remembered locally like the pet and pre-selected next time. A saved world that no longer exists, or is locked again, falls back to the start world.
 - Retries stay in the same world.
+
+### Atlas and endless climbs (**Confirmed**, owner, 2026-10-26)
+
+A world has two kinds of climb:
+- **Atlas:** the introduction. A fixed number of floors with the world's atlas book floating at the top, gently bobbing (the atlas sheet's first frame). Reaching it ends the climb: the pet plays its celebration (its `-celebration` sheet) while the book flies to it, then "You obtained The Sprout Trail Atlas!" with OPEN and CLOSE. CLOSE (or closing the book) returns to world selection.
+- **Endless:** the competitive climb, opened in a world by finding its atlas. Hand-made floors first (from the World Generator), then random floors from #1000 on (owner: "hand-made start, then random starting at floor 1k+").
+- World selection shows ATLAS and ENDLESS for the selected world; ENDLESS is dimmed with "Find the atlas first" until the atlas is found. The found atlases are saved on the device (an approved exception to §13), with the same safe fallback rules as the selected pet.
+- **The atlas book:** OPEN plays the sheet's opening frames (1 → 6), then shows its directory: **Story** and **Characters** ("Coming soon": the owner will give them later), **Platforms** (each platform type's name and description), **Store** (the items and what they do), **Interactive ambients** (the falling leaf and floating mote) and **Dangers** (the storm cloud, the wall pusher and the chaser bees). The words come from world.json and are edited in the world editor; the first ones are mine, for the owner to change. Closing plays the frames back (6 → 1).
+- Once found, the run's menu has **Open atlas** (§10.5).
+- Temporary defaults (mine, 2026-10-26): the best floor, best line, "floors to best" badge and run records count only in endless climbs; the next world still opens at the previous world's Peak.
+- Look and wording **Temporary** (`RUN.atlas`, `RUN.copy.atlas`).
 
 ## 2. Core Experience
 
@@ -250,7 +261,7 @@ Charged and started the same way for every pet (§2, "The ultimate"); what a tap
 
 ### Pet art rules
 
-Each pet has `idle`, `walk`, `midair`, `wallgrab` and `tricks` sheets (`assets/pets/<id>/`; measured layouts in `ASSET_INVENTORY.md`).
+Each pet has `idle`, `walk`, `midair`, `wallgrab` and `tricks` sheets (`assets/pets/<id>/`; measured layouts in `ASSET_INVENTORY.md`), and since 2026-10-26 `-selection` (played on the pet-selection screen, §10.3) and `-celebration` (played once on reaching the atlas, §1).
 - Inspect each image before using it. Determine whether it is a sprite sheet, its frame dimensions, layout, transparency, and intended frame order. Do not assume a particular number of rows or columns.
 - Use idle when stationary, walk when moving along a surface, and midair when airborne, according to the actual artwork.
 - Use wallgrab while holding a wall-bounce surface (owner instruction, 2026-10-21). The art faces right, with the wall on the pet's right; mirror it when the wall is on the left.
@@ -369,24 +380,28 @@ A world is played as a **climb**: one full layout of numbered platforms.
 In the World Generator (the World Builder app, `world-builder/`, a development tool never published with the game; owner, 2026-10-25):
 - A world list picks which world's climbs are edited and test-played.
 - **The process** (owner, 2026-10-25): create or open a climb, type the **number of platforms**, and Generate. The number is split evenly into the world's five tiers (1000 → 200 each: The Starting Tree #1–200 … The Vinebound Peak #801–1000), and past the last platform the run carries on endlessly in the Vinebound Peak. A store platform stands on every multiple of a tier's share (#200, #400 … #1000, then #1200 … in the endless part). Everything is editable afterwards; Generate replaces the whole climb. (It replaced, the same day, the default plan's manual and auto ranges and their lock; the plan editor had gone on 2026-10-24.)
-- **Range generate** (toolbox): type a range of floors and it is generated afresh, carrying on from the floor below; the floors above move with it so they stay joined. A range past the last platform makes the climb longer (e.g. #1001–1100 on a climb of 1000): the Vinebound Peak takes the new floors, and the tiers stay as first generated. The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), opened from a ☰ button over the full-screen view (and by itself the first time), closed with ✕, Esc or a click outside, so the view is easier to browse.
-- Double-click a platform, trunk or treat (in the view or while test-playing) for its properties in a modal: type, position, height, width, mushroom, store, behaviour, mover path, a trunk, delete, and Play from here (in the view). It replaced the panel's Selected section; a test-play waits while it is open.
-- A selected platform in a manual range shows handles at both ends: drag one to make it wider or narrower (at least 60 px, inside the world), in the view or while test-playing. A selected hand-placed wallbounce shows handles at its top and bottom: drag one to make it taller or shorter (at least 150 px; it grows wider with its height, as the art does).
+- **Range generate** (toolbox): type a range of floors and it is generated afresh, carrying on from the floor below; the floors above move with it so they stay joined. A range past the last platform makes the climb longer (e.g. #1001–1100 on a climb of 1000): the Vinebound Peak takes the new floors, and the tiers stay as first generated. The World Generator's menu (owner, 2026-10-24) is a modal like the run menu, in its look (cream card, green buttons, ON/OFF pills), closed with ✕, Esc or a click outside.
+- **Start screen and live editor only** (owner, 2026-10-26: the schematic view went, since the live editor does its job). The World Builder opens on its start screen: the worlds, each with **Edit world**, its atlas climbs and endless climbs (open one, or **+ New atlas climb** / **+ New endless climb**), **+ New world**, and **Continue** for the unsaved draft. A climb opens straight in the live editor (below), whose **☰ MENU** (gold, at the top of the toolbox; also Esc and the dev button) opens the menu: the climb (world and type, name, seed, Save), Generate, Go to #, Play from the start or the selected platform, the test-play pet and helpers, **◂ Worlds & climbs** (back to the start screen) and **✎ Edit world**. The menu no longer has the toolbox or the error list (owner).
+- **The world editor** (owner, 2026-10-26): a modal for a new or existing world: its unique name (fixed once made), name, description, order and unlock platform; its stages (title, background, floors, hand-made intro, blend start; add and remove, the last endless); and every asset, with the names and descriptions of the platforms, ambients, dangers and store items. Picking an image from `assets/` measures its frames (or box, walkable top and surface) from its transparency; ↻ Measure does it again; other values are plain fields. Saving checks it with the game's validator first.
+- Double-click a platform, trunk, treat or text (while test-playing) for its properties in a modal: type, position, height, width, mushroom, store, behaviour, mover path, side, a trunk, delete. A test-play waits while it is open.
+- A selected platform shows handles at both ends: drag one to make it wider or narrower (at least 60 px, inside the world). A selected hand-placed wallbounce shows handles at its top and bottom: drag one to make it taller or shorter (at least 150 px; it grows wider with its height, as the art does).
 - The generator only places reachable jumps.
 - A checker runs on every platform and lists the unreachable jumps (errors). (Owner, 2026-10-25: the warnings, such as platforms in a hop's arc or trunks in a hop's way, are no longer listed: the climb is tested by playing.)
-- **Play from #N** test-plays the climb with the selected pet from any platform. Esc returns to the editor with the edits intact.
+- **Play from #N** test-plays the climb with the selected pet from any platform; the edits are kept in the draft.
 - Test-play pet (owner, 2026-10-26): the menu's Test-play section picks the pet to test with (Boba or Choco, every pet with a pet.json), remembered like the game's choice; picked during a test-play, the test-play starts again with it from the floor the pet stands on.
 - Test-play helpers (owner, 2026-10-24): three switches in the panel, remembered, for easier testing: **unlimited ultimate** (full again whenever it is charging; the dizzy spell still follows each one), **unlimited mana** (kept full) and **unlimited double jumps** (kept at the cap), and **no collapse wave** (the platforms behind the pet stop falling away from #300; falling and fading platforms still work). Test-plays only; a normal run never gets them.
-- **Save** writes the climb into the repo (`game/content/worlds/<world>/climb/climbNN.json`), so it is versioned and ships with the game. A world takes at most 10.
-- Toolbox, named by type (owner, 2026-10-25): **Standard, Mover, Temporary, Bounce, Wallbounce, Store, Treat**, and **Range generate**. Pick a type, click where it goes, anywhere. A new mover moves sideways (up and down is set in its properties). The properties' Type uses the same names (bounce: a platform with a mushroom; store: a plain one with the shop; a mover can carry a bounce).
-  - Any platform, wallbounce or treat can be moved, resized, changed or deleted.
+- **Save** writes the climb into the repo (`game/content/worlds/<world>/climb/<world>-<type>-climbNN.json`), so it is versioned and ships with the game. A world takes at most 10 of each type.
+- Toolbox, named by type (owner, 2026-10-25; 2026-10-26 added the last four): **Standard, Mover, Temporary, Bounce, Wallbounce, Store, Side anchor, Treat, Text**, **Range generate** and **Hazard ranges**. Pick a type, click where it goes, anywhere. A new mover moves sideways (up and down is set in its properties). The properties' Type uses the same names (bounce: a platform with a mushroom; store: a plain one with the shop; side anchor: a branch from an edge, §7.7; a mover can carry a bounce).
+  - **Text** (owner, 2026-10-26): free text anywhere in the climb, dragged to move; its properties set the words, one of five fonts that suit the art (Fredoka, Baloo 2, Nunito, Sniglet, Chewy), colour, size and angle. Decoration only: drawn behind the platforms, no collision.
+  - **Hazard ranges** (owner, 2026-10-26): floor ranges where the storm cloud (punisher) can come and where the chaser bees come (§8); a range without an end lasts for good. A climb with no storm ranges keeps the storm from #800; with no chaser ranges, no bees.
+  - Any platform, wallbounce, treat or text can be moved, resized, changed or deleted.
   - Platforms are numbered by height, so adding, deleting, or moving one renumbers it, and every later number shifts.
 - Platform numbers show on every platform: in the editor view (every 5th when zoomed far out) and on the platforms themselves during test-play.
 - Editing while playing (owner, 2026-10-22; revised 2026-10-24: a live edit, "I am like god here"): during a test-play the toolbox is always shown and nothing pauses.
   - Drag platforms and wallbounces (the editor's name for the wall-bounce trunks) or their ends, add from the toolbox, delete, double-click for properties; the level rebuilds in place in an instant and play carries on.
   - **Jump here** (with a platform selected, in the toolbox or its properties) puts the pet on it at once.
   - Scrolling (the mouse wheel) or dragging empty space looks around while the run carries on: the pet can't fall out meanwhile, the platforms (the endless part too) are built as the view goes up, and the floors in view show big in the middle ("FLOORS 147-156", fading a moment after the last scroll). **Back to pet #N** makes the view follow the pet again.
-  - **EDITOR** (or Esc) opens the World Generator's menu over the live preview: Go to # and the problem list scroll the preview there, Generate rebuilds the level in place, Play from restarts the test-play there, the test-play helpers apply at once, and **Schematic view** leaves for the full World Generator view.
+  - **☰ MENU** (or Esc) opens the World Generator's menu over the live preview: Go to # scrolls the preview there, Generate rebuilds the level in place, Play from restarts the test-play there, the test-play helpers apply at once.
   - **Hide tools / Show tools** folds the toolbox to one button (remembered), keeping Back to pet while looking around.
 - Wall-bounce trunks are placed by hand in manual ranges, and generated for wall-bounce gates in auto ranges, the Peak and the random run (owner, 2026-10-23: trunks are extra fun, so generation must include them; this replaces the rule that trunks in saved climbs are hand-placed only). Generate redoes generated trunks and keeps hand-placed ones; a generated trunk can't be moved or deleted by hand. The checker can't model wall bounces: it warns at each wall gate and next to hand-placed trunks, and they are tested by playing.
 
@@ -629,6 +644,15 @@ The store panel:
 
 Art: the sheet is one long platform with six stalls standing on it (closed → opening → open → lit → closing → closed), not six self-contained frames (`ASSET_INVENTORY.md`). The game cuts the stalls only and stands them on the standard platform art.
 
+### 7.7 Side anchor platform (**Confirmed**, owner, 2026-10-26)
+
+**Asset (World 1):** `assets/world/the-sprout-trail/platform/platform-side-anchor.png`
+
+- A branch growing from the left or right edge of the screen (the art mirrored for the right): a plain standard platform for landing, one-way collision and standing (§7.1), its bare end flush with the edge.
+- Landing on it may shake something loose: a falling leaf, a floating mote (each restores mana when touched, §8), or a little ultimate charge (+10, a glowing orb with the pet's ultimate icon that floats up to be caught). With nothing, "nothing here" shows under the platform and fades after 2 s. Once per landing.
+- **Temporary** chances (`SIDE_ANCHOR`, configurable): leaf 30%, mote 25%, ultimate charge 10% (owner: "just 10%, configurable"), else nothing.
+- Placed by hand (the toolbox's Side anchor goes to the nearer edge); the generator doesn't place them.
+
 ## 8. World 1 — The Sprout Trail
 
 World 1 is a cute pastel forest that rises around a giant magical tree and gradually transitions into a cloud-filled peak.
@@ -677,6 +701,8 @@ The owner's high-floor spec, with the owner's answers to the open points (all te
 - **D. Wall pushers from #1000** (art: `platform/platform-pusher-blocker.png`, the arm; the wall base is still to come): an arm slides out from the left or right screen edge and back on a cycle (temporary: out over 0.5 s, holds 1.2 s, back over 0.5 s, waits 1.5–2.5 s), pushing the pet away with a fixed, gentle force; its top can't be stood on. The level rules place it like a gate: the hop beside it works with the arm retracted, from a platform outside its reach where you can wait.
   - As built (phase D; values and look **Temporary**): a pusher guards one platform near a wall. Its arm comes out at the height of the pet's body standing there and reaches just past the platform's far edge, so landing or standing there while it is out pushes the pet off, away from the wall (at a steady 380 px/s). The take-off below is never a leaf, a falling or fading platform, and neither it, the platform above nor any trunk is in the arm's way. About one in three plain platforms near a wall gets one, at least 5 floors apart, never a store, gate, mover, mushroom platform, falling or fading platform, nor a gate's runway. Saved climbs end at #999, so pushers appear in the endless Peak (and the random run past #999). The base is a stone block drawn in code until the owner's base art arrives (world.json `pusher.base` then replaces it with no code change). The arm pauses with the run.
 - **From #800, more mixed challenges:** leaves, movers, wall-bounce routes, falling and fading platforms grow in share by per-floor curves, not all at once.
+- **Storm ranges** (owner, 2026-10-26): a climb can set where the storm comes (the World Generator's Hazard ranges); without any, it comes from #800 as above.
+- **Chaser bees** (owner, 2026-10-26; art: `ambient/ambient-bee.png`): in a climb's chaser ranges, angry bees fly in from off screen and chase the pet, faster the higher the floor. A bee that catches it **stings**: a 1 s freeze and −15 mana (never below 0), then it flies off. At most 2 at once; each gives up after a while. They pause with the run. **Temporary** values (`CHASER`): a bee every 3.5–7 s, 150 px/s plus 0.12 px/s per floor up to 340, 9 s each.
 - "Respawn" in the spec means a retry (falling ends the run); "pause" means the store or notes being open.
 
 ### Ambient objects and effects (**Confirmed**, owner, 2026-10-22)
@@ -782,7 +808,7 @@ Application-rendered elements (**Confirmed**):
 - Both screens' wording, look, background, and transitions (temporary, below).
 
 Pet-selection screen (temporary wording and look):
-- Title `CHOOSE YOUR PET`; every pet, two per row, each playing its idle animation, with its name.
+- Title `CHOOSE YOUR PET`; every pet, two per row, each playing its selection animation (its `-selection` sheet, owner, 2026-10-26; idle for a pet without one), with its name.
 - Tapping a pet selects it, saves it at once, outlines and enlarges its card, and dims the others.
 - START opens world selection, or the run when there is one world.
 - The previously chosen pet is already selected when the screen opens; a first-time player sees Choco selected, so START is ready at once. Pressing START saves the pet shown, so a player who keeps Choco is remembered too.
@@ -792,7 +818,7 @@ World-selection screen (temporary wording and look):
 - Title `CHOOSE YOUR WORLD`, then one card per world in world order, then START.
 - A card shows the world's name over its first tier's background, cropped to the card, and `BEST n` once the player has a best there.
 - A locked card is greyed, reads what opens it (e.g. "Reach platform 1000 in The Sprout Trail"), and can't be picked.
-- Tapping an open world selects and saves it at once, outlined and slightly enlarged; START opens the run there.
+- Tapping an open world selects and saves it at once, outlined and slightly enlarged; ATLAS opens its atlas climb, ENDLESS its endless climb once the atlas is found (§1).
 - Background: `welcome-home.jpg` under a soft green shade, like pet selection.
 - Not built (not approved): a way back to pet selection, a message when a world unlocks during a run.
 
@@ -812,9 +838,9 @@ Gameplay ──(pause button)──> Menu ──> RESUME (back to the run) | RES
 
 ### 10.5 The run's menu (**Confirmed**, owner, 2026-10-24)
 
-- A pause button in the run's top-right corner (the timer sits left of it) opens the menu; on a keyboard, P or Esc (P only in a World Generator test-play, where Esc returns to the editor).
+- A pause button in the run's top-right corner (the timer sits left of it) opens the menu; on a keyboard, P or Esc (P only in a World Generator test-play, where Esc opens the World Builder's menu).
 - Opening it freezes the game and the run's timer (the store pauses the game but not the timer: the owner's earlier choice). Closing it resumes exactly where the pet was; a press made while it was open never fires a jump or a skill.
-- Actions: **Resume**, **Restart** (a new run in the same world), **Change pet** (pet selection, then world selection, then a new run), **Warp world** (change world: world selection, then a new run), **Home** (the home screen).
+- Actions: **Resume**, **Open atlas** (once the world's atlas is found, §1; the book opens over the paused run and the menu comes back when it closes), **Restart** (a new run in the same world and climb type), **Change pet** (pet selection, then world selection, then a new run), **Warp world** (change world: world selection, then a new run), **Home** (the home screen).
 - Leaving the run (Restart, Change pet, Warp world, Home) keeps its records, like a game over: the best floor, best combo and longest run reached (treats are already saved as they are collected).
 - Switches, saved on the device (an approved exception to §13): **Sound** on/off (mutes all game sound; the game has no sounds yet, so it is ready for when it does), **Screen shake** on/off (the landing impacts' shake), **Tips messages** on/off (the "Out of mana!" and double-jump bubbles; the one-time tutorial tips are not affected), **Floors to best** on/off (the "250 best" bubble), **Controls** right/left (left-handed controls, §4; right-handed by default).
 - A World Generator test-play shows only Resume, Restart and the switches (it has no home, pet or world screens).
@@ -899,6 +925,12 @@ Treats, skills, and the double jump:
 - The storm cloud: its waits, warning, trap length, Hold and freeze times, mana loss, how often each kind comes, and its look (rain, tints, crackle, labels).
 - Wall pushers: the cycle, push speed, how often they come, and the base art (stand-in until it arrives).
 - Sound for pickups and skills (no audio system exists).
+
+Worlds, atlas and hazards (2026-10-26):
+- Whether the best floor and records should also count in atlas climbs (temporary: endless only), and whether finding the atlas should open the next world.
+- `bouncy` (the mushroom) is missing from the owner's platform list for world.json; kept for now.
+- Only the first falling, floating, punisher and chaser entry plays; what several would do.
+- Chaser bee speed, sting, numbers and look; side anchor chances; the atlas book's look and its Story and Characters pages (to come from the owner).
 
 Screens and navigation:
 - Logo size and position; prompt typography, animation and placement.

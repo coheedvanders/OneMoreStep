@@ -60,6 +60,10 @@ export interface ClimbPlatform {
   // shakes after you land, then drops away; `fading` fades out and back in on a timer
   // (levels/hazards.ts).
   behavior?: PlatformBehavior;
+  // A side anchor (owner, 2026-10-26; standard platforms only): a branch growing from
+  // the left or right edge of the screen, its surface flush with that edge. Landing on
+  // it may shake something loose (levels/sideAnchor.ts).
+  anchor?: 'left' | 'right';
 }
 
 export type GateKind = 'momentum' | 'skill' | 'doubleJump' | 'wall';
@@ -100,11 +104,44 @@ export interface ClimbTreat {
   hand?: boolean;
 }
 
+// A climb's type (owner, 2026-10-26): an atlas climb is a world's introduction, a fixed
+// number of floors with the world's atlas at the top; an endless climb is unlocked by
+// the atlas, its hand-made floors followed by random ones forever (from about #1000).
+export type ClimbType = 'atlas' | 'endless';
+export const CLIMB_TYPES: readonly ClimbType[] = ['atlas', 'endless'];
+
+// A floor range for a hazard (owner, 2026-10-26): from `from` to `to` (inclusive); no
+// `to`: for good (in an endless climb, the random floors too).
+export interface FloorRange {
+  from: number;
+  to?: number;
+}
+
+// The fonts a climb's text can use (owner, 2026-10-26: five, matching the game's art;
+// the game bundles them, game/src/ui/textFonts.ts).
+export const TEXT_FONT_IDS = ['fredoka', 'baloo', 'nunito', 'sniglet', 'chewy'] as const;
+export type TextFontId = (typeof TEXT_FONT_IDS)[number];
+
+// Free text placed in a climb (owner, 2026-10-26): world px across, height above the
+// base, size in px, angle in degrees, one of the game's text fonts (TEXT_FONTS), and a
+// #rrggbb colour. Decoration only.
+export interface ClimbText {
+  text: string;
+  x: number;
+  h: number;
+  size: number;
+  angle: number;
+  font: string;
+  color: string;
+}
+
 export interface Climb {
   version: 1;
   world: string; // the world's id (content/worlds/<id>)
   id: string;
   name: string;
+  // Atlas or endless (owner, 2026-10-26). Climbs saved before then are endless.
+  type?: ClimbType;
   // Seed the auto ranges were generated from (regenerating with it gives the same
   // auto platforms).
   seed: number;
@@ -116,12 +153,33 @@ export interface Climb {
   treats?: ClimbTreat[];
   // Wall pushers (the random run's, generated with its platforms). Optional.
   pushers?: ClimbPusher[];
+  // Where the storm cloud (punisher) and the chaser bees come (owner, 2026-10-26). A
+  // climb without punisher ranges has the storm from #800, as before; without chaser
+  // ranges, no bees.
+  punisher?: FloorRange[];
+  chaser?: FloorRange[];
+  texts?: ClimbText[];
+}
+
+export function climbTypeOf(climb: Pick<Climb, 'type'>): ClimbType {
+  return climb.type ?? 'endless';
+}
+
+// A climb's file in its world's folder: <world>-<type>-<id>.json (owner, 2026-10-26).
+export function climbFileName(climb: Pick<Climb, 'world' | 'id' | 'type'>): string {
+  return `${climb.world}-${climbTypeOf(climb)}-${climb.id}.json`;
+}
+
+// Whether floor n is inside any of the ranges.
+export function inRanges(ranges: readonly FloorRange[] | undefined, n: number): boolean {
+  return !!ranges?.some((r) => n >= r.from && (r.to === undefined || n <= r.to));
 }
 
 export const WORLD_WIDTH = 720;
 
-// Each world has up to this many climbs, one picked at random per run (owner,
-// 2026-10-22), saved as content/worlds/<world>/climb/climb01.json … climb10.json.
+// Each world has up to this many climbs of each type, one picked at random per run
+// (owner, 2026-10-22; per type since 2026-10-26), saved as
+// content/worlds/<world>/climb/<world>-<type>-climb01.json … climb10.json.
 export const CLIMBS_PER_WORLD = 10;
 
 export function climbFileId(n: number): string {

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
 import { PET_BODY, PET_SIZE } from '../config/petConfig';
 import { loadImage, petContent, textureKey } from '../content/content';
-import { allFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
+import { allFrameRefs, extraFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
 import type { PetId } from './petIds';
 import { petSheets, type PetSheetName, type Rect } from './petSheets';
 
@@ -21,6 +21,9 @@ export interface PetVisual {
   originY: number;
   // Sprite scale that turns atlas pixels into on-screen game pixels.
   spriteScale: number;
+  // The frames outside play (celebrate, select; owner, 2026-10-26), in an atlas of
+  // their own so the play frames keep their resolution. Absent without them.
+  extra?: PetVisual;
 }
 
 const VISIBLE_ALPHA = 16;
@@ -44,8 +47,10 @@ export function petAnimKey(pet: PetId, state: string): string {
 export function getPetVisual(scene: Phaser.Scene, pet: PetId): PetVisual {
   const existing = built.get(pet);
   if (existing && scene.textures.exists(existing.textureKey)) return existing;
-  const visual = buildAtlas(scene, pet);
-  createAnimations(scene, pet, visual.textureKey);
+  const visual = buildAtlas(scene, pet, allFrameRefs(petAnimations(pet)), petAtlasKey(pet));
+  const extras = extraFrameRefs(petAnimations(pet));
+  if (extras.length) visual.extra = buildAtlas(scene, pet, extras, `${pet}-extra-atlas`);
+  createAnimations(scene, pet, visual.textureKey, visual.extra?.textureKey);
   built.set(pet, visual);
   return visual;
 }
@@ -81,9 +86,8 @@ function median(values: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-function buildAtlas(scene: Phaser.Scene, pet: PetId): PetVisual {
+function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], key: string): PetVisual {
   const sheets = petSheets(pet);
-  const refs = allFrameRefs(petAnimations(pet));
 
   // Standing height = median height of the idle animation's sheet frames; drives
   // the pet's on-screen size.
@@ -133,7 +137,6 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId): PetVisual {
     atlasScale *= 0.9;
   }
 
-  const key = petAtlasKey(pet);
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const atlas = scene.textures.createCanvas(key, cols * cellW, rows * cellH);
   if (!atlas) throw new Error(`Could not create canvas texture ${key}`);
@@ -276,14 +279,15 @@ function isolateMainBlob(data: Uint8ClampedArray, w: number, h: number): void {
   }
 }
 
-function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string): void {
+function createAnimations(scene: Phaser.Scene, pet: PetId, textureKey: string, extraKey?: string): void {
   const set = petAnimations(pet);
-  const frames = (refs: readonly FrameRef[]) => refs.map((r) => ({ key: textureKey, frame: frameName(r) }));
-  const define = (state: string, refs: readonly FrameRef[], fps: number, repeat: number) => {
+  const define = (state: string, refs: readonly FrameRef[], fps: number, repeat: number, texture = textureKey) => {
     const key = petAnimKey(pet, state);
     if (scene.anims.exists(key)) scene.anims.remove(key);
-    scene.anims.create({ key, frames: frames(refs), frameRate: fps, repeat });
+    scene.anims.create({ key, frames: refs.map((r) => ({ key: texture, frame: frameName(r) })), frameRate: fps, repeat });
   };
+  if (extraKey && set.celebrate) define('celebrate', set.celebrate.frames, set.celebrate.fps, 0, extraKey);
+  if (extraKey && set.select) define('select', set.select.frames, set.select.fps, -1, extraKey);
   define('idle', set.idle.frames, set.idle.fps, -1);
   define('walk', set.walk.frames, set.walk.fps, -1);
   define('rise', set.rise.frames, set.rise.fps, 0);

@@ -1,14 +1,16 @@
 import Phaser from 'phaser';
-import { SCENE_KEYS } from '../../../game/src/config/sceneKeys';
 import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { EditorPanel } from './EditorPanel';
-import { editorModel, TOOLS, typeNameOf } from './editorModel';
+import { editorModel, editorWorld, TOOLS, typeNameOf } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
+import { HazardRangeModal } from './HazardRangeModal';
 import { loadCheats } from './testCheats';
+import { BUILDER_SCENE } from './builderKeys';
+import { WorldEditor } from './WorldEditor';
 
 // The World Generator's play editor (dev only; owner, 2026-10-22, revised 2026-10-24: a
 // live edit, "I am like god here"). While test-playing, the toolbox is always shown:
@@ -20,7 +22,9 @@ import { loadCheats } from './testCheats';
 // platforms are built as the view goes up); Back to pet follows it again. EDITOR (or
 // Esc) opens the World Generator's menu over the live preview. Every edit goes into the
 // World Generator's draft and the level is rebuilt in place. The toolbox folds away to
-// one button (remembered).
+// one button (remembered). Since 2026-10-26 the live editor is the World Builder's only
+// view (owner: the schematic view went): ☰ MENU at the top of the toolbox opens the
+// menu; the toolbox has side anchors, free text and the hazards' floor ranges too.
 
 // In the run menu's look (owner, 2026-10-24), like the World Generator's panel.
 const CSS = `
@@ -33,6 +37,7 @@ const CSS = `
 #play-editor button.secondary { background: #7a6a55; }
 #play-editor button.armed { background: #f6c945; color: #3f2a1a; }
 #play-editor button.danger { background: #b5503f; }
+#play-editor button.menu { background: #f6c945; color: #3f2a1a; font-size: 15px; padding: 7px 16px; border: 3px solid #3f7a5a; }
 #play-editor button:disabled { opacity: .45; cursor: default; }
 #play-editor .muted { color: #7a6a55; }
 #play-editor .warning { color: #a85d00; }
@@ -63,7 +68,8 @@ type Drag =
   | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
-  | { type: 'wallResize'; index: number; end: 'top' | 'bottom'; bottom: number; top: number; moved: boolean };
+  | { type: 'wallResize'; index: number; end: 'top' | 'bottom'; bottom: number; top: number; moved: boolean }
+  | { type: 'text'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean };
 
 export function attachPlayEditor(scene: ClimbScene): void {
   new PlayEditor(scene);
@@ -76,6 +82,8 @@ class PlayEditor {
   private readonly props: PropertiesModal;
   private readonly panel: EditorPanel;
   private readonly range = new RangeModal();
+  private readonly hazards: HazardRangeModal;
+  private readonly worldEditor: WorldEditor;
   private drag?: Drag;
   // The run is frozen only for a drag in progress (its rebuild comes on release).
   private frozenForDrag = false;
@@ -102,6 +110,8 @@ class PlayEditor {
     this.bar.id = 'play-editor';
     document.body.append(this.bar);
     this.g = scene.add.graphics().setDepth(7);
+    this.hazards = new HazardRangeModal(() => this.live(() => this.reload()));
+    this.worldEditor = new WorldEditor();
     this.props = new PropertiesModal({
       edited: () => this.live(() => this.reload()),
       jumpHere: (n) => this.jumpTo(n),
@@ -112,12 +122,15 @@ class PlayEditor {
       {
         goTo: (n) => this.lookAt(n),
         playFrom: (n) => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: n, cheats: loadCheats() }),
-        toSchematic: () => this.scene.scene.start(SCENE_KEYS.editor),
+        toWorlds: () => this.scene.scene.start(BUILDER_SCENE),
+        editWorld: () => {
+          this.panel.close();
+          this.worldEditor.open(editorWorld().id);
+        },
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
         // A new pet: the test-play starts again with it, from the floor the pet stands on.
         petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
       },
-      { menuButton: false, autoOpen: false },
     );
     scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
     ensureHudFont(scene);
@@ -140,6 +153,8 @@ class PlayEditor {
     this.props.destroy();
     this.panel.destroy();
     this.range.destroy();
+    this.hazards.destroy();
+    this.worldEditor.destroy();
     this.bar.remove();
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.draw, this);
   }
@@ -182,11 +197,13 @@ class PlayEditor {
       return d;
     };
     const toggle = button(this.open ? '▾ Hide tools' : '▸ Show tools', () => this.toggleOpen(), 'secondary', 'Show or hide the toolbox');
+    // The menu (owner, 2026-10-26: a clearer button than the old EDITOR one).
+    const menu = button('☰ MENU', () => this.scene.openEditor(), 'menu', 'The World Generator menu: climb, Generate, save, pet, helpers (Esc)');
     this.shownFloor = this.scene.standingFloor;
     this.backButton = button(`⤓ Back to pet #${this.shownFloor}`, () => this.backToPet(), '', 'The view follows the pet again');
     if (!this.open) {
       // Folded: still the way back to the pet while looking around.
-      this.bar.replaceChildren(row(toggle, ...(this.scene.isLooking ? [this.backButton] : [])));
+      this.bar.replaceChildren(row(menu, toggle, ...(this.scene.isLooking ? [this.backButton] : [])));
       return;
     }
     const tools = row(
@@ -195,21 +212,20 @@ class PlayEditor {
         return button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
       }),
       button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
+      button('⚡ Hazard ranges', () => this.hazards.open(), 'secondary', 'Where the storm cloud and the chaser bees come'),
     );
     const sel = editorModel.selected;
     const remove = button('Delete', () => this.removeSelected(), 'danger');
     remove.disabled = !sel || (sel.type === 'platform' && !editorModel.isEditable(sel.index));
     const jump = button('⤒ Jump here', () => sel?.type === 'platform' && this.jumpTo(sel.index + 1), '', 'Put the pet on the selected platform');
     jump.disabled = sel?.type !== 'platform';
-    const errors = editorModel.issues.filter((i) => i.severity === 'error').length;
     const children: Node[] = [
-      row(toggle),
-      line('Live: drag platforms (or their ends), scroll to look around, double-click for properties.', ''),
+      row(menu, toggle),
+      line('Live: drag platforms (or their ends) and texts, scroll to look around, double-click for properties.', ''),
       tools,
       row(remove, jump, this.backButton),
-      line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'EDITOR or Esc: the World Generator menu.'),
+      line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'Pick a type, then click where it goes.'),
       line(this.selectionText()),
-      line(`${errors} errors`, errors ? 'error' : 'muted'),
     ];
     if (editorModel.notice) children.push(line(editorModel.notice, 'warning'));
     this.bar.replaceChildren(...children);
@@ -219,7 +235,8 @@ class PlayEditor {
     const sel = editorModel.selected;
     if (!sel) return 'Nothing selected.';
     if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
-    if (sel.type === 'treat') return 'Treat selected (move it in the World Generator).';
+    if (sel.type === 'treat') return 'Treat selected.';
+    if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
     const p = editorModel.climb.platforms[sel.index];
     if (!p) return 'Nothing selected.';
     const type = typeNameOf(p);
@@ -280,11 +297,12 @@ class PlayEditor {
     // Backspace while typing in a modal edits the field, not the climb.
     if ((document.activeElement as HTMLElement | null)?.closest?.('.editor-card')) return;
     const sel = editorModel.selected;
-    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'wall' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
+    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'wall' || sel?.type === 'text' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
     if (!sel || !canRemove) return;
     this.live(() => {
       if (sel.type === 'platform') editorModel.removePlatform(sel.index);
       else if (sel.type === 'wall') editorModel.removeWall(sel.index);
+      else if (sel.type === 'text') editorModel.removeText(sel.index);
       else editorModel.removeTreat(sel.index);
       this.reload();
     });
@@ -295,8 +313,20 @@ class PlayEditor {
     return { x: p.x, y: p.y, h: this.scene.baseY - p.y };
   }
 
-  private hit(x: number, h: number): { type: 'platform' | 'wall'; index: number } | null {
+  // A text's box (its angle ignored: close enough to pick it).
+  private textBox(i: number): { left: number; right: number; bottom: number; top: number } | null {
+    const t = editorModel.climb.texts?.[i];
+    if (!t) return null;
+    const w = Math.max(40, t.text.length * t.size * 0.55);
+    return { left: t.x - w / 2, right: t.x + w / 2, bottom: t.h - t.size * 0.6, top: t.h + t.size * 0.6 };
+  }
+
+  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text'; index: number } | null {
     const { climb } = editorModel;
+    for (let i = (climb.texts?.length ?? 0) - 1; i >= 0; i--) {
+      const b = this.textBox(i);
+      if (b && x >= b.left && x <= b.right && h >= b.bottom && h <= b.top) return { type: 'text', index: i };
+    }
     for (let i = climb.platforms.length - 1; i >= 0; i--) {
       const p = climb.platforms[i];
       const above = PLATFORM_HIT_ABOVE + (p.mushroom ? (p.right - p.left) * 0.5 : 0);
@@ -385,6 +415,12 @@ class PlayEditor {
       return;
     }
     editorModel.select(target);
+    if (target.type === 'text') {
+      const t = editorModel.climb.texts![target.index];
+      this.freezeForDrag();
+      this.drag = { type: 'text', index: target.index, dx: x - t.x, dy: h - t.h, x: t.x, h: t.h, moved: false };
+      return;
+    }
     if (target.type === 'platform') {
       const p = editorModel.climb.platforms[target.index];
       if (!editorModel.isEditable(target.index)) return;
@@ -415,7 +451,7 @@ class PlayEditor {
     } else if (drag.type === 'wallResize') {
       if (drag.end === 'top') drag.top = Math.max(snap(h), drag.bottom + MIN_WALL_HEIGHT);
       else drag.bottom = Math.min(snap(h), drag.top - MIN_WALL_HEIGHT);
-    } else if (drag.type === 'platform') {
+    } else if (drag.type === 'platform' || drag.type === 'text') {
       drag.x = snap(x - drag.dx);
       drag.h = snap(h - drag.dy);
     } else {
@@ -440,11 +476,15 @@ class PlayEditor {
       editorModel.updatePlatform(drag.index, { left: drag.left, right: drag.right });
     } else if (drag.type === 'wallResize') {
       editorModel.updateWall(drag.index, { bottomH: drag.bottom, topH: drag.top });
+    } else if (drag.type === 'text') {
+      editorModel.updateText(drag.index, { x: drag.x, h: drag.h });
     } else if (drag.type === 'platform') {
       const p = editorModel.climb.platforms[drag.index];
       const half = (p.right - p.left) / 2;
       const center = Math.min(WORLD_WIDTH - half, Math.max(half, drag.x));
-      editorModel.updatePlatform(drag.index, { left: Math.round(center - half), right: Math.round(center + half), h: drag.h });
+      // A side anchor goes to the edge it is dropped nearer (and stays flush with it).
+      const anchor = p.anchor ? (center < WORLD_WIDTH / 2 ? 'left' : 'right') : undefined;
+      editorModel.updatePlatform(drag.index, { left: Math.round(center - half), right: Math.round(center + half), h: drag.h, ...(anchor ? { anchor } : {}) });
     } else {
       const w = editorModel.climb.walls[drag.index];
       editorModel.updateWall(drag.index, { faceX: drag.x, bottomH: drag.bottom, topH: drag.bottom + (w.topH - w.bottomH) });
@@ -497,6 +537,9 @@ class PlayEditor {
         // Resize handles at both ends (manual ranges only).
         if (editorModel.isEditable(sel.index)) for (const x of [p.left, p.right]) handle(x - 7, baseY - p.h - 12, 14, 40);
       }
+    } else if (sel?.type === 'text') {
+      const b = this.textBox(sel.index);
+      if (b) g.lineStyle(4, 0xffffff, 1).strokeRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
     } else if (sel?.type === 'wall') {
       const w = editorModel.climb.walls[sel.index];
       if (w) {
@@ -522,6 +565,10 @@ class PlayEditor {
       const w = p.right - p.left;
       g.fillStyle(0xf6c945, 0.55).fillRect(drag.x - w / 2, baseY - drag.h, w, 18);
       g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - w / 2, baseY - drag.h, w, 18);
+    } else if (drag?.type === 'text' && drag.moved) {
+      const b = this.textBox(drag.index);
+      const t = editorModel.climb.texts?.[drag.index];
+      if (b && t) g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - (b.right - b.left) / 2, baseY - drag.h - (b.top - b.bottom) / 2, b.right - b.left, b.top - b.bottom);
     } else if (drag?.type === 'wall' && drag.moved) {
       const w = editorModel.climb.walls[drag.index];
       const core = wallCoreWidth(w.topH - w.bottomH);

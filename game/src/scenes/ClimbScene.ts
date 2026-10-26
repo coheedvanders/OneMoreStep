@@ -20,13 +20,23 @@ import { pickSkip, UltimateMeter } from '../state/ultimate';
 import type { SkipTarget, UltimateHost, UltimateRun } from '../pets/ultimate';
 import { loadPetAbilityArt } from '../pets/index';
 import { DizzyStars } from '../effects/DizzyStars';
+import { AtlasBook, AtlasFoundPanel, loadAtlasArt, prepareAtlasArt } from '../ui/AtlasBook';
+import type { BakedFrames } from '../ui/bakeFrames';
+import { hasAtlas, markAtlasFound } from '../state/atlasStore';
+import { ChaserBees, loadChaserArt } from '../effects/ChaserBees';
+import { UltimateOrb } from '../effects/UltimateOrb';
+import { addClimbText } from '../levels/ClimbTexts';
+import { ChaserScheduler, chaserSpeed } from '../../../shared/src/levels/chaser';
+import { spitFor } from '../../../shared/src/levels/sideAnchor';
+import { ensureHudFont, hudText } from '../ui/hudFont';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { Pet } from '../entities/Pet';
+import { climbTypeOf, type ClimbType } from '../../../shared/src/levels/climb';
 import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
 import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
-import { COLLAPSE_WAVE, STORM_CLOUD } from '../config/platformConfig';
+import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
@@ -86,6 +96,9 @@ const BASE_Y = 3_000_000;
 
 export interface ClimbSceneData {
   climb?: Climb;
+  // Which of the world's climbs a run plays (owner, 2026-10-26): its atlas climb (the
+  // introduction, the atlas at the top) or an endless one. A given climb plays as its type.
+  mode?: ClimbType;
   startAt?: number; // platform number to start on (0 = the starting ground)
   playtest?: boolean; // started from the World Generator (dev only)
   // The random run (dev room, `?random`): every platform random, a new layout each
@@ -108,15 +121,15 @@ const TRAIL_LOOKS: Record<'momentum' | 'none' | 'min' | 'mid' | 'max', TrailLook
   max: { tint: COMBO_FEEDBACK.counter.colors.max, bigEvery: JUMP_TRAIL.bigEvery.max },
 };
 
-// A saved climb at random; if none is saved yet, a freshly generated one.
-function pickClimb(): Climb {
+// A saved climb of the type at random; if none is saved yet, a freshly generated one.
+function pickClimb(type: ClimbType): Climb {
   const world = currentWorld();
-  const saved = climbsFor(world.id);
+  const saved = climbsFor(world.id, type);
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const plan = defaultPlan(world.tiers);
   const { platforms, walls } = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT.rules, climbReach());
-  return { version: 1, world: world.id, id: 'generated', name: 'Generated climb', seed, plan, platforms, walls };
+  return { version: 1, world: world.id, id: 'generated', type, name: 'Generated climb', seed, plan, platforms, walls };
 }
 
 export class ClimbScene extends Phaser.Scene {
@@ -182,6 +195,22 @@ export class ClimbScene extends Phaser.Scene {
   // The ultimate (owner, 2026-10-25; it was fast play): a meter charged by combo landings
   // and skips, then 5 s of the pet's own ultimate (pets/<id>/ultimate.ts), then 3 s
   // exhausted with dizzy stars. null run: the pet has no ultimate.
+  // Atlas or endless (owner, 2026-10-26); the atlas at the top of an atlas climb, found
+  // or not, and the panels it opens.
+  private mode: ClimbType = 'atlas';
+  private atlasArt: BakedFrames | null = null;
+  private atlasSprite: Phaser.GameObjects.Image | null = null;
+  private atlasFound = false;
+  private foundPanel?: AtlasFoundPanel;
+  private atlasBook?: AtlasBook;
+  // The chaser bees and their schedule, the side anchors already landed on, and the
+  // ultimate orbs they shook loose (owner, 2026-10-26).
+  private chaser!: ChaserScheduler;
+  private bees!: ChaserBees;
+  private anchorsLanded = new Set<number>();
+  private orbs: UltimateOrb[] = [];
+  // The climb's free text (owner, 2026-10-26).
+  private texts: Phaser.GameObjects.Text[] = [];
   private ultimate = new UltimateMeter(ULTIMATE);
   private ultimateRun: UltimateRun | null = null;
   private dizzy!: DizzyStars;
@@ -242,13 +271,19 @@ export class ClimbScene extends Phaser.Scene {
     loadStoreStall(this);
     loadStormCloud(this);
     loadPusherArt(this);
+    loadAtlasArt(this);
+    loadChaserArt(this);
     loadAuraArt(this);
   }
 
   create(): void {
     this.endlessGen = undefined;
     this.randomGen = undefined;
-    this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb());
+    this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb(this.data_.mode ?? 'atlas'));
+    this.mode = this.data_.random ? 'endless' : climbTypeOf(this.climb);
+    this.atlasFound = false;
+    this.foundPanel = undefined;
+    this.atlasBook = undefined;
     const startAt = Math.min(this.data_.startAt ?? 0, this.climb.platforms.length);
     const worldHeight = BASE_Y + FLOOR_FROM_BOTTOM;
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, worldHeight);
@@ -263,7 +298,13 @@ export class ClimbScene extends Phaser.Scene {
     this.pusherArt = preparePusherArt(this);
     const stormArt = prepareStormCloud(this);
     this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random);
+    // The storm keeps to the climb's punisher ranges (none: from #800, as before).
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random, this.climb.punisher);
+    this.chaser = new ChaserScheduler(CHASER, Math.random, this.climb.chaser);
+    this.bees = new ChaserBees(this);
+    this.anchorsLanded = new Set();
+    this.orbs = [];
+    this.buildTexts();
     const start = startAt > 0 ? this.climb.platforms[startAt - 1] : undefined;
     this.pet = new Pet(this, start ? centerOf(start) : 110, BASE_Y - (start?.h ?? 0), getSelectedPet());
     this.aura = ComboAura.create(this);
@@ -314,7 +355,8 @@ export class ClimbScene extends Phaser.Scene {
     this.recordsSaved = false;
     this.menuPausedAt = null;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
-    this.run = { state: new RunState(practice ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
+    // Records (the best floor, its line and badge) are the endless climbs' (TEMPORARY).
+    this.run = { state: new RunState(practice || this.mode !== 'endless' ? null : loadBestPlatform(currentWorld().id, GAME.startWorld), startAt > 0 ? startTier : 0), hud: new RunHud(this) };
     this.backgrounds.reset(this.progressFor(startAt));
     this.backgrounds.followTint(stageTints(Math.max(1, startAt), currentWorld().stages).background, 0, true);
     this.bestBadge = new BestBadge(this, this.run.state.bestAtStart);
@@ -328,7 +370,10 @@ export class ClimbScene extends Phaser.Scene {
     this.shopButton = this.addShopButton();
     this.tips = new TipBubble(this);
     // A test-play has no home, pet or world screens: only resume, restart and the switches.
-    const menuActions: MenuAction[] = playtest ? ['resume', 'restart'] : ['resume', 'restart', 'changePet', 'warpWorld', 'home'];
+    const atlas: MenuAction[] = hasAtlas(currentWorld().id) && currentWorld().atlas ? ['openAtlas'] : [];
+    const menuActions: MenuAction[] = playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'warpWorld', 'home'];
+    this.atlasArt = prepareAtlasArt(this);
+    this.placeAtlas();
     this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);
     this.warnBubble = new WarnBubble(this);
     this.warnings = new HudWarnings(RUN.warnings);
@@ -443,6 +488,8 @@ export class ClimbScene extends Phaser.Scene {
     const collapse = noCollapse ? null : this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
     this.updateStorm(delta, view);
+    this.updateChasers(delta, view);
+    this.updateOrbs(delta);
 
     // Score, tiers, and backgrounds follow the platform the pet stands on (a skill's perch,
     // Boba's carrot, isn't one).
@@ -453,6 +500,8 @@ export class ClimbScene extends Phaser.Scene {
       this.lastGroundFloor = this.floorHere(n);
       const newTier = this.run.state.stand(this.standing, this.tierIndex(this.standing));
       if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
+      // The top of an atlas climb: the atlas is found (after the floor counts).
+      if (this.mode === 'atlas' && n !== null && n === this.climb.platforms.length && !this.atlasFound) this.findAtlas();
     }
     if (this.run.state.platform !== this.shownFloor) {
       this.shownFloor = this.run.state.platform;
@@ -573,9 +622,9 @@ export class ClimbScene extends Phaser.Scene {
     this.streamToView();
   }
 
-  // What opens the World Generator from a test-play (its EDITOR button and Esc). The play
-  // editor makes it open the World Generator's menu over the live preview.
-  openEditor: () => void = () => this.scene.start(SCENE_KEYS.editor);
+  // What opens the World Generator's menu from a test-play (its MENU button and Esc): the
+  // play editor sets it (the menu over the live preview); nothing without one.
+  openEditor: () => void = () => undefined;
 
   // The test-play's own data (to restart it from another platform), and its helpers.
   get playData(): ClimbSceneData {
@@ -615,6 +664,9 @@ export class ClimbScene extends Phaser.Scene {
     this.treats.destroyAll();
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
+    // The hazard ranges may have changed (owner's edits): new schedules.
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher);
+    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser);
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
@@ -622,6 +674,7 @@ export class ClimbScene extends Phaser.Scene {
     // Treats already collected this run stay collected.
     this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.updateTreats(this.time.now, this.cameras.main.worldView);
+    this.buildTexts();
     this.streamToView();
     this.stream.syncArt();
     this.exposeForChecks();
@@ -680,6 +733,64 @@ export class ClimbScene extends Phaser.Scene {
     }
   }
 
+  // The climb's free text, all of it (a climb holds only a few); rebuilt with the level.
+  private buildTexts(): void {
+    for (const t of this.texts) t.destroy();
+    this.texts = (this.climb.texts ?? []).map((t) => addClimbText(this, t, BASE_Y));
+  }
+
+  // The chaser bees (owner, 2026-10-26): in the climb's chaser ranges one comes now and
+  // then, at its floor's speed; reaching the pet it stings: a freeze that keeps momentum,
+  // and mana lost. They pause with the run (this runs after the update's early return).
+  private updateChasers(dtMs: number, view: Phaser.Geom.Rectangle): void {
+    if (!this.bees.available) return;
+    const b = this.pet.body;
+    if (this.chaser.step(dtMs, this.standing, this.bees.live)) this.bees.spawn(view, b.center.x, b.center.y, chaserSpeed(this.standing, CHASER));
+    const stings = this.bees.update(dtMs, b, view, !this.pet.stunned);
+    if (stings === 0) return;
+    const taken = this.mana.drain(CHASER.manaLoss);
+    this.abilityHud.setMana(this.mana.value);
+    this.pet.stun(CHASER.stingMs, { keepMomentum: true, tint: CHASER.petTint, flickerMs: CHASER.flickerMs });
+    this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.stung(taken), '#ffd34d', false);
+  }
+
+  // The first landing on a side anchor (owner, 2026-10-26) may shake something loose:
+  // a falling leaf, a floating mote, or a little ultimate charge; otherwise "nothing
+  // here" below the platform for a moment.
+  private landOnAnchor(n: number | null): void {
+    if (n === null || this.anchorsLanded.has(n)) return;
+    const p = this.stream.platforms[n - 1];
+    const surface = this.stream.liveSurface(n);
+    if (!p?.anchor || !surface) return;
+    this.anchorsLanded.add(n);
+    const x = (surface.left + surface.right) / 2;
+    let kind = spitFor(Math.random(), SIDE_ANCHOR.chances);
+    // No ultimate to charge (a pet without one, or it isn't charging): nothing.
+    if (kind === 'ultimate' && (!this.ultimateRun || this.ultimate.room <= 0)) kind = null;
+    if (kind === 'falling' && this.ambient.spawnAt('falling', x, surface.top - 260)) return;
+    // Shaken out clear of the pet: a mote beside it, toward the middle; the orb above its head.
+    const side = p.anchor === 'left' ? 1 : -1;
+    if (kind === 'floating' && this.ambient.spawnAt('floating', this.pet.body.center.x + side * SIDE_ANCHOR.moteSidePx, surface.top - 30)) return;
+    if (kind === 'ultimate') {
+      this.orbs.push(new UltimateOrb(this, x, surface.top - SIDE_ANCHOR.orbAbovePx, this.pet.ultimate?.id ?? null));
+      return;
+    }
+    ensureHudFont(this);
+    const note = hudText(this, RUN.copy.nothingHere, 30, '#fff6e6').setOrigin(0.5, 0).setPosition(x, surface.top + 44).setDepth(4.9);
+    this.tweens.add({ targets: note, alpha: 0, delay: SIDE_ANCHOR.nothingMs, duration: SIDE_ANCHOR.nothingFadeMs, onComplete: () => note.destroy() });
+  }
+
+  private updateOrbs(dtMs: number): void {
+    for (const orb of this.orbs) {
+      if (!orb.update(dtMs, this.pet.body)) continue;
+      const added = Math.min(SIDE_ANCHOR.ultimateCharge, this.ultimate.room);
+      if (this.ultimate.add(added)) this.ultimateReadyPop();
+      const b = this.pet.body;
+      this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.ultimateGained(added), '#ffd34d', false);
+    }
+    this.orbs = this.orbs.filter((o) => !o.done);
+  }
+
   private exposeForChecks(): void {
     // Dev-server-only hook for automated checks in the browser (never in builds).
     if (import.meta.env.DEV) (window as unknown as { __climb?: unknown }).__climb = { scene: this, pet: this.pet, stream: this.stream, climb: this.climb, baseY: BASE_Y, ambient: this.ambient, dust: this.dust, aura: this.aura, trail: this.trail, charges: this.charges, mana: this.mana, combo: this.combo, storm: this.storm, stormCloud: this.stormCloud, treats: this.treats, touch: this.touch, hud: this.abilityHud, runHud: this.run.hud };
@@ -710,6 +821,7 @@ export class ClimbScene extends Phaser.Scene {
       this.takeoff = null;
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
       this.springTrap(this.stream.standingNumber());
+      this.landOnAnchor(this.stream.standingNumber());
       const at = this.abilityHud.doubleJumpAnchor;
       // Every charge pops +1 by the counter; a full double jump also bumps its number.
       if (award === 'charge' || award === 'doubleJump') {
@@ -1109,6 +1221,74 @@ export class ClimbScene extends Phaser.Scene {
     this.touch.setUltimateState({ phase, fraction: this.ultimate.fraction });
   }
 
+  // The atlas floats over the last platform of an atlas climb, bobbing (owner,
+  // 2026-10-26: its first pose).
+  private placeAtlas(): void {
+    this.atlasSprite = null;
+    const top = this.climb.platforms[this.climb.platforms.length - 1];
+    const art = this.atlasArt;
+    if (this.mode !== 'atlas' || !art || !top) return;
+    const a = RUN.atlas;
+    const y = BASE_Y - top.h - a.hoverPx;
+    this.atlasSprite = this.add
+      .image(centerOf(top), y, art.key, art.frames[(currentWorld().atlas?.display ?? 1) - 1])
+      .setScale(a.displayHeight / art.height)
+      .setDepth(4.7);
+    this.tweens.add({ targets: this.atlasSprite, y: y - a.bobPx, duration: a.bobMs / 2, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+  }
+
+  // The pet reached the atlas (owner, 2026-10-26): the run stops, the pet celebrates,
+  // the book flies to it, then "You obtained … Atlas!" with OPEN and CLOSE. Endless opens
+  // for the world (saved; not in a test-play).
+  private findAtlas(): void {
+    const { state } = this.run;
+    if (state.status !== 'running') return;
+    this.atlasFound = true;
+    state.end();
+    this.physics.world.pause();
+    this.menu.setButtonVisible(false);
+    this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
+    this.showCombo(this.combo.end());
+    if (!this.practice) markAtlasFound(currentWorld().id);
+    this.pet.celebrate();
+    const b = this.pet.body;
+    if (this.atlasSprite) {
+      this.tweens.killTweensOf(this.atlasSprite);
+      this.tweens.add({ targets: this.atlasSprite, x: b.center.x, y: b.top - RUN.atlas.pickupPx, duration: 500, ease: 'Back.Out' });
+    }
+    this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
+  }
+
+  private showFoundPanel(): void {
+    this.foundPanel?.destroy();
+    this.foundPanel = new AtlasFoundPanel(this, currentWorld(), this.atlasArt, {
+      open: () => {
+        this.foundPanel?.destroy();
+        this.foundPanel = undefined;
+        this.openAtlasBook(() => this.showFoundPanel());
+      },
+      close: () => this.leaveAtlasRun(),
+    });
+    this.layout();
+  }
+
+  private openAtlasBook(closed: () => void): void {
+    this.atlasBook = new AtlasBook(this, currentWorld(), this.atlasArt ?? prepareAtlasArt(this), () => {
+      this.atlasBook = undefined;
+      closed();
+    });
+    this.layout();
+  }
+
+  // After the atlas: back to world selection, where endless is now open (a test-play
+  // starts again).
+  private leaveAtlasRun(): void {
+    this.foundPanel?.destroy();
+    this.foundPanel = undefined;
+    if (this.data_.playtest) return this.restartRun();
+    this.scene.start(SCENE_KEYS.worldSelect);
+  }
+
   private endRun(): void {
     const { state, hud } = this.run;
     if (state.status !== 'running') return;
@@ -1150,7 +1330,8 @@ export class ClimbScene extends Phaser.Scene {
   private saveRunRecords(): { run: { combo: number; timeMs: number }; before: { combo: number; timeMs: number }; after: { combo: number; timeMs: number } } {
     const world = currentWorld().id;
     const run = { combo: this.combo.best, timeMs: Math.floor(this.runTimeMs) };
-    const save = !this.practice && !this.recordsSaved;
+    // Records are the endless climbs' (TEMPORARY): an atlas run saves none.
+    const save = !this.practice && !this.recordsSaved && this.mode === 'endless';
     this.recordsSaved = true;
     if (save && this.run.state.isNewBest) saveBestPlatform(world, this.run.state.platform, GAME.startWorld);
     const before = this.practice ? { combo: 0, timeMs: 0 } : loadRunRecord(world);
@@ -1184,6 +1365,11 @@ export class ClimbScene extends Phaser.Scene {
 
   private menuAction(action: MenuAction): void {
     if (action === 'resume') return this.closeMenu();
+    // The atlas, over the paused run; closing it comes back to the menu.
+    if (action === 'openAtlas') {
+      this.menu.hide();
+      return this.openAtlasBook(() => this.menu.show());
+    }
     this.saveRunRecords();
     if (action === 'restart') return this.restartRun();
     this.scene.start(action === 'home' ? SCENE_KEYS.home : action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
@@ -1274,7 +1460,8 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private streamOptions() {
-    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, pusher: this.pusherArt, generateEndless: this.endless };
+    // An atlas climb ends at its atlas: no random floors after it.
+    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, pusher: this.pusherArt, generateEndless: this.mode === 'endless' ? this.endless : undefined };
   }
 
   // The random run's climb: a playable random climb over the world's plan (tiers,
@@ -1311,7 +1498,7 @@ export class ClimbScene extends Phaser.Scene {
   // World Generator test-play.
   private restartRun(): void {
     // The random run stays random: a new layout on every retry.
-    this.scene.restart(this.data_.playtest ? this.data_ : this.data_.random ? { random: true } : {});
+    this.scene.restart(this.data_.playtest ? this.data_ : this.data_.random ? { random: true } : { mode: this.mode });
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {
@@ -1334,7 +1521,8 @@ export class ClimbScene extends Phaser.Scene {
     const label = `${this.climb.name}${this.data_.startAt ? ` from #${this.data_.startAt}` : ''}`;
     const [first, second] = this.devButtons;
     if (this.data_.playtest) {
-      first?.setText(`☰ EDITOR (Esc)   ${label}`);
+      // The World Builder's menu (owner, 2026-10-26: a clearer button).
+      first?.setText(`☰ MENU (Esc)   ${label}`).setColor('#3f2a1a').setBackgroundColor('rgba(246, 201, 69, 0.95)');
       second?.setText('DEV  restart  ↺');
     } else {
       first?.setText(`DEV  new run  ↺   ${label}`);
@@ -1363,6 +1551,8 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     this.shopButton.setPosition(width / 2, shopY);
     this.storePanel?.layout(width, height);
+    this.foundPanel?.layout(width, height);
+    this.atlasBook?.layout(width, height);
     // Below the floor counter and its best bubble, so they never cover them (dev server only).
     let y = insets.top + 200;
     for (const button of this.devButtons) {

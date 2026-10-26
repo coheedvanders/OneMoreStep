@@ -1,4 +1,37 @@
 ==============
+MAIN STYLE
+==============
+Create Choco, an original Dachshund puppy companion for ONE MORE STEP, a premium casual mobile platformer with adorable collectible pets.
+
+BREED IDENTITY:
+Clearly recognizable as a Dachshund, often called a sausage dog. Preserve the breed's signature long, low body, short sturdy legs, elongated muzzle, long floppy ears, and gentle expressive face. Do not turn the dog into a generic puppy.
+
+COLOR AND DETAILS:
+Rich warm chocolate-brown coat with subtle caramel-tan markings around the muzzle, eyebrows, chest, and paws. Long soft floppy ears that hang beside the face, large glossy warm-brown eyes, a rounded dark nose, a small friendly mouth, and a gently curved tail. The coat should look smooth and velvety, not individually hairy.
+
+PROPORTIONS:
+A large rounded chibi head connected to a noticeably elongated horizontal body. Very short but clearly visible legs, rounded paws, and a low center of gravity. Keep the body long enough to read unmistakably as a Dachshund, while maintaining cute, compact, toy-like proportions. The muzzle should be longer than the kitten's muzzle but still rounded and adorable.
+
+ART STYLE:
+Match the exact premium 3D toy-like chibi style of the ONE MORE STEP orange kitten. Smooth rounded geometry, soft-touch materials, oversized glossy eyes with consistent highlights, subtle velvety surface, gentle ambient occlusion, soft studio lighting, pastel color grading, delicate contact shadow, and polished casual-game rendering.
+
+PERSONALITY:
+Loyal, gentle, affectionate, curious, and quietly determined. The expression should convey warmth and companionship.
+
+POSE AND COMPOSITION:
+Full body visible, standing naturally on all four short legs, shown in a slight three-quarter side view so the elongated body, short legs, and floppy ears are easy to recognize. Head turned slightly toward the viewer. Centered against a plain warm-white studio background.
+
+COLLECTION CONSISTENCY:
+Use the same rendering quality, eye treatment, lighting, material finish, and visual language as the orange kitten and cream bunny. The Dachshund's longer body is intentional; do not force it into the same body shape as the other pets.
+
+No clothing, no collar, no accessories, no props, no text, no logo, no scenery, no platforms, no borders, no watermark. Do not create a realistic photographic dog, a generic puppy, or a flat cartoon. Prioritize a distinctive Dachshund silhouette and a polished 3D collectible mascot.
+
+==============
+ANGLES
+==============
+Using the attached reference image, create a professional three-view character turnaround sheet of Choco, preserving the exact same Dachshund design. Show the front view, true 90-degree side profile facing right, and back view, arranged side by side. Preserve the long low body, short legs, chocolate-brown coat, caramel markings, elongated rounded muzzle, floppy ears, and original proportions. Premium 3D toy-like rendering, consistent scale, neutral standing pose, plain warm-white background, soft studio lighting. No redesign, accessories, text, props, or cropping.
+
+==============
 WALK
 ==============
 

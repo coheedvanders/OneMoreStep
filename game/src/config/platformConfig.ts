@@ -190,3 +190,38 @@ export const PUSHER = {
   bakeHeight: 170, // the arm baked at about twice its drawn height
   base: { width: 44, extraHeight: 34, radius: 12, fill: 0x8d8576, edge: 0x5b5246, socket: 0x3a332b },
 } as const;
+
+// The chaser bees (owner, 2026-10-26; levels/chaser.ts, effects/ChaserBees.ts): in a
+// climb's chaser ranges a bee flies in from a side of the screen now and then and homes
+// in on the pet, faster on higher floors; reaching it, it stings (a freeze that keeps
+// momentum, and mana lost) and flies off. TEMPORARY values.
+export const CHASER = {
+  waitMs: [3500, 7000],
+  maxLive: 2,
+  speed: { base: 150, perFloor: 0.12, max: 340 }, // px/s
+  turnPerSecond: 2.4, // how fast a bee turns toward the pet (radians)
+  lifeMs: 9000, // gives up after this and flies off
+  stingMs: 1000,
+  manaLoss: 15,
+  hitRadius: 26, // px, around the bee's centre
+  width: 70, // drawn width
+  bakeHeight: 200,
+  fleeSpeed: 420,
+  depth: 5.4, // in front of the pet
+  petTint: 0xffe08a,
+  flickerMs: 80,
+} as const;
+
+// The side anchor (owner, 2026-10-26; levels/sideAnchor.ts): what landing on a branch
+// for the first time may shake loose, as chances (the rest is "nothing here"; ultimate
+// 10%, the owner's), the ultimate charge it gives, and how its messages look.
+// TEMPORARY values (but the 10% and +10).
+export const SIDE_ANCHOR = {
+  chances: { falling: 0.3, floating: 0.25, ultimate: 0.1 },
+  ultimateCharge: 10,
+  moteSidePx: 110, // a mote comes out this far beside the pet, toward the middle
+  orbAbovePx: 150, // the orb starts this far above the platform (over the pet's head)
+  nothingMs: 2000, // "nothing here" shows this long below the platform, then fades
+  nothingFadeMs: 400,
+  orb: { radius: 26, riseMs: 450, risePx: 90, lifeMs: 5000, pickupRadius: 40, color: 0xffc93c },
+} as const;

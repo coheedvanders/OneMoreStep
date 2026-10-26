@@ -42,6 +42,10 @@ export const OPENING = {
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
     startButton: 'START',
+    // The world's two kinds of climb (owner, 2026-10-26).
+    atlasButton: 'ATLAS',
+    endlessButton: 'ENDLESS',
+    endlessLocked: 'Find the atlas first',
     bestFloor: 'BEST FLOOR',
     noBest: 'No best yet',
     // A greyed card after the worlds: more are coming (owner, 2026-10-24).

@@ -79,6 +79,9 @@ export interface PetFrame {
 // Animation states the game plays; each pet maps them to its own sheets.
 export const PET_STATES = ['idle', 'walk', 'rise', 'apex', 'fall', 'grab', 'wallJump', 'trick'] as const;
 export const SINGLE_FRAME_STATES = ['apex', 'fall'] as const;
+// Optional loops outside play (owner, 2026-10-26): `celebrate` when the pet finds a
+// world's atlas, `select` on the pet-selection screen.
+export const PET_EXTRA_STATES = ['celebrate', 'select'] as const;
 
 export interface PetAnimations {
   idle: PetLoop;
@@ -89,6 +92,8 @@ export interface PetAnimations {
   grab: PetLoop; // plays once on grabbing a wall, then holds
   wallJump: PetLoop; // plays once after a wall bounce
   trick: PetLoop; // plays once during the rise of a momentum jump
+  celebrate?: PetLoop; // plays once when the pet finds a world's atlas (2026-10-26)
+  select?: PetLoop; // loops on the pet-selection screen (2026-10-26)
 }
 
 // A pet's signature skill (owner, 2026-10-22/23), used with the skill button in midair;
@@ -192,6 +197,41 @@ export interface PusherArt {
   base?: { image: string; box: Rect };
 }
 
+// The chaser (owner, 2026-10-26): a bee that flies at the pet in the floor ranges a
+// climb sets; equal boxes around each pose of its flying loop.
+export interface ChaserArt {
+  image: string;
+  frames: Rect[];
+  fps: number;
+}
+
+// The world's atlas (owner, 2026-10-26), the book found at the top of an atlas climb:
+// its poses (closed → open), the ones its opening plays (`open`, played backwards to
+// close) and the pose shown floating at the top (`display`).
+export interface AtlasArt {
+  image: string;
+  frames: Rect[];
+  open: number[];
+  display: number;
+  fps: number;
+}
+
+// A name and a description for the atlas's pages (owner, 2026-10-26).
+export interface Info {
+  name: string;
+  description: string;
+}
+
+// The atlas's pages: what the world's platforms, interactive ambients, dangers and
+// store items are called and how they are described (world.json entries' `name` and
+// `description`).
+export interface WorldInfo {
+  platforms: Record<string, Info>;
+  ambients: Record<string, Info>;
+  dangers: Record<string, Info>;
+  store: Record<string, Info>;
+}
+
 // The storm cloud (owner, 2026-10-24; high-floor progression, phase C): equal boxes
 // around each pose, sharing a top and bottom so the cloud never shifts between poses.
 // `charge` loops while it warns; `strike` plays once when it strikes.
@@ -266,6 +306,9 @@ export interface WorldContent {
     temporary: TemporaryArt;
     wallbounce: WallArt;
     store?: StoreArt;
+    // The side anchor (owner, 2026-10-26): a branch growing from the left or right edge
+    // of the screen; the art's bare end (bbox left) touches the edge, mirrored on the right.
+    sideAnchor?: StandardArt;
   };
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
   // The storm cloud's art. Without it the world has no storm cloud.
@@ -274,6 +317,12 @@ export interface WorldContent {
   pusher?: PusherArt;
   // The world's shop (store platforms). Without it the world places no stores.
   store?: StoreContent;
+  // Since 2026-10-26 (world.json version 2): a description, the chaser bees, the atlas
+  // and the names and descriptions its pages show.
+  description?: string;
+  chaser?: ChaserArt;
+  atlas?: AtlasArt;
+  info?: WorldInfo;
 }
 
 // Every asset path a content file refers to (for loading and for the tests).
@@ -298,7 +347,153 @@ export function worldAssetPaths(w: WorldContent): string[] {
     ...(p.store ? [p.store.image] : []),
     ...(w.storm ? [w.storm.image] : []),
     ...(w.pusher ? [w.pusher.arm.image, ...(w.pusher.base ? [w.pusher.base.image] : [])] : []),
+    ...(p.sideAnchor ? [p.sideAnchor.image] : []),
+    ...(w.chaser ? [w.chaser.image] : []),
+    ...(w.atlas ? [w.atlas.image] : []),
   ];
+}
+
+// ---------------------------------------------------------------------------
+// world.json version 2 (owner, 2026-10-26): the owner's structure. Every asset entry
+// keeps its measured data next to its path (and a name and description for the atlas);
+// the game reads it through normalizeWorld, which gives the WorldContent above.
+//
+//   uniqueName, name, description, order, unlockPlatform?
+//   falling: [{ main_asset, collide_asset, name, description }]   (effect sheets)
+//   floating: [{ main_asset, collide_asset, name, description }]
+//   punisher: [{ main_asset, name, description }]                  (storm art)
+//   chaser: [{ main_asset, name, description }]                    (chaser art)
+//   atlas: atlas art
+//   stages: [{ id?, title, index, bg_asset, floors?, intro?, start? }]
+//   tints?: the visual sub-stages (WorldStages)
+//   effects: { landing, landing-multiplier, running, walking }
+//   platform: { standard, moving, bouncy, temporary, wallbounce, store, pusher-blocker,
+//               side-anchor }, each with its art fields, name and description
+//   store?: { title, items: [{ id, price, amount, name?, description? }] }
+// Only the first entry of falling, floating, punisher and chaser plays for now
+// (TEMPORARY: more than one is kept in the file for later).
+
+export const WORLD_PLATFORM_KEYS = ['standard', 'moving', 'bouncy', 'temporary', 'wallbounce', 'store', 'pusher-blocker', 'side-anchor'] as const;
+const DEFAULT_STAGE_FLOORS = 200;
+
+type Obj = Record<string, unknown>;
+
+// Name and description of an entry, with a fallback name.
+function infoOf(e: unknown, fallback: string): Info {
+  const o = isObj(e) ? e : {};
+  return { name: typeof o.name === 'string' && o.name ? o.name : fallback, description: typeof o.description === 'string' ? o.description : '' };
+}
+
+function withoutInfo(e: unknown): unknown {
+  if (!isObj(e)) return e;
+  const { name: _n, description: _d, ...rest } = e;
+  return rest;
+}
+
+const firstOf = (list: unknown): Obj | undefined => (Array.isArray(list) && isObj(list[0]) ? (list[0] as Obj) : undefined);
+
+// The version 2 file as WorldContent (version 1's shape), for the validator below.
+export function normalizeWorld(raw: Obj): Obj {
+  const stages = (Array.isArray(raw.stages) ? raw.stages.filter(isObj) : []).slice().sort((a, b) => (a.index as number) - (b.index as number));
+  const n = stages.length;
+  const tiers = stages.map((s, i) => ({
+    id: typeof s.id === 'string' ? s.id : `stage-${s.index}`,
+    name: s.title,
+    background: s.bg_asset,
+    backgroundStart: isNum(s.start) ? s.start : i / Math.max(1, n),
+    ...(i < n - 1 ? { platforms: isNum(s.floors) ? s.floors : DEFAULT_STAGE_FLOORS, manualIntro: isNum(s.intro) ? s.intro : 0 } : { endless: true }),
+  }));
+  const pl: Obj = isObj(raw.platform) ? raw.platform : {};
+  const fx: Obj = isObj(raw.effects) ? raw.effects : {};
+  const falling = firstOf(raw.falling);
+  const floating = firstOf(raw.floating);
+  const punisher = firstOf(raw.punisher);
+  const chaser = firstOf(raw.chaser);
+  const pusher = isObj(pl['pusher-blocker']) ? (pl['pusher-blocker'] as Obj) : undefined;
+  const effects: Obj = {};
+  const put = (role: string, v: unknown) => {
+    if (v !== undefined) effects[role] = v;
+  };
+  put('falling', falling?.main_asset);
+  put('fallingCollide', falling?.collide_asset);
+  put('floating', floating?.main_asset);
+  put('floatingCollide', floating?.collide_asset);
+  put('landing', fx.landing);
+  put('landingMultiplier', fx['landing-multiplier']);
+  put('walking', fx.walking);
+  put('running', fx.running);
+  const platforms: Obj = {
+    standard: withoutInfo(pl.standard),
+    moving: withoutInfo(pl.moving),
+    bouncy: withoutInfo(pl.bouncy),
+    temporary: withoutInfo(pl.temporary),
+    wallbounce: withoutInfo(pl.wallbounce),
+  };
+  if (pl.store !== undefined) platforms.store = withoutInfo(pl.store);
+  if (pl['side-anchor'] !== undefined) platforms.sideAnchor = withoutInfo(pl['side-anchor']);
+  const info: WorldInfo = { platforms: {}, ambients: {}, dangers: {}, store: {} };
+  const PLATFORM_NAMES: Record<string, string> = { standard: 'Platform', moving: 'Mover', bouncy: 'Mushroom', temporary: 'Leaf', wallbounce: 'Wallbounce', store: 'Store', 'side-anchor': 'Side anchor' };
+  for (const [key, label] of Object.entries(PLATFORM_NAMES)) if (pl[key] !== undefined) info.platforms[key] = infoOf(pl[key], label);
+  if (falling) info.ambients.falling = infoOf(falling, 'Falling leaf');
+  if (floating) info.ambients.floating = infoOf(floating, 'Floating mote');
+  if (punisher) info.dangers.punisher = infoOf(punisher, 'Storm cloud');
+  if (pusher) info.dangers['pusher-blocker'] = infoOf(pusher, 'Wall pusher');
+  if (chaser) info.dangers.chaser = infoOf(chaser, 'Chaser');
+  const store = isObj(raw.store) ? raw.store : undefined;
+  if (store && Array.isArray(store.items)) for (const item of store.items) if (isObj(item) && typeof item.id === 'string') info.store[item.id] = infoOf(item, item.id);
+  const out: Obj = {
+    version: 1,
+    id: raw.uniqueName,
+    name: raw.name,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    order: raw.order,
+    tiers,
+    platforms,
+    effects,
+    info,
+  };
+  if (raw.unlockPlatform !== undefined) out.unlockPlatform = raw.unlockPlatform;
+  if (raw.tints !== undefined) out.stages = raw.tints;
+  if (store) out.store = { title: store.title, items: Array.isArray(store.items) ? store.items.map((i) => (isObj(i) ? { id: i.id, price: i.price, amount: i.amount } : i)) : store.items };
+  if (punisher) out.storm = punisher.main_asset;
+  if (chaser) out.chaser = chaser.main_asset;
+  if (pusher) out.pusher = { arm: { image: pusher.image, box: pusher.box }, ...(isObj(pusher.base) ? { base: pusher.base } : {}) };
+  if (raw.atlas !== undefined) out.atlas = raw.atlas;
+  return out;
+}
+
+// The version 2 file's own structure (before it is normalized and checked further).
+function checkWorldFile(p: Problems, w: Obj): void {
+  id(p, w, 'uniqueName', '');
+  str(p, w, 'name', '');
+  if (w.description !== undefined && typeof w.description !== 'string') p.add('description', 'should be text');
+  for (const key of ['falling', 'floating', 'punisher', 'chaser']) {
+    const list = w[key];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) p.add(key, 'should be a list (it may be empty)');
+    else
+      list.forEach((e, i) => {
+        if (!isObj(e) || !isObj(e.main_asset)) p.add(`${key}[${i}].main_asset`, 'should be the asset with its measured data');
+        if ((key === 'falling' || key === 'floating') && isObj(e) && !isObj(e.collide_asset)) p.add(`${key}[${i}].collide_asset`, 'should be the asset with its measured data');
+      });
+  }
+  if (!Array.isArray(w.stages) || w.stages.length < 2) p.add('stages', 'should list at least two stages (the last one endless)');
+  else {
+    const seen = new Set<number>();
+    w.stages.forEach((s, i) => {
+      const path = `stages[${i}]`;
+      if (!isObj(s)) return p.add(path, 'should be an object');
+      str(p, s, 'title', path);
+      asset(p, s, 'bg_asset', path);
+      if (!Number.isInteger(s.index)) p.add(`${path}.index`, 'should be a whole number');
+      else if (seen.has(s.index as number)) p.add(`${path}.index`, 'is used twice');
+      else seen.add(s.index as number);
+    });
+  }
+  if (!isObj(w.platform)) p.add('platform', 'should be an object');
+  else for (const key of Object.keys(w.platform)) if (!(WORLD_PLATFORM_KEYS as readonly string[]).includes(key)) p.add(`platform.${key}`, `is not a platform type (${WORLD_PLATFORM_KEYS.join(', ')})`);
+  if (w.effects !== undefined && !isObj(w.effects)) p.add('effects', 'should be an object');
+  if (isObj(w.effects)) for (const key of Object.keys(w.effects)) if (!['landing', 'landing-multiplier', 'running', 'walking'].includes(key)) p.add(`effects.${key}`, 'should be landing, landing-multiplier, running or walking');
 }
 
 // ---------------------------------------------------------------------------
@@ -457,7 +652,7 @@ export function validatePet(raw: unknown, file: string): PetContent {
   const anims = pet.animations;
   if (!isObj(anims)) p.add('animations', 'should be an object');
   else {
-    for (const state of PET_STATES) {
+    for (const state of [...PET_STATES, ...PET_EXTRA_STATES.filter((x) => anims[x] !== undefined)]) {
       const a = anims[state];
       const path = `animations.${state}`;
       if (!isObj(a)) {
@@ -521,8 +716,14 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
     p.add('(root)', 'should be an object');
     p.throwIfAny();
   }
-  const w = raw as Record<string, unknown>;
-  if (w.version !== 1) p.add('version', 'should be 1');
+  let w = raw as Record<string, unknown>;
+  // Version 2 (the owner's structure, 2026-10-26) is checked as itself, then as the
+  // WorldContent it gives.
+  if (w.version === 2) {
+    checkWorldFile(p, w);
+    p.throwIfAny();
+    w = normalizeWorld(w);
+  } else if (w.version !== 1) p.add('version', 'should be 2 (or 1, the old structure)');
   id(p, w, 'id', '');
   str(p, w, 'name', '');
   num(p, w, 'order', '');
@@ -616,6 +817,17 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
       }
     }
   }
+  if (isObj(pl) && pl.sideAnchor !== undefined) art(p, pl.sideAnchor, 'platform.side-anchor', { bbox: 'rect', walkableTop: 'num', surfaceX: 'range' });
+  if (w.chaser !== undefined) art(p, w.chaser, 'chaser[0].main_asset', { frames: 'rects', fps: 'num' });
+  if (w.atlas !== undefined) {
+    art(p, w.atlas, 'atlas', { frames: 'rects', display: 'num', fps: 'num' });
+    if (isObj(w.atlas)) {
+      const count = Array.isArray(w.atlas.frames) ? w.atlas.frames.length : 0;
+      const list = w.atlas.open;
+      if (!Array.isArray(list) || list.length === 0 || !list.every((n) => Number.isInteger(n) && n >= 1 && n <= count)) p.add('atlas.open', `should list frame numbers 1–${count}`);
+      if (!(Number.isInteger(w.atlas.display) && (w.atlas.display as number) >= 1 && (w.atlas.display as number) <= count)) p.add('atlas.display', `should be a frame number 1–${count}`);
+    }
+  }
   const fx = w.effects;
   if (!isObj(fx)) p.add('effects', 'should be an object (it may be empty)');
   else {
@@ -633,7 +845,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
     }
   }
   p.throwIfAny();
-  return raw as WorldContent;
+  return w as unknown as WorldContent;
 }
 
 // Cross-file checks: the start world and default pet exist and the start world comes

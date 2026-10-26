@@ -51,9 +51,6 @@ const CSS = `
 .editor-card .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .editor-card .modal-head h1 { margin: 0; }
 .editor-card button.close { background: #7a6a55; border-radius: 50%; width: 38px; height: 38px; padding: 0; font-size: 18px; flex: none; }
-body.editor-playing #editor-menu-button { display: none !important; }
-#editor-menu-button { position: fixed; top: 12px; left: 12px; z-index: 25; width: 54px; height: 54px; border-radius: 50%; border: 4px solid #fff6e6;
-  background: #3f7a5a; color: #fff; font: 700 26px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 3px 0 rgba(63, 42, 26, 0.3); }
 `;
 
 export function ensureEditorStyle(): void {

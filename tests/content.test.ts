@@ -14,7 +14,7 @@ import {
   type Rect,
   type WorldContent,
 } from '../shared/src/content/schema.ts';
-import { CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
+import { CLIMB_TYPES, climbFileName, climbTypeOf, CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 
 // Every content file (content/**), checked the way the game loads it, plus what only
 // the files on disk can tell: the assets exist and frame boxes fit their images.
@@ -73,6 +73,9 @@ test('frame boxes fit inside their images', () => {
     for (const [role, e] of Object.entries(w.effects)) assertBoxesFit(e!.image, e!.frames, `${w.id} ${role}`);
     if (pl.store) assertBoxesFit(pl.store.image, pl.store.frames, `${w.id} store`);
     if (w.storm) assertBoxesFit(w.storm.image, w.storm.frames, `${w.id} storm`);
+    if (w.chaser) assertBoxesFit(w.chaser.image, w.chaser.frames, `${w.id} chaser`);
+    if (w.atlas) assertBoxesFit(w.atlas.image, w.atlas.frames, `${w.id} atlas`);
+    if (pl.sideAnchor) assertBoxesFit(pl.sideAnchor.image, [pl.sideAnchor.bbox], `${w.id} side-anchor`);
     if (w.pusher) assertBoxesFit(w.pusher.arm.image, [w.pusher.arm.box], `${w.id} pusher arm`);
     if (w.pusher?.base) assertBoxesFit(w.pusher.base.image, [w.pusher.base.box], `${w.id} pusher base`);
   }
@@ -83,18 +86,22 @@ test('frame boxes fit inside their images', () => {
   if (game.aura) for (const stage of AURA_STAGES) assertBoxesFit(game.aura[stage].image, game.aura[stage].frames, `aura.${stage}`);
 });
 
-test('saved climbs belong to their world, use its tiers, and number at most 10', () => {
+test('saved climbs belong to their world, use its tiers, are named by type, and number at most 10 of each type', () => {
   for (const w of worlds) {
     const folder = `game/content/worlds/${w.id}/climb/`;
     if (!existsSync(new URL(folder, root))) continue;
     const files = readdirSync(new URL(folder, root)).filter((f) => f.endsWith('.json'));
-    assert.ok(files.length <= CLIMBS_PER_WORLD, `${folder}: ${files.length} climbs, at most ${CLIMBS_PER_WORLD}`);
+    for (const type of CLIMB_TYPES) {
+      const count = files.filter((f) => f.startsWith(`${w.id}-${type}-`)).length;
+      assert.ok(count <= CLIMBS_PER_WORLD, `${folder}: ${count} ${type} climbs, at most ${CLIMBS_PER_WORLD}`);
+    }
     for (const file of files) {
       const climb = read(folder + file) as Climb;
       const where = folder + file;
       assert.equal(climb.version, 1, where);
       assert.equal(climb.world, w.id, `${where}: world should be "${w.id}"`);
-      assert.equal(`${climb.id}.json`, file, `${where}: id should match the file name`);
+      assert.ok(CLIMB_TYPES.includes(climbTypeOf(climb)), `${where}: type should be atlas or endless`);
+      assert.equal(climbFileName(climb), file, `${where}: the file should be named <world>-<type>-<id>.json`);
       // Any of the world's tiers, the endless one too (an evenly split climb's last fifth).
       const tierIds = w.tiers.map((t) => t.id);
       for (const t of climb.plan) assert.ok(tierIds.includes(t.tier), `${where}: tier "${t.tier}" is not one of ${w.id}'s tiers`);
@@ -110,6 +117,18 @@ test('the validators reject broken files with the field that is wrong', () => {
   const world = structuredClone(worlds[0]) as unknown as Record<string, unknown>;
   (world.tiers as Record<string, unknown>[]).at(-1)!.endless = false;
   assert.throws(() => validateWorld(world, 'broken.json'), /tiers\[4\]\.endless/);
+  // The world file itself (version 2, the owner's structure, 2026-10-26).
+  const file = read('game/content/worlds/the-sprout-trail/world.json') as Record<string, any>;
+  assert.equal(file.version, 2);
+  const badKey = structuredClone(file);
+  badKey.platform.lava = badKey.platform.standard;
+  assert.throws(() => validateWorld(badKey, 'broken.json'), /platform\.lava: is not a platform type/);
+  const twice = structuredClone(file);
+  twice.stages[1].index = twice.stages[0].index;
+  assert.throws(() => validateWorld(twice, 'broken.json'), /stages\[1\]\.index: is used twice/);
+  const noCollide = structuredClone(file);
+  delete noCollide.falling[0].collide_asset;
+  assert.throws(() => validateWorld(noCollide, 'broken.json'), /falling\[0\]\.collide_asset/);
   const pet = structuredClone(pets[0]) as unknown as { animations: Record<string, unknown> };
   delete pet.animations.trick;
   assert.throws(() => validatePet(pet, 'broken.json'), /animations\.trick: is missing/);

@@ -89,13 +89,16 @@ export class PetSelectScene extends Phaser.Scene {
 
   private createCard(pet: PetId): PetCard {
     const { text } = OPENING;
-    const visual = getPetVisual(this, pet);
+    // The pet's selection loop (owner, 2026-10-26: its {pet}-selection sprite), else its idle.
+    const main = getPetVisual(this, pet);
+    const select = main.extra && this.anims.exists(petAnimKey(pet, 'select'));
+    const visual = select ? main.extra! : main;
     const frame = this.add.graphics();
     const sprite = this.add
       .sprite(0, CARD.height / 2 - 90, visual.textureKey)
       .setOrigin(visual.originX, visual.originY)
       .setScale(visual.spriteScale * OPENING.petSelect.petScale);
-    sprite.play(petAnimKey(pet, 'idle'));
+    sprite.play(petAnimKey(pet, select ? 'select' : 'idle'));
     const name = this.add
       .text(0, CARD.height / 2 - 52, petName(pet), {
         fontFamily: text.fontFamily,

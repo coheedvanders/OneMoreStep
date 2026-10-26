@@ -34,6 +34,29 @@ export function addStandardPlatformArt(scene: Phaser.Scene, p: PlatformPlacement
     .setDepth(1);
 }
 
+// A side anchor's branch (owner, 2026-10-26; world.json platform['side-anchor']): drawn
+// like a standard platform, its walkable stretch on the surface, mirrored for the right
+// edge so its bare end touches that edge. Null when the world has no side-anchor art.
+export function addSideAnchorArt(scene: Phaser.Scene, p: PlatformPlacement, side: 'left' | 'right'): Phaser.GameObjects.Image | null {
+  const ANCHOR = currentWorld().platforms.sideAnchor;
+  if (!ANCHOR || !scene.textures.exists(textureKey(ANCHOR.image))) return null;
+  const texture = scene.textures.get(textureKey(ANCHOR.image));
+  if (!texture.has(TRIM_FRAME)) {
+    const [x0, y0, x1, y1] = ANCHOR.bbox;
+    texture.add(TRIM_FRAME, 0, x0, y0, x1 - x0, y1 - y0);
+  }
+  const scale = p.surfaceWidth / (ANCHOR.surfaceX[1] - ANCHOR.surfaceX[0]);
+  const w = (ANCHOR.bbox[2] - ANCHOR.bbox[0]) * scale;
+  const fromLeft = ((ANCHOR.surfaceX[0] + ANCHOR.surfaceX[1]) / 2 - ANCHOR.bbox[0]) * scale;
+  const x = side === 'left' ? p.centerX - fromLeft : p.centerX + fromLeft - w;
+  return scene.add
+    .image(x, p.topY - (ANCHOR.walkableTop - ANCHOR.bbox[1]) * scale, texture.key, TRIM_FRAME)
+    .setOrigin(0, 0)
+    .setScale(scale)
+    .setFlipX(side === 'right')
+    .setDepth(1);
+}
+
 // A static collision rectangle whose top edge is the walkable surface.
 // oneWay (see ONE_WAY): only the top face collides.
 export function addSurfaceBody(

@@ -289,3 +289,46 @@ Create a **single 2D game sprite of a horizontal wall-pusher extender arm** for 
 - Keep the beam geometrically simple so it can be animated horizontally by extending and retracting from the LEFT side.
 
 **Output:** One high-resolution transparent PNG containing only the horizontal extender arm, with exactly one head on the RIGHT and a plain insertion end on the LEFT.
+
+==============
+SIDE ANCHOR
+==============
+Create a game-ready platform asset for **ONE MORE STEP — World 1: The Sprout Trail**.
+
+**Asset:** `platform-side-anchor.png`
+
+**Purpose:** A natural tree-branch platform extending from the side of the enchanted giant tree. The player can land on and jump from the branch while climbing vertically through The Sprout Trail.
+
+**Design and orientation:**
+- A sturdy, slightly curved tree branch extending horizontally from **left to right**.
+- The **left side is the bare wooden branch end**, thicker where it connects to the tree trunk and gradually tapering toward the right.
+- The **right side features a cluster of lush green leaves**, growing naturally from the branch tip.
+- The branch must have a clearly defined, relatively flat upper surface that reads immediately as a platform the player can land on.
+- Use warm natural brown wood with subtle bark details, smooth rounded edges, and organic curves.
+- Use fresh mint-green and sage-green leaves with layered shapes, gentle highlights, and soft dimensional shading.
+- Keep the branch elongated and horizontally oriented, with the wood extending across most of the image width and the foliage concentrated at the right end.
+- The silhouette must remain clean and recognizable at small mobile-game sizes.
+
+**Visual style:**
+- Premium toy-like 3D-rendered game art.
+- Smooth rounded forms, soft lighting, gentle ambient shadows, and polished materials.
+- Cozy enchanted-forest aesthetic consistent with ONE MORE STEP.
+- Natural wood browns, mint green, sage green, and subtle forest-green accents.
+- Match the established visual art direction of The Sprout Trail.
+
+**Composition and camera:**
+- Show the branch from a slightly elevated side angle so the upper landing surface is clearly visible.
+- Keep the branch aligned horizontally, with the bare wooden end on the left and the leafy end on the right.
+- Center the entire object and leave sufficient transparent padding around the silhouette.
+- The branch must appear sturdy and stationary, not hanging, swinging, or floating unnaturally.
+
+**Technical requirements:**
+- Single static image, not a sprite sheet or animation.
+- Canvas: 256 × 256 pixels.
+- Transparent background with clean alpha edges.
+- Entire branch and leaves fully visible without cropping.
+- No tree trunk, background scenery, ground, pedestal, characters, insects, motion effects, text, or UI.
+- No additional branches or duplicate objects.
+- Output only the finished image, ready for integration into Phaser 3.
+
+**Filename:** `platform-side-anchor.png`

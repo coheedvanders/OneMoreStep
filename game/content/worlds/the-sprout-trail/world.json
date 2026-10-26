@@ -1,212 +1,259 @@
 {
-  "version": 1,
-  "id": "the-sprout-trail",
+  "version": 2,
+  "uniqueName": "the-sprout-trail",
   "name": "The Sprout Trail",
+  "description": "A cozy pastel forest that winds up a giant magical tree, from its roots and canopy, through the clouds, to the vine-wrapped peak.",
   "order": 1,
-  "stages": {
-    "blendFloors": 20,
-    "repeatFrom": 1000,
-    "list": [
-      { "from": 1, "platform": "#ffffff", "background": "#ffffff" },
-      { "from": 101, "platform": "#ffe7ba", "background": "#fff2dd" },
-      { "from": 201, "platform": "#d4ffe9", "background": "#e4f9f1" },
-      { "from": 301, "platform": "#ffd5e4", "background": "#ffeaf1" },
-      { "from": 401, "platform": "#d7e7ff", "background": "#e4edff" },
-      { "from": 501, "platform": "#ffea9d", "background": "#fff4cc" },
-      { "from": 601, "platform": "#e4d7ff", "background": "#ede7ff" },
-      { "from": 701, "platform": "#c9f1ff", "background": "#ddf4ff" },
-      { "from": 801, "platform": "#ffd1ba", "background": "#ffe7dd" },
-      { "from": 901, "platform": "#d9ffe7", "background": "#e7ffed" },
-      { "from": 1000, "platform": "#ffefc7", "background": "#fff7e7" },
-      { "from": 1100, "platform": "#e5d9ff", "background": "#f1eaff" },
-      { "from": 1200, "platform": "#c9f1ff", "background": "#e4f5ff" }
-    ]
+  "falling": [
+    {
+      "main_asset": {
+        "image": "world/the-sprout-trail/ambient/falling.png",
+        "anchor": "center",
+        "loop": true,
+        "displayScale": 0.15,
+        "fps": 8,
+        "fadeOutMs": 0,
+        "alpha": 1,
+        "frames": [
+          [149, 577, 433, 954],
+          [594, 608, 905, 911],
+          [1093, 577, 1259, 959],
+          [1451, 592, 1718, 924],
+          [1867, 595, 2159, 917],
+          [2320, 577, 2605, 954]
+        ]
+      },
+      "collide_asset": {
+        "image": "world/the-sprout-trail/ambient/falling-collide.png",
+        "anchor": "center",
+        "loop": false,
+        "displayScale": 0.15,
+        "fps": 18,
+        "fadeOutMs": 200,
+        "alpha": 1,
+        "frames": [
+          [177, 547, 420, 905],
+          [601, 690, 996, 954],
+          [1052, 577, 1333, 959],
+          [1442, 566, 1745, 925],
+          [1840, 595, 2223, 918],
+          [2319, 576, 2605, 954]
+        ]
+      },
+      "name": "Falling leaf",
+      "description": "A soft leaf drifting down from the canopy. Bump into it for a little mana (+3)."
+    }
+  ],
+  "floating": [
+    {
+      "main_asset": {
+        "image": "world/the-sprout-trail/ambient/floating.png",
+        "anchor": "center",
+        "loop": true,
+        "displayScale": 0.17,
+        "fps": 8,
+        "fadeOutMs": 0,
+        "alpha": 1,
+        "frames": [
+          [187, 788, 358, 954],
+          [625, 695, 804, 887],
+          [1034, 584, 1264, 917],
+          [1445, 439, 1728, 729],
+          [1940, 586, 2126, 758],
+          [2363, 786, 2556, 955]
+        ]
+      },
+      "collide_asset": {
+        "image": "world/the-sprout-trail/ambient/floating-collide.png",
+        "anchor": "center",
+        "loop": false,
+        "displayScale": 0.17,
+        "fps": 16,
+        "fadeOutMs": 120,
+        "alpha": 1,
+        "frames": [
+          [205, 560, 364, 858],
+          [657, 673, 796, 840],
+          [1013, 622, 1299, 904],
+          [1466, 627, 1729, 883],
+          [1971, 816, 1978, 825]
+        ]
+      },
+      "name": "Pollen mote",
+      "description": "A glowing mote of pollen rising on the breeze. Touch it for a little mana (+2)."
+    }
+  ],
+  "punisher": [
+    {
+      "main_asset": {
+        "image": "world/the-sprout-trail/ambient/punisher.png",
+        "frames": [
+          [29, 589, 475, 947],
+          [480, 589, 926, 947],
+          [932, 589, 1378, 947],
+          [1378, 589, 1824, 947],
+          [1827, 589, 2273, 947],
+          [2277, 589, 2723, 947]
+        ],
+        "charge": [1, 2, 3, 4],
+        "strike": [5, 6],
+        "fps": 8
+      },
+      "name": "Storm cloud",
+      "description": "From floor 800 a grumpy storm cloud marks a platform ahead and strikes it. Landing there while the trap crackles holds you still or zaps your mana."
+    }
+  ],
+  "chaser": [
+    {
+      "main_asset": {
+        "image": "world/the-sprout-trail/ambient/ambient-bee.png",
+        "frames": [
+          [122, 436, 474, 956],
+          [519, 436, 908, 956],
+          [961, 436, 1366, 956],
+          [1423, 436, 1801, 956],
+          [1886, 436, 2236, 956],
+          [2278, 436, 2681, 956]
+        ],
+        "fps": 14
+      },
+      "name": "Angry bee",
+      "description": "A grumpy enchanted bee that buzzes after you. If it catches you, it stings: a moment frozen and some mana gone. It gets faster the higher you climb."
+    }
+  ],
+  "atlas": {
+    "image": "world/the-sprout-trail/ambient/atlas.png",
+    "frames": [
+      [44, 600, 340, 1016],
+      [368, 600, 668, 1016],
+      [692, 600, 992, 1016],
+      [1020, 600, 1268, 1016],
+      [1308, 600, 1536, 1016],
+      [1584, 600, 1880, 1016],
+      [1924, 600, 2280, 1016],
+      [2324, 600, 2712, 1016]
+    ],
+    "open": [1, 2, 3, 4, 5, 6],
+    "display": 1,
+    "fps": 12
   },
-  "tiers": [
+  "stages": [
     {
       "id": "starting",
-      "name": "The Starting Tree",
-      "background": "world/the-sprout-trail/background/background-starting.jpg",
-      "backgroundStart": 0,
-      "platforms": 100,
-      "manualIntro": 20
+      "title": "The Starting Tree",
+      "index": 1,
+      "bg_asset": "world/the-sprout-trail/background/background-starting.jpg",
+      "start": 0,
+      "floors": 100,
+      "intro": 20
     },
     {
       "id": "lower",
-      "name": "The Lower Canopy",
-      "background": "world/the-sprout-trail/background/background-lower.jpg",
-      "backgroundStart": 0.15,
-      "platforms": 200,
-      "manualIntro": 15
+      "title": "The Lower Canopy",
+      "index": 2,
+      "bg_asset": "world/the-sprout-trail/background/background-lower.jpg",
+      "start": 0.15,
+      "floors": 200,
+      "intro": 15
     },
     {
       "id": "mid",
-      "name": "The High Canopy",
-      "background": "world/the-sprout-trail/background/background-mid.jpg",
-      "backgroundStart": 0.35,
-      "platforms": 300,
-      "manualIntro": 15
+      "title": "The High Canopy",
+      "index": 3,
+      "bg_asset": "world/the-sprout-trail/background/background-mid.jpg",
+      "start": 0.35,
+      "floors": 300,
+      "intro": 15
     },
     {
       "id": "higher",
-      "name": "The Cloudline",
-      "background": "world/the-sprout-trail/background/background-higher.jpg",
-      "backgroundStart": 0.55,
-      "platforms": 399,
-      "manualIntro": 20
+      "title": "The Cloudline",
+      "index": 4,
+      "bg_asset": "world/the-sprout-trail/background/background-higher.jpg",
+      "start": 0.55,
+      "floors": 399,
+      "intro": 20
     },
     {
       "id": "peak",
-      "name": "The Vinebound Peak",
-      "background": "world/the-sprout-trail/background/background-peak.jpg",
-      "backgroundStart": 0.8,
-      "endless": true
+      "title": "The Vinebound Peak",
+      "index": 5,
+      "bg_asset": "world/the-sprout-trail/background/background-peak.jpg",
+      "start": 0.8
     }
   ],
-  "platforms": {
-    "standard": {
-      "image": "world/the-sprout-trail/platform/platform-standard.png",
-      "bbox": [174, 519, 2578, 1075],
-      "walkableTop": 647,
-      "surfaceX": [243, 2511]
-    },
-    "moving": {
-      "image": "world/the-sprout-trail/platform/platform-moving.png",
-      "bbox": [190, 450, 2576, 1077],
-      "walkableTop": 532,
-      "surfaceX": [269, 2499]
-    },
-    "bouncy": {
-      "image": "world/the-sprout-trail/platform/platform-bouncy.png",
-      "frames": [
-        [72, 557, 474, 971],
-        [514, 600, 908, 971],
-        [944, 666, 1368, 971],
-        [1396, 762, 1804, 971],
-        [1840, 567, 2240, 971],
-        [2278, 556, 2681, 971]
-      ],
-      "base": 971,
-      "collisionTop": 600,
-      "bodyWidthOfCap": 0.8
-    },
-    "temporary": {
-      "image": "world/the-sprout-trail/platform/platform-temporary.png",
-      "frames": [
-        [46, 711, 552, 857],
-        [590, 709, 1038, 868],
-        [1079, 619, 1503, 848],
-        [1551, 619, 1968, 886],
-        [2006, 703, 2347, 879],
-        [2413, 751, 2687, 863]
-      ],
-      "restTop": 714,
-      "collisionTop": 718,
-      "surface": [0.15, 0.92],
-      "collisionDepth": 14
-    },
-    "wallbounce": {
-      "image": "world/the-sprout-trail/platform/platform-wallbounce.png",
-      "bbox": [1072, 160, 1576, 1375],
-      "straightEdgeX": 1572,
-      "backEdgeX": 1141,
-      "topSurfaceY": 176
-    },
-    "store": {
-      "image": "world/the-sprout-trail/platform/platform-store.png",
-      "frames": [[91, 470, 491, 840], [529, 470, 929, 840], [966, 470, 1366, 840], [1404, 470, 1804, 840], [1840, 470, 2240, 840], [2278, 470, 2678, 840]],
-      "base": 838,
-      "open": [1, 2, 3, 4],
-      "close": [5, 6],
-      "fps": 10
-    }
-  },
-  "store": {
-    "title": "Sprout Trail Shop",
-    "items": [
-      { "id": "mana", "price": 10, "amount": 50 },
-      { "id": "doubleJump", "price": 15, "amount": 1 },
-      { "id": "ultimate", "price": 25, "amount": 25 }
+  "tints": {
+    "blendFloors": 20,
+    "repeatFrom": 1000,
+    "list": [
+      {
+        "from": 1,
+        "platform": "#ffffff",
+        "background": "#ffffff"
+      },
+      {
+        "from": 101,
+        "platform": "#ffe7ba",
+        "background": "#fff2dd"
+      },
+      {
+        "from": 201,
+        "platform": "#d4ffe9",
+        "background": "#e4f9f1"
+      },
+      {
+        "from": 301,
+        "platform": "#ffd5e4",
+        "background": "#ffeaf1"
+      },
+      {
+        "from": 401,
+        "platform": "#d7e7ff",
+        "background": "#e4edff"
+      },
+      {
+        "from": 501,
+        "platform": "#ffea9d",
+        "background": "#fff4cc"
+      },
+      {
+        "from": 601,
+        "platform": "#e4d7ff",
+        "background": "#ede7ff"
+      },
+      {
+        "from": 701,
+        "platform": "#c9f1ff",
+        "background": "#ddf4ff"
+      },
+      {
+        "from": 801,
+        "platform": "#ffd1ba",
+        "background": "#ffe7dd"
+      },
+      {
+        "from": 901,
+        "platform": "#d9ffe7",
+        "background": "#e7ffed"
+      },
+      {
+        "from": 1000,
+        "platform": "#ffefc7",
+        "background": "#fff7e7"
+      },
+      {
+        "from": 1100,
+        "platform": "#e5d9ff",
+        "background": "#f1eaff"
+      },
+      {
+        "from": 1200,
+        "platform": "#c9f1ff",
+        "background": "#e4f5ff"
+      }
     ]
   },
-  "pusher": {
-    "arm": { "image": "world/the-sprout-trail/platform/platform-pusher-blocker.png", "box": [150, 484, 2602, 1050] }
-  },
-  "storm": {
-    "image": "world/the-sprout-trail/ambient/punisher.png",
-    "frames": [[29, 589, 475, 947], [480, 589, 926, 947], [932, 589, 1378, 947], [1378, 589, 1824, 947], [1827, 589, 2273, 947], [2277, 589, 2723, 947]],
-    "charge": [1, 2, 3, 4],
-    "strike": [5, 6],
-    "fps": 8
-  },
   "effects": {
-    "falling": {
-      "image": "world/the-sprout-trail/ambient/falling.png",
-      "anchor": "center",
-      "loop": true,
-      "displayScale": 0.15,
-      "fps": 8,
-      "fadeOutMs": 0,
-      "alpha": 1,
-      "frames": [
-        [149, 577, 433, 954],
-        [594, 608, 905, 911],
-        [1093, 577, 1259, 959],
-        [1451, 592, 1718, 924],
-        [1867, 595, 2159, 917],
-        [2320, 577, 2605, 954]
-      ]
-    },
-    "fallingCollide": {
-      "image": "world/the-sprout-trail/ambient/falling-collide.png",
-      "anchor": "center",
-      "loop": false,
-      "displayScale": 0.15,
-      "fps": 18,
-      "fadeOutMs": 200,
-      "alpha": 1,
-      "frames": [
-        [177, 547, 420, 905],
-        [601, 690, 996, 954],
-        [1052, 577, 1333, 959],
-        [1442, 566, 1745, 925],
-        [1840, 595, 2223, 918],
-        [2319, 576, 2605, 954]
-      ]
-    },
-    "floating": {
-      "image": "world/the-sprout-trail/ambient/floating.png",
-      "anchor": "center",
-      "loop": true,
-      "displayScale": 0.17,
-      "fps": 8,
-      "fadeOutMs": 0,
-      "alpha": 1,
-      "frames": [
-        [187, 788, 358, 954],
-        [625, 695, 804, 887],
-        [1034, 584, 1264, 917],
-        [1445, 439, 1728, 729],
-        [1940, 586, 2126, 758],
-        [2363, 786, 2556, 955]
-      ]
-    },
-    "floatingCollide": {
-      "image": "world/the-sprout-trail/ambient/floating-collide.png",
-      "anchor": "center",
-      "loop": false,
-      "displayScale": 0.17,
-      "fps": 16,
-      "fadeOutMs": 120,
-      "alpha": 1,
-      "frames": [
-        [205, 560, 364, 858],
-        [657, 673, 796, 840],
-        [1013, 622, 1299, 904],
-        [1466, 627, 1729, 883],
-        [1971, 816, 1978, 825]
-      ]
-    },
     "landing": {
       "image": "world/the-sprout-trail/effects/landing.png",
       "anchor": "bottom",
@@ -222,7 +269,7 @@
         [1489, 654, 1914, 884]
       ]
     },
-    "landingMultiplier": {
+    "landing-multiplier": {
       "image": "world/the-sprout-trail/effects/landing-multiplier.png",
       "anchor": "bottom",
       "loop": false,
@@ -236,6 +283,20 @@
         [985, 529, 1555, 922],
         [1646, 582, 1979, 908],
         [2091, 625, 2388, 889]
+      ]
+    },
+    "running": {
+      "image": "world/the-sprout-trail/effects/running.png",
+      "anchor": "bottomRight",
+      "loop": false,
+      "displayScale": 0.17,
+      "fps": 14,
+      "fadeOutMs": 120,
+      "alpha": 1,
+      "frames": [
+        [186, 745, 383, 894],
+        [431, 673, 792, 901],
+        [828, 643, 1557, 900]
       ]
     },
     "walking": {
@@ -252,20 +313,123 @@
         [884, 673, 1403, 906],
         [1488, 655, 1912, 884]
       ]
-    },
-    "running": {
-      "image": "world/the-sprout-trail/effects/running.png",
-      "anchor": "bottomRight",
-      "loop": false,
-      "displayScale": 0.17,
-      "fps": 14,
-      "fadeOutMs": 120,
-      "alpha": 1,
-      "frames": [
-        [186, 745, 383, 894],
-        [431, 673, 792, 901],
-        [828, 643, 1557, 900]
-      ]
     }
+  },
+  "platform": {
+    "standard": {
+      "image": "world/the-sprout-trail/platform/platform-standard.png",
+      "bbox": [174, 519, 2578, 1075],
+      "walkableTop": 647,
+      "surfaceX": [243, 2511],
+      "name": "Grassy ledge",
+      "description": "A sturdy ledge of grass and soil. Safe to land on and jump from."
+    },
+    "moving": {
+      "image": "world/the-sprout-trail/platform/platform-moving.png",
+      "bbox": [190, 450, 2576, 1077],
+      "walkableTop": 532,
+      "surfaceX": [269, 2499],
+      "name": "Drifting ledge",
+      "description": "A ledge that glides side to side or up and down. Ride it and jump off at the right moment."
+    },
+    "bouncy": {
+      "image": "world/the-sprout-trail/platform/platform-bouncy.png",
+      "frames": [
+        [72, 557, 474, 971],
+        [514, 600, 908, 971],
+        [944, 666, 1368, 971],
+        [1396, 762, 1804, 971],
+        [1840, 567, 2240, 971],
+        [2278, 556, 2681, 971]
+      ],
+      "base": 971,
+      "collisionTop": 600,
+      "bodyWidthOfCap": 0.8,
+      "name": "Bouncy mushroom",
+      "description": "A springy mushroom cap. Land on it and it launches you high into the air."
+    },
+    "temporary": {
+      "image": "world/the-sprout-trail/platform/platform-temporary.png",
+      "frames": [
+        [46, 711, 552, 857],
+        [590, 709, 1038, 868],
+        [1079, 619, 1503, 848],
+        [1551, 619, 1968, 886],
+        [2006, 703, 2347, 879],
+        [2413, 751, 2687, 863]
+      ],
+      "restTop": 714,
+      "collisionTop": 718,
+      "surface": [0.15, 0.92],
+      "collisionDepth": 14,
+      "name": "Wobbly leaf",
+      "description": "A broad leaf that bends, shakes and drops about a second after you land. Keep moving!"
+    },
+    "wallbounce": {
+      "image": "world/the-sprout-trail/platform/platform-wallbounce.png",
+      "bbox": [1072, 160, 1576, 1375],
+      "straightEdgeX": 1572,
+      "backEdgeX": 1141,
+      "topSurfaceY": 176,
+      "name": "Tree trunk",
+      "description": "Grab its side, slide down, and press JUMP to bounce off. Two trunks side by side make a climbable shaft."
+    },
+    "store": {
+      "image": "world/the-sprout-trail/platform/platform-store.png",
+      "frames": [
+        [91, 470, 491, 840],
+        [529, 470, 929, 840],
+        [966, 470, 1366, 840],
+        [1404, 470, 1804, 840],
+        [1840, 470, 2240, 840],
+        [2278, 470, 2678, 840]
+      ],
+      "base": 838,
+      "open": [1, 2, 3, 4],
+      "close": [5, 6],
+      "fps": 10,
+      "name": "Shop stall",
+      "description": "A safe stop with a little shop. Spend treats on mana, double jumps and ultimate charge."
+    },
+    "pusher-blocker": {
+      "image": "world/the-sprout-trail/platform/platform-pusher-blocker.png",
+      "box": [150, 484, 2602, 1050],
+      "name": "Wall pusher",
+      "description": "From floor 1000 a wooden arm slides out of the wall and shoves you off the platform beside it. Wait for it to pull back."
+    },
+    "side-anchor": {
+      "image": "world/the-sprout-trail/platform/platform-side-anchor.png",
+      "bbox": [141, 529, 1945, 1475],
+      "walkableTop": 920,
+      "surfaceX": [520, 1290],
+      "name": "Side branch",
+      "description": "A branch growing from the side of the giant tree. Land on it and it may shake loose a leaf, a mote or a little ultimate charge."
+    }
+  },
+  "store": {
+    "title": "Sprout Trail Shop",
+    "items": [
+      {
+        "id": "mana",
+        "price": 10,
+        "amount": 50,
+        "name": "Mana refill",
+        "description": "Restores 50 mana for your skill."
+      },
+      {
+        "id": "doubleJump",
+        "price": 15,
+        "amount": 1,
+        "name": "Double jump",
+        "description": "One whole double jump, ready to use in the air."
+      },
+      {
+        "id": "ultimate",
+        "price": 25,
+        "amount": 25,
+        "name": "Ultimate charge",
+        "description": "Fills 25 of the ultimate meter's 75."
+      }
+    ]
   }
 }

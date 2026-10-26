@@ -9,7 +9,7 @@
 // gets the frame's ms). Pure, no Phaser (tests/storm.test.ts); the values are
 // STORM_CLOUD in platformConfig.ts.
 
-import type { ClimbPlatform } from './climb.ts';
+import { inRanges, type ClimbPlatform, type FloorRange } from './climb.ts';
 import { isTimeLimited } from './hazards.ts';
 
 export type TrapKind = 'hold' | 'lightning';
@@ -46,10 +46,18 @@ export class StormScheduler {
   private left = 0;
   private readonly timing: StormTiming;
   private readonly rng: () => number;
+  // The climb's punisher ranges (owner, 2026-10-26): the cloud only comes while the pet
+  // stands in one. None: from timing.from on, as before.
+  private readonly ranges: readonly FloorRange[] | undefined;
 
-  constructor(timing: StormTiming, rng: () => number) {
+  constructor(timing: StormTiming, rng: () => number, ranges?: readonly FloorRange[]) {
     this.timing = timing;
     this.rng = rng;
+    this.ranges = ranges && ranges.length ? ranges : undefined;
+  }
+
+  private active(standing: number): boolean {
+    return this.ranges ? inRanges(this.ranges, standing) : standing >= this.timing.from;
   }
 
   // `standing`: the platform last stood on; `eligible(n)`: platform n can be targeted
@@ -57,13 +65,18 @@ export class StormScheduler {
   step(dtMs: number, standing: number, eligible: (n: number) => boolean): StormEvent | null {
     const t = this.timing;
     if (this.phase === 'off') {
-      if (standing < t.from) return null;
+      if (!this.active(standing)) return null;
       this.wait();
       return null;
     }
     this.left -= dtMs;
     if (this.left > 0) return null;
     if (this.phase === 'waiting') {
+      // Out of its ranges: no new storm (one already marked or set plays out).
+      if (!this.active(standing)) {
+        this.left = t.retryMs;
+        return null;
+      }
       const options: number[] = [];
       for (let n = standing + t.ahead[0]; n <= standing + t.ahead[1]; n++) if (eligible(n)) options.push(n);
       if (options.length === 0) {

@@ -119,6 +119,19 @@ export class AmbientLife {
     // Leaves drift in from above the view. Motes appear just inside its bottom edge
     // and fade in: spawned below it, they would fall behind a rising camera.
     const y = kind === 'falling' ? view.top - AMBIENT.offscreenPx / 2 : view.bottom - AMBIENT.offscreenPx;
+    this.add(kind, x, y, now);
+  }
+
+  // One shaken loose by a side anchor (owner, 2026-10-26) at (x, y): it then drifts like
+  // any other, worth mana when touched. False when the world has no such object.
+  spawnAt(kind: Kind, x: number, y: number): boolean {
+    if (!this.effects.has(kind)) return false;
+    this.add(kind, Phaser.Math.Clamp(x, AMBIENT.sideMarginPx, this.worldWidth - AMBIENT.sideMarginPx), y, this.scene.time.now);
+    return true;
+  }
+
+  private add(kind: Kind, x: number, y: number, now: number): void {
+    const cfg: AmbientKindConfig = AMBIENT[kind];
     const sprite = this.effects.playLoop(kind, x, y, { depth: EFFECT_DEPTH.ambient, flipX: Math.random() < 0.5 });
     if (kind === 'floating') {
       sprite.setAlpha(0);

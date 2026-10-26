@@ -1,0 +1,33 @@
+// The side anchor (owner, 2026-10-26): a branch growing from the screen's side. The
+// first time the pet lands on one it may shake something loose: a falling leaf, a
+// floating mote (both the world's ambient objects, worth mana when touched) or a little
+// ultimate charge; otherwise "nothing here". Pure, no Phaser (tests/sideAnchor.test.ts);
+// the chances are SIDE_ANCHOR in platformConfig.ts.
+
+export type SpitKind = 'falling' | 'floating' | 'ultimate';
+
+export interface SpitChances {
+  falling: number;
+  floating: number;
+  ultimate: number; // the rest of 1 is nothing
+}
+
+// What a roll in [0, 1) shakes loose: each kind takes its share of [0, 1) in turn,
+// ultimate first (owner: "just 10%"), then the ambients; past them, nothing (null).
+export function spitFor(roll: number, c: SpitChances): SpitKind | null {
+  let at = roll;
+  for (const kind of ['ultimate', 'falling', 'floating'] as const) {
+    if (at < c[kind]) return kind;
+    at -= c[kind];
+  }
+  return null;
+}
+
+// Where a side anchor's walkable surface lies for a given surface width: the art's bare
+// end (its bbox's left edge) touches the left or right edge of the world, mirrored on
+// the right. `art` is the world's side-anchor art (bbox and surfaceX in source px).
+export function anchorSpan(side: 'left' | 'right', width: number, art: { bbox: readonly number[]; surfaceX: readonly number[] }, worldWidth: number): { left: number; right: number } {
+  const scale = width / (art.surfaceX[1] - art.surfaceX[0]);
+  const gap = (art.surfaceX[0] - art.bbox[0]) * scale;
+  return side === 'left' ? { left: gap, right: gap + width } : { left: worldWidth - gap - width, right: worldWidth - gap };
+}

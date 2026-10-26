@@ -221,3 +221,144 @@ The cloud itself must remain **completely stationary and visually consistent acr
 - Crisp, clean edges suitable for PNG export and Phaser 3 spritesheet animation.
 
 **Output:** One transparent PNG sprite sheet containing exactly 6 animation frames of the same stationary dark gray cloud, with only the surrounding lightning animated.
+
+==============
+ATLAS OPENING CLOSING
+==============
+Create a game-ready animated sprite sheet for **ONE MORE STEP — World 1: The Sprout Trail**.
+
+**Asset:** `atlas-opening.png`
+
+**Purpose:** The opening animation when the player interacts with the World Atlas at the summit. The closed magical book floats into focus and opens to reveal its enchanted pages.
+
+**Design:**
+- Use the exact same atlas design as `atlas-display.png`: rounded sage-mint green hardcover, warm cream pages, subtle gold corner ornaments, and an embossed enchanted-tree emblem with tiny leaf motifs.
+- Premium toy-like 3D rendering with smooth rounded forms, soft lighting, and a cute, polished fantasy-game aesthetic.
+- Keep the book's proportions, cover color, ornaments, and overall appearance consistent across every frame.
+
+**Animation and layout:**
+- Create 8 sequential horizontal frames for a clear opening animation.
+- Frame 1: book closed, facing the viewer at a slight three-quarter angle.
+- Frames 2–3: the cover begins lifting and the pages separate.
+- Frames 4–5: the cover swings farther open and the cream pages become visible.
+- Frames 6–7: the atlas opens fully as a soft mint-and-gold magical glow and a few tiny leaf-shaped sparkles emerge from the pages.
+- Frame 8: atlas fully open, resting in a stable presentation pose suitable for transitioning to the atlas information screen.
+- The cover should rotate naturally around the spine hinge. The pages should remain attached to the spine and look physically connected.
+- Keep the book centered and consistently positioned, with no sudden size changes.
+- This is a one-shot animation, not a looping animation.
+
+**Technical requirements:**
+- Transparent background with clean alpha edges.
+- 8 columns × 1 row.
+- Each frame: 256 × 256 pixels.
+- Total canvas: 2048 × 256 pixels.
+- No text, readable writing, UI, scenery, pedestal, watermark, or extra objects.
+- Output the sprite sheet only, ready for game-engine animation.
+
+==============
+ATLAS DISPLAY
+==============
+Create a game-ready animated sprite sheet for **ONE MORE STEP — World 1: The Sprout Trail**.
+
+**Asset:** `atlas-display.png`
+
+**Purpose:** The magical World Atlas displayed at the summit after the player completes the world. It floats and spins gently as a collectible, inviting the player to interact with it.
+
+**Design:**
+- A charming, thick, rounded hardcover atlas with a soft sage-mint green cover.
+- Warm cream page edges, subtle golden corner ornaments, and a small embossed enchanted-tree emblem surrounded by tiny leaves and sprout motifs.
+- A magical, cozy nature aesthetic that fits an enchanted giant tree reaching into the clouds.
+- Premium toy-like 3D rendering, smooth rounded forms, soft lighting, gentle highlights, and polished mobile-game quality.
+- Palette: mint green, forest green, warm cream, and restrained gold.
+- The book must be recognizable at small mobile screen sizes.
+
+**Animation and layout:**
+- Create an **exactly 6-frame horizontal sprite sheet** showing a continuous, gentle 360-degree spin around the book's vertical axis, with a subtle floating and bobbing effect.
+- Distribute the rotation evenly across the six frames to communicate a smooth, complete spin.
+- Include a few tiny magical sparkles around the book, keeping them subtle and consistent with the enchanted atmosphere.
+- The book remains closed throughout the entire animation.
+- Keep the book centered, consistently sized, and fully visible in every frame.
+- Maintain consistent lighting, proportions, and perspective throughout the rotation.
+- Make the first and last frames compatible for seamless looping.
+
+**Technical requirements:**
+- Transparent background with clean alpha edges.
+- Exactly 6 columns × 1 row.
+- Each frame: 256 × 256 pixels.
+- Total canvas: 1536 × 256 pixels.
+- No text, UI, pedestal, ground, scenery, watermark, or additional objects.
+- No frame borders or gaps beyond consistent transparent padding.
+- Ensure each frame occupies exactly one equal-sized cell.
+- Output the sprite sheet only, ready for game-engine animation.
+
+**Filename:** `atlas-display.png`
+
+==============
+CHASER
+==============
+## Prompt — `ambient-chaser.png`
+
+Create a game-ready animated sprite sheet for **ONE MORE STEP — World 1: The Sprout Trail**.
+
+**Asset:** `ambient-chaser.png`
+
+**Purpose:** A hostile enchanted bee that chases the player during the vertical climb. It should feel mischievous, threatening, and slightly evil while remaining consistent with the cute fantasy aesthetic of ONE MORE STEP.
+
+### Character Design
+
+- A small, plump honeybee with a rounded golden-yellow body and dark brown to nearly black stripes.
+- Glowing, menacing red eyes that clearly communicate hostility.
+- An angry expression with lowered brows and an aggressive glare.
+- Small antennae angled slightly backward, enhancing its intimidating appearance.
+- Two pairs of translucent pale-blue wings with a slightly magical glow.
+- Tiny dark legs tucked beneath its body.
+- A compact, recognizable silhouette that remains readable on mobile screens.
+- Optional subtle dark shading around the eyes to intensify its evil expression without making the bee overly frightening.
+
+### Animation — Exactly 6 Frames
+
+Create a **6-frame horizontal sprite sheet** showing a continuous flying animation.
+
+1. **Frame 1 — Wings Raised:** The bee holds its aggressive flying pose, wings raised, red eyes glaring forward.
+2. **Frame 2 — Downstroke Begins:** Wings sweep downward rapidly while the body dips slightly.
+3. **Frame 3 — Full Downstroke:** Wings reach their lowest position, body bobs subtly, legs trail backward.
+4. **Frame 4 — Recovery:** Wings begin sweeping upward as the bee maintains its hostile expression.
+5. **Frame 5 — Wings Raised:** Wings approach their highest position, antennae and legs shift subtly with the movement.
+6. **Frame 6 — Return to Flight Pose:** Wings and body return to a position compatible with Frame 1 for a seamless animation loop.
+
+### Movement and Orientation
+
+- The bee must face **diagonally toward the upper-right**, approximately 45 degrees.
+- Its head and glowing red eyes point toward the upper-right, with its abdomen trailing toward the lower-left.
+- Maintain the same diagonal flight orientation across all six frames.
+- Animate the wings, body bob, antennae, and legs subtly to convey rapid, energetic flight.
+- Keep the eyes visibly red and the expression consistently evil in every frame.
+- Do not rotate the entire bee or change its flight direction between frames.
+- This sprite sheet represents the bee's flying animation; actual chasing movement will be controlled by the game engine.
+
+### Visual Style
+
+- Premium toy-like 3D-rendered game art.
+- Smooth, rounded forms and polished materials.
+- Soft lighting with controlled highlights and subtle shadows.
+- Golden-yellow body, dark stripes, translucent pale-blue wings, and vivid glowing red eyes.
+- Cute fantasy-game proportions combined with a distinctly hostile expression.
+- Match the established visual art direction of ONE MORE STEP and The Sprout Trail.
+- Avoid photorealism, horror aesthetics, excessive spikes, gore, or overly complicated details.
+
+### Technical Requirements
+
+- Exactly **6 animation frames** arranged horizontally in one row.
+- Each frame: **256 × 256 pixels**.
+- Total canvas: **1536 × 256 pixels**.
+- Transparent background with clean alpha edges.
+- Keep the entire bee, including wings, antennae, and legs, inside every frame.
+- Maintain consistent scale, positioning, lighting, and proportions across all frames.
+- Leave enough transparent padding to prevent wing clipping.
+- No motion trails, background, flowers, honeycombs, additional insects, text, UI, or frame borders.
+- No gaps between frames beyond the consistent transparent padding inside each cell.
+- Seamless looping animation, ready for Phaser 3.
+
+**Output:** Only the finished sprite sheet.
+
+**Filename:** `ambient-chaser.png`

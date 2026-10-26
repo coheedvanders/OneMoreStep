@@ -4,7 +4,7 @@ import type { GroundSupport, Pet } from '../entities/Pet';
 import { FadingPlatform, FallingPlatform } from '../platforms/BehaviorPlatforms';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
 import { MovingPlatform } from '../platforms/MovingPlatform';
-import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
+import { addSideAnchorArt, addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { StoreStall, type StallArt } from '../platforms/StoreStall';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { WallPusher, type PusherArt } from '../platforms/WallPusher';
@@ -467,7 +467,8 @@ export class ClimbStream {
       });
       return;
     }
-    const art = addStandardPlatformArt(scene, placement).setTint(this.tintFor(index));
+    // A side anchor draws its branch (the standard art without the world's branch art).
+    const art = ((p.anchor && addSideAnchorArt(scene, placement, p.anchor)) || addStandardPlatformArt(scene, placement)).setTint(this.tintFor(index));
     const zone = addSurfaceBody(scene, p.left, p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
     const collider = this.collide(zone);
     const surface = { left: p.left, right: p.right, top: placement.topY };

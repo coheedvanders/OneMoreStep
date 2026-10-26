@@ -37,6 +37,10 @@ export interface PetAnimationSet {
   wallJump: { frames: readonly FrameRef[]; fps: number };
   // Plays once during the rise of a momentum jump (GAME_DESIGN.md §5).
   trick: { frames: readonly FrameRef[]; fps: number };
+  // Outside play (owner, 2026-10-26), when the pet's pet.json has them: plays once when
+  // the pet finds a world's atlas; loops on the pet-selection screen.
+  celebrate?: { frames: readonly FrameRef[]; fps: number };
+  select?: { frames: readonly FrameRef[]; fps: number };
 }
 
 // Built from the pet's pet.json animations (owner, 2026-10-22), once per pet.
@@ -56,6 +60,8 @@ export function petAnimations(pet: PetId): PetAnimationSet {
     grab: loop(a.grab),
     wallJump: loop(a.wallJump),
     trick: loop(a.trick),
+    ...(a.celebrate ? { celebrate: loop(a.celebrate) } : {}),
+    ...(a.select ? { select: loop(a.select) } : {}),
   };
   built.set(pet, set);
   return set;
@@ -79,6 +85,11 @@ export function allFrameRefs(set: PetAnimationSet): FrameRef[] {
     seen.add(key);
     return true;
   });
+}
+
+// The frames outside play (celebrate, select), for their own atlas.
+export function extraFrameRefs(set: PetAnimationSet): FrameRef[] {
+  return [...(set.celebrate?.frames ?? []), ...(set.select?.frames ?? [])];
 }
 
 export function frameName(ref: FrameRef): string {

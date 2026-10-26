@@ -7,6 +7,10 @@ import { WorldSelectScene } from './scenes/WorldSelectScene';
 import { ClimbScene } from './scenes/ClimbScene';
 import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
+import { loadTextFonts } from './ui/textFonts';
+
+// The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
+void loadTextFonts();
 
 // The game. The World Generator is its own app (world-builder/), so none of it is here.
 function start(): void {

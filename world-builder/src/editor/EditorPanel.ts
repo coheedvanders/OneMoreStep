@@ -4,31 +4,28 @@ import { climbsFor } from '../../../game/src/levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
 import { RangeModal } from './RangeModal';
-import { DEFAULT_PLATFORMS, editorModel, editorWorld, TOOLS } from './editorModel';
+import { DEFAULT_PLATFORMS, editorModel, editorWorld } from './editorModel';
 import { loadCheats, saveCheats } from './testCheats';
 import { allPets } from '../../../game/src/content/content';
 import { getSelectedPet, setSelectedPet } from '../../../game/src/state/petSelectionStore';
 
-// World Generator menu (DOM, dev only; owner, 2026-10-24: a modal like the run menu,
-// opened from the ☰ button over the full-screen view, so the view is easier to browse).
-// Climb, Generate, problems, the toolbox, test-play helpers, and save. A platform's
-// properties open in their own modal on double-click (PropertiesModal).
-
-const SEEN_KEY = 'one-more-step:editor-menu-seen';
+// World Generator menu (DOM, dev only; owner, 2026-10-24: a modal like the run menu),
+// over the live editor (owner, 2026-10-26: the live editor is the World Builder's only
+// view; its toolbox has the tools and the climb is checked by playing, so the menu has
+// neither). The open climb (its world and type, name, seed, save), Generate, Go to #,
+// the test-play pet and helpers, and the way back to the worlds and climbs. A
+// platform's properties open in their own modal on double-click (PropertiesModal).
 
 export interface PanelActions {
   goTo(platformNumber: number): void;
   playFrom(platformNumber: number): void;
-  // Over a test-play: the full World Generator view, and the test-play helpers changed.
-  toSchematic?(): void;
+  // Over a test-play: back to the worlds and climbs (the start screen), the world's
+  // editor, and the test-play helpers changed.
+  toWorlds?(): void;
+  editWorld?(): void;
   cheatsChanged?(): void;
   // Another pet picked to test with (a running test-play restarts with it).
   petChanged?(): void;
-}
-
-export interface PanelOptions {
-  menuButton?: boolean; // the ☰ button (the World Generator view)
-  autoOpen?: boolean; // open by itself the first time
 }
 
 // In the run menu's look (owner, 2026-10-24): a cream card with a green edge, brown ink,
@@ -36,34 +33,16 @@ export interface PanelOptions {
 export class EditorPanel {
   private readonly modal: Modal;
   private readonly range = new RangeModal();
-  private readonly menuButton: HTMLButtonElement;
-  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'tools' | 'cheats', HTMLDivElement>;
+  private readonly sections: Record<'climb' | 'plan' | 'summary' | 'cheats', HTMLDivElement>;
   private status = '';
   private planVersion = '';
 
-  constructor(
-    private readonly actions: PanelActions,
-    options: PanelOptions = {},
-  ) {
-    document.getElementById('editor-menu-button')?.remove();
-    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), tools: el('div'), cheats: el('div') };
+  constructor(private readonly actions: PanelActions) {
+    this.sections = { climb: el('div'), plan: el('div'), summary: el('div'), cheats: el('div') };
     this.modal = new Modal('editor-panel', () => undefined, 30, 'editor-panel-modal');
-    this.modal.setContent('World Generator', this.sections.climb, this.sections.plan, this.sections.summary, this.sections.tools, this.sections.cheats);
-    this.menuButton = el('button', { id: 'editor-menu-button', textContent: '☰', title: 'World Generator menu' });
-    this.menuButton.addEventListener('click', () => this.open());
-    if (options.menuButton ?? true) document.body.append(this.menuButton);
+    this.modal.setContent('World Generator', this.sections.climb, this.sections.plan, this.sections.summary, this.sections.cheats);
     this.renderCheats();
     this.render(true);
-    // The first time, the menu opens by itself so it is found.
-    if (options.autoOpen === false) return;
-    try {
-      if (!localStorage.getItem(SEEN_KEY)) {
-        localStorage.setItem(SEEN_KEY, '1');
-        this.open();
-      }
-    } catch {
-      this.open();
-    }
   }
 
   get isOpen(): boolean {
@@ -79,7 +58,6 @@ export class EditorPanel {
   }
 
   destroy(): void {
-    this.menuButton.remove();
     this.modal.destroy();
     this.range.destroy();
   }
@@ -97,7 +75,6 @@ export class EditorPanel {
     if (force || version !== this.planVersion) this.renderPlan();
     this.planVersion = version;
     this.renderSummary();
-    this.renderTools();
   }
 
   // Test-play helpers (dev only): the pet to test with (owner, 2026-10-26; the selected
@@ -135,62 +112,32 @@ export class EditorPanel {
     this.sections.cheats.replaceChildren(el('h2', {}, 'Test-play'), el('div', { className: 'muted' }, 'Pet'), pets, ...rows, el('div', { className: 'muted' }, 'For test-plays only; a normal run never gets them.'));
   }
 
-  // The toolbox: pick a type, then click inside a manual range to place it.
-  private renderTools(): void {
-    const row = el('div', { className: 'row' });
-    for (const tool of TOOLS) {
-      const armed = editorModel.tool === tool.kind;
-      const button = el('button', { className: armed ? 'armed' : 'secondary', textContent: tool.label, title: tool.title });
-      button.addEventListener('click', () => editorModel.setTool(armed ? null : tool.kind));
-      row.append(button);
-    }
-    const range = el('button', { textContent: '⇅ Range generate', title: 'Generate a range of floors afresh (past the end, the climb grows)' });
-    range.addEventListener('click', () => {
-      this.close();
-      this.range.open();
-    });
-    row.append(range);
-    const hint = editorModel.tool ? 'Click where it goes. Esc or click the type again to stop.' : 'Pick a type, then click where it goes. Delete removes the selection.';
-    this.sections.tools.replaceChildren(el('h2', {}, 'Add'), row, el('div', { className: 'muted' }, hint), editorModel.notice ? el('div', { className: 'warning' }, editorModel.notice) : '');
-  }
-
   private renderClimb(): void {
     const { climb } = editorModel;
     const world = editorWorld();
-    const saved = climbsFor(world.id);
-    const worldPicker = el('select', { title: 'World to edit (content/worlds)' });
-    for (const w of editorModel.worlds) worldPicker.append(el('option', { value: w.id, textContent: w.name, selected: w.id === world.id }));
-    worldPicker.addEventListener('change', () => editorModel.setWorld(worldPicker.value));
-    const picker = el('select');
-    picker.append(el('option', { value: '', textContent: `Open a saved climb (${saved.length} of ${CLIMBS_PER_WORLD})…` }));
-    for (const c of saved) picker.append(el('option', { value: c.id, textContent: `${c.id} — ${c.name}` }));
-    picker.addEventListener('change', () => {
-      const chosen = saved.find((c) => c.id === picker.value);
-      if (chosen) editorModel.open(chosen);
-    });
+    const type = editorModel.climbType;
+    const saved = climbsFor(world.id, type);
     const name = el('input', { type: 'text', value: climb.name });
     name.addEventListener('change', () => editorModel.setMeta({ name: name.value.trim() || climb.name }));
-    const id = el('input', { type: 'text', value: climb.id, title: `File name: climb01 … climb${CLIMBS_PER_WORLD}` });
-    id.addEventListener('change', () => editorModel.setMeta({ id: id.value.trim().toLowerCase() }));
     const seed = numberInput(climb.seed, (v) => editorModel.setMeta({ seed: Math.max(0, Math.floor(v)) }));
     seed.style.width = '120px';
     const reroll = el('button', { className: 'secondary', textContent: '🎲', title: 'New seed' });
     reroll.addEventListener('click', () => editorModel.setMeta({ seed: Math.floor(Math.random() * 1_000_000_000) }));
-    const newButton = el('button', { className: 'secondary', textContent: 'New climb', disabled: saved.length >= CLIMBS_PER_WORLD });
-    if (newButton.disabled) newButton.title = `${world.name} has all ${CLIMBS_PER_WORLD} climbs`;
-    newButton.addEventListener('click', () => editorModel.newClimb());
     const save = el('button', { textContent: 'Save to repo' });
     save.addEventListener('click', async () => {
       this.setStatus('Saving…');
       const result = await editorModel.saveToRepo();
       this.setStatus(result.message);
     });
+    const worlds = el('button', { className: 'secondary', textContent: '◂ Worlds & climbs', title: 'Pick another world or climb, or make a new one' });
+    worlds.addEventListener('click', () => this.actions.toWorlds?.());
+    const editWorld = el('button', { className: 'secondary', textContent: '✎ Edit world', title: "The world's assets, stages, and the atlas's names and descriptions" });
+    editWorld.addEventListener('click', () => this.actions.editWorld?.());
     this.sections.climb.replaceChildren(
-      el('div', { className: 'row' }, el('span', {}, 'World'), worldPicker),
-      el('div', { className: 'row' }, picker, newButton),
-      el('div', { className: 'muted', textContent: `${saved.length} of ${CLIMBS_PER_WORLD} climbs saved for ${world.name}; each run picks one at random.` }),
+      el('div', { className: 'row' }, el('strong', {}, world.name), el('span', { className: 'muted' }, `· ${type} climb ${climb.id.replace('climb', '')}`)),
+      el('div', { className: 'row' }, ...(this.actions.toWorlds ? [worlds] : []), ...(this.actions.editWorld ? [editWorld] : [])),
+      el('div', { className: 'muted', textContent: `${saved.length} of ${CLIMBS_PER_WORLD} ${type} climbs saved; each run picks one at random. File: ${world.id}-${type}-${climb.id}.json` }),
       el('label', {}, 'Name', name),
-      el('div', { className: 'row' }, el('span', {}, 'File id'), id),
       el('div', { className: 'row' }, el('span', {}, 'Seed'), seed, reroll, save),
       el('div', { className: 'muted', textContent: this.status }),
     );
@@ -222,9 +169,7 @@ export class EditorPanel {
   }
 
   private renderSummary(): void {
-    const { climb, issues } = editorModel;
-    // Errors only (the climb is tested by playing).
-    const errors = issues.filter((i) => i.severity === 'error');
+    const { climb } = editorModel;
     const top = climb.platforms.length ? climb.platforms[climb.platforms.length - 1].h : 0;
     const goInput = el('input', { type: 'number', value: '1', min: '1' });
     const go = el('button', { className: 'secondary', textContent: 'Go to #' });
@@ -232,23 +177,14 @@ export class EditorPanel {
       this.close();
       this.actions.goTo(Number(goInput.value));
     });
-    const list = el('div', { className: 'issues' });
-    for (const issue of errors.slice(0, 300)) {
-      const line = el('div', { className: issue.severity, textContent: `${issue.severity === 'error' ? '✖' : '⚠'} ${issue.message}` });
-      line.addEventListener('click', () => {
-        this.close();
-        this.actions.goTo(issue.platform);
-      });
-      list.append(line);
-    }
+    const ranges = (list: { from: number; to?: number }[] | undefined) => (list?.length ? list.map((r) => `#${r.from}–${r.to ?? '…'}`).join(', ') : 'none');
     this.sections.summary.replaceChildren(
       el('h2', {}, 'Climb'),
-      el('div', {}, `${climb.platforms.length} platforms, ${Math.round(top)} px tall · ${climb.walls.length} wallbounces`),
-      el('div', {}, el('span', { className: errors.length ? 'error' : 'muted', textContent: `${errors.length} errors` })),
+      el('div', {}, `${climb.platforms.length} platforms, ${Math.round(top)} px tall · ${climb.walls.length} wallbounces · ${climb.texts?.length ?? 0} texts`),
+      el('div', { className: 'muted' }, `Storm cloud: ${climb.punisher?.length ? ranges(climb.punisher) : 'from #800'} · Chaser bees: ${ranges(climb.chaser)}`),
       el('div', { className: 'row' }, go, goInput),
-      list,
       el('div', { className: 'row' }, ...this.playButtons()),
-      el('div', { className: 'muted' }, 'Double-click a platform, wallbounce or treat for its properties; drag its ends to resize.'),
+      el('div', { className: 'muted' }, 'Double-click a platform, wallbounce, treat or text for its properties; drag its ends to resize.'),
     );
   }
 
@@ -262,11 +198,6 @@ export class EditorPanel {
       const from = el('button', { textContent: `▶ Play from #${sel.index + 1}` });
       from.addEventListener('click', () => this.actions.playFrom(sel.index + 1));
       buttons.unshift(from);
-    }
-    if (this.actions.toSchematic) {
-      const schematic = el('button', { className: 'secondary', textContent: '▦ Schematic view', title: 'Leave the preview for the full World Generator view' });
-      schematic.addEventListener('click', () => this.actions.toSchematic?.());
-      buttons.push(schematic);
     }
     return buttons;
   }

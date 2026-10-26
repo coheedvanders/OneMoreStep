@@ -17,7 +17,7 @@ const DEPTH = 210; // above the store panel
 const BOX_W = 600;
 const COLORS = { primary: 0x3f7a5a, plain: 0x7a6a55, on: 0x3f7a5a, off: 0x9a9a8c, ink: '#3f2a1a' } as const;
 
-export type MenuAction = 'resume' | 'restart' | 'changePet' | 'warpWorld' | 'home';
+export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'warpWorld' | 'home';
 
 export interface PauseMenuHandlers {
   open(): void;

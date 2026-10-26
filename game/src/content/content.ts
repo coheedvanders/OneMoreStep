@@ -120,6 +120,11 @@ export function isPetId(value: unknown): value is string {
   return typeof value === 'string' && CONTENT.pets.some((p) => p.id === value);
 }
 
+// Every image under assets/, by its path there (the World Builder's asset picker).
+export function assetPaths(): string[] {
+  return [...urlByPath.keys()].sort();
+}
+
 export function assetUrl(path: string): string {
   const url = urlByPath.get(path);
   if (!url) throw new Error(`No such asset "assets/${path}"`);

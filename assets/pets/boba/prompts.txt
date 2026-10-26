@@ -1,4 +1,34 @@
 ==============
+MAIN STYLE
+==============
+Create Boba, an original bunny companion for ONE MORE STEP, using the exact same premium 3D toy-like chibi art direction as the game's orange kitten mascot.
+
+CHARACTER DESIGN:
+An adorable little cream-colored bunny with a large rounded head, compact soft body, very short legs, tiny rounded paws, and two long upright ears. The ears have soft pastel-pink inner surfaces, rounded tips, and a slight natural outward tilt. Add huge glossy warm-brown eyes, a tiny pink triangular nose, a small friendly smile, subtle peach blush, and a soft cream-colored coat.
+
+SILHOUETTE:
+The bunny's tall ears are its primary distinguishing feature. The head should be broad and rounded, the body small and compact, and the feet short and soft-looking. Keep the ears expressive but not so enormous that they overwhelm the character.
+
+ART STYLE:
+Premium 3D collectible toy aesthetic for a polished casual mobile platformer. Smooth rounded geometry, soft-touch materials, subtle velvety finish, oversized glossy expressive eyes, high-quality reflections, soft studio lighting, gentle ambient occlusion, delicate ground shadow, pastel color grading, and clean professional rendering.
+
+MATCH THE GAME:
+Use the same head-to-body proportions, eye size and highlight treatment, material quality, lighting direction, camera angle, and level of detail as the orange kitten mascot. Boba must clearly belong to the same four-character collection.
+
+PERSONALITY:
+Cheerful, curious, energetic, and friendly. Give the face a warm, inviting expression without an exaggerated cartoon grin.
+
+POSE AND COMPOSITION:
+Full body visible, standing naturally on all four paws, facing slightly three-quarter toward the viewer. Both ears fully visible. Centered character, isolated on a plain warm-white studio background.
+
+No clothing, no accessories, no props, no text, no logo, no scenery, no platforms, no borders, no watermark. No realistic rabbit anatomy, no flat illustration, no anime styling, and no excessively furry texture. Prioritize cohesive proportions and a polished, adorable 3D mobile game mascot.
+
+==============
+ANGLES
+==============
+Using the attached reference image, create a professional three-view character turnaround sheet of Boba, preserving the exact same bunny design. Show the front view, true 90-degree side profile facing right, and back view, arranged side by side. Preserve the cream-colored fur, long upright ears, pastel-pink inner ears, warm-brown eyes, compact body, and original proportions. Premium 3D toy-like rendering, consistent scale, neutral standing pose, plain warm-white background, soft studio lighting. No redesign, accessories, text, props, or cropping.
+
+==============
 WALK
 ==============
 Create a production-oriented 2D game animation sprite sheet featuring **Boba**, the exact bunny character shown in the attached reference image, for the mobile platformer game ONE MORE STEP.
@@ -185,3 +215,65 @@ Do not include a wall, tree trunk, platform, prop, ground, scenery, or environme
 Premium 3D toy-like rendering, smooth rounded forms, soft studio lighting, consistent character identity, natural quadrupedal anatomy, clearly visible four-paw contact, and readable silhouettes at small mobile-game sizes.
 
 No upright poses, no humanoid climbing, no missing or extra limbs, no hidden paws in the full-grab pose, no character redesign, no camera changes, no objects, no scenery, no text, no labels, and no watermarks.
+
+
+==============
+ULTIMATE ROCKET
+==============
+## Prompt 2 — `boba-carrot-rocket.png`
+
+Create a **6-frame horizontal sprite sheet** for ONE MORE STEP, a cute mobile-first vertical 2D platform-climbing game.
+
+**Subject:** A magical carrot-shaped rocket used for Boba's ultimate skill. The carrot functions as a powerful upward-propulsion device. It begins as an inactive carrot rocket, then its booster progressively ignites and intensifies, culminating in a powerful upward thrust.
+
+**Object design:** A charming, oversized orange carrot redesigned as a whimsical rocket. Use a plump tapered carrot body, a pointed orange tip, small green leafy details near the upper end, and a compact, cute rocket nozzle at the bottom. Add small rounded fins or root-like stabilizers that complement the carrot shape. The design should feel magical and playful, not like a realistic weapon. The carrot's overall silhouette must remain unmistakably carrot-shaped.
+
+**Animation sequence — 6 frames, left to right:**
+
+1. **Frame 1 — Inactive Rocket:** The carrot rocket is fully visible in its base state, with no flame. The nozzle is dark and inactive, and the carrot is upright, pointing toward the top of the frame.
+2. **Frame 2 — Ignition:** A tiny warm golden-orange flame begins emerging from the bottom nozzle. Add a faint glow around the exhaust.
+3. **Frame 3 — Booster Building:** The flame becomes brighter and longer, with a yellow-white core surrounded by orange and coral tones. A few small magical sparks appear near the nozzle.
+4. **Frame 4 — Strong Thrust:** The booster flame grows significantly longer and more energetic. Add a soft glow and a few stylized exhaust particles trailing downward.
+5. **Frame 5 — Maximum Boost:** The rocket reaches its strongest propulsion state. Show a long, bright, concentrated flame with a white-yellow core, orange outer glow, and a few playful magical sparks. Keep the carrot body clearly visible.
+6. **Frame 6 — Sustained Ultimate Thrust:** Maintain a powerful booster flame, with a slightly varied flame shape to convey continuous propulsion. Preserve the same rocket orientation and silhouette so the animation can transition smoothly into a sustained ultimate effect.
+
+**Motion requirements:** The rocket must remain upright and point toward the top of the frame in all six frames, with the booster exhaust extending downward. The carrot body must stay consistent in size, shape, and position; only the flame, glow, and exhaust effects should progressively intensify. The animation should clearly communicate increasing power, from an inactive rocket to a fully engaged ultimate booster. Do not include Boba or any other character.
+
+**Visual style:** Premium toy-like 3D-rendered game asset, smooth rounded forms, soft lighting, vivid carrot orange, fresh green leaves, warm golden-yellow and orange flames, and a polished magical fantasy-game aesthetic. Match the established visual art direction of ONE MORE STEP and Boba's existing assets.
+
+**Sprite sheet requirements:**
+- Exactly 6 animation frames arranged horizontally in one row.
+- Each frame: 256 × 256 pixels.
+- Total sprite sheet: 1536 × 256 pixels.
+- Transparent background with clean alpha edges.
+- Consistent camera angle, lighting, rocket scale, and positioning across all frames.
+- Keep the entire rocket and its longest flame inside every frame without cropping.
+- Leave sufficient transparent space below the rocket for the expanding exhaust.
+- No background, ground plane, characters, text, UI, or unrelated objects.
+- Output only the finished sprite sheet, ready for Phaser 3.
+
+**Filename:** `boba-carrot-rocket.png`
+
+==============
+SKILL CARROT
+==============
+Create a single, standalone game asset for **ONE MORE STEP**, a cute mobile-first vertical 2D platform-climbing game.
+
+**Subject:** A slim, elongated carrot-shaped platform for Boba's bouncing skill. It must look like a **flat, horizontal platform made from a long, slender carrot**, not a regular carrot standing upright or a thick, rounded vegetable.
+
+**Design:** A long, narrow orange carrot body stretched horizontally, with a gently tapered tip at one end and a small cluster of fresh green leaves at the opposite end. The upper surface should be relatively flat and broad enough for a small character to land on. Keep the carrot slim in height, elongated in width, and visually sturdy. Add subtle carrot ridges, soft highlights, and a polished magical finish. The silhouette must immediately read as a usable platform while still unmistakably resembling a carrot.
+
+**Orientation and composition:** Show the carrot horizontally, viewed from a slightly elevated 3/4 side angle so the flat landing surface is clearly visible. Keep the object centered, with its long axis running left to right. The carrot should occupy most of the frame width while retaining sufficient transparent padding around its edges.
+
+**Visual style:** Premium toy-like 3D-rendered game asset, smooth rounded forms, soft studio lighting, gentle ambient shadows, vibrant carrot orange, fresh mint-green leaves, and a cute polished fantasy aesthetic. Match the established visual art direction of ONE MORE STEP and Boba's existing assets.
+
+**Technical requirements:**
+- One static object only; this is NOT a sprite sheet or animation.
+- Square 256 × 256 pixel canvas.
+- Transparent background with clean alpha edges.
+- Crisp, clearly defined silhouette suitable for a mobile game.
+- No character, no ground, no pedestal, no background scenery, no motion effects, no text, and no UI.
+- No extra carrots or duplicated objects.
+- Output only the finished standalone asset, ready to use in Phaser 3.
+
+**Filename:** `boba-carrot-platform.png`

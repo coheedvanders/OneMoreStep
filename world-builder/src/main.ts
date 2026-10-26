@@ -2,11 +2,16 @@ import Phaser from 'phaser';
 import '../../game/src/styles/main.css';
 import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../../game/src/config/gameConfig';
 import { ClimbScene } from '../../game/src/scenes/ClimbScene';
-import { EditorScene } from './editor/EditorScene';
+import { BuilderScene } from './editor/BuilderScene';
+import { loadTextFonts } from '../../game/src/ui/textFonts';
+
+// The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
+void loadTextFonts();
 
 // The World Builder (owner, 2026-10-25: its own app, so it never ships inside the game):
-// the World Generator, and the live builder, which test-plays a climb in the game's own
-// climb scene. Its output is the game's content (climbs saved into game/content).
+// the start screen (worlds and climbs, and the world editor) and the live builder, which
+// test-plays a climb in the game's own climb scene with the toolbox (since 2026-10-26 the
+// only editing view). Its output is the game's content (climbs saved into game/content).
 document.body.classList.add('editor-mode');
 
 new Phaser.Game({
@@ -22,5 +27,5 @@ new Phaser.Game({
   },
   input: { activePointers: 5 },
   // The first scene listed starts automatically.
-  scene: [EditorScene, ClimbScene],
+  scene: [BuilderScene, ClimbScene],
 });

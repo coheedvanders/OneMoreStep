@@ -1,5 +1,6 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
-import { climbFileId, CLIMBS_PER_WORLD, evenPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbTreat, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb';
+import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, evenPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
+import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { generateClimbTreats, placeTreats } from '../../../shared/src/levels/treats';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
@@ -11,8 +12,8 @@ import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 // State of the World Generator (dev only), shared by its panel and its scene. The
 // working climb is autosaved to localStorage as a draft, so a test-play or a page
 // reload never loses edits; "Save" writes it into the repo through the dev server.
-// It edits one world's climbs at a time (picked in the panel; up to CLIMBS_PER_WORLD
-// each).
+// It edits one world's climbs at a time, atlas or endless (picked on the start screen;
+// up to CLIMBS_PER_WORLD of each type).
 
 const DRAFT_KEY = 'one-more-step:editor-draft';
 
@@ -23,12 +24,12 @@ export function editorWorld() {
   return worldContent(editingWorldId);
 }
 
-export type Selection = { type: 'platform' | 'wall' | 'treat'; index: number } | null;
+export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text'; index: number } | null;
 
 // The toolbox (owner, 2026-10-22; named by type, 2026-10-25): types that can be added
 // anywhere, in the World Generator and while test-playing. A new mover moves sideways;
 // its direction is set in its properties.
-export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'treat';
+export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'anchor' | 'treat' | 'text';
 export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
   { kind: 'standard', label: 'Standard', title: 'Standard platform' },
   { kind: 'mover', label: 'Mover', title: 'Moving platform (sideways; up and down in its properties)' },
@@ -36,20 +37,37 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'mushroom', label: 'Bounce', title: 'Bounce: a platform with a bouncy mushroom' },
   { kind: 'trunk', label: 'Wallbounce', title: 'Wallbounce: grab it and jump off' },
   { kind: 'store', label: 'Store', title: "Store platform (the world's shop)" },
+  { kind: 'anchor', label: 'Side anchor', title: 'Side anchor: a branch from the left or right edge (the side you click nearer)' },
   { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
+  { kind: 'text', label: 'Text', title: 'Free text: any spot, size, angle, font and colour (double-click to edit)' },
 ];
 
+// A new text's look (owner, 2026-10-26).
+const NEW_TEXT: Omit<ClimbText, 'x' | 'h'> = { text: 'Text', size: 40, angle: 0, font: 'fredoka', color: '#fff6e6' };
+const ANCHOR_WIDTH = 140;
+
+// A side anchor's surface for its side and width: flush with the edge (the branch art's
+// bare end on it), as the game draws it.
+function snapAnchor(p: ClimbPlatform): ClimbPlatform {
+  if (!p.anchor) return p;
+  const art = editorWorld().platforms.sideAnchor;
+  const width = Math.max(60, p.right - p.left);
+  const span = art ? anchorSpan(p.anchor, width, art, WORLD_WIDTH) : p.anchor === 'left' ? { left: 0, right: width } : { left: WORLD_WIDTH - width, right: WORLD_WIDTH };
+  return { ...p, left: Math.round(span.left), right: Math.round(span.right) };
+}
+
 // A platform's type by those names (the properties' Type).
-export type TypeName = 'standard' | 'mover' | 'temporary' | 'bounce' | 'store';
+export type TypeName = 'standard' | 'mover' | 'temporary' | 'bounce' | 'store' | 'side anchor';
 export function typeNameOf(p: ClimbPlatform): TypeName {
   if (p.kind === 'leaf') return 'temporary';
   if (p.kind === 'mover') return 'mover';
   if (p.mushroom) return 'bounce';
+  if (p.anchor) return 'side anchor';
   return p.store ? 'store' : 'standard';
 }
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
-function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat'>, x: number, h: number): ClimbPlatform {
+function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text'>, x: number, h: number): ClimbPlatform {
   const at = (w: number) => {
     const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
     return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
@@ -68,6 +86,8 @@ function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat'>, x: number, h: 
       return { kind: 'standard', ...at(260), mushroom: { at: 0.5 } };
     case 'store':
       return { kind: 'standard', ...at(220), store: true };
+    case 'anchor':
+      return snapAnchor({ kind: 'standard', ...at(ANCHOR_WIDTH), anchor: x < WORLD_WIDTH / 2 ? 'left' : 'right' });
   }
 }
 
@@ -83,9 +103,10 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000_000);
 }
 
-// The first free climb01 … climb10 of the world, or null when it has all of them.
-function nextClimbId(): string | null {
-  const taken = new Set(climbsFor(editorWorld().id).map((c) => c.id));
+// The first free climb01 … climb10 of the world's climbs of the type, or null when it
+// has all of them.
+function nextClimbId(type: ClimbType): string | null {
+  const taken = new Set(climbsFor(editorWorld().id, type).map((c) => c.id));
   for (let n = 1; n <= CLIMBS_PER_WORLD; n++) {
     const id = climbFileId(n);
     if (!taken.has(id)) return id;
@@ -93,17 +114,17 @@ function nextClimbId(): string | null {
   return null;
 }
 
-export function blankClimb(): Climb | null {
-  const id = nextClimbId();
+export function blankClimb(type: ClimbType): Climb | null {
+  const id = nextClimbId(type);
   if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, name: `${world.name} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: evenPlan(world.tiers, DEFAULT_PLATFORMS), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: evenPlan(world.tiers, DEFAULT_PLATFORMS), platforms: [], walls: [] };
 }
 
-// What to show when nothing else is open: the world's first saved climb, else a new one.
+// What to show when nothing else is open: the world's first saved climb, else a new atlas one.
 function startingClimb(): Climb {
   const saved = climbsFor(editorWorld().id)[0];
-  return saved ? structuredClone(saved) : blankClimb()!;
+  return saved ? structuredClone(saved) : (blankClimb('atlas') ?? blankClimb('endless')!);
 }
 
 class EditorModel {
@@ -146,17 +167,22 @@ class EditorModel {
     this.notice = '';
     const saved = climbsFor(id)[0];
     if (saved) this.open(saved);
-    else this.newClimb();
+    else this.newClimb('atlas');
+  }
+
+  // The open climb's type (atlas or endless).
+  get climbType(): ClimbType {
+    return climbTypeOf(this.climb);
   }
 
   get worlds() {
     return allWorlds();
   }
 
-  newClimb(): void {
-    const blank = blankClimb();
+  newClimb(type: ClimbType): void {
+    const blank = blankClimb(type);
     if (!blank) {
-      this.notice = `${editorWorld().name} already has its ${CLIMBS_PER_WORLD} climbs. Open one to change it.`;
+      this.notice = `${editorWorld().name} already has its ${CLIMBS_PER_WORLD} ${type} climbs. Open one to change it.`;
       this.changed(false);
       return;
     }
@@ -303,7 +329,7 @@ class EditorModel {
 
   updatePlatform(index: number, patch: Partial<ClimbPlatform>, recheck = true): void {
     if (!this.isEditable(index)) return;
-    const platform = { ...this.climb.platforms[index], ...patch };
+    let platform = { ...this.climb.platforms[index], ...patch };
     if (platform.kind === 'leaf') delete platform.mushroom;
     if (platform.kind !== 'mover') delete platform.mover;
     else platform.mover ??= { axis: 'x', range: 150 };
@@ -311,6 +337,9 @@ class EditorModel {
     if (!platform.store || platform.kind !== 'standard' || platform.mushroom) delete platform.store;
     // Falling and fading are plain static standard platforms too (hazards.ts).
     if (!platform.behavior || platform.kind !== 'standard' || platform.mushroom || platform.store) delete platform.behavior;
+    // A side anchor is a plain standard platform flush with its edge.
+    if (!platform.anchor || platform.kind !== 'standard' || platform.mushroom || platform.store || platform.behavior) delete platform.anchor;
+    platform = snapAnchor(platform);
     this.climb.platforms[index] = platform;
     // A finished height change keeps the range ordered by height.
     if (recheck && patch.h !== undefined) this.settle(index);
@@ -368,6 +397,13 @@ class EditorModel {
     const range = this.rangeForHeight(h);
     if (!range) return fail('Generate first.');
     this.notice = '';
+    if (tool === 'text') {
+      const text: ClimbText = { ...NEW_TEXT, x: Math.round(Math.min(WORLD_WIDTH - 20, Math.max(20, x))), h: Math.round(h) };
+      (this.climb.texts ??= []).push(text);
+      this.selected = { type: 'text', index: this.climb.texts.length - 1 };
+      this.changed();
+      return null;
+    }
     if (tool === 'treat') {
       const treat: ClimbTreat = { x: Math.round(Math.min(WORLD_WIDTH - 20, Math.max(20, x))), h: Math.round(h), hand: true };
       (this.climb.treats ??= []).push(treat);
@@ -499,6 +535,31 @@ class EditorModel {
     if (!this.climb.treats?.[index]) return;
     this.climb.treats.splice(index, 1);
     this.selected = null;
+    this.changed();
+  }
+
+  // ---- Free text and hazard ranges (owner, 2026-10-26) ----
+
+  updateText(index: number, patch: Partial<ClimbText>, persist = true): void {
+    const texts = this.climb.texts;
+    if (!texts?.[index]) return;
+    const next = { ...texts[index], ...patch };
+    texts[index] = { ...next, x: Math.round(next.x), h: Math.round(next.h), size: Math.max(8, Math.min(240, Math.round(next.size))), angle: Math.round(next.angle) % 360 };
+    this.changed(persist);
+  }
+
+  removeText(index: number): void {
+    if (!this.climb.texts?.[index]) return;
+    this.climb.texts.splice(index, 1);
+    this.selected = null;
+    this.changed();
+  }
+
+  // Where the storm cloud (punisher) or the chaser bees come: floor ranges.
+  setRanges(kind: 'punisher' | 'chaser', ranges: FloorRange[]): void {
+    const clean = ranges.filter((r) => Number.isInteger(r.from) && r.from >= 1 && (r.to === undefined || r.to >= r.from)).sort((a, b) => a.from - b.from);
+    if (clean.length) this.climb[kind] = clean;
+    else delete this.climb[kind];
     this.changed();
   }
 

@@ -32,6 +32,12 @@ export const RUN = {
   // The run's menu (owner, 2026-10-24; ui/PauseMenu.ts): the pause button's size and its
   // gap from the top-right corner. TEMPORARY.
   menu: { buttonSize: 64, margin: 16 },
+  // The atlas (owner, 2026-10-26; ui/AtlasBook.ts): the book baked at bakeHeight; drawn
+  // bookHeight tall in the book view, its centre bookDy from the screen's centre, the
+  // pages' panel from pagesDy, pagesHeight tall; panelBookHeight in the found panel. At
+  // the top of an atlas climb it floats displayHeight tall, hoverPx above the platform,
+  // bobbing bobPx over bobMs; the found panel comes celebrateMs after the pet finds it.
+  atlas: { bakeHeight: 360, bookHeight: 200, bookDy: -500, pagesDy: -370, pagesHeight: 940, panelBookHeight: 170, displayHeight: 96, hoverPx: 90, bobPx: 10, bobMs: 1400, pickupPx: 70, celebrateMs: 1600 },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
@@ -98,9 +104,25 @@ export const RUN = {
       combo: () => 'Combo! Keep landing higher, quickly, to keep it going.',
     },
     // The run's menu (owner, 2026-10-24). TEMPORARY wording.
+    // A chaser bee's sting, a side anchor's ultimate charge, and an empty side anchor
+    // (owner, 2026-10-26; the HUD font).
+    stung: (mana: number) => `STUNG! -${mana} mana`,
+    ultimateGained: (n: number) => `+${n} ultimate`,
+    nothingHere: 'nothing here',
+    // The atlas (owner, 2026-10-26).
+    atlas: {
+      found: (world: string) => `You obtained ${world} Atlas!`,
+      unlocked: 'Endless climbs are now open in this world.',
+      open: 'OPEN',
+      close: 'CLOSE',
+      back: 'BACK',
+      title: (world: string) => `${world} Atlas`,
+      comingSoon: 'Coming soon.',
+      sections: { directory: '', story: 'Story', characters: 'Characters', platforms: 'Platforms', store: 'Store', ambients: 'Interactive ambients', dangers: 'Dangers' } as Record<string, string>,
+    },
     menu: {
       title: 'PAUSED',
-      actions: { resume: 'RESUME', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
+      actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
       switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',

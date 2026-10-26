@@ -534,6 +534,8 @@ export class Pet {
   syncVisual(): void {
     const body = this.body;
     this.sprite.setPosition(body.center.x, body.bottom);
+    // Celebrating (the atlas found): its own animation, nothing else.
+    if (this.celebrating) return;
     const sq = this.squash;
     const k = 1 - Math.min(1, (this.scene.time.now - sq.at) / sq.ms);
     const s = sq.amount * k * k;
@@ -573,6 +575,23 @@ export class Pet {
     // A tricks jump plays the flip while rising and at the apex, then the normal fall.
     const state = selectPetAnimState(!airborne, vx, vy);
     this.play(this.trickJump && airborne && state !== 'fall' ? 'trick' : state);
+  }
+
+  // Finding a world's atlas (owner, 2026-10-26): the celebration plays once and holds
+  // its last pose, from the pet's own art (pet.json `celebrate`); a pet without it keeps
+  // its idle. Visual only; the run stops around it.
+  private celebrating = false;
+
+  celebrate(): void {
+    const extra = getPetVisual(this.scene, this.pet).extra;
+    const key = petAnimKey(this.pet, 'celebrate');
+    if (!extra || !this.scene.anims.exists(key)) return;
+    this.celebrating = true;
+    this.sprite.clearTint().setAlpha(1);
+    this.sprite.setTexture(extra.textureKey).setOrigin(extra.originX, extra.originY);
+    this.baseScale = extra.spriteScale;
+    this.sprite.setScale(extra.spriteScale);
+    this.sprite.play(key);
   }
 
   private play(state: PetAnimState): void {
