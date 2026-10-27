@@ -1,0 +1,191 @@
+==============
+MAIN STYLE
+==============
+Create Espi, the mysterious yet approachable human gatekeeper of the Lands Above in ONE MORE STEP, a fantasy adventure with a premium, stylized 3D art direction.
+
+CHARACTER IDENTITY AND LORE
+
+Espi is an ancient-knowledge-bearing guide who resides in Roru Town. He recognizes the protagonist as someone chosen to uncover forgotten knowledge, gives a blessing, introduces the quest to complete the Atlas, warns of the dangers ahead, and promises a path home once the journey is complete.
+
+His appearance should communicate wisdom, mystery, humility, and quiet authority. He is not a conventional heroic warrior, an intimidating villain, or a flashy wizard. He is a weathered wanderer who understands the world far more deeply than he initially reveals.
+
+PHYSICAL APPEARANCE
+
+A mature human man with a weathered but approachable face.
+
+Long, slightly unkempt hair falling naturally around his shoulders.
+
+A thoughtful face with gentle, expressive eyes and subtle signs of age.
+
+A calm, composed expression with a slight, reassuring smile.
+
+A distinctly Middle Eastern-inspired appearance, expressed respectfully through facial features, hair, and clothing design.
+
+Natural facial proportions adapted to the game's stylized chibi aesthetic.
+
+A slightly oversized head and compact body to preserve the visual language of the game's character collection.
+
+His face should suggest patience, experience, and hidden knowledge rather than sadness, hostility, or exaggerated seriousness.
+
+CLOTHING AND SILHOUETTE
+
+Espi wears ragged, layered travel clothing inspired by a humble ancient wanderer.
+
+Loose, weathered fabric layers with irregular but intentional edges.
+
+A long outer robe or travel cloak with a simple, recognizable silhouette.
+
+Muted earthy colors such as sand, warm beige, faded brown, dusty olive, and subdued charcoal.
+
+Subtle fabric folds, worn edges, and gentle material variation.
+
+Simple, practical footwear appropriate for a traveler.
+
+A silhouette that feels distinctive, humble, and slightly mysterious.
+
+His clothing should look old and well-traveled, not dirty, grotesque, or excessively distressed. Avoid elaborate royal garments, heavy armor, modern clothing, and extravagant wizard robes.
+
+SIGNATURE STORY ELEMENT — THE ATLAS
+
+The Atlas is a meaningful part of Espi's identity and role in the story.
+
+If included, depict it as an old, mysterious book held naturally in his hands or tucked securely beneath one arm.
+
+A sturdy, aged cover with refined material detail.
+
+Subtle ancient markings or restrained magical accents.
+
+A sense of importance without excessive ornamentation.
+
+No legible text or invented lettering on the cover.
+
+The book must remain visually secondary to Espi's face and silhouette.
+
+The Atlas should feel like a repository of forgotten knowledge, not an ordinary modern book or an oversized magical weapon.
+
+PROPORTIONS AND BODY LANGUAGE
+
+Adapt Espi to the same premium 3D toy-like chibi design language used throughout ONE MORE STEP.
+
+A slightly oversized, rounded head.
+
+A compact, stylized body with simplified anatomy.
+
+Rounded hands and feet with clean, polished forms.
+
+Natural shoulders and a relaxed, grounded stance.
+
+Long hair and layered clothing that create a distinctive silhouette.
+
+Gentle, deliberate body language that communicates a patient guide.
+
+Proportions that feel stylized and appealing without making him look like a baby or a generic cute mascot.
+
+His design should balance the charm of a collectible 3D character with the dignity of a mysterious human guide.
+
+ART STYLE AND RENDERING
+
+Use the exact same premium 3D toy-like chibi art direction as the ONE MORE STEP orange kitten mascot, cream bunny, and Dachshund companion.
+
+Smooth, rounded 3D geometry.
+
+Soft-touch materials with a subtle velvety finish.
+
+Carefully sculpted facial features and dimensional hair.
+
+Large, expressive eyes with polished reflections.
+
+Soft studio lighting with consistent highlight direction.
+
+Gentle ambient occlusion and delicate contact shadows.
+
+Refined fabric materials with believable folds, translated into a stylized toy-like finish.
+
+Harmonious, slightly pastel color grading.
+
+Clean silhouettes and polished mobile-game rendering.
+
+Consistent camera perspective, visual detail, and material quality across the collection.
+
+The final character should look like a professionally designed 3D collectible from the same game, not a realistic human photograph, a flat illustration, or a conventional anime character.
+
+PERSONALITY AND EXPRESSION
+
+Espi should communicate:
+
+Wisdom without arrogance.
+
+Mystery without menace.
+
+Kindness without excessive cheerfulness.
+
+Authority without aggression.
+
+A quiet sense of purpose.
+
+Reassurance that makes a lost traveler willing to trust him.
+
+His expression should feel calm, observant, and slightly enigmatic, as though he knows more about the journey than he is ready to explain.
+
+POSE AND COMPOSITION
+
+Show the complete character from head to feet.
+
+Use a relaxed standing pose, facing slightly three-quarter toward the viewer.
+
+Keep the face clearly visible and unobstructed by hair.
+
+Allow the long hair and layered clothing to establish his silhouette.
+
+If the Atlas is included, hold it naturally without hiding the torso or face.
+
+Center the character with comfortable space around the entire silhouette.
+
+Use a plain pure-white studio background (#FFFFFF).
+
+Apply a soft, subtle ground shadow beneath the feet.
+
+Use a clean, professional character-render presentation.
+
+COLLECTION CONSISTENCY
+
+Espi must belong to the same visual universe as the other ONE MORE STEP characters.
+
+Match their rendering quality, rounded geometry, lighting direction, material finish, eye rendering, camera angle, and level of detail.
+
+However, preserve Espi's distinct identity as a human guide. Do not force his anatomy, clothing, or silhouette to resemble an animal mascot.
+
+His character design should visually communicate that he is a knowledgeable, mysterious guide encountered during the adventure.
+
+STRICT EXCLUSIONS
+
+No photorealism, no flat illustration, no monochrome manga, no exaggerated anime styling, no grotesque aging, no villainous appearance, no heavy armor, no modern clothing, no extravagant royal costume, no excessive magical particle effects, no unnecessary jewelry, no additional characters, no scenery, no platforms, no decorative frame, no text, no logo, and no watermark.
+
+FINAL TARGET
+
+A distinctive, mysterious yet approachable human gatekeeper rendered in the same premium 3D toy-like chibi art style as ONE MORE STEP's animal characters.
+
+Espi should feel humble, wise, weathered, and quietly magical — a memorable guide who introduces the Atlas and points the way toward the unknown.
+
+
+==============
+ANGLES
+==============
+**ESPI — THREE-VIEW CHARACTER TURNAROUND SHEET**
+
+Using the attached reference image, create a professional three-view character turnaround sheet of Espi, preserving the exact same character design. Show the **front view, true 90-degree side profile facing right, and back view**, arranged side by side in that order.
+
+Preserve Espi’s original facial features, long slightly unkempt hair, mature appearance, ragged layered travel clothing, muted earth-tone palette, and original chibi proportions. Maintain his mysterious yet approachable presence and wise, weathered appearance. Ensure the hairstyle, clothing layers, garment lengths, and silhouette remain consistent across all three views.
+
+**Premium 3D toy-like chibi rendering** matching the established game art direction: smooth rounded geometry, soft-touch materials, refined fabric folds, expressive eyes, soft studio lighting, gentle ambient occlusion, and subtle ground shadows. Keep the same character scale, head-to-body ratio, clothing colors, and material appearance in every view.
+
+Arrange the three full-body views evenly from left to right:
+1. **Front view:** facing directly forward, with the face and clothing clearly visible.
+2. **Side view:** exact 90-degree profile facing right, showing the true depth of the face, hair, body, and layered clothing.
+3. **Back view:** facing directly away, clearly showing the rear hairstyle, clothing layers, and overall silhouette.
+
+Use a plain warm-white studio background, neutral standing pose, consistent lighting, and matching proportions across all views. Keep the character centered within each view with enough space around the head and feet.
+
+**Do not redesign the character.** No additional accessories, weapons, extra characters, props, scenery, platforms, text, labels, borders, watermarks, or cropping. Do not change the hairstyle, outfit, facial features, or proportions between views.
+
+**Final result:** a clean, production-ready three-view character reference sheet for consistent 3D character modeling and mobile game asset development.

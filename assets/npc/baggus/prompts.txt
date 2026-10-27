@@ -1,0 +1,78 @@
+==============
+MAIN STYLE
+==============
+
+
+# BAGGUS — CHARACTER DESIGN PROMPT
+
+Create Baggus, a memorable character from the mobile game **ONE MORE STEP**, using the established premium 3D toy-like chibi art direction. Baggus is a large, brown bear who runs The WoodSun, a rustic inn near Tisak Forest. His imposing size contrasts with his warm, hospitable personality.
+
+## Character Appearance
+
+- **Species:** Anthropomorphic brown bear.
+- **Build:** Large, broad, sturdy, and slightly stocky, with a rounded belly and thick limbs. His silhouette should feel substantial and comforting rather than threatening.
+- **Head:** Large, rounded bear head with soft cheeks, a broad muzzle, a dark brown nose, small rounded ears, and expressive, friendly eyes.
+- **Fur:** Rich warm-brown fur with subtle tonal variation. Use a smooth, soft-touch, velvety 3D material rather than realistic individual fur strands.
+- **Expression:** Warm, welcoming, patient, and experienced. A gentle smile and kind eyes should communicate that guests are safe with him, while his observant expression hints at a bear who knows the dangers of the surrounding forest.
+- **Clothing:** A simple white long-sleeved shirt and a practical innkeeper’s apron. The shirt should have softly rolled or naturally gathered sleeves, with subtle fabric folds. The apron should look sturdy and well-used, fitting his large body comfortably.
+- **Overall identity:** A gentle giant and dependable innkeeper. His size gives him a strong presence, while his face and posture make him approachable.
+
+## 3D Art Direction
+
+Match the same premium 3D toy-like chibi rendering style used for Espi and the other ONE MORE STEP characters:
+
+- Smooth, rounded geometry with clean, appealing shapes.
+- Soft-touch, velvety materials and polished 3D surfaces.
+- Slightly oversized head and compact, stylized body proportions.
+- Expressive, glossy eyes with carefully controlled highlights.
+- Soft studio lighting, gentle ambient occlusion, and subtle ground shadows.
+- Refined fabric folds and clear separation between the white shirt, apron, and brown fur.
+- Warm, tasteful color grading with a polished, premium mobile-game finish.
+
+Keep the design stylized and charming, not photorealistic. Baggus should feel like a high-quality collectible 3D character, consistent with Espi's visual style but unmistakably a bear.
+
+## Pose and Composition
+
+Show Baggus standing upright in a relaxed, neutral pose, facing slightly toward the viewer. His entire body, including both feet and ears, must be visible. Keep his arms relaxed and his hands naturally shaped, with no objects in them.
+
+Use a plain warm-white studio background, soft and even lighting, and a subtle ground shadow. Center the character with enough empty space around his silhouette.
+
+## Consistency Requirements
+
+Preserve Baggus's defining features: his large brown-bear body, rounded friendly face, warm-brown color palette, white long-sleeved shirt, and innkeeper's apron. His design should communicate hospitality, strength, and quiet experience without making him look aggressive.
+
+Do not make him resemble Espi as a human character. Match Espi's rendering quality and overall 3D aesthetic, not his species, face, hairstyle, or clothing.
+
+## Exclusions
+
+No photorealism, individual realistic fur strands, flat illustration, monochrome manga, exaggerated anime features, sharp or aggressive facial expressions, armor, weapons, hats, unnecessary accessories, extra characters, scenery, inn interiors, furniture, food, drinks, text, logos, watermarks, borders, or cropping.
+
+**Final target:** A distinctive, production-ready 3D chibi brown-bear innkeeper with a large, comforting presence and a warm, hospitable expression, ready to become part of the ONE MORE STEP character collection.
+
+
+==============
+ANGLES
+==============
+# BAGGUS — THREE-VIEW CHARACTER TURNAROUND SHEET
+
+Using the attached reference image, create a professional three-view character turnaround sheet of Baggus, preserving the exact same brown-bear character design. Show the **front view, true 90-degree side profile facing right, and back view**, arranged side by side in that order.
+
+Preserve Baggus’s large, broad, sturdy build; rounded brown-bear head; small rounded ears; broad muzzle; dark brown nose; friendly expressive eyes; warm-brown fur; white long-sleeved shirt; and practical innkeeper’s apron. Maintain his original chibi proportions, body shape, clothing design, colors, and welcoming personality across all three views. Do not alter his design between angles.
+
+**Premium 3D toy-like chibi rendering**, consistent with the established ONE MORE STEP game art direction: smooth rounded geometry, soft-touch velvety fur materials, polished 3D surfaces, expressive glossy eyes, refined fabric folds, soft studio lighting, gentle ambient occlusion, and subtle ground shadows. Keep the fur stylized and smooth rather than depicting realistic individual fur strands.
+
+Arrange the three full-body views evenly from left to right:
+
+1. **Front view:** Baggus faces directly forward, clearly showing his facial features, broad body, white shirt, and apron.
+2. **Side view:** Baggus is shown in a true 90-degree profile facing right, accurately revealing the depth of his muzzle, rounded belly, body proportions, arms, legs, and layered clothing.
+3. **Back view:** Baggus faces directly away, clearly showing the back of his head, rounded ears, fur silhouette, shirt, apron straps, and clothing construction.
+
+Use the same neutral, relaxed standing pose and consistent character scale across all three views. Keep his arms naturally positioned, with hands visible and empty. Ensure his feet, ears, and entire silhouette are fully visible in every view.
+
+Use a plain warm-white studio background, soft and even lighting, and subtle ground shadows. Maintain consistent proportions, material appearance, and lighting across all three angles.
+
+**Strict character consistency:** The side and back views must represent the exact same character shown in the front view. Do not invent new clothing details, change his build, alter his fur color, or add accessories that are not present in the reference image.
+
+No redesign, extra characters, props, weapons, hats, scenery, inn interiors, furniture, food, drinks, text, labels, logos, watermarks, borders, perspective distortion, duplicated limbs, or cropping.
+
+**Final result:** A clean, production-ready three-view character reference sheet for consistent 3D modeling, animation, and mobile game asset development, matching the premium toy-like visual style of ONE MORE STEP.

@@ -1,0 +1,254 @@
+{
+  "version": 2,
+  "title": "The Lands Above - Alvatar Ambient Dialogue",
+  "designNotes": {
+    "storyBasis": "Chapter 1: Choco enters the Lands Above, meets Boba, receives the Oracle's blessing from Joji, and climbs Alvatar to find the Atlas.",
+    "characterRoles": {
+      "Choco": "Playable dog protagonist; observant, loyal, grounded, and new to the magical world.",
+      "Boba": "Playable rabbit companion/pet; energetic, curious, carrot-loving, and brave despite occasional nerves.",
+      "Joji": "Mysterious white cat wizard who granted the Oracle's blessing.",
+      "Espi": "Gatekeeper of Roru Town who introduced Choco to the Atlas.",
+      "Baggus": "Bear innkeeper of The WoodSun.",
+      "Coral": "Traveling frog merchant who pointed Choco and Boba toward Alvatar.",
+      "Atlas": "Environmental discovery text, not a speaking NPC."
+    },
+    "usageNotes": [
+      "Choco and Boba are playable characters/pets, so their lines are written as their own thoughts or exchanges rather than Boba narrating Choco's actions.",
+      "Use only lines that fit the current gameplay event and location.",
+      "Joji, Espi, Baggus, and Coral lines are remembered words or rare magical echoes; they are not physically following the players during the climb.",
+      "Avoid triggering dialogue during precision jumps, hazards, or puzzle-critical moments."
+    ]
+  },
+  "dialogueGroups": [
+    {
+      "id": "choco_general",
+      "speaker": "Choco",
+      "category": "general",
+      "weight": 8,
+      "lines": [
+        "This place is nothing like home.",
+        "I wonder how long I've been away.",
+        "The Atlas might help me understand this world.",
+        "Boba makes this adventure feel a little less strange.",
+        "One step at a time. I can do this.",
+        "I never expected a quiet night at home to turn into an adventure.",
+        "I should remember the way back to Roru Town.",
+        "There's so much here I've never seen before."
+      ]
+    },
+    {
+      "id": "choco_observation",
+      "speaker": "Choco",
+      "category": "environmental_observation",
+      "weight": 7,
+      "lines": [
+        "Those plants look different from the ones in my garden.",
+        "The branches are getting thinner the higher we climb.",
+        "The wind feels stronger up here.",
+        "Those glowing buds might be important.",
+        "I can barely see the ground from here.",
+        "The clouds are below us now.",
+        "This tree must be older than anything I've ever known.",
+        "I wonder what the Atlas will say about this place."
+      ]
+    },
+    {
+      "id": "choco_jump_success",
+      "speaker": "Choco",
+      "category": "successful_jump",
+      "weight": 7,
+      "lines": [
+        "Made it!",
+        "That was closer than I wanted.",
+        "Good. Keep moving.",
+        "I can reach a little farther than I thought.",
+        "The Oracle's blessing really does help.",
+        "I should trust my footing before I leap.",
+        "Another jump closer to the top.",
+        "Not bad for a dog far from home."
+      ]
+    },
+    {
+      "id": "choco_danger",
+      "speaker": "Choco",
+      "category": "danger_or_fail",
+      "weight": 6,
+      "lines": [
+        "That branch is cracking!",
+        "Careful. I can't trust that path.",
+        "I need to watch where I land.",
+        "That was too close.",
+        "I should slow down and look first.",
+        "The wind is pushing harder than I expected.",
+        "I won't get anywhere if I rush.",
+        "Let's try that again."
+      ]
+    },
+    {
+      "id": "choco_new_height",
+      "speaker": "Choco",
+      "category": "new_height",
+      "weight": 5,
+      "lines": [
+        "We're above the clouds...",
+        "Roru Town must look tiny from here.",
+        "I never imagined the world could be this big.",
+        "We're really doing this, Boba.",
+        "The top can't be much farther now.",
+        "I wonder what Joji knows about this tree."
+      ]
+    },
+    {
+      "id": "boba_general",
+      "speaker": "Boba",
+      "category": "general",
+      "weight": 9,
+      "lines": [
+        "Do you think Alvatar grows carrots somewhere near the top?",
+        "I followed you into a magical world, and now we're climbing a tree bigger than a mountain. Normal day!",
+        "If anyone asks, I planned this whole adventure.",
+        "I hope the Atlas has a page about carrots.",
+        "I'm brave. I'm very brave. I'm just saying it out loud for myself.",
+        "This is much taller than it looked from the ground.",
+        "When we get back, I'm telling everyone I climbed the whole tree.",
+        "Choco, if I start talking about snacks, it's because I'm nervous."
+      ]
+    },
+    {
+      "id": "boba_jump_success",
+      "speaker": "Boba",
+      "category": "successful_jump",
+      "weight": 8,
+      "lines": [
+        "Ha! Nailed it!",
+        "Did you see that, Choco?",
+        "Rabbit legs were made for this!",
+        "One more jump! I think!",
+        "Okay, maybe I'm getting good at this.",
+        "If there were carrots up here, that jump would've been even better.",
+        "We're getting the hang of this!",
+        "Look at us go!"
+      ]
+    },
+    {
+      "id": "boba_danger",
+      "speaker": "Boba",
+      "category": "danger_or_fail",
+      "weight": 7,
+      "lines": [
+        "That branch is moving! Branches aren't supposed to move!",
+        "I meant to land there. I just changed my mind.",
+        "Choco! Please tell me you saw a safe place to land!",
+        "I miss the ground. The ground never moved.",
+        "Maybe we should ask the tree for stairs.",
+        "That leaf looked much sturdier from over there.",
+        "I am officially less fond of heights than I was five minutes ago.",
+        "Next time, let's adventure somewhere with fewer cliffs."
+      ]
+    },
+    {
+      "id": "boba_new_height",
+      "speaker": "Boba",
+      "category": "new_height",
+      "weight": 6,
+      "lines": [
+        "Choco, look! We're above the clouds!",
+        "The whole world looks tiny from up here.",
+        "I can't believe we made it this far!",
+        "Do you think the clouds taste like anything?",
+        "Okay... this view is worth the climb.",
+        "We're getting closer to the top. And hopefully closer to a snack.",
+        "I wish I could show everyone this view.",
+        "Let's remember this. Not every day you climb an ancient tree."
+      ]
+    },
+    {
+      "id": "joji_magical_echo",
+      "speaker": "Joji",
+      "category": "rare_magical_echo",
+      "weight": 2,
+      "lines": [
+        "Not every path reveals its purpose at the beginning.",
+        "Observe before you leap. The world often leaves clues.",
+        "The Oracle sees possibilities, not certainties.",
+        "You have been given abilities. Wisdom is yours to discover.",
+        "The higher you climb, the thinner the veil between the known and unknown.",
+        "There are places even I have not seen."
+      ]
+    },
+    {
+      "id": "joji_movement_hint",
+      "speaker": "Joji",
+      "category": "movement_hint",
+      "weight": 3,
+      "lines": [
+        "A second leap can carry you beyond the limits of the first.",
+        "Look for what glows. Not every guide takes the shape of a path.",
+        "The safest route is not always the most obvious.",
+        "A falling branch is a warning. Do not mistake it for a platform.",
+        "Momentum is useful. Knowing when to stop is equally so."
+      ]
+    },
+    {
+      "id": "espi_remembered_advice",
+      "speaker": "Espi",
+      "category": "remembered_advice",
+      "weight": 2,
+      "lines": [
+        "Every great discovery begins with a little curiosity.",
+        "The world is larger than any map can show.",
+        "When you don't know the way, pay attention to what the world is telling you.",
+        "Knowledge is not merely what you find. It is what you understand.",
+        "You need not understand the whole journey to take the next step.",
+        "Even the smallest traveler can discover something extraordinary.",
+        "Remember: reaching a destination is not the only reason to travel."
+      ]
+    },
+    {
+      "id": "baggus_remembered_advice",
+      "speaker": "Baggus",
+      "category": "remembered_advice",
+      "weight": 2,
+      "lines": [
+        "A full stomach makes a better adventurer. I stand by that.",
+        "Adventures are wonderful. Broken bones are considerably less wonderful.",
+        "Rest when you need to. Even the bravest travelers get tired.",
+        "A little caution never ruined a good adventure.",
+        "If you make it to the top, come back and tell me what you saw.",
+        "Come back in one piece, both of you. That's an innkeeper's request."
+      ]
+    },
+    {
+      "id": "coral_travel_notes",
+      "speaker": "Coral",
+      "category": "travel_notes",
+      "weight": 2,
+      "lines": [
+        "A traveler who watches the terrain spends less time falling off it.",
+        "The best route isn't always the shortest one.",
+        "Information is worth its weight in gold. Remember what you discover.",
+        "Three trunks, one enormous tree, and enough climbing to make your legs complain.",
+        "If a plant looks springy, there's only one way to find out. Hopefully just one.",
+        "Every good expedition starts with a destination and a backup plan.",
+        "If you find something nobody has ever seen before, remember who told you where to look!"
+      ]
+    },
+    {
+      "id": "atlas_environmental_text",
+      "speaker": "Atlas",
+      "category": "environmental_discovery",
+      "weight": 4,
+      "lines": [
+        "Atlas Entry — Alvatar: An ancient tree whose upper reaches disappear into the clouds.",
+        "Field Note: Certain plants appear capable of returning a traveler to the air.",
+        "Atlas Entry — The Lower Canopy: Some leaves are not as stationary as they first appear.",
+        "Field Note: Luminous buds have been observed near unusual changes in direction.",
+        "Atlas Entry — The High Canopy: Branches at this elevation may not support prolonged weight.",
+        "Field Note: The wind grows stronger above the canopy.",
+        "Atlas Entry — The Cloudline: The upper reaches of Alvatar are exposed to powerful air currents.",
+        "Unrecorded Discovery: A creature was observed beyond the marked route. Its behavior remains unknown.",
+        "Atlas Entry — The Vinebound Peak: Three unusual growths surround a structure at the summit. Their purpose has not yet been determined."
+      ]
+    }
+  ]
+}
