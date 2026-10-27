@@ -1,5 +1,5 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
-import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, evenPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
+import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, defaultPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
@@ -119,8 +119,12 @@ export interface SaveResult {
   message: string;
 }
 
-// A new climb's number of platforms (the panel's field starts with the open climb's).
-export const DEFAULT_PLATFORMS = 1000;
+// The plan Generate follows (owner, 2026-10-27): the world's stages as set in the world
+// editor, each its number of floors with its hand-made intro first; the last stage is
+// the endless part after them.
+export function worldPlan(): TierPlan[] {
+  return defaultPlan(editorWorld().tiers);
+}
 
 function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000_000);
@@ -141,7 +145,7 @@ export function blankClimb(type: ClimbType): Climb | null {
   const id = nextClimbId(type);
   if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: evenPlan(world.tiers, DEFAULT_PLATFORMS), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: worldPlan(), platforms: [], walls: [] };
 }
 
 // What to show when nothing else is open: the world's first saved climb, else a new atlas one.
@@ -158,6 +162,9 @@ class EditorModel {
   // Armed toolbox type (null = select and drag), and the last edit's message.
   tool: ToolKind | null = null;
   notice = '';
+  // Changes since the climb was opened from or saved to the repo (owner, 2026-10-27:
+  // nothing goes to the repo until Save to repo).
+  unsaved = false;
   // Remembered view (height at the centre of the screen, and zoom).
   viewH = 400;
   zoom = 0.5;
@@ -177,7 +184,10 @@ class EditorModel {
 
   // Notify the panel and scene. `persist` saves the draft too.
   changed(persist = true): void {
-    if (persist) this.saveDraft();
+    if (persist) {
+      this.unsaved = true;
+      this.saveDraft();
+    }
     for (const fn of this.listeners) fn();
   }
 
@@ -202,17 +212,20 @@ class EditorModel {
     return allWorlds();
   }
 
-  newClimb(type: ClimbType): void {
+  // A new climb of the type, generated from the world's stages; false when the world
+  // already has all its climbs of that type.
+  newClimb(type: ClimbType): boolean {
     const blank = blankClimb(type);
     if (!blank) {
       this.notice = `${editorWorld().name} already has its ${CLIMBS_PER_WORLD} ${type} climbs. Open one to change it.`;
       this.changed(false);
-      return;
+      return false;
     }
     this.climb = blank;
     this.selected = null;
     this.planIssues = planProblems(this.climb.plan);
-    this.generateCount(DEFAULT_PLATFORMS);
+    this.generateFromWorld();
+    return true;
   }
 
   open(climb: Climb): void {
@@ -222,7 +235,10 @@ class EditorModel {
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
     this.planIssues = planProblems(this.climb.plan);
     this.recheck();
-    this.changed();
+    // As saved in the repo: nothing to save yet.
+    this.unsaved = false;
+    this.saveDraft();
+    this.changed(false);
   }
 
   setPlan(plan: TierPlan[]): void {
@@ -267,14 +283,15 @@ class EditorModel {
     this.changed();
   }
 
-  // The World Generator's process (owner, 2026-10-25): a number of platforms, split
-  // evenly into the world's tiers (evenPlan), generated afresh: platforms, wallbounces,
-  // treats and pushers, a store on every multiple of a tier's share. Everything is
-  // editable afterwards.
-  generateCount(total: number, newSeed = false): void {
+  // Generate (owner, 2026-10-27; it was a typed number of platforms split evenly into the
+  // tiers, 2026-10-25): the whole climb made afresh from the world's stages (worldPlan),
+  // platforms, wallbounces, treats and pushers, a store every PLACEMENT.rules.stores
+  // floors; a new layout every time when `newSeed`. Only the draft changes: the repo
+  // file is written by Save to repo. Everything is editable afterwards.
+  generateFromWorld(newSeed = false): void {
     if (newSeed) this.climb.seed = randomSeed();
     const tiers = editorWorld().tiers;
-    const plan = evenPlan(tiers, total);
+    const plan = worldPlan();
     const storeEvery = storeEveryOf(plan, tiers, PLACEMENT.rules.stores.everyFloors);
     const made = generateClimbPlatforms(plan, tiers, this.climb.seed, PLACEMENT.rules, climbReach(), undefined, undefined, [], { storeEvery, reference: plan });
     this.climb.plan = plan;
@@ -616,7 +633,11 @@ class EditorModel {
     try {
       const res = await fetch('/__climbs/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.climb) });
       const out = (await res.json()) as { ok: boolean; path?: string; message?: string };
-      return out.ok ? { ok: true, message: `Saved ${out.path}` } : { ok: false, message: out.message ?? 'Save failed' };
+      if (!out.ok) return { ok: false, message: out.message ?? 'Save failed' };
+      this.unsaved = false;
+      this.saveDraft();
+      this.changed(false);
+      return { ok: true, message: `Saved ${out.path}` };
     } catch (error) {
       return { ok: false, message: `Save failed: ${String(error)}` };
     }
@@ -624,7 +645,7 @@ class EditorModel {
 
   private saveDraft(): void {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ climb: this.climb, lastGeneratedPlan: this.lastGeneratedPlan, viewH: this.viewH, zoom: this.zoom }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ climb: this.climb, lastGeneratedPlan: this.lastGeneratedPlan, viewH: this.viewH, zoom: this.zoom, unsaved: this.unsaved }));
     } catch {
       // Draft saving is a convenience; ignore blocked storage.
     }
@@ -634,7 +655,7 @@ class EditorModel {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (!raw) return null;
-      const draft = JSON.parse(raw) as { climb?: Climb; lastGeneratedPlan?: TierPlan[]; viewH?: number; zoom?: number };
+      const draft = JSON.parse(raw) as { climb?: Climb; lastGeneratedPlan?: TierPlan[]; viewH?: number; zoom?: number; unsaved?: boolean };
       if (draft.climb?.version !== 1) return null;
       // A draft of a world that no longer exists, or with tiers its world no longer
       // has, is dropped.
@@ -642,6 +663,8 @@ class EditorModel {
       if (!world || !draft.climb.plan.every((t) => world.tiers.some((w) => w.id === t.tier))) return null;
       editingWorldId = world.id;
       this.lastGeneratedPlan = draft.lastGeneratedPlan;
+      // An older draft didn't record it: assume it has changes.
+      this.unsaved = draft.unsaved !== false;
       if (typeof draft.viewH === 'number') this.viewH = draft.viewH;
       if (typeof draft.zoom === 'number') this.zoom = draft.zoom;
       return draft.climb;

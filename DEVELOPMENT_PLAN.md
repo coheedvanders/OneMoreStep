@@ -794,6 +794,13 @@ Owner, 2026-10-27: a world editor property for the atlas's manga story, opened b
 - [x] world.json `atlas.story` (validated https address), the world editor field, The Sprout Trail's address saved, the Story button opening it in an in-game reader (`ui/StoryReader.ts`) with CLOSE, Esc and a new-tab link. *(Game dev server: the reader framed the address; Esc closed only the reader. World Builder: the field showed it; an http address was refused on Save. `tests/content.test.ts`; 146 tests pass; both builds pass.)*
 - [ ] Not verified: the story page itself inside the frame (the reader's host is blocked from the sandbox, so whether it allows framing is unknown; the new-tab link covers a refusal), on the iPhone.
 
+## Milestone 9z4 — Generate by the World's Stages
+
+Owner, 2026-10-27: the World Generator's Generate shows the tiers from the world's stages; Generate (new or existing climb) regenerates by the world's setup, prompts that the platforms were generated for that climb and refreshes the live preview; nothing is saved to the repo until Save to repo.
+
+- [x] Generate by `worldPlan()` (the world's stage floors and intros), its section listing them, a prompt and a fresh preview, unsaved state shown until Save to repo. *(World Builder dev server, scripted: listed stages, a 999-platform climb on the world's tiers, the prompt, the preview matching, the repo untouched until Save; `npm run build`, `npm run build:builder`, `npm test` pass.)*
+- [ ] Owner: stores every 200 floors (it was a tier's share with the even split); `evenPlan` is no longer used by the World Builder (kept in shared code and its tests).
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1028,6 +1035,7 @@ Most of these are implemented; later rows below revise some of them.
 | Round 4b (2026-10-27): stage lists as plain lists (+, dropdown, ✕), only the listed generated in auto generation, any added by hand in the live editor; loading screens with the real-time status on every screen; Generate with a busy card, a fresh preview and a completion prompt | Confirmed (owner); implemented (Milestone 9z). Temporary (mine): the loading screen's and prompt's look and wording; a listed type keeps its usual start when it already comes in the stage |
 | Game-over screen (owner, 2026-10-27; the matrix of the same day withdrawn): only the floor and time, a floor count-up, a near-miss line, ONE MORE STEP! instead of TAP TO RETRY, and a new-best celebration (gold count, NEW BEST! ribbon, pastel confetti, treats, sun rays, the pet's celebration) in the game's art style | Confirmed (owner); implemented (Milestone 9z2). Look, words and timing temporary (`RUN.gameOver`, `RUN.copy.over`) |
 | The atlas's Story opens the world's manga (world.json `atlas.story`, set in the world editor), read inside the game with a new-tab link (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z3). Reading it in a frame in the game, and the reader's look, are mine (temporary) |
+| Generate lays a climb out by the world's stages (their floors and hand-made intros), shows them, prompts when done and refreshes the preview; the repo is written only by Save to repo (owner, 2026-10-27; replaces the typed count split evenly, 2026-10-25) | Confirmed (owner); implemented (Milestone 9z4). Stores every 200 floors (mine, temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

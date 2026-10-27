@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
+import { planLength, WORLD_WIDTH } from '../../../shared/src/levels/climb';
 import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
-import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type TypeName } from './editorModel';
+import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, worldPlan, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { HazardRangeModal } from './HazardRangeModal';
@@ -157,7 +157,7 @@ class PlayEditor {
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
         // A new pet: the test-play starts again with it, from the floor the pet stands on.
         petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
-        generate: (total) => this.generate(total),
+        generate: () => this.generate(),
       },
     );
     scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
@@ -288,6 +288,8 @@ class PlayEditor {
       children.splice(4, 0, choices);
     }
     if (editorModel.notice) children.push(line(editorModel.notice, 'warning'));
+    // Nothing reaches the repo until Save to repo (owner, 2026-10-27).
+    if (editorModel.unsaved) children.push(line('● Not saved to the repo yet: ☰ MENU › Save to repo.', 'warning'));
     this.bar.replaceChildren(...children);
   }
 
@@ -332,19 +334,21 @@ class PlayEditor {
   // there was no sign it had finished): a busy card while the climb is made, then the
   // test-play starts afresh on the new climb from the floor of the same number (a fresh
   // scene, so nothing of the old layout is left), and a prompt says it is done.
-  private async generate(total: number): Promise<void> {
+  private async generate(): Promise<void> {
+    const total = planLength(worldPlan());
     this.restarting = true;
     try {
-      await runBusy(`Generating ${total} floors…`, () => editorModel.generateCount(total, true));
+      await runBusy(`Generating ${total} platforms…`, () => editorModel.generateFromWorld(true));
     } catch (error) {
       this.restarting = false;
       showToast(`Generate failed: ${String(error)}`, true);
       return;
     }
     this.panel.close();
-    const startAt = Math.min(this.scene.standingFloor, editorModel.climb.platforms.length);
-    showToast(`✓ Generated ${editorModel.climb.platforms.length} floors (seed ${editorModel.climb.seed}): the preview shows the new climb`);
-    this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt, cheats: loadCheats() });
+    const { climb } = editorModel;
+    const startAt = Math.min(this.scene.standingFloor, climb.platforms.length);
+    showToast(`✓ Generated ${climb.platforms.length} platforms for ${climb.name} (seed ${climb.seed}). The preview shows them; they reach the repo when you press Save to repo.`, false, 6000);
+    this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(climb), startAt, cheats: loadCheats() });
   }
 
   // Back to pet: the view follows the pet again.

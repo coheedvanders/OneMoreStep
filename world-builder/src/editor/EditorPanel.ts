@@ -1,10 +1,10 @@
-import { planLength, storeEveryOf } from '../../../shared/src/levels/climb';
+import { planLength } from '../../../shared/src/levels/climb';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput, runBusy, showToast } from './editorDom';
 import { RangeModal } from './RangeModal';
-import { DEFAULT_PLATFORMS, editorModel, editorWorld } from './editorModel';
+import { editorModel, editorWorld, worldPlan } from './editorModel';
 import { loadCheats, saveCheats } from './testCheats';
 import { allPets } from '../../../game/src/content/content';
 import { getSelectedPet, setSelectedPet } from '../../../game/src/state/petSelectionStore';
@@ -28,7 +28,7 @@ export interface PanelActions {
   petChanged?(): void;
   // Generate (owner, 2026-10-27: with a busy card and a prompt when it is done): over a
   // test-play the play editor runs it and rebuilds the preview.
-  generate?(total: number): Promise<void>;
+  generate?(): Promise<void>;
 }
 
 // In the run menu's look (owner, 2026-10-24): a cream card with a green edge, brown ink,
@@ -143,37 +143,46 @@ export class EditorPanel {
       el('div', { className: 'muted', textContent: `${saved.length} of ${CLIMBS_PER_WORLD} ${type} climbs saved; each run picks one at random. File: ${world.id}-${type}-${climb.id}.json` }),
       el('label', {}, 'Name', name),
       el('div', { className: 'row' }, el('span', {}, 'Seed'), seed, reroll, save),
+      // Nothing reaches the repo until Save to repo (owner, 2026-10-27).
+      el('div', { className: editorModel.unsaved ? 'warning' : 'muted', textContent: editorModel.unsaved ? '● Changes not saved to the repo yet: Save to repo writes them.' : '✓ The same as in the repo.' }),
       el('div', { className: 'muted', textContent: this.status }),
     );
   }
 
-  // Generate (owner, 2026-10-24: no plan editor; Generate does the job). The plan stays
-  // the world's default: its hand-editable (manual) stretches are listed for reference.
+  // Generate (owner, 2026-10-27: the tiers come from the world's stages; it was a typed
+  // number of platforms split evenly, 2026-10-25). It shows the world's stages as Generate
+  // will lay them out, and a note when this climb was made with other tiers.
   private renderPlan(): void {
-    const plan = editorModel.climb.plan;
-    // Number of platforms → the world's tiers, a fifth each (owner, 2026-10-25).
-    const count = numberInput(planLength(plan) || DEFAULT_PLATFORMS, () => undefined, 50);
-    count.min = String(editorWorld().tiers.length);
+    const world = editorWorld();
+    const plan = worldPlan();
+    const total = planLength(plan);
+    const name = (id: string) => world.tiers.find((w) => w.id === id)?.name ?? id;
     const generate = el('button', { textContent: 'Generate' });
-    generate.title = 'Make the whole climb afresh: platforms, wallbounces, treats';
+    generate.title = "Make the whole climb afresh from the world's stages: platforms, wallbounces, treats (a new layout every time)";
     generate.addEventListener('click', () => {
-      const total = Math.round(Number(count.value));
-      if (!Number.isFinite(total) || total < editorWorld().tiers.length) return;
-      if (editorModel.climb.platforms.length && !confirm(`Generate ${total} platforms afresh? Every edit to this climb is replaced.`)) return;
-      // A new layout every time (owner, 2026-10-27: Generate seemed to do nothing, because
-      // the same seed made the same floors again); the seed shown is the new one.
-      if (this.actions.generate) return void this.actions.generate(total);
-      void runBusy(`Generating ${total} floors…`, () => editorModel.generateCount(total, true)).then(() => {
-        this.setStatus(`Generated ${total} floors (seed ${editorModel.climb.seed}).`);
-        showToast(`✓ Generated ${total} floors`);
+      if (editorModel.climb.platforms.length && !confirm(`Generate ${total} platforms afresh from ${world.name}'s stages? Every edit to this climb is replaced. Nothing is saved to the repo until you press Save to repo.`)) return;
+      if (this.actions.generate) return void this.actions.generate();
+      void runBusy(`Generating ${total} platforms…`, () => editorModel.generateFromWorld(true)).then(() => {
+        this.setStatus(`Generated ${total} platforms (seed ${editorModel.climb.seed}).`);
+        showToast(`✓ Generated ${total} platforms for ${editorModel.climb.name}. Not saved to the repo yet: Save to repo writes it.`, false, 5000);
       });
     });
-    const tiers = plan.map((t) => `${t.from}–${t.to} ${editorWorld().tiers.find((w) => w.id === t.tier)?.name ?? t.tier}`);
-    const every = storeEveryOf(plan, editorWorld().tiers, PLACEMENT.rules.stores.everyFloors);
+    const stages = plan.map((t) => {
+      const manual = t.ranges.find((r) => r.mode === 'manual');
+      return `${name(t.tier)} #${t.from}–${t.to}${manual ? ` (hand-made intro #${manual.from}–${manual.to})` : ''}`;
+    });
+    const endless = world.tiers[world.tiers.length - 1];
+    const current = editorModel.climb.plan;
+    const differs = JSON.stringify(current.map((t) => [t.tier, t.from, t.to])) !== JSON.stringify(plan.map((t) => [t.tier, t.from, t.to]));
     this.sections.plan.replaceChildren(
       el('h2', {}, 'Generate'),
-      el('div', { className: 'row' }, 'Platforms', count, generate),
-      el('div', { className: 'muted' }, `Tiers: ${tiers.join(' · ')}. A store every ${every} floors; endless after #${planLength(plan)}.`),
+      el('div', {}, `From ${world.name}'s ${world.tiers.length} stages (✎ Edit world to change them):`),
+      ...stages.map((line) => el('div', { className: 'muted' }, `• ${line}`)),
+      el('div', { className: 'muted' }, `• ${endless.name} #${total + 1}+ (endless, generated during each run)`),
+      el('div', { className: 'row' }, el('span', {}, `${total} platforms, a store every ${PLACEMENT.rules.stores.everyFloors} floors.`), generate),
+      ...(differs && current.length
+        ? [el('div', { className: 'warning' }, `This climb was laid out differently (${current.map((t) => `${name(t.tier)} #${t.from}–${t.to}`).join(' · ')}); Generate lays it out by the stages above.`)]
+        : []),
       ...editorModel.planIssues.map((p) => el('div', { className: 'error', textContent: p })),
     );
   }

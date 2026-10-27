@@ -4,7 +4,7 @@ import { allWorlds } from '../../../game/src/content/content';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
 import { CLIMBS_PER_WORLD, climbTypeOf, type Climb, type ClimbType } from '../../../shared/src/levels/climb';
 import { BUILDER_SCENE } from './builderKeys';
-import { el, ensureEditorStyle } from './editorDom';
+import { el, ensureEditorStyle, runBusy, showToast } from './editorDom';
 import { editorModel, editorWorld } from './editorModel';
 import { attachPlayEditor } from './PlayEditor';
 import { loadCheats } from './testCheats';
@@ -63,10 +63,18 @@ export class BuilderScene extends Phaser.Scene {
     this.play();
   }
 
+  // A new climb is generated from the world's stages, then opens in the live editor with a
+  // prompt (owner, 2026-10-27); it reaches the repo with Save to repo.
   private newClimb(world: string, type: ClimbType): void {
-    editorModel.setWorld(world);
-    editorModel.newClimb(type);
-    this.play();
+    void runBusy(`Generating a new ${type} climb…`, () => {
+      editorModel.setWorld(world);
+      return editorModel.newClimb(type);
+    }).then((made) => {
+      const { climb } = editorModel;
+      if (!made) return this.render();
+      showToast(`✓ Generated ${climb.platforms.length} platforms for ${climb.name}. Not saved to the repo yet: ☰ MENU › Save to repo.`, false, 6000);
+      this.play();
+    });
   }
 
   private button(text: string, onClick: () => void, className = '', title = ''): HTMLButtonElement {
