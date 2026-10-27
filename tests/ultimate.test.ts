@@ -6,33 +6,37 @@ import { ULTIMATE } from '../game/src/config/abilityConfig.ts';
 import { pickSkip, UltimateMeter } from '../game/src/state/ultimate.ts';
 import { buyItem, storeOffer } from '../game/src/state/store.ts';
 
-test('the owner\'s values: max 75, +2 a combo landing, +10 a skip of +5 or more', () => {
+test('the owner\'s values: max 75; a +1 combo landing adds nothing, a skip of +2 adds 1, +5 or more adds 10', () => {
   assert.equal(ULTIMATE.max, 75);
-  assert.equal(ULTIMATE.perComboLanding, 2);
-  assert.equal(ULTIMATE.skipFrom, 5);
-  assert.equal(ULTIMATE.perSkip, 10);
+  assert.equal(ULTIMATE.perComboLanding, 0);
+  assert.equal(ULTIMATE.skipFrom, 2);
+  assert.equal(ULTIMATE.perSkip, 1);
+  assert.equal(ULTIMATE.bigSkipFrom, 5);
+  assert.equal(ULTIMATE.perBigSkip, 10);
 });
 
-test('a combo landing adds 2, a skip of +5 or more adds 10 instead, nothing for 0 floors', () => {
+test('only skips charge: +1 nothing, +2 to +4 one, +5 or more 10 instead', () => {
   const u = new UltimateMeter(ULTIMATE);
   assert.equal(u.chargeFor(0), 0);
-  assert.equal(u.chargeFor(1), 2);
-  assert.equal(u.chargeFor(4), 2);
-  assert.equal(u.chargeFor(5), 10, 'instead of the 2, not on top');
+  assert.equal(u.chargeFor(1), 0);
+  assert.equal(u.chargeFor(2), 1);
+  assert.equal(u.chargeFor(4), 1);
+  assert.equal(u.chargeFor(5), 10, 'instead of the 1, not on top');
   assert.equal(u.chargeFor(9), 10);
   u.landing(1);
   u.landing(3);
   u.landing(6);
-  assert.equal(u.charge, 14);
-  assert.ok(Math.abs(u.fraction - 14 / 75) < 1e-9);
+  assert.equal(u.charge, 11);
+  assert.ok(Math.abs(u.fraction - 11 / 75) < 1e-9);
 });
 
 test('full at 75, never past it; ready until started', () => {
   const u = new UltimateMeter(ULTIMATE);
-  for (let i = 0; i < 6; i++) assert.equal(u.landing(7), false); // 60
+  for (let i = 0; i < 7; i++) assert.equal(u.landing(7), false); // 70
   assert.equal(u.start(), false, 'not full yet');
-  for (let i = 0; i < 7; i++) assert.equal(u.landing(1), false); // 74
-  assert.equal(u.landing(1), true, 'the landing that fills it makes it ready');
+  for (let i = 0; i < 4; i++) assert.equal(u.landing(2), false); // 74
+  assert.equal(u.landing(1), false, 'a +1 landing adds nothing');
+  assert.equal(u.landing(3), true, 'the landing that fills it makes it ready');
   assert.equal(u.charge, 75, 'capped at the max');
   assert.equal(u.phase, 'ready');
   assert.equal(u.landing(9), false, 'no more charging while ready');

@@ -138,7 +138,7 @@
     "grab": {
       "sheet": "wallgrab",
       "frames": [1, 2, 3, 4],
-      "fps": 12
+      "fps": 30
     },
     "wallJump": {
       "sheet": "wallgrab",

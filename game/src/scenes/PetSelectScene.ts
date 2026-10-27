@@ -26,6 +26,7 @@ interface PetCard {
   container: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Graphics;
   sprite: Phaser.GameObjects.Sprite;
+  anim: string;
 }
 
 export class PetSelectScene extends Phaser.Scene {
@@ -98,7 +99,8 @@ export class PetSelectScene extends Phaser.Scene {
       .sprite(0, CARD.height / 2 - 90, visual.textureKey)
       .setOrigin(visual.originX, visual.originY)
       .setScale(visual.spriteScale * OPENING.petSelect.petScale);
-    sprite.play(petAnimKey(pet, select ? 'select' : 'idle'));
+    // Only the selected pet plays it (owner, 2026-10-27; refresh); the others hold its first pose.
+    const anim = petAnimKey(pet, select ? 'select' : 'idle');
     const name = this.add
       .text(0, CARD.height / 2 - 52, petName(pet), {
         fontFamily: text.fontFamily,
@@ -111,7 +113,7 @@ export class PetSelectScene extends Phaser.Scene {
     const container = this.add.container(0, 0, [frame, sprite, name]);
     container.setSize(CARD.width, CARD.height).setInteractive({ useHandCursor: true });
     container.on(Phaser.Input.Events.POINTER_DOWN, () => this.choose(pet));
-    return { pet, container, frame, sprite };
+    return { pet, container, frame, sprite, anim };
   }
 
   private createStartButton(): Phaser.GameObjects.Container {
@@ -135,11 +137,17 @@ export class PetSelectScene extends Phaser.Scene {
     this.scene.start(DEV_FLAGS.roomOverride !== null ? SCENE_KEYS.playground : OPENING.petSelect.destination);
   }
 
-  // Show which pet is selected: a bold outline and slightly larger; the others are
-  // dimmed.
+  // Show which pet is selected: a bold outline, slightly larger, and its animation
+  // playing; the others are dimmed and still (owner, 2026-10-27).
   private refresh(): void {
     for (const card of this.cards) {
       const on = card.pet === this.selected;
+      if (on && !card.sprite.anims.isPlaying) card.sprite.play(card.anim);
+      else if (!on && (card.sprite.anims.isPlaying || !card.sprite.anims.currentAnim)) {
+        // Back to its first pose, held.
+        card.sprite.play(card.anim);
+        card.sprite.anims.pause();
+      }
       const { width: w, height: h, radius: r } = CARD;
       card.frame.clear();
       card.frame.fillStyle(0xfff6e6, on ? 0.97 : 0.8).fillRoundedRect(-w / 2, -h / 2, w, h, r);

@@ -42,10 +42,19 @@ export const OPENING = {
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
     startButton: 'START',
-    // The world's two kinds of climb (owner, 2026-10-26).
+    // The world's two kinds of climb (owner, 2026-10-26), as two picture tiles
+    // (owner, 2026-10-27: "not just dull buttons"; WorldSelectScene). {floors}, {best}
+    // are filled in.
     atlasButton: 'ATLAS',
+    atlasHint: 'Climb {floors} floors to find the book',
+    atlasHintPlain: 'Find the book at the top',
+    atlasFound: 'Found! Play the intro again',
     endlessButton: 'ENDLESS',
+    endlessHint: 'Climb forever',
+    endlessBest: 'BEST {best}',
     endlessLocked: 'Find the atlas first',
+    // The tiles' size and motion (logical px, ms).
+    modeTile: { width: 300, height: 330, gap: 28, radius: 26, bookHeight: 150, bobPx: 8, bobMs: 1600, sparkles: 7, sparkleMs: 2600 },
     bestFloor: 'BEST FLOOR',
     noBest: 'No best yet',
     // A greyed card after the worlds: more are coming (owner, 2026-10-24).

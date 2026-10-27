@@ -1,7 +1,36 @@
 import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content/content';
-import { validateWorld, WORLD_PLATFORM_KEYS } from '../../../shared/src/content/schema';
+import { STAGE_DANGERS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import { STORM_CLOUD } from '../../../game/src/config/platformConfig';
+
+// The floor each listable type starts at by the usual rules (placementConfig.ts, the
+// storm's STORM_CLOUD.from; the bees only come where a climb's Hazard ranges put them).
+function usualStart(kind: string): number {
+  const r = PLACEMENT.rules;
+  const unlock = (...kinds: string[]) => Math.min(...r.unlocks.filter((u) => kinds.includes(u.kind)).map((u) => u.from));
+  switch (kind) {
+    case 'moving':
+      return unlock('moverX', 'moverY');
+    case 'bouncy':
+      return unlock('mushroom');
+    case 'temporary':
+      return unlock('leaf');
+    case 'wallbounce':
+      return r.gates.fromFloor;
+    case 'falling':
+      return r.hazards.falling.from;
+    case 'fading':
+      return r.hazards.fading.from;
+    case 'punisher':
+      return STORM_CLOUD.from;
+    case 'pusher-blocker':
+      return r.pushers.from;
+    default:
+      return Infinity;
+  }
+}
 
 // The world editor (owner, 2026-10-26): makes a new world or changes one, saved as
 // game/content/worlds/<uniqueName>/world.json (version 2, the owner's structure). Its
@@ -47,6 +76,63 @@ function pixelsOf(path: string): Promise<Pixels> {
   return p;
 }
 
+// A picked asset's look (owner, 2026-10-27): its first frame (or its measured box), or
+// the whole image, on a checkerboard so transparency shows. Drawn once the image loads.
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+function imageOf(path: string): Promise<HTMLImageElement> {
+  let p = imageCache.get(path);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`could not load assets/${path}`));
+      img.src = assetUrl(path);
+    });
+    imageCache.set(path, p);
+  }
+  return p;
+}
+
+const PREVIEW = { height: 84, maxWidth: 260 };
+
+function preview(entry: Obj, imageKey = 'image'): HTMLCanvasElement {
+  const canvas = el('canvas', { className: 'asset-preview', title: String(entry[imageKey] ?? '') });
+  canvas.width = PREVIEW.height;
+  canvas.height = PREVIEW.height;
+  const path = entry[imageKey];
+  if (typeof path !== 'string' || !path) return canvas;
+  const rect = (Array.isArray(entry.frames) && Array.isArray(entry.frames[0]) ? entry.frames[0] : Array.isArray(entry.bbox) ? entry.bbox : Array.isArray(entry.box) ? entry.box : null) as number[] | null;
+  void imageOf(path)
+    .then((img) => {
+      const [x0, y0, x1, y1] = rect ?? [0, 0, img.naturalWidth, img.naturalHeight];
+      const w = Math.max(1, x1 - x0);
+      const h = Math.max(1, y1 - y0);
+      const scale = Math.min(PREVIEW.height / h, PREVIEW.maxWidth / w);
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      canvas.getContext('2d')?.drawImage(img, x0, y0, w, h, 0, 0, canvas.width, canvas.height);
+    })
+    .catch(() => (canvas.title = `Missing: assets/${path}`));
+  return canvas;
+}
+
+const STYLE = `
+.world-editor .asset-preview { display: block; max-width: 100%; border-radius: 10px; border: 2px solid #d9c3a0; margin: 4px 0;
+  background: repeating-conic-gradient(#efe2c9 0% 25%, #fff6e6 0% 50%) 0 0 / 16px 16px; }
+.world-editor .tier.stage { position: relative; padding-right: 44px; }
+.world-editor .tier.stage button.stage-remove { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  background: #a69a8a; color: #fff; font-size: 14px; line-height: 28px; }
+.world-editor .chips button { padding: 3px 10px; border-radius: 12px; font-size: 13px; background: #d9cbb4; color: #6b5a45; box-shadow: none; }
+.world-editor .chips button.on { background: #3f7a5a; color: #fff; }
+.world-editor .chips button:disabled { opacity: 1; background: #b9cdbf; color: #3f2a1a; }
+.world-editor .chips .label { min-width: 70px; color: #7a6a55; }
+`;
+
+function ensureStyle(): void {
+  if (document.getElementById('world-editor-style')) return;
+  document.head.append(el('style', { id: 'world-editor-style', textContent: STYLE }));
+}
+
 // Measure an asset entry from its image: frames for a sheet, the box for a single image,
 // and the walkable top and surface for a platform. Fields it doesn't know stay as they
 // are (edit them by hand).
@@ -88,6 +174,7 @@ export class WorldEditor {
   private status = '';
 
   constructor() {
+    ensureStyle();
     this.modal = new Modal('editor-world', () => undefined, 44, 'world-editor');
     this.modal.card.style.width = 'min(680px, calc(100vw - 24px))';
   }
@@ -154,7 +241,8 @@ export class WorldEditor {
     }
     select.addEventListener('change', async () => {
       o[key] = select.value;
-      if (!measure) return;
+      // The preview follows the pick.
+      if (!measure) return this.render();
       this.status = `Measuring ${select.value}…`;
       this.render();
       try {
@@ -203,6 +291,7 @@ export class WorldEditor {
     return [
       el('div', { className: 'row' }, el('strong', {}, title), el('span', { className: 'muted' }, frames)),
       el('div', { className: 'row' }, this.assetSelect(entry, 'image', filter, true), remeasure),
+      preview(entry),
       el('div', { className: 'row' }, ...fields),
     ];
   }
@@ -233,20 +322,35 @@ export class WorldEditor {
 
   private stages(): Node[] {
     const stages = (this.w.stages as Obj[]).slice().sort((a, b) => (a.index as number) - (b.index as number));
+    // Each stage's floors by its default size (Generate may split a climb evenly instead).
+    let next = 1;
+    const bounds = stages.map((s, i) => {
+      const from = next;
+      const to = i === stages.length - 1 ? Infinity : from + (typeof s.floors === 'number' ? s.floors : 200) - 1;
+      next = to + 1;
+      return { from, to };
+    });
     const rows = stages.map((s, i) => {
       const last = i === stages.length - 1;
-      const remove = el('button', { className: 'danger', textContent: '✕', title: 'Remove this stage', disabled: stages.length <= 2 });
+      // Top right, grey (owner, 2026-10-27).
+      const remove = el('button', { className: 'stage-remove', textContent: '✕', title: 'Remove this stage', disabled: stages.length <= 2 });
       remove.addEventListener('click', () => {
         this.w.stages = stages.filter((x) => x !== s).map((x, j) => ({ ...x, index: j + 1 }));
         this.render();
       });
-      return this.block(
-        el('div', { className: 'row' }, el('strong', {}, `${i + 1}.`), this.text(s, 'title'), remove),
+      const block = this.block(
+        remove,
+        el('div', { className: 'row' }, el('strong', {}, `${i + 1}.`), this.text(s, 'title')),
         el('div', { className: 'row' }, 'Background', this.assetSelect(s, 'bg_asset', (p) => /\.(jpe?g|png|webp)$/.test(p) && /background/.test(p), false)),
+        preview(s, 'bg_asset'),
         last
           ? el('div', { className: 'muted' }, 'The last stage is endless.')
           : el('div', { className: 'row' }, 'Floors', this.num(s, 'floors', true), 'Hand-made intro', this.num(s, 'intro', true), 'Blend from', this.num(s, 'start', true)),
+        this.chips(s, bounds[i], 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms', ['Standard', 'Store']),
+        this.chips(s, bounds[i], 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
       );
+      block.classList.add('stage');
+      return block;
     });
     const add = el('button', { className: 'secondary', textContent: '+ Add a stage' });
     add.addEventListener('click', () => {
@@ -260,9 +364,51 @@ export class WorldEditor {
     return [
       el('h2', {}, 'Stages'),
       el('div', { className: 'muted' }, "Saved climbs plan by stage: keep a stage's id when climbs use it."),
+      el('div', { className: 'muted' }, 'Each stage lists the platforms and dangers that can be generated in it (green: can come, from the floor shown). They start as the usual rules give them (leaves #30, falling #100, the storm #800 …). Turning one on in a stage before its usual floor brings it from the stage\'s first floor; turning one off keeps it out of the stage. Bees come only where a climb\'s Hazard ranges put them, unless a stage turns them on; a climb\'s Hazard ranges decide their danger by themselves. Hand-placed platforms are always kept.'),
       ...rows,
       el('div', { className: 'row' }, add),
     ];
+  }
+
+  // A stage's list of what can be generated there (owner, 2026-10-27; the game's rules in
+  // shared/src/levels/stageAllow.ts). Without a list the chips show what the usual rules
+  // bring into the stage's floors; the file keeps a list only while it differs from that.
+  private chips<K extends string>(s: Obj, stage: { from: number; to: number }, key: string, kinds: readonly K[], label: (k: K) => string, title: string, always: string[] = []): HTMLElement {
+    const list = Array.isArray(s[key]) ? (s[key] as K[]) : null;
+    const usual = (k: K) => Number.isFinite(usualStart(k)) && usualStart(k) <= stage.to;
+    const on = (k: K) => (list ? list.includes(k) : usual(k));
+    const row = el('div', { className: 'row chips' }, el('span', { className: 'label' }, title));
+    for (const name of always) row.append(el('button', { textContent: name, disabled: true, title: 'Always generated' }));
+    for (const k of kinds) {
+      // Where it starts in this stage: its usual floor if that is inside, else the stage's first.
+      const start = usual(k) ? Math.max(stage.from, usualStart(k)) : stage.from;
+      const b = el('button', {
+        className: on(k) ? 'on' : '',
+        textContent: on(k) && start > stage.from ? `${label(k)} #${start}` : label(k),
+        title: on(k) ? `Can be generated here from #${start} (click to leave it out)` : `Left out here (click to bring it from #${start})`,
+      });
+      b.addEventListener('click', () => {
+        const chosen = kinds.filter((x) => (x === k ? !on(x) : on(x)));
+        if (kinds.every((x) => chosen.includes(x) === usual(x))) delete s[key];
+        else s[key] = chosen;
+        this.render();
+      });
+      row.append(b);
+    }
+    return row;
+  }
+
+  private platformLabel(k: (typeof STAGE_PLATFORMS)[number]): string {
+    if (k === 'falling') return 'Falling';
+    if (k === 'fading') return 'Fading';
+    const entry = (this.w.platform as Obj | undefined)?.[k];
+    return isObj(entry) && typeof entry.name === 'string' && entry.name ? entry.name : k;
+  }
+
+  private dangerLabel(k: (typeof STAGE_DANGERS)[number]): string {
+    const entry = k === 'pusher-blocker' ? (this.w.platform as Obj | undefined)?.[k] : ((this.w[k] as Obj[] | undefined) ?? [])[0];
+    const fallback = { punisher: 'Storm cloud', chaser: 'Chaser', 'pusher-blocker': 'Wall pusher' }[k];
+    return isObj(entry) && typeof entry.name === 'string' && entry.name ? entry.name : fallback;
   }
 
   private platforms(): Node[] {
@@ -354,8 +500,9 @@ export class WorldEditor {
       this.isNew ? 'New world' : `Edit ${String(this.w.name)}`,
       status,
       ...this.identity(),
-      ...this.stages(),
+      // The platforms before the stages (owner, 2026-10-27), whose lists name them.
       ...this.platforms(),
+      ...this.stages(),
       ...this.ambients(),
       ...this.dangers(),
       ...this.effects(),

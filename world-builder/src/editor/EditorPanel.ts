@@ -26,6 +26,8 @@ export interface PanelActions {
   cheatsChanged?(): void;
   // Another pet picked to test with (a running test-play restarts with it).
   petChanged?(): void;
+  // Generate made a new climb (over a test-play: the menu closes on it).
+  generated?(): void;
 }
 
 // In the run menu's look (owner, 2026-10-24): a cream card with a green edge, brown ink,
@@ -50,6 +52,7 @@ export class EditorPanel {
   }
 
   open(): void {
+    this.render();
     this.modal.open();
   }
 
@@ -98,7 +101,7 @@ export class EditorPanel {
       [
         ['ultimate', 'Unlimited ultimate', 'Full again whenever it is charging (the 3 s dizzy spell still comes after each one)'],
         ['mana', 'Unlimited mana', 'Mana kept full'],
-        ['doubleJumps', 'Unlimited double jumps', 'Double jumps kept at the cap'],
+        ['doubleJumps', 'Unlimited double jumps', 'Double jumps kept at the cap, and several in one air time (a normal run allows one)'],
         ['noCollapse', 'No collapse wave (#300+)', 'The platforms behind the pet stop falling away from #300 (falling and fading platforms still work)'],
       ] as const
     ).map(([key, label, title]) => {
@@ -156,7 +159,10 @@ export class EditorPanel {
       const total = Math.round(Number(count.value));
       if (!Number.isFinite(total) || total < editorWorld().tiers.length) return;
       if (editorModel.climb.platforms.length && !confirm(`Generate ${total} platforms afresh? Every edit to this climb is replaced.`)) return;
-      editorModel.generateCount(total);
+      // A new layout every time (owner, 2026-10-27: Generate seemed to do nothing, because
+      // the same seed made the same floors again); the seed shown is the new one.
+      editorModel.generateCount(total, true);
+      this.actions.generated?.();
     });
     const tiers = plan.map((t) => `${t.from}–${t.to} ${editorWorld().tiers.find((w) => w.id === t.tier)?.name ?? t.tier}`);
     const every = storeEveryOf(plan, editorWorld().tiers, PLACEMENT.rules.stores.everyFloors);

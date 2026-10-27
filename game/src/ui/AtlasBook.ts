@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
-import type { WorldContent } from '../../../shared/src/content/schema';
+import type { PetUltimate, WorldContent } from '../../../shared/src/content/schema';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 import { currentWorld, loadImage, textureKey } from '../content/content';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
+import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
+import { drawUltimateIcon } from './ultimateIcons';
 
 // The world's atlas (owner, 2026-10-26): the book found at the top of an atlas climb,
 // and opened from there or later from the run's menu (Open atlas). The art is the
@@ -22,15 +24,15 @@ function bakedKey(world: string): string {
   return `atlas:${world}`;
 }
 
-// Queue the world's atlas sheet (call in preload). Nothing for a world without one.
-export function loadAtlasArt(scene: Phaser.Scene): void {
-  const atlas = currentWorld().atlas;
-  if (atlas && !scene.textures.exists(bakedKey(currentWorld().id))) loadImage(scene, atlas.image);
+// Queue the world's atlas sheet (call in preload; the current world by default).
+// Nothing for a world without one.
+export function loadAtlasArt(scene: Phaser.Scene, world: WorldContent = currentWorld()): void {
+  const atlas = world.atlas;
+  if (atlas && !scene.textures.exists(bakedKey(world.id))) loadImage(scene, atlas.image);
 }
 
 // Bake it once per world and free the source. Null without an atlas or if it failed to load.
-export function prepareAtlasArt(scene: Phaser.Scene): BakedFrames | null {
-  const world = currentWorld();
+export function prepareAtlasArt(scene: Phaser.Scene, world: WorldContent = currentWorld()): BakedFrames | null {
   const atlas = world.atlas;
   if (!atlas) return null;
   const key = bakedKey(world.id);
@@ -138,12 +140,20 @@ export class AtlasBook {
   private readonly pages: Layer;
   private book: Phaser.GameObjects.Image | null = null;
   private closing = false;
+  private page: Page | null = null;
+  private previewsReady = false;
 
-  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, onClosed: () => void) {
+  // `ultimate`: the pet's, for the store's ultimate card (its icon is drawn in code).
+  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, onClosed: () => void, private readonly ultimate: PetUltimate | null = null) {
     this.scene = scene;
     this.world = world;
     this.art = art;
     this.onClosed = onClosed;
+    // The pages' pictures load while the book opens; a page already shown gets them when ready.
+    preparePreviews(scene, world, () => {
+      this.previewsReady = true;
+      if (this.page && this.page !== 'directory' && !this.closing) this.show(this.page);
+    });
     this.base = new Layer(scene);
     this.pages = new Layer(scene);
     this.base.add(scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.7).setInteractive(), 0, 0);
@@ -190,6 +200,7 @@ export class AtlasBook {
 
   private show(page: Page): void {
     if (this.closing) return;
+    this.page = page;
     this.pages.clear();
     const s = this.scene;
     const copy = RUN.copy.atlas;
@@ -209,15 +220,24 @@ export class AtlasBook {
     const first = top + 104;
     const room = boxH - 104 - 110; // down to above BACK
     if (entries.length === 0) l.add(s.add.text(0, 0, copy.comingSoon, textStyle(28, COLORS.muted, false)).setOrigin(0.5), 0, first + 60);
-    // A long page shrinks its text until it fits above BACK.
+    // Each entry: its picture on the left (owner, 2026-10-27), its words beside it. A long
+    // page shrinks until it fits above BACK.
+    const a = RUN.atlas;
     for (const k of [1, 0.88, 0.76, 0.66]) {
-      const placed: Phaser.GameObjects.Text[] = [];
+      const placed: Placed[] = [];
       let y = first;
+      const picW = Math.round(a.previewW * k);
+      const picH = Math.round(a.previewH * k);
+      const textX = -BOX_W / 2 + 40 + picW + 16;
+      const wrap = BOX_W / 2 - 36 - textX;
       for (const e of entries) {
-        const name = l.add(s.add.text(0, 0, e.name, textStyle(Math.round(26 * k), COLORS.ink, false)).setOrigin(0, 0), -BOX_W / 2 + 40, y);
-        const desc = l.add(s.add.text(0, 0, e.description, { ...textStyle(Math.round(20 * k), COLORS.muted, false, BOX_W - 80), fontStyle: 'normal' }).setOrigin(0, 0), -BOX_W / 2 + 40, y + name.height + 2);
+        const name = l.add(s.add.text(0, 0, e.name, textStyle(Math.round(26 * k), COLORS.ink, false)).setOrigin(0, 0), textX, y);
+        const desc = l.add(s.add.text(0, 0, e.description, { ...textStyle(Math.round(20 * k), COLORS.muted, false, wrap), fontStyle: 'normal' }).setOrigin(0, 0), textX, y + name.height + 2);
         placed.push(name, desc);
-        y += name.height + 2 + desc.height + Math.round(14 * k);
+        const h = Math.max(picH, name.height + 2 + desc.height);
+        const pic = this.picture(page, e.key, picW, picH);
+        if (pic) placed.push(l.add(pic, -BOX_W / 2 + 40 + picW / 2, y + Math.min(h, picH + 20) / 2));
+        y += h + Math.round(14 * k);
       }
       if (y - first <= room || k === 0.66) break;
       l.discard(placed);
@@ -226,13 +246,28 @@ export class AtlasBook {
   }
 
   // A page's names and descriptions, from world.json (World Builder editable).
-  private entries(page: Page): { name: string; description: string }[] {
+  private entries(page: Page): { key: string; name: string; description: string }[] {
     const info = this.world.info;
     if (!info) return [];
-    if (page === 'platforms') return Object.values(info.platforms);
-    if (page === 'store') return Object.values(info.store);
-    if (page === 'ambients') return Object.values(info.ambients);
-    if (page === 'dangers') return Object.values(info.dangers);
-    return []; // story and characters: given later
+    const list = page === 'platforms' ? info.platforms : page === 'store' ? info.store : page === 'ambients' ? info.ambients : page === 'dangers' ? info.dangers : null;
+    // Story and characters: given later.
+    return list ? Object.entries(list).map(([key, e]) => ({ key, ...e })) : [];
+  }
+
+  // An entry's picture fitted to w × h, or null (still loading, or no art for it).
+  private picture(page: Page, key: string, w: number, h: number): Placed | null {
+    if (page === 'store' && key === 'ultimate') {
+      if (!this.ultimate) return null;
+      const g = this.scene.add.graphics();
+      const r = Math.min(w, h) * 0.4;
+      g.fillStyle(0x3f7a5a, 1).fillCircle(0, 0, r * 1.15);
+      drawUltimateIcon(g, this.ultimate, 0, 0, r * 0.8, 0xfff6e6, 1);
+      return g;
+    }
+    if (!this.previewsReady || (page !== 'platforms' && page !== 'store' && page !== 'ambients' && page !== 'dangers')) return null;
+    const texture = previewTexture(this.scene, this.world, page as AtlasPage, key);
+    if (!texture) return null;
+    const img = this.scene.add.image(0, 0, texture, '0');
+    return img.setScale(Math.min(w / img.width, h / img.height));
   }
 }

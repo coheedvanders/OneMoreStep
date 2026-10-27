@@ -4,13 +4,15 @@ import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
 import type { WorldAccess } from '../../../shared/src/content/worldOrder';
+import type { WorldContent } from '../../../shared/src/content/schema';
+import { climbsFor } from '../levels/climbLibrary';
+import { loadAtlasArt, prepareAtlasArt } from '../ui/AtlasBook';
 import { reportLoadErrors } from '../loading';
 import { loadBestPlatforms } from '../state/bestPlatformStore';
 import { hasAtlas } from '../state/atlasStore';
 import type { ClimbType } from '../../../shared/src/levels/climb';
 import { getSelectedWorld, setSelectedWorld, worldsWithAccess } from '../state/worldSelectionStore';
 import { coverImage, fitCamera } from '../ui/coverImage';
-import { createMenuButton } from '../ui/menuButton';
 import { safeAreaInsets } from '../ui/safeArea';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
@@ -21,7 +23,13 @@ import { safeAreaInsets } from '../ui/safeArea';
 // greyed out with what opens it and can't be picked. The choice is saved at once and
 // pre-selected next time. Under the cards (owner, 2026-10-26) ATLAS starts the world's
 // atlas climb, its introduction, and ENDLESS its endless climbs, open once the world's
-// atlas is found. Wording, look, and the background are TEMPORARY.
+// atlas is found. Since 2026-10-27 (owner: "not just dull buttons") they are two
+// picture tiles for the selected world: ATLAS its book bobbing over its first stage
+// (closed and glowing until found, then open with "Found!"), ENDLESS its last stage's
+// sky with sparkles rising and the best floor; locked, ENDLESS is grey with a padlock,
+// and tapping it shakes it and points at the atlas. Existing art only (the atlas sheet,
+// the stage backgrounds); the padlock and sparkles are drawn in code. Wording, look, and
+// the background are TEMPORARY.
 
 const CARD = { width: 600, height: 250, gap: 32, radius: 14 } as const;
 
@@ -31,15 +39,18 @@ interface WorldCard {
   frame: Phaser.GameObjects.Graphics;
 }
 
+type Mode = 'atlas' | 'endless';
+
 export class WorldSelectScene extends Phaser.Scene {
   private background!: Phaser.GameObjects.Image;
   private shade!: Phaser.GameObjects.Rectangle;
   private title!: Phaser.GameObjects.Text;
   private cards: WorldCard[] = [];
   private comingSoon!: Phaser.GameObjects.Container;
-  private atlasButton!: Phaser.GameObjects.Container;
-  private endlessButton!: Phaser.GameObjects.Container;
-  private endlessNote!: Phaser.GameObjects.Text;
+  // The ATLAS and ENDLESS tiles of the selected world (rebuilt when it changes).
+  private tiles: Record<Mode, Phaser.GameObjects.Container> | null = null;
+  private tilesFor = '';
+  private best: Record<string, number> = {};
   private selected!: string;
   private ready = false;
   private layoutScale = 1;
@@ -51,7 +62,11 @@ export class WorldSelectScene extends Phaser.Scene {
   preload(): void {
     reportLoadErrors(this);
     loadImage(this, GAME.opening.petSelect.background);
-    for (const { world } of worldsWithAccess()) loadImage(this, world.tiers[0].background);
+    for (const { world } of worldsWithAccess()) {
+      loadImage(this, world.tiers[0].background);
+      loadImage(this, world.tiers[world.tiers.length - 1].background);
+      loadAtlasArt(this, world);
+    }
   }
 
   create(): void {
@@ -75,13 +90,13 @@ export class WorldSelectScene extends Phaser.Scene {
       .setShadow(0, 4, 'rgba(0, 0, 0, 0.25)', 8, true, true);
 
     const best = loadBestPlatforms(GAME.startWorld);
+    this.best = best;
     this.cards = worldsWithAccess().map((access) => this.createCard(access, best[access.world.id] ?? null));
     this.comingSoon = this.createComingSoon();
-    this.atlasButton = createMenuButton(this, OPENING.worldSelect.atlasButton, () => this.start('atlas'));
-    this.endlessButton = createMenuButton(this, OPENING.worldSelect.endlessButton, () => this.start('endless'));
-    this.endlessNote = this.add
-      .text(0, 0, OPENING.worldSelect.endlessLocked, { fontFamily: text.fontFamily, fontStyle: 'bold', fontSize: '26px', color: '#fff6e6', stroke: '#10261b', strokeThickness: 5, align: 'center' })
-      .setOrigin(0.5);
+    this.tiles = null;
+    this.tilesFor = '';
+    // Every world's atlas baked now, so its large sheet is freed at once.
+    for (const { world } of worldsWithAccess()) prepareAtlasArt(this, world);
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -162,6 +177,119 @@ export class WorldSelectScene extends Phaser.Scene {
     return this.add.container(0, 0, [box, title, note]).setAlpha(0.8);
   }
 
+  // ---- The ATLAS and ENDLESS tiles ----
+
+  private tileText(label: string, size: number, color = '#fff6e6', wrap = 0): Phaser.GameObjects.Text {
+    return this.add
+      .text(0, 0, label, {
+        fontFamily: OPENING.text.fontFamily,
+        fontStyle: 'bold',
+        fontSize: `${size}px`,
+        color,
+        stroke: '#10261b',
+        strokeThickness: Math.round(size * 0.18),
+        align: 'center',
+        ...(wrap ? { wordWrap: { width: wrap } } : {}),
+      })
+      .setOrigin(0.5);
+  }
+
+  // A stage background cropped to the tile, darkened towards its bottom for the words.
+  private tileBackdrop(path: string, grey: boolean): Phaser.GameObjects.GameObject[] {
+    const { width: w, height: h } = OPENING.worldSelect.modeTile;
+    const art = this.add.image(0, 0, textureKey(path));
+    const cropW = Math.min(art.width, (art.height * w) / h);
+    const cropH = (cropW * h) / w;
+    art.setCrop((art.width - cropW) / 2, (art.height - cropH) / 2, cropW, cropH).setScale(w / cropW);
+    if (grey) art.setTint(0x7d847f);
+    const shade = this.add.graphics();
+    for (let i = 0; i < 10; i++) shade.fillStyle(0x10261b, 0.07 * i).fillRect(-w / 2, h / 2 - 150 + i * 15, w, 15);
+    return [art, shade];
+  }
+
+  private buildTiles(world: WorldContent): Record<Mode, Phaser.GameObjects.Container> {
+    const cfg = OPENING.worldSelect;
+    const t = cfg.modeTile;
+    const found = hasAtlas(world.id);
+
+    // ATLAS: the book over the first stage, bobbing; glowing and closed until found,
+    // then open.
+    const atlasParts: Phaser.GameObjects.GameObject[] = [...this.tileBackdrop(world.tiers[0].background, false)];
+    const glow = this.add.graphics();
+    for (let i = 5; i >= 1; i--) glow.fillStyle(0xffe9a8, 0.07 * (6 - i)).fillCircle(0, 0, 30 + i * 16);
+    glow.setPosition(0, -48);
+    atlasParts.push(glow);
+    this.tweens.add({ targets: glow, alpha: { from: found ? 0.45 : 0.6, to: found ? 0.75 : 1 }, scale: { from: 0.92, to: 1.08 }, duration: t.bobMs, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const art = prepareAtlasArt(this, world);
+    if (art && world.atlas) {
+      const open = world.atlas.open;
+      const pose = found ? (open[open.length - 1] ?? world.atlas.display) : world.atlas.display;
+      const book = this.add.image(0, -48, art.key, art.frames[pose - 1] ?? art.frames[0]).setScale(t.bookHeight / art.height);
+      this.tweens.add({ targets: book, y: -48 - t.bobPx, duration: t.bobMs / 2, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      atlasParts.push(book);
+    }
+    const floors = climbsFor(world.id, 'atlas')[0]?.platforms.length;
+    const atlasHint = found ? cfg.atlasFound : floors ? cfg.atlasHint.replace('{floors}', String(floors)) : cfg.atlasHintPlain;
+    atlasParts.push(this.tileText(cfg.atlasButton, 54).setPosition(0, t.height / 2 - 92), this.tileText(atlasHint, 22, found ? '#c9f2c0' : '#fff6e6', t.width - 36).setPosition(0, t.height / 2 - 40));
+    const atlas = this.tileContainer(atlasParts, found ? 0xfff6e6 : 0xf6c945, () => this.start('atlas'));
+
+    // ENDLESS: the last stage's sky with sparkles rising, and the best floor; grey with a
+    // padlock until the atlas is found.
+    const endlessParts: Phaser.GameObjects.GameObject[] = [...this.tileBackdrop(world.tiers[world.tiers.length - 1].background, !found)];
+    if (found) {
+      for (let i = 0; i < t.sparkles; i++) {
+        const x = -t.width / 2 + 30 + ((i * 97) % (t.width - 60));
+        const dot = this.add.graphics();
+        dot.fillStyle(0xfff6c9, 0.9).fillCircle(0, 0, 5 + (i % 3) * 2);
+        dot.fillStyle(0xffffff, 1).fillCircle(0, 0, 2);
+        dot.setPosition(x, t.height / 2 - 120);
+        this.tweens.add({ targets: dot, y: -t.height / 2 + 20, alpha: { from: 1, to: 0 }, duration: t.sparkleMs, delay: (i * t.sparkleMs) / t.sparkles, repeat: -1, ease: 'Sine.Out' });
+        endlessParts.push(dot);
+      }
+      endlessParts.push(this.tileText('∞', 120, '#fff6e6').setPosition(0, -60).setAlpha(0.95));
+    } else endlessParts.push(this.padlock(0, -60));
+    const best = this.best[world.id];
+    const endlessHint = !found ? cfg.endlessLocked : best ? cfg.endlessBest.replace('{best}', String(best)) : cfg.endlessHint;
+    endlessParts.push(this.tileText(cfg.endlessButton, 54, found ? '#fff6e6' : '#d6dcd8').setPosition(0, t.height / 2 - 92), this.tileText(endlessHint, found && best ? 30 : 22, found ? '#ffe28a' : '#fff6e6', t.width - 36).setPosition(0, t.height / 2 - 40));
+    const endless = this.tileContainer(endlessParts, found ? 0xfff6e6 : 0x9aa59e, () => (found ? this.start('endless') : this.nudgeToAtlas()));
+    return { atlas, endless };
+  }
+
+  private tileContainer(parts: Phaser.GameObjects.GameObject[], edge: number, onPress: () => void): Phaser.GameObjects.Container {
+    const { width: w, height: h, radius: r } = OPENING.worldSelect.modeTile;
+    const frame = this.add.graphics();
+    frame.lineStyle(8, edge, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+    const tile = this.add.container(0, 0, [...parts, frame]);
+    tile.setSize(w, h).setInteractive({ useHandCursor: true });
+    tile.on(Phaser.Input.Events.POINTER_DOWN, () => {
+      if (!this.ready) return;
+      // A press squashes it a little.
+      this.tweens.add({ targets: tile, scaleX: tile.scaleX * 0.95, scaleY: tile.scaleY * 0.95, duration: 70, yoyo: true });
+      onPress();
+    });
+    return tile;
+  }
+
+  // A padlock drawn in code (no art for it).
+  private padlock(x: number, y: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    g.lineStyle(14, 0xe9ece6, 1).beginPath().arc(0, -18, 30, Math.PI, 0).strokePath();
+    g.lineBetween(-30, -18, -30, 4).lineBetween(30, -18, 30, 4);
+    g.fillStyle(0xe9ece6, 1).fillRoundedRect(-46, 0, 92, 72, 14);
+    g.fillStyle(0x55615a, 1).fillCircle(0, 28, 10).fillRect(-4, 30, 8, 22);
+    return g.setPosition(x, y);
+  }
+
+  // ENDLESS tapped before the atlas is found: it shakes, and the ATLAS tile pulses.
+  private nudgeToAtlas(): void {
+    const tiles = this.tiles;
+    if (!tiles) return;
+    const x = tiles.endless.x;
+    this.tweens.add({ targets: tiles.endless, x: { from: x - 10, to: x + 10 }, duration: 50, yoyo: true, repeat: 3, onComplete: () => tiles.endless.setX(x) });
+    const s = tiles.atlas.scaleX;
+    this.tweens.add({ targets: tiles.atlas, scaleX: s * 1.08, scaleY: s * 1.08, duration: 160, yoyo: true, repeat: 1, ease: 'Sine.InOut' });
+  }
+
   private choose(access: WorldAccess): void {
     if (!this.ready || !access.unlocked) return;
     this.selected = access.world.id;
@@ -189,9 +317,28 @@ export class WorldSelectScene extends Phaser.Scene {
       card.frame.lineStyle(on ? 10 : 5, on ? 0x3f7a5a : 0xfff6e6, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
       card.container.setScale(this.layoutScale * (on ? 1.04 : 0.96)).setAlpha(on ? 1 : card.access.unlocked ? 0.85 : 0.7);
     }
-    const endless = hasAtlas(this.selected);
-    this.endlessButton.setAlpha(endless ? 1 : 0.45);
-    this.endlessNote.setVisible(!endless);
+    this.layoutTiles();
+  }
+
+  // The selected world's tiles, side by side under the cards (rebuilt for another world).
+  private tileArea = { y: 0, scale: 1 };
+
+  private layoutTiles(): void {
+    if (this.tilesFor !== this.selected) {
+      for (const tile of this.tiles ? [this.tiles.atlas, this.tiles.endless] : []) {
+        this.tweens.killTweensOf([tile, ...tile.list]);
+        tile.destroy();
+      }
+      const access = this.cards.find((c) => c.access.world.id === this.selected)?.access;
+      this.tiles = access ? this.buildTiles(access.world) : null;
+      this.tilesFor = this.selected;
+    }
+    if (!this.tiles) return;
+    const t = OPENING.worldSelect.modeTile;
+    const { y, scale } = this.tileArea;
+    const half = ((t.width + t.gap) / 2) * scale;
+    this.tiles.atlas.setScale(scale).setPosition(this.scale.width / 2 - half, y);
+    this.tiles.endless.setScale(scale).setPosition(this.scale.width / 2 + half, y);
   }
 
   private layout(): void {
@@ -204,17 +351,17 @@ export class WorldSelectScene extends Phaser.Scene {
     // Lay out on the portrait-equivalent width so the cards keep their size.
     const scale = Math.min(width, (height * 9) / 16) / LOGICAL_WIDTH;
     this.title.setScale(scale).setPosition(width / 2, insets.top + height * 0.08);
-    const buttonY = Math.min(height * 0.8, height - insets.bottom - 90 * scale);
-    const half = 170 * scale;
-    this.atlasButton.setScale(scale * 0.95).setPosition(width / 2 - half, buttonY);
-    this.endlessButton.setScale(scale * 0.95).setPosition(width / 2 + half, buttonY);
-    this.endlessNote.setScale(scale).setPosition(width / 2 + half, buttonY + 80 * scale);
+    // The ATLAS and ENDLESS tiles at the bottom (two side by side fit the logical width).
+    const t = OPENING.worldSelect.modeTile;
+    const tileScale = Math.min(scale, (width - 32) / (2 * t.width + t.gap));
+    const tilesY = height - insets.bottom - (t.height / 2 + 36) * tileScale;
+    this.tileArea = { y: tilesY, scale: tileScale };
 
-    // One card per row between the title and START, shrunk to fit when there are
+    // One card per row between the title and the tiles, shrunk to fit when there are
     // more worlds than room.
     const rows = this.cards.length + 1; // and the coming-soon card
     const top = this.title.y + this.title.displayHeight + 30 * scale;
-    const bottom = buttonY - 75 * scale;
+    const bottom = tilesY - (t.height / 2 + 30) * tileScale;
     const fit = Math.min(1, (bottom - top) / ((rows * CARD.height + (rows - 1) * CARD.gap) * scale));
     this.layoutScale = scale * fit;
     const stepY = (CARD.height + CARD.gap) * this.layoutScale;

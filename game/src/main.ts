@@ -17,7 +17,7 @@ function start(): void {
   // The first scene listed starts automatically.
   const scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, WorldSelectScene, ClimbScene, PlaygroundScene];
 
-  new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
     width: LOGICAL_WIDTH,
@@ -34,6 +34,8 @@ function start(): void {
     input: { activePointers: 5 },
     scene: scenes,
   });
+  // Dev-server-only hook for automated checks in the browser (never in builds).
+  if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
 }
 
 start();

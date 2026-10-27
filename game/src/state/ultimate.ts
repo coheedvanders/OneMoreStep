@@ -1,6 +1,7 @@
 // The ultimate (owner, 2026-10-25; it was fast play): a meter every pet charges the same
-// way, from 0 to its max (75): each combo landing adds 2, a landing that skips +5 floors
-// or more adds 10 instead, and the store sells 25. Full, it is ready; the ultimate button
+// way, from 0 to its max (75): a combo landing that skips (gains +2 floors or more; owner,
+// 2026-10-27, it was every combo landing +2) adds 1, a landing that skips +5 floors or
+// more adds 10 instead, and the store sells 25. Full, it is ready; the ultimate button
 // starts it. It lasts 5 s, during which every tap fires the pet's own ultimate (Choco's
 // wind dash, Boba's rocket boost: pets/<id>/ultimate.ts). Then the pet is exhausted for
 // 3 s: jumps and movement are 25% weaker. Pure, no Phaser (tests/ultimate.test.ts); the
@@ -8,9 +9,11 @@
 
 export interface UltimateRules {
   max: number; // charge to fill
-  perComboLanding: number; // a combo landing that gained floors
+  perComboLanding: number; // a combo landing that gained fewer floors than skipFrom
   skipFrom: number; // floors a landing must gain to count as a skip
   perSkip: number; // a skip's charge (instead of perComboLanding)
+  bigSkipFrom: number; // floors a landing must gain to count as a big skip
+  perBigSkip: number; // a big skip's charge (instead of perSkip)
   activeMs: number;
   exhaustedMs: number;
   exhaustedMove: number; // run speed while exhausted, as a share
@@ -45,6 +48,7 @@ export class UltimateMeter {
   // What a combo landing that gained `floors` adds (0 for none).
   chargeFor(floors: number): number {
     if (floors <= 0) return 0;
+    if (floors >= this.rules.bigSkipFrom) return this.rules.perBigSkip;
     return floors >= this.rules.skipFrom ? this.rules.perSkip : this.rules.perComboLanding;
   }
 

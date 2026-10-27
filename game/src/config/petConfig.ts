@@ -72,6 +72,7 @@ export interface MomentumTuning {
   chainFrom: number; // momentum (0–1) a jump needs to count as a momentum jump
   chainWindowMs: number; // landing → next jump within this keeps the chain going
   keepMs: number; // after landing, momentum survives this long without input
+  landingKeep: number; // share of the momentum a landing keeps (owner, 2026-10-27)
   tricksAt: number; // momentum (0–1) from which a jump plays the tricks flip
 }
 
@@ -84,6 +85,11 @@ export const MOMENTUM_DEFAULTS: Readonly<MomentumTuning> = Object.freeze({
   chainFrom: 0.5,
   chainWindowMs: 300,
   keepMs: 200,
+  // A landing cuts the momentum to this share (owner, 2026-10-27: a jump pressed right
+  // after landing was a full momentum jump that skipped two floors). 0.4 is under
+  // chainFrom, so an instant re-jump is a plain jump (1.2× height) and breaks the chain;
+  // running on rebuilds it (0.4 → full in about 180 ms). TEMPORARY.
+  landingKeep: 0.4,
   tricksAt: 0.8,
 });
 

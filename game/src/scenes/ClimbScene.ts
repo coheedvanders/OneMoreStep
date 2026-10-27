@@ -36,6 +36,7 @@ import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, 
 import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
+import { dangerActive, stageAt } from '../../../shared/src/levels/stageAllow';
 import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
@@ -154,6 +155,9 @@ export class ClimbScene extends Phaser.Scene {
   private takeoff: { key: string; feetH: number } | null = null;
   private lastGround: { key: string; feetH: number } | null = null;
   private mana!: ManaPool;
+  // One double jump per air time (owner, 2026-10-27); several only in a test-play with
+  // the unlimited double jumps helper. Cleared by a real landing.
+  private doubleJumpedThisAir = false;
   private abilityHud!: AbilityHud;
   private itemArt!: ItemArt;
   private stallArt: StallArt | null = null;
@@ -299,8 +303,7 @@ export class ClimbScene extends Phaser.Scene {
     const stormArt = prepareStormCloud(this);
     this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
     // The storm keeps to the climb's punisher ranges (none: from #800, as before).
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random, this.climb.punisher);
-    this.chaser = new ChaserScheduler(CHASER, Math.random, this.climb.chaser);
+    this.makeHazardSchedulers(this.climb);
     this.bees = new ChaserBees(this);
     this.anchorsLanded = new Set();
     this.orbs = [];
@@ -334,6 +337,7 @@ export class ClimbScene extends Phaser.Scene {
     this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
     this.mana = new ManaPool(MANA.start, MANA.max);
+    this.doubleJumpedThisAir = false;
     this.takeoff = null;
     this.lastGround = null;
     this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery);
@@ -386,11 +390,10 @@ export class ClimbScene extends Phaser.Scene {
 
     this.devButtons = [];
     if (DEV_FLAGS.devTools) {
-      if (playtest) {
-        this.devButtons.push(this.addDevButton(() => this.openEditor()));
-        this.input.keyboard?.on('keydown-ESC', () => this.openEditor());
-      }
-      this.devButtons.push(this.addDevButton(() => this.restartRun()));
+      // A test-play's menu and restart are in the World Builder's toolbox (owner,
+      // 2026-10-27: no second menu button over the live preview); Esc and R still work.
+      if (playtest) this.input.keyboard?.on('keydown-ESC', () => this.openEditor());
+      else this.devButtons.push(this.addDevButton(() => this.restartRun()));
       this.input.keyboard?.on('keydown-R', () => this.restartRun());
       this.updateDevButtons();
       mountTuningPanel(this);
@@ -631,6 +634,11 @@ export class ClimbScene extends Phaser.Scene {
     return this.data_;
   }
 
+  // The test-play again from its start (the World Builder toolbox's Restart, or R).
+  restartTestPlay(): void {
+    this.restartRun();
+  }
+
   setCheats(cheats: ClimbSceneData['cheats']): void {
     this.data_ = { ...this.data_, cheats };
   }
@@ -665,8 +673,7 @@ export class ClimbScene extends Phaser.Scene {
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
     // The hazard ranges may have changed (owner's edits): new schedules.
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher);
-    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser);
+    this.makeHazardSchedulers(climb);
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
@@ -691,7 +698,8 @@ export class ClimbScene extends Phaser.Scene {
       cloud.clear();
       s.cancel();
     }
-    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view));
+    // Only over a platform where the storm may come (stage lists, owner, 2026-10-27).
+    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view) && this.stormAt(n));
     const surface = event ? this.stream.liveSurface(event.target) : null;
     if (event?.type === 'warn' && surface) cloud.warn(surface);
     else if (event?.type === 'strike' && surface) {
@@ -711,6 +719,18 @@ export class ClimbScene extends Phaser.Scene {
   private stormFits(n: number, view: Phaser.Geom.Rectangle): boolean {
     const surface = this.stream.liveSurface(n);
     return !!surface && surface.top < view.bottom && surface.top - STORM_CLOUD.hoverPx - STORM_CLOUD.width / 3 > view.top;
+  }
+
+  // Where the storm and the bees come (owner, 2026-10-27; levels/stageAllow.ts): the
+  // climb's own ranges for one decide alone; otherwise the world's stage lists, and
+  // without a list the usual rule (the storm from STORM_CLOUD.from, no bees).
+  private stormAt: (floor: number) => boolean = () => false;
+
+  private makeHazardSchedulers(climb: Climb): void {
+    const stage = stageAt(climb.plan, this.tiers);
+    this.stormAt = (f) => dangerActive(stage(f), 'punisher', f, climb.punisher, STORM_CLOUD.from);
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher, this.stormAt);
+    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser, (f) => dangerActive(stage(f), 'chaser', f, climb.chaser, Infinity));
   }
 
   // The pet landed on platform n: a trap there springs (once).
@@ -814,6 +834,7 @@ export class ClimbScene extends Phaser.Scene {
     const pet = this.pet;
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
+    if (pet.grounded && !pet.perched) this.doubleJumpedThisAir = false;
     // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
     // leaves the charges, the combo and the take-off as they were.
     if (landed && !landed.perch) {
@@ -842,16 +863,24 @@ export class ClimbScene extends Phaser.Scene {
     if (skill) pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: b.center.x, feetY: b.bottom, facing: pet.facingDirection });
     // JUMP in midair: a double jump, if one is ready (one press, one double jump). Not
     // on a frame the skill fired, so the two never stack.
-    if (jumpPressed && !skill && this.charges.canUse(pet.airborneForAction) && pet.doubleJump()) {
+    if (jumpPressed && !skill && this.canDoubleJump() && pet.doubleJump()) {
       this.charges.use(true);
+      this.doubleJumpedThisAir = true;
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
     }
-    this.touch.setJumpBoost(this.charges.canUse(pet.airborneForAction));
+    this.touch.setJumpBoost(this.canDoubleJump());
     // The skill rests while the ultimate runs.
     this.touch.setSkillReady(pet.skillUsable && this.mana.canAfford(this.skillCost()) && !this.ultimate.active);
     this.offerAbilityTips();
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
     this.abilityHud.setMana(this.mana.value);
+  }
+
+  // A double jump is ready, the pet is in the air for it, and none was used in this air
+  // time yet (a test-play with unlimited double jumps may use several).
+  private canDoubleJump(): boolean {
+    const several = !!(this.data_.playtest && this.data_.cheats?.doubleJumps);
+    return this.charges.canUse(this.pet.airborneForAction) && (several || !this.doubleJumpedThisAir);
   }
 
   // Tutorial tips that depend on the pet's state this frame: the skill the first time it
@@ -863,7 +892,7 @@ export class ClimbScene extends Phaser.Scene {
     if (pet.petSkill && skillRect && pet.skillUsable && this.mana.canAfford(this.skillCost())) {
       this.offerTip('skill', skillRect.centerX, skillRect.y, RUN.copy.skillButton[pet.petSkill] ?? '', this.skillCost());
     }
-    if (this.charges.canUse(pet.airborneForAction)) this.offerTip('doubleJump', jump.centerX, jump.y);
+    if (this.canDoubleJump()) this.offerTip('doubleJump', jump.centerX, jump.y);
     if (pet.petSkill && this.mana.value <= MANA.max * RUN.tips.manaLowShare) {
       const at = this.abilityHud.manaAnchor;
       this.offerTip('mana', at.x, at.y - 20);
@@ -1276,7 +1305,7 @@ export class ClimbScene extends Phaser.Scene {
     this.atlasBook = new AtlasBook(this, currentWorld(), this.atlasArt ?? prepareAtlasArt(this), () => {
       this.atlasBook = undefined;
       closed();
-    });
+    }, this.pet.ultimate?.id ?? null);
     this.layout();
   }
 
@@ -1486,6 +1515,7 @@ export class ClimbScene extends Phaser.Scene {
         walls: this.climb.walls,
         // Stores carry on at the climb's spacing (a tier's share in an evenly split climb).
         storeEvery: storeEveryOf(this.climb.plan, this.tiers, PLACEMENT.rules.stores.everyFloors),
+        stage: stageAt(this.climb.plan, this.tiers),
       });
     const gen = this.endlessGen;
     const before = gen.walls.length;
@@ -1519,14 +1549,7 @@ export class ClimbScene extends Phaser.Scene {
 
   private updateDevButtons(): void {
     const label = `${this.climb.name}${this.data_.startAt ? ` from #${this.data_.startAt}` : ''}`;
-    const [first, second] = this.devButtons;
-    if (this.data_.playtest) {
-      // The World Builder's menu (owner, 2026-10-26: a clearer button).
-      first?.setText(`☰ MENU (Esc)   ${label}`).setColor('#3f2a1a').setBackgroundColor('rgba(246, 201, 69, 0.95)');
-      second?.setText('DEV  restart  ↺');
-    } else {
-      first?.setText(`DEV  new run  ↺   ${label}`);
-    }
+    this.devButtons[0]?.setText(`DEV  new run  ↺   ${label}`);
   }
 
   private layout(): void {
