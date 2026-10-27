@@ -148,6 +148,8 @@ export const RUN = {
       back: 'BACK',
       title: (world: string) => `${world} Atlas`,
       comingSoon: 'Coming soon.',
+      // The Story page: the world's manga, read inside the game (owner, 2026-10-27; ui/StoryReader.ts).
+      story: { close: 'CLOSE', newTab: 'Open in a new tab', loading: 'Opening the story…' },
       sections: { directory: '', story: 'Story', characters: 'Characters', platforms: 'Platforms', store: 'Store', ambients: 'Interactive ambients', dangers: 'Dangers' } as Record<string, string>,
     },
     menu: {

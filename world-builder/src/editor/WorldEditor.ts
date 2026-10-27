@@ -252,7 +252,7 @@ export class WorldEditor {
     });
     const fields: Node[] = [];
     for (const [key, value] of Object.entries(entry)) {
-      if (['image', 'name', 'description'].includes(key) || isBoxList(value) || isObj(value)) continue;
+      if (['image', 'name', 'description', 'story'].includes(key) || isBoxList(value) || isObj(value)) continue;
       if (typeof value === 'number') fields.push(el('label', { className: 'row' }, key, this.num(entry, key)));
       else if (typeof value === 'boolean') {
         const box = el('input', { type: 'checkbox', checked: value });
@@ -437,7 +437,21 @@ export class WorldEditor {
 
   private atlas(): Node[] {
     if (!isObj(this.w.atlas)) return [];
-    return [el('h2', {}, 'Atlas book'), el('div', { className: 'muted' }, 'open: the frames played to open it (closing plays them back); display: the frame shown at the top of the atlas climb.'), this.block(...this.asset('atlas', this.w.atlas))];
+    const atlas = this.w.atlas;
+    // The world's manga story (owner, 2026-10-27): the atlas's Story button opens it in the
+    // game's reader. Empty: Story stays "Coming soon".
+    const story = el('input', { type: 'text', value: typeof atlas.story === 'string' ? atlas.story : '', placeholder: 'https://… (the story reader page for this world)' });
+    story.addEventListener('change', () => {
+      const url = story.value.trim();
+      if (url) atlas.story = url;
+      else delete atlas.story;
+    });
+    return [
+      el('h2', {}, 'Atlas book'),
+      el('div', { className: 'muted' }, 'open: the frames played to open it (closing plays them back); display: the frame shown at the top of the atlas climb.'),
+      this.block(...this.asset('atlas', atlas)),
+      el('label', {}, 'Story (manga) web address: the atlas\'s Story button opens it in the game', story),
+    ];
   }
 
   private store(): Node[] {

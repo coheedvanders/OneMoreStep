@@ -787,6 +787,13 @@ Owner, 2026-10-27: first a matrix (BEST | CURRENT for PLATFORM, TIME, COMBO with
 - [ ] Not verified: on the iPhone (the frame rate during the burst; headless Chromium ran the animations slowly); felt by players.
 - [ ] Owner: the look, the words, the near-miss threshold (10 floors or 10%), the 1.5 s before a new best's retry tap; the combo record and treats are no longer on the screen.
 
+## Milestone 9z3 — The Atlas's Manga Story
+
+Owner, 2026-10-27: a world editor property for the atlas's manga story, opened by the atlas's Story button; The Sprout Trail's is https://onemorestep-adventurereader.pages.dev/adventures/1.
+
+- [x] world.json `atlas.story` (validated https address), the world editor field, The Sprout Trail's address saved, the Story button opening it in an in-game reader (`ui/StoryReader.ts`) with CLOSE, Esc and a new-tab link. *(Game dev server: the reader framed the address; Esc closed only the reader. World Builder: the field showed it; an http address was refused on Save. `tests/content.test.ts`; 146 tests pass; both builds pass.)*
+- [ ] Not verified: the story page itself inside the frame (the reader's host is blocked from the sandbox, so whether it allows framing is unknown; the new-tab link covers a refusal), on the iPhone.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1020,6 +1027,7 @@ Most of these are implemented; later rows below revise some of them.
 | Playtest round 4 (2026-10-27): live editor Replace, Restart in the toolbox (no menu button over the preview), Hide tools unarms, empty click deselects, treats draggable, Generate makes a new layout; world editor previews, platforms before stages, per-stage platform and danger lists, grey stage ✕ top right; atlas pictures; ultimate +1 per skip of +2 (not per landing); Choco's dashes paced against Boba's rocket; the wall grab faster; a mushroom keeps launching on a sinking platform; a landing cuts momentum; one double jump per air time (several only in test-plays); only the selected pet animates; ATLAS / ENDLESS as picture tiles | Confirmed (owner); implemented (Milestone 9z). Owner's answers the same day: +5 skips still +10 and the slower meter confirmed; wall-bounce landings keep their momentum (chain reset; my choice after research, as asked); a type turned on in a stage comes from its usual floor inside the stage, else the stage's start. Recommended: 25–30 floors per ultimate (30+ not balanced; analysis in GAME_DESIGN §3). Temporary (mine): 0.3 s between dashes; 40% of the momentum kept; several double jumps tied to the unlimited double jumps helper; values and looks |
 | Round 4b (2026-10-27): stage lists as plain lists (+, dropdown, ✕), only the listed generated in auto generation, any added by hand in the live editor; loading screens with the real-time status on every screen; Generate with a busy card, a fresh preview and a completion prompt | Confirmed (owner); implemented (Milestone 9z). Temporary (mine): the loading screen's and prompt's look and wording; a listed type keeps its usual start when it already comes in the stage |
 | Game-over screen (owner, 2026-10-27; the matrix of the same day withdrawn): only the floor and time, a floor count-up, a near-miss line, ONE MORE STEP! instead of TAP TO RETRY, and a new-best celebration (gold count, NEW BEST! ribbon, pastel confetti, treats, sun rays, the pet's celebration) in the game's art style | Confirmed (owner); implemented (Milestone 9z2). Look, words and timing temporary (`RUN.gameOver`, `RUN.copy.over`) |
+| The atlas's Story opens the world's manga (world.json `atlas.story`, set in the world editor), read inside the game with a new-tab link (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z3). Reading it in a frame in the game, and the reader's look, are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

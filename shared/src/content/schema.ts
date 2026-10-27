@@ -222,13 +222,15 @@ export interface ChaserArt {
 
 // The world's atlas (owner, 2026-10-26), the book found at the top of an atlas climb:
 // its poses (closed → open), the ones its opening plays (`open`, played backwards to
-// close) and the pose shown floating at the top (`display`).
+// close) and the pose shown floating at the top (`display`). `story` (owner, 2026-10-27):
+// the web address of the world's manga story, opened by the atlas's Story button.
 export interface AtlasArt {
   image: string;
   frames: Rect[];
   open: number[];
   display: number;
   fps: number;
+  story?: string;
 }
 
 // A name and a description for the atlas's pages (owner, 2026-10-26).
@@ -848,6 +850,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
       const list = w.atlas.open;
       if (!Array.isArray(list) || list.length === 0 || !list.every((n) => Number.isInteger(n) && n >= 1 && n <= count)) p.add('atlas.open', `should list frame numbers 1–${count}`);
       if (!(Number.isInteger(w.atlas.display) && (w.atlas.display as number) >= 1 && (w.atlas.display as number) <= count)) p.add('atlas.display', `should be a frame number 1–${count}`);
+      if (w.atlas.story !== undefined && !(typeof w.atlas.story === 'string' && /^https:\/\/[^\s]+$/.test(w.atlas.story))) p.add('atlas.story', 'should be the story\'s web address, starting with https:// (or left out)');
     }
   }
   const fx = w.effects;

@@ -136,3 +136,19 @@ test('the validators reject broken files with the field that is wrong', () => {
   g.opening.home.logo.image = '../outside.png';
   assert.throws(() => validateGame(g, 'broken.json'), /opening\.home\.logo\.image/);
 });
+
+// The atlas's manga story (owner, 2026-10-27): an https web address, or none.
+test('an atlas story is an https web address (The Sprout Trail has its own)', () => {
+  const sprout = worlds.find((w) => w.id === 'the-sprout-trail');
+  assert.equal(sprout?.atlas?.story, 'https://onemorestep-adventurereader.pages.dev/adventures/1');
+  const file = 'game/content/worlds/the-sprout-trail/world.json';
+  const raw = () => read(file) as { atlas: Record<string, unknown> };
+  for (const bad of ['http://example.com/story', 'not a link', 42, 'https://has space/x']) {
+    const w = raw();
+    w.atlas.story = bad;
+    assert.throws(() => validateWorld(w, file), /atlas\.story/, String(bad));
+  }
+  const none = raw();
+  delete none.atlas.story;
+  assert.equal(validateWorld(none, file).atlas?.story, undefined, 'left out: no story');
+});

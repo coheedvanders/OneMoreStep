@@ -6,6 +6,7 @@ import { currentWorld, loadImage, textureKey } from '../content/content';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
 import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
 import { drawUltimateIcon } from './ultimateIcons';
+import { StoryReader } from './StoryReader';
 
 // The world's atlas (owner, 2026-10-26): the book found at the top of an atlas climb,
 // and opened from there or later from the run's menu (Open atlas). The art is the
@@ -141,6 +142,7 @@ export class AtlasBook {
   private book: Phaser.GameObjects.Image | null = null;
   private closing = false;
   private page: Page | null = null;
+  private reader: StoryReader | null = null;
   private previewsReady = false;
 
   // `ultimate`: the pet's, for the store's ultimate card (its icon is drawn in code).
@@ -184,7 +186,16 @@ export class AtlasBook {
     this.scene.time.delayedCall((poses.length * 1000) / fps, done);
   }
 
+  // The story in the in-game reader, over the book (which stays on its directory).
+  private readStory(url: string): void {
+    if (this.reader || this.closing) return;
+    this.reader = new StoryReader(url, RUN.copy.atlas.sections.story, () => (this.reader = null));
+    // Never left over a scene that ends meanwhile.
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.reader?.close());
+  }
+
   private close(): void {
+    this.reader?.close();
     if (this.closing) return;
     this.closing = true;
     this.pages.clear();
@@ -212,7 +223,11 @@ export class AtlasBook {
     heading.setStroke(OPENING.text.titleStroke, 7);
     if (page === 'directory') {
       const sections: Page[] = ['story', 'characters', 'platforms', 'store', 'ambients', 'dangers'];
-      sections.forEach((p, i) => l.button(copy.sections[p], i < 2 ? COLORS.plain : COLORS.primary, 0, top + 130 + i * 74, 440, () => this.show(p)));
+      // Story opens the world's manga when it has one (owner, 2026-10-27; world.json
+      // `atlas.story`); Story without one, and Characters, are still to come.
+      const story = this.world.atlas?.story;
+      const ready = (p: Page) => (p === 'story' ? !!story : p !== 'characters');
+      sections.forEach((p, i) => l.button(copy.sections[p], ready(p) ? COLORS.primary : COLORS.plain, 0, top + 130 + i * 74, 440, () => (p === 'story' && story ? this.readStory(story) : this.show(p))));
       l.button(copy.close, COLORS.plain, 0, top + boxH - 56, 260, () => this.close());
       return;
     }
