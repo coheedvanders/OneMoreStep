@@ -1,6 +1,7 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, evenPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
+import { allowAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { generateClimbTreats, placeTreats } from '../../../shared/src/levels/treats';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
@@ -65,6 +66,28 @@ export function typeNameOf(p: ClimbPlatform): TypeName {
   if (p.anchor) return 'side anchor';
   return p.store ? 'store' : 'standard';
 }
+
+// The patch that turns platform p into a type, keeping its place (the properties' Type
+// and the live editor's Replace, owner 2026-10-27): bounce is a platform with a mushroom,
+// store a plain one with the shop, a side anchor a branch from the nearer edge.
+export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatform> {
+  switch (type) {
+    case 'standard':
+      return { kind: 'standard', mushroom: undefined, store: undefined, anchor: undefined };
+    case 'mover':
+      return { kind: 'mover', store: undefined, anchor: undefined };
+    case 'temporary':
+      return { kind: 'leaf', mushroom: undefined, store: undefined, anchor: undefined };
+    case 'bounce':
+      return { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined, anchor: undefined };
+    case 'store':
+      return { kind: 'standard', mushroom: undefined, store: true, behavior: undefined, anchor: undefined };
+    case 'side anchor':
+      return { kind: 'standard', mushroom: undefined, store: undefined, behavior: undefined, anchor: p.anchor ?? ((p.left + p.right) / 2 < WORLD_WIDTH / 2 ? 'left' : 'right') };
+  }
+}
+
+export const TYPE_NAMES: readonly TypeName[] = ['standard', 'mover', 'temporary', 'bounce', 'store', 'side anchor'];
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
 function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text'>, x: number, h: number): ClimbPlatform {
@@ -248,7 +271,8 @@ class EditorModel {
   // evenly into the world's tiers (evenPlan), generated afresh: platforms, wallbounces,
   // treats and pushers, a store on every multiple of a tier's share. Everything is
   // editable afterwards.
-  generateCount(total: number): void {
+  generateCount(total: number, newSeed = false): void {
+    if (newSeed) this.climb.seed = randomSeed();
     const tiers = editorWorld().tiers;
     const plan = evenPlan(tiers, total);
     const storeEvery = storeEveryOf(plan, tiers, PLACEMENT.rules.stores.everyFloors);
@@ -282,7 +306,7 @@ class EditorModel {
     const oldTopH = lastOld >= from ? pl[lastOld - 1].h : belowH;
     const inBand = (h: number) => h > belowH && h <= oldTopH;
     const keptWalls = this.climb.walls.filter((w) => !inBand(w.bottomH));
-    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), storeEveryOf(this.climb.plan, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls);
+    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), storeEveryOf(this.climb.plan, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, allowAt(this.climb.plan, tiers));
     const delta = (made.platforms.at(-1)?.h ?? oldTopH) - oldTopH;
     const above = pl.slice(lastOld).map((p) => ({ ...p, h: p.h + delta }));
     this.climb.platforms = [...pl.slice(0, from - 1), ...made.platforms, ...above];
@@ -345,6 +369,15 @@ class EditorModel {
     if (recheck && patch.h !== undefined) this.settle(index);
     if (recheck) this.recheck();
     this.changed(recheck);
+  }
+
+  // Replace (owner, 2026-10-27): the platform becomes another type where it stands, so
+  // its height and floor number stay (a side anchor still goes flush with its edge).
+  replaceType(index: number, type: TypeName): void {
+    const p = this.climb.platforms[index];
+    if (!p || typeNameOf(p) === type) return;
+    this.notice = '';
+    this.updatePlatform(index, typePatch(p, type));
   }
 
   // ---- Free editing in manual ranges (owner, 2026-10-22) ----

@@ -157,6 +157,21 @@ export interface WorldTier {
   // for every world: owner, 2026-10-23. Tiers no longer carry generator weights.)
   // The last tier is endless: generated during play, never planned.
   endless?: boolean;
+  // What may be generated in this stage (owner, 2026-10-27; world.json stage `platforms`
+  // and `dangers`). Left out: everything, as before. A list only takes away: the
+  // placement rules still decide from which floor each type starts (levels/stageAllow.ts).
+  allow?: StageAllow;
+}
+
+// The platform types and dangers a stage can list (generated ones only: standard
+// floors and stores always come; side anchors are placed by hand).
+export const STAGE_PLATFORMS = ['moving', 'bouncy', 'temporary', 'wallbounce', 'falling', 'fading'] as const;
+export type StagePlatform = (typeof STAGE_PLATFORMS)[number];
+export const STAGE_DANGERS = ['punisher', 'chaser', 'pusher-blocker'] as const;
+export type StageDanger = (typeof STAGE_DANGERS)[number];
+export interface StageAllow {
+  platforms?: StagePlatform[];
+  dangers?: StageDanger[];
 }
 
 export interface StandardArt {
@@ -364,7 +379,8 @@ export function worldAssetPaths(w: WorldContent): string[] {
 //   punisher: [{ main_asset, name, description }]                  (storm art)
 //   chaser: [{ main_asset, name, description }]                    (chaser art)
 //   atlas: atlas art
-//   stages: [{ id?, title, index, bg_asset, floors?, intro?, start? }]
+//   stages: [{ id?, title, index, bg_asset, floors?, intro?, start?, platforms?, dangers? }]
+//     (platforms / dangers: what may be generated there, STAGE_PLATFORMS / STAGE_DANGERS)
 //   tints?: the visual sub-stages (WorldStages)
 //   effects: { landing, landing-multiplier, running, walking }
 //   platform: { standard, moving, bouncy, temporary, wallbounce, store, pusher-blocker,
@@ -402,6 +418,7 @@ export function normalizeWorld(raw: Obj): Obj {
     background: s.bg_asset,
     backgroundStart: isNum(s.start) ? s.start : i / Math.max(1, n),
     ...(i < n - 1 ? { platforms: isNum(s.floors) ? s.floors : DEFAULT_STAGE_FLOORS, manualIntro: isNum(s.intro) ? s.intro : 0 } : { endless: true }),
+    ...(Array.isArray(s.platforms) || Array.isArray(s.dangers) ? { allow: { ...(Array.isArray(s.platforms) ? { platforms: s.platforms } : {}), ...(Array.isArray(s.dangers) ? { dangers: s.dangers } : {}) } } : {}),
   }));
   const pl: Obj = isObj(raw.platform) ? raw.platform : {};
   const fx: Obj = isObj(raw.effects) ? raw.effects : {};
@@ -485,6 +502,11 @@ function checkWorldFile(p: Problems, w: Obj): void {
       if (!isObj(s)) return p.add(path, 'should be an object');
       str(p, s, 'title', path);
       asset(p, s, 'bg_asset', path);
+      for (const [key, known] of [['platforms', STAGE_PLATFORMS], ['dangers', STAGE_DANGERS]] as const) {
+        const list = s[key];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || !list.every((k) => (known as readonly unknown[]).includes(k)) || new Set(list).size !== list.length) p.add(`${path}.${key}`, `should list each at most once of ${known.join(', ')} (or be left out for all)`);
+      }
       if (!Number.isInteger(s.index)) p.add(`${path}.index`, 'should be a whole number');
       else if (seen.has(s.index as number)) p.add(`${path}.index`, 'is used twice');
       else seen.add(s.index as number);

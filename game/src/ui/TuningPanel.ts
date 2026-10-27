@@ -32,6 +32,7 @@ const SLIDERS: SliderSpec[] = [
   { group: momentum, key: 'maxJumpMultiplier', label: 'Momentum: max jump height (× normal)', min: 1, max: 3, step: 0.05 },
   { group: momentum, key: 'chainWindowMs', label: 'Momentum: re-jump within (ms) to chain', min: 50, max: 1000, step: 25 },
   { group: momentum, key: 'keepMs', label: 'Momentum: kept after landing (ms)', min: 0, max: 600, step: 25 },
+  { group: momentum, key: 'landingKeep', label: 'Momentum: share a landing keeps', min: 0, max: 1, step: 0.05 },
   { group: momentum, key: 'tricksAt', label: 'Tricks flip from momentum', min: 0, max: 1, step: 0.05 },
 ];
 

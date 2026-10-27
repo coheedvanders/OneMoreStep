@@ -45,7 +45,17 @@ export const SKIP_REWARDS = { treatFrom: 4, treats: 1, manaFrom: 5, manaBase: 3,
 // movement 25% weaker. A dash or a boost aims 1 floor up, or by a random chance 2, 3 or 4
 // (owner, 2026-10-24: 4 at most): `skipWeights` are the odds of +1 … +4. TEMPORARY values
 // (the owner's: max, charges, durations; the odds 55 / 25 / 13 / 7 %).
-export const ULTIMATE = { max: 75, perComboLanding: 2, skipFrom: 5, perSkip: 10, activeMs: 5000, exhaustedMs: 3000, exhaustedMove: 0.75, exhaustedJump: 0.75, skipWeights: [55, 25, 13, 7] };
+// Charging (owner, 2026-10-27: "+2 floor skips to charge +1"; until then every combo
+// landing added 2): a +1 combo landing adds nothing, a skip of +2 to +4 adds 1, and a skip
+// of +5 or more still adds 10 (TEMPORARY: kept until the owner says otherwise).
+export const ULTIMATE = { max: 75, perComboLanding: 0, skipFrom: 2, perSkip: 1, bigSkipFrom: 5, perBigSkip: 10, activeMs: 5000, exhaustedMs: 3000, exhaustedMove: 0.75, exhaustedJump: 0.75, skipWeights: [55, 25, 13, 7] };
+
+// Choco's wind (owner, 2026-10-27: his ultimate reached 40+ floors against Boba's 20–30,
+// because a dash is instant and taps could come as fast as a thumb can go): dashes at
+// most every minIntervalMs; a tap before that is kept and fires as soon as it may. At
+// 300 ms, 5 s give 17 dashes, about 29 floors with the 1–4 skip odds (mean 1.72), in
+// line with Boba's rocket. TEMPORARY.
+export const WIND = { minIntervalMs: 300 };
 
 // Boba's carrot (owner, 2026-10-25; pets/boba/skills.ts): in midair, a carrot appears
 // under her feet that she can stand on for 2 s, then it shakes and drops away. Not a

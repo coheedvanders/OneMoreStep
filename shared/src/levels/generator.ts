@@ -1,5 +1,6 @@
 import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
 import { mulberry32, PlatformGenerator, type PlacementReach, type PlacementRules } from './placement.ts';
+import { allowAt, type AllowAt } from './stageAllow.ts';
 
 export { mulberry32 } from './placement.ts';
 
@@ -83,10 +84,14 @@ export function generateClimbPlatforms(
         if (delta !== 0) onKept?.({ oldBelowH: kept.oldBelowH, oldAboveH: kept.oldAboveH, delta });
         return;
       }
+      // The range's stage decides what may be placed in it (its floors count from the
+      // reference plan, so the stage is the range's own, not looked up by number).
+      const stageAllow = tiers.find((t) => t.id === tier.tier)?.allow;
       const gen = new PlatformGenerator(rules, reach, mulberry32(rangeSeed(seed, tierIndex, rangeIndex)), {
         gates: range.mode === 'auto',
         walls: [...handWalls, ...walls],
         storeEvery: options.storeEvery,
+        allow: () => stageAllow,
       });
       const first = range.from + offset;
       const last = range.to < length ? range.to + offset : Infinity;
@@ -111,8 +116,9 @@ export function generateRange(
   reach: PlacementReach,
   storeEvery: number,
   walls: readonly ClimbWall[] = [],
+  allow?: AllowAt,
 ): GeneratedClimb {
-  const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery });
+  const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery, allow });
   const platforms = gen.generate(below, Math.max(0, to - from + 1), from);
   return { platforms, walls: gen.walls.map((w) => ({ ...w, generated: true as const })), pushers: gen.pushers };
 }
@@ -128,8 +134,8 @@ export function endlessChunk(gen: PlatformGenerator, context: readonly ClimbPlat
 // as usual (stores every 200 floors). Returns the climb and its generator, which carries on for the endless
 // part; the climb shares the generator's trunk list, so endless trunks show up too.
 export function randomClimb(world: string, tiers: readonly WorldTier[], seed: number, rules: PlacementRules, reach: PlacementReach): { climb: Climb; generator: PlatformGenerator } {
-  const generator = new PlatformGenerator(rules, reach, mulberry32(seed));
   const plan = defaultPlan(tiers);
+  const generator = new PlatformGenerator(rules, reach, mulberry32(seed), { allow: allowAt(plan, tiers) });
   const platforms: ClimbPlatform[] = [];
   for (const tier of plan) platforms.push(...generator.generate(platforms, tier.to - tier.from + 1, platforms.length + 1));
   const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls, pushers: generator.pushers };

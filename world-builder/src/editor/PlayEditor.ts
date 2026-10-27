@@ -3,8 +3,9 @@ import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
+import { TREATS } from '../../../game/src/config/abilityConfig';
 import { EditorPanel } from './EditorPanel';
-import { editorModel, editorWorld, TOOLS, typeNameOf } from './editorModel';
+import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { HazardRangeModal } from './HazardRangeModal';
@@ -42,6 +43,7 @@ const CSS = `
 #play-editor .muted { color: #7a6a55; }
 #play-editor .warning { color: #a85d00; }
 #play-editor .error { color: #c0392b; }
+#play-editor .replace { background: #f3e6cf; border: 2px solid #d9c3a0; border-radius: 12px; padding: 4px 6px; }
 `;
 
 const SNAP = 5;
@@ -54,6 +56,15 @@ const EDGE_GRAB = 16; // px around a selected platform's end (or a wallbounce's)
 const MIN_WIDTH = 60;
 const MIN_WALL_HEIGHT = 150;
 const DOUBLE_CLICK_MS = 350;
+const TREAT_HIT = TREATS.size / 2 + 6; // px from a treat's centre that selects it
+// The Replace button's names for the platform types (as the toolbox names them).
+const REPLACE_LABELS: Record<TypeName, string> = { standard: 'Standard', mover: 'Mover', temporary: 'Temporary', bounce: 'Bounce', store: 'Store', 'side anchor': 'Side anchor' };
+
+// A field being typed in (the world editor, the properties): the game's keys leave it alone.
+function typingIn(target: EventTarget | null): boolean {
+  const node = target as HTMLElement | null;
+  return !!node && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT' || node.isContentEditable);
+}
 
 function loadOpen(): boolean {
   try {
@@ -69,7 +80,8 @@ type Drag =
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
   | { type: 'wallResize'; index: number; end: 'top' | 'bottom'; bottom: number; top: number; moved: boolean }
-  | { type: 'text'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean };
+  | { type: 'text'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
+  | { type: 'treat'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean };
 
 export function attachPlayEditor(scene: ClimbScene): void {
   new PlayEditor(scene);
@@ -97,6 +109,18 @@ class PlayEditor {
   private floorsAt = -Infinity;
   // The climb the level was built from: a Generate (or another climb) rebuilds it.
   private built = { climb: editorModel.climb, platforms: editorModel.climb.platforms, walls: editorModel.climb.walls };
+  // The Replace row is open for the selected platform (owner, 2026-10-27).
+  private replacing = false;
+  // Typing in a field: the game's keyboard is off, so letters (A, W, S, D, X…) reach the
+  // field instead of moving the pet or being swallowed by the game's key capture.
+  // Checked on focus changes and every frame (a field hidden with its modal may not blur).
+  private readonly syncKeyboard = () => {
+    const keyboard = this.scene.input.keyboard;
+    const typing = typingIn(document.activeElement);
+    if (!keyboard || keyboard.manager.enabled !== typing) return;
+    keyboard.manager.enabled = !typing;
+    keyboard.resetKeys();
+  };
 
   constructor(private readonly scene: ClimbScene) {
     if (!document.getElementById('play-editor-style')) {
@@ -130,6 +154,13 @@ class PlayEditor {
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
         // A new pet: the test-play starts again with it, from the floor the pet stands on.
         petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
+        // Generate rebuilt the level in place: the menu closes on the new floors, the pet
+        // put on the floor of the same number (owner, 2026-10-27).
+        generated: () => {
+          this.panel.close();
+          const n = Math.min(this.scene.standingFloor, editorModel.climb.platforms.length);
+          if (n > 0) this.jumpTo(n);
+        },
       },
     );
     scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
@@ -144,12 +175,17 @@ class PlayEditor {
     scene.input.keyboard?.on('keydown-BACKSPACE', this.removeSelected, this);
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.draw, this);
     this.unsubscribe = editorModel.subscribe(() => this.onModel());
+    document.addEventListener('focusin', this.syncKeyboard);
+    document.addEventListener('focusout', this.syncKeyboard);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
     this.render();
   }
 
   private destroy(): void {
     this.unsubscribe();
+    document.removeEventListener('focusin', this.syncKeyboard);
+    document.removeEventListener('focusout', this.syncKeyboard);
+    if (this.scene.input.keyboard) this.scene.input.keyboard.manager.enabled = true;
     this.props.destroy();
     this.panel.destroy();
     this.range.destroy();
@@ -163,6 +199,8 @@ class PlayEditor {
   // rebuilds the level; another world starts the test-play again.
   private onModel(): void {
     this.render();
+    // The menu shows the climb as it is now (its seed, size, Play from the selection).
+    if (this.panel.isOpen) this.panel.render();
     const { climb } = editorModel;
     if (climb === this.built.climb && climb.platforms === this.built.platforms && climb.walls === this.built.walls) return;
     this.built = { climb, platforms: climb.platforms, walls: climb.walls };
@@ -199,11 +237,13 @@ class PlayEditor {
     const toggle = button(this.open ? '▾ Hide tools' : '▸ Show tools', () => this.toggleOpen(), 'secondary', 'Show or hide the toolbox');
     // The menu (owner, 2026-10-26: a clearer button than the old EDITOR one).
     const menu = button('☰ MENU', () => this.scene.openEditor(), 'menu', 'The World Generator menu: climb, Generate, save, pet, helpers (Esc)');
+    // The test-play from its start again (owner, 2026-10-27: it was a DEV button over the preview).
+    const restart = button('↺ Restart', () => this.scene.restartTestPlay(), 'secondary', 'Start the test-play again from where it began (R)');
     this.shownFloor = this.scene.standingFloor;
     this.backButton = button(`⤓ Back to pet #${this.shownFloor}`, () => this.backToPet(), '', 'The view follows the pet again');
     if (!this.open) {
       // Folded: still the way back to the pet while looking around.
-      this.bar.replaceChildren(row(menu, toggle, ...(this.scene.isLooking ? [this.backButton] : [])));
+      this.bar.replaceChildren(row(menu, restart, toggle, ...(this.scene.isLooking ? [this.backButton] : [])));
       return;
     }
     const tools = row(
@@ -219,21 +259,42 @@ class PlayEditor {
     remove.disabled = !sel || (sel.type === 'platform' && !editorModel.isEditable(sel.index));
     const jump = button('⤒ Jump here', () => sel?.type === 'platform' && this.jumpTo(sel.index + 1), '', 'Put the pet on the selected platform');
     jump.disabled = sel?.type !== 'platform';
+    // Replace (owner, 2026-10-27): another type where the selected platform stands.
+    const platform = sel?.type === 'platform' ? editorModel.climb.platforms[sel.index] : undefined;
+    if (!platform) this.replacing = false;
+    const replace = button('⇄ Replace', () => {
+      this.replacing = !this.replacing;
+      this.render();
+    }, this.replacing ? 'armed' : '', 'Make the selected platform another type, keeping its place and floor');
+    replace.disabled = !platform;
     const children: Node[] = [
-      row(menu, toggle),
-      line('Live: drag platforms (or their ends) and texts, scroll to look around, double-click for properties.', ''),
+      row(menu, restart, toggle),
+      line('Live: drag platforms (or their ends), treats and texts, scroll to look around, double-click for properties.', ''),
       tools,
-      row(remove, jump, this.backButton),
+      row(remove, replace, jump, this.backButton),
       line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'Pick a type, then click where it goes.'),
       line(this.selectionText()),
     ];
+    if (platform && sel?.type === 'platform' && this.replacing) {
+      const current = typeNameOf(platform);
+      const choices = row(
+        line('Replace with', ''),
+        ...TYPE_NAMES.map((t) => {
+          const b = button(REPLACE_LABELS[t], () => this.replaceWith(sel.index, t), t === current ? 'armed' : '', `Make #${sel.index + 1} a ${t} platform`);
+          b.disabled = t === current;
+          return b;
+        }),
+      );
+      choices.classList.add('replace');
+      children.splice(4, 0, choices);
+    }
     if (editorModel.notice) children.push(line(editorModel.notice, 'warning'));
     this.bar.replaceChildren(...children);
   }
 
   private selectionText(): string {
     const sel = editorModel.selected;
-    if (!sel) return 'Nothing selected.';
+    if (!sel) return 'Nothing selected (click a platform, treat, text or wallbounce).';
     if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
     if (sel.type === 'treat') return 'Treat selected.';
     if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
@@ -248,12 +309,24 @@ class PlayEditor {
 
   private toggleOpen(): void {
     this.open = !this.open;
+    // Hiding the tools puts the armed type down (owner, 2026-10-27): a click on the
+    // preview then never adds one unseen.
+    if (!this.open && editorModel.tool) editorModel.setTool(null);
     try {
       localStorage.setItem(OPEN_KEY, this.open ? '1' : '0');
     } catch {
       // Blocked storage: the choice lasts this page.
     }
     this.render();
+  }
+
+  // Replace: the platform becomes another type where it stands (its height and number).
+  private replaceWith(index: number, type: TypeName): void {
+    this.replacing = false;
+    this.live(() => {
+      editorModel.replaceType(index, type);
+      this.reload();
+    });
   }
 
   // Back to pet: the view follows the pet again.
@@ -321,11 +394,16 @@ class PlayEditor {
     return { left: t.x - w / 2, right: t.x + w / 2, bottom: t.h - t.size * 0.6, top: t.h + t.size * 0.6 };
   }
 
-  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text'; index: number } | null {
+  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text' | 'treat'; index: number } | null {
     const { climb } = editorModel;
     for (let i = (climb.texts?.length ?? 0) - 1; i >= 0; i--) {
       const b = this.textBox(i);
       if (b && x >= b.left && x <= b.right && h >= b.bottom && h <= b.top) return { type: 'text', index: i };
+    }
+    // Treats are small and float just above platforms, so they are picked first.
+    const treats = climb.treats ?? [];
+    for (let i = treats.length - 1; i >= 0; i--) {
+      if (Math.hypot(x - treats[i].x, h - treats[i].h) <= TREAT_HIT) return { type: 'treat', index: i };
     }
     for (let i = climb.platforms.length - 1; i >= 0; i--) {
       const p = climb.platforms[i];
@@ -408,7 +486,9 @@ class PlayEditor {
       return;
     }
     if (!target) {
-      // Dragging empty space looks around (the run carries on).
+      // A click on empty space puts the selection down (owner, 2026-10-27); dragging it
+      // looks around (the run carries on).
+      if (editorModel.selected) editorModel.select(null);
       this.scene.setLooking(true);
       this.drag = { type: 'pan', startY: pointer.y, startScroll: this.scene.cameras.main.scrollY };
       this.render();
@@ -419,6 +499,14 @@ class PlayEditor {
       const t = editorModel.climb.texts![target.index];
       this.freezeForDrag();
       this.drag = { type: 'text', index: target.index, dx: x - t.x, dy: h - t.h, x: t.x, h: t.h, moved: false };
+      return;
+    }
+    // A treat moves like a text (owner, 2026-10-27).
+    if (target.type === 'treat') {
+      const t = editorModel.climb.treats![target.index];
+      if (!editorModel.isTreatEditable(target.index)) return;
+      this.freezeForDrag();
+      this.drag = { type: 'treat', index: target.index, dx: x - t.x, dy: h - t.h, x: t.x, h: t.h, moved: false };
       return;
     }
     if (target.type === 'platform') {
@@ -451,7 +539,7 @@ class PlayEditor {
     } else if (drag.type === 'wallResize') {
       if (drag.end === 'top') drag.top = Math.max(snap(h), drag.bottom + MIN_WALL_HEIGHT);
       else drag.bottom = Math.min(snap(h), drag.top - MIN_WALL_HEIGHT);
-    } else if (drag.type === 'platform' || drag.type === 'text') {
+    } else if (drag.type === 'platform' || drag.type === 'text' || drag.type === 'treat') {
       drag.x = snap(x - drag.dx);
       drag.h = snap(h - drag.dy);
     } else {
@@ -478,6 +566,8 @@ class PlayEditor {
       editorModel.updateWall(drag.index, { bottomH: drag.bottom, topH: drag.top });
     } else if (drag.type === 'text') {
       editorModel.updateText(drag.index, { x: drag.x, h: drag.h });
+    } else if (drag.type === 'treat') {
+      editorModel.updateTreat(drag.index, { x: drag.x, h: drag.h });
     } else if (drag.type === 'platform') {
       const p = editorModel.climb.platforms[drag.index];
       const half = (p.right - p.left) / 2;
@@ -514,6 +604,7 @@ class PlayEditor {
 
   // The selection, its resize handles, and where a dragged thing will land.
   private draw(): void {
+    this.syncKeyboard();
     const g = this.g;
     g.clear();
     // The floor readout fades out a moment after the last scroll.
@@ -537,6 +628,9 @@ class PlayEditor {
         // Resize handles at both ends (manual ranges only).
         if (editorModel.isEditable(sel.index)) for (const x of [p.left, p.right]) handle(x - 7, baseY - p.h - 12, 14, 40);
       }
+    } else if (sel?.type === 'treat') {
+      const t = editorModel.climb.treats?.[sel.index];
+      if (t) g.lineStyle(4, 0xffffff, 1).strokeCircle(t.x, baseY - t.h, TREAT_HIT);
     } else if (sel?.type === 'text') {
       const b = this.textBox(sel.index);
       if (b) g.lineStyle(4, 0xffffff, 1).strokeRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
@@ -569,6 +663,9 @@ class PlayEditor {
       const b = this.textBox(drag.index);
       const t = editorModel.climb.texts?.[drag.index];
       if (b && t) g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - (b.right - b.left) / 2, baseY - drag.h - (b.top - b.bottom) / 2, b.right - b.left, b.top - b.bottom);
+    } else if (drag?.type === 'treat' && drag.moved) {
+      g.fillStyle(0xf6c945, 0.45).fillCircle(drag.x, baseY - drag.h, TREAT_HIT);
+      g.lineStyle(3, 0xf6c945, 1).strokeCircle(drag.x, baseY - drag.h, TREAT_HIT);
     } else if (drag?.type === 'wall' && drag.moved) {
       const w = editorModel.climb.walls[drag.index];
       const core = wallCoreWidth(w.topH - w.bottomH);

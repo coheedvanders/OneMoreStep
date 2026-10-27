@@ -490,8 +490,8 @@ export class Pet {
     this.wallMomentum = 0;
   }
 
-  // Momentum builds while running one way on the ground, survives a landing for
-  // MOMENTUM.keepMs so a quick re-jump keeps it, and resets when the pet stops,
+  // Momentum builds while running one way on the ground, is cut to MOMENTUM.landingKeep
+  // by a landing, survives for MOMENTUM.keepMs after it, and resets when the pet stops,
   // turns around, or runs into something. A wall bounce carries it (see launch).
   private updateMomentum(move: -1 | 0 | 1, dt: number, now: number): void {
     const body = this.body;
@@ -499,6 +499,9 @@ export class Pet {
     if (grounded && !this.wasGrounded) {
       this.keepUntil = now + MOMENTUM.keepMs;
       this.landedAt = now;
+      // A landing takes most of the speed away (owner, 2026-10-27), so a jump pressed
+      // right after it is no longer an automatic momentum jump; running on rebuilds it.
+      this.momentum *= MOMENTUM.landingKeep;
     }
     this.wasGrounded = grounded;
     const blocked = (move < 0 && body.blocked.left) || (move > 0 && body.blocked.right);

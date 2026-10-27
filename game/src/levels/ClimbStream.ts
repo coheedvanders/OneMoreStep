@@ -104,7 +104,8 @@ export class ClimbStream {
   private readonly leaves: TemporaryLeaf[] = [];
   private readonly falling: FallingPlatform[] = [];
   private readonly fading: FadingPlatform[] = [];
-  private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number }[] = [];
+  // A mushroom's host: a mover, or a fixed surface that may sink with the collapse wave.
+  private readonly mushrooms: { mushroom: BouncyMushroom; mover?: MovingPlatform; at: number; host: { left: number; right: number; top: number }; sink: number }[] = [];
   private readonly collapsing: Collapsing[] = [];
   private viewBottomY = Infinity; // world y of the view's bottom edge
   private next = 0; // first platform index not spawned yet
@@ -187,10 +188,17 @@ export class ClimbStream {
     for (const mover of this.movers) support ??= mover.supportFor(this.pet);
     support ??= this.collapseSupport();
     this.pet.setSupport(support);
-    for (const { mushroom, mover, at } of this.mushrooms) {
+    for (const { mushroom, mover, at, host, sink } of this.mushrooms) {
       if (mover) {
         const s = mover.surface;
         mushroom.setBase(s.left + at * (s.right - s.left), s.top);
+      } else if (sink) {
+        // Sinking with its platform (the collapse wave moves its art): the pet landed on
+        // it where the physics step left it, so check that first; then its body follows,
+        // so it still launches (owner, 2026-10-27).
+        mushroom.update(this.pet, now);
+        mushroom.setBase(host.left + at * (host.right - host.left), host.top + sink, false);
+        continue;
       }
       mushroom.update(this.pet, now);
     }
@@ -230,7 +238,7 @@ export class ClimbStream {
   standingNumber(): number | null {
     const b = this.pet.body;
     for (const s of this.spawned.values()) {
-      for (const top of [this.surfaceOf(s), s.dropped ? undefined : s.mushroom?.surface]) {
+      for (const top of [this.surfaceOf(s), s.mushroom?.surface]) {
         if (top && Math.abs(top.top - b.bottom) < 3 && b.right > top.left && b.left < top.right) return s.index + 1;
       }
     }
@@ -271,11 +279,9 @@ export class ClimbStream {
         for (const p of c.parts) p.o.x = p.x + dx;
         continue;
       }
-      if (!c.s.dropped) {
-        c.s.dropped = true;
-        // Its mushroom stops being a launcher; the platform itself stays solid.
-        for (const collider of c.s.colliders.slice(1)) collider.active = false;
-      }
+      // Dropping, it stays solid and its mushroom keeps launching (owner, 2026-10-27: a
+      // mushroom on a falling platform used to stop bouncing).
+      c.s.dropped = true;
       c.speed += c.gravity * dt;
       const step = c.speed * dt;
       c.drop += step;
@@ -286,6 +292,8 @@ export class ClimbStream {
       // The body sinks with the art, so the pet can still stand on it and ride it down.
       this.sinkBody(c.s.zone, step);
       c.s.sink = c.drop;
+      const entry = c.s.mushroom && this.mushrooms.find((m) => m.mushroom === c.s.mushroom);
+      if (entry) entry.sink = c.drop;
       // Gone below the screen: destroyed (the camera never comes back down).
       if (c.top + c.drop > this.viewBottomY) this.despawn(c.s.index);
     }
@@ -429,10 +437,10 @@ export class ClimbStream {
         colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
         zone: mover.zone,
         followsBody: true,
+        // Its mushroom rides it down (it follows the mover's sinking body).
         freeze: () => {
           remove(this.movers, mover);
           mover.freeze();
-          mushroom?.freeze();
         },
         destroy: () => {
           collider.destroy();
@@ -483,7 +491,8 @@ export class ClimbStream {
       visuals: () => [art, ...(mushroom?.mushroom.visuals ?? []), ...(stall?.visuals ?? [])],
       colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
       zone,
-      freeze: () => mushroom?.freeze(),
+      // Its mushroom keeps launching while the platform sinks (see updateCollapses).
+      freeze: () => undefined,
       destroy: () => {
         collider.destroy();
         art.destroy();
@@ -504,12 +513,11 @@ export class ClimbStream {
     const width = host.right - host.left;
     const mushroom = new BouncyMushroom(this.scene, host.left + at * width, host.top, width * MUSHROOM.capOfHostSurface);
     const collider = this.collide(mushroom.zone);
-    const entry = { mushroom, mover, at };
+    const entry = { mushroom, mover, at, host: { ...host }, sink: 0 };
     this.mushrooms.push(entry);
     return {
       mushroom,
       collider,
-      freeze: () => remove(this.mushrooms, entry),
       destroy: () => {
         collider.destroy();
         mushroom.destroy();

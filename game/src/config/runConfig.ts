@@ -37,7 +37,10 @@ export const RUN = {
   // pages' panel from pagesDy, pagesHeight tall; panelBookHeight in the found panel. At
   // the top of an atlas climb it floats displayHeight tall, hoverPx above the platform,
   // bobbing bobPx over bobMs; the found panel comes celebrateMs after the pet finds it.
-  atlas: { bakeHeight: 360, bookHeight: 200, bookDy: -500, pagesDy: -370, pagesHeight: 940, panelBookHeight: 170, displayHeight: 96, hoverPx: 90, bobPx: 10, bobMs: 1400, pickupPx: 70, celebrateMs: 1600 },
+  atlas: { bakeHeight: 360, bookHeight: 200, bookDy: -500, pagesDy: -370, pagesHeight: 940, panelBookHeight: 170, displayHeight: 96, hoverPx: 90, bobPx: 10, bobMs: 1400, pickupPx: 70, celebrateMs: 1600,
+    // Each entry's picture on its page (owner, 2026-10-27; ui/atlasPreviews.ts): baked
+    // previewBakeHeight px tall, drawn in a previewW × previewH slot left of its words.
+    previewBakeHeight: 160, previewW: 120, previewH: 84 },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.

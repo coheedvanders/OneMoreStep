@@ -73,8 +73,9 @@ export class BouncyMushroom {
   }
 
   // Stand the mushroom at (centerX, baseY); called every frame on a moving host.
-  setBase(centerX: number, baseY: number): void {
-    this.sprite.setPosition(centerX, baseY);
+  // `withSprite` false moves only its body (the collapse wave moves the art itself).
+  setBase(centerX: number, baseY: number, withSprite = true): void {
+    if (withSprite) this.sprite.setPosition(centerX, baseY);
     this.top = baseY - this.height;
     this.left = centerX - this.halfWidth;
     this.right = centerX + this.halfWidth;

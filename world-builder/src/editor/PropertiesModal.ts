@@ -1,8 +1,7 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { editorModel, editorWorld, typeNameOf, type TypeName } from './editorModel';
+import { editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
-import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
 // it, in the World Generator view or while test-playing). It edits the selection through
@@ -76,20 +75,9 @@ export class PropertiesModal {
       editorModel.updatePlatform(index, patch);
       this.edited();
     };
-    // The type by its name (owner, 2026-10-25): bounce is a platform with a mushroom, store
-    // a plain one with the shop; a mover can carry a bounce too (below).
-    const TYPE_PATCH: Record<TypeName, Parameters<typeof editorModel.updatePlatform>[1]> = {
-      standard: { kind: 'standard', mushroom: undefined, store: undefined, anchor: undefined },
-      mover: { kind: 'mover', store: undefined, anchor: undefined },
-      temporary: { kind: 'leaf', mushroom: undefined, store: undefined, anchor: undefined },
-      bounce: { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined, anchor: undefined },
-      store: { kind: 'standard', mushroom: undefined, store: true, behavior: undefined, anchor: undefined },
-      // A branch from the nearer edge (owner, 2026-10-26).
-      'side anchor': { kind: 'standard', mushroom: undefined, store: undefined, behavior: undefined, anchor: p.anchor ?? ((p.left + p.right) / 2 < WORLD_WIDTH / 2 ? 'left' : 'right') },
-    };
     const kind = el('select', { disabled: !editable });
-    for (const t of Object.keys(TYPE_PATCH) as TypeName[]) kind.append(el('option', { value: t, textContent: t, selected: t === typeNameOf(p) }));
-    kind.addEventListener('change', () => update(TYPE_PATCH[kind.value as TypeName]));
+    for (const t of TYPE_NAMES) kind.append(el('option', { value: t, textContent: t, selected: t === typeNameOf(p) }));
+    kind.addEventListener('change', () => update(typePatch(p, kind.value as TypeName)));
     const width = numberInput(p.right - p.left, (v) => {
       const c = (p.left + p.right) / 2;
       const w = Math.max(60, v);
