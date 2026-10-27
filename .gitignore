@@ -147,3 +147,6 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# graphify knowledge graph (rebuilt with `graphify update .`)
+graphify-out/
