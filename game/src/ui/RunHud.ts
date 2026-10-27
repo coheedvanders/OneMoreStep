@@ -11,7 +11,7 @@ import { colorOf, ensureHudFont, HUD_GLOW, hudText } from './hudFont';
 // across the world, the floor counter and run timer at the top corners, the floor
 // combo at the left edge (owner, 2026-10-23; its number punches on every increase and
 // takes the aura stage's colour, and reaching a stage adds a glow and a short label:
-// COMBO_FEEDBACK), and the game-over panel. Visual only:
+// COMBO_FEEDBACK). (The game-over screen is ui/GameOverPanel.ts.) Visual only:
 // it reads the run's numbers and never touches physics or input. Look and wording are
 // TEMPORARY (Open); fonts and colours follow the home screen's temporary typography.
 
@@ -33,19 +33,6 @@ function textStyle(size: number, color: string = OPENING.text.promptColor): Phas
   };
 }
 
-export interface RunSummary {
-  title: string;
-  platform: number;
-  best: number;
-  newBest: boolean;
-  timeMs: number; // this run's duration
-  longestMs: number; // the world's longest run, this one included
-  newLongest: boolean;
-  combo: number; // this run's best floor combo
-  bestCombo: number; // the world's best combo, this one included
-  newBestCombo: boolean;
-}
-
 export class RunHud {
   private readonly banner: Phaser.GameObjects.Text;
   // The floor counter: a small FLOOR label over a big number (2026-10-23 feedback: the
@@ -64,10 +51,8 @@ export class RunHud {
   // The big finish when a combo ends.
   private readonly comboFinish: Phaser.GameObjects.BitmapText;
   private readonly comboBar: Phaser.GameObjects.Graphics;
-  private panel?: Phaser.GameObjects.Container;
   private width = 0;
   private height = 0;
-  private top = 0;
   private comboShown = 0;
   private stageShown: ComboStage = 'none';
   private milestoneUntil = 0; // a stage's glow runs until then; plain increases leave it alone
@@ -300,61 +285,10 @@ export class RunHud {
     });
   }
 
-  // The game-over card (owner, 2026-10-27: a matrix): GAME OVER, then BEST | CURRENT
-  // columns for PLATFORM, TIME and COMBO, a NEW BEST tag right of a row only when this
-  // run set that record (its current value in gold too), then TAP TO RETRY.
-  showSummary(summary: RunSummary): void {
-    const { scene } = this;
-    const copy = RUN.copy;
-    const m = RUN.summary;
-    this.panel?.destroy();
-    const parts: Phaser.GameObjects.GameObject[] = [];
-    const shade = scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.45);
-    const box = scene.add.graphics();
-    const [w, h] = [m.width, m.height];
-    box.fillStyle(0xfff6e6, 0.94).fillRoundedRect(-w / 2, -h / 2, w, h, 36);
-    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 36);
-    const title = scene.add.text(0, -h / 2 + 62, summary.title, textStyle(52, OPENING.text.titleColor)).setOrigin(0.5);
-    title.setStroke(OPENING.text.titleStroke, 9);
-    parts.push(shade, box, title);
-    const ink = (size: number, color = '#3f2a1a') => ({ ...textStyle(size, color), strokeThickness: 0 });
-    // The grid: a line under the heads, one between the rows, and BEST | CURRENT apart.
-    const grid = scene.add.graphics();
-    const rows = 3;
-    const left = m.labelX - 10;
-    const right = w / 2 - 24;
-    const gridTop = m.headY - 24;
-    const gridBottom = m.firstRowY + (rows - 0.5) * m.rowStep;
-    grid.lineStyle(3, 0x3f7a5a, 0.8).lineBetween(left, m.firstRowY - m.rowStep / 2, right, m.firstRowY - m.rowStep / 2);
-    grid.lineStyle(2, 0xd9c3a0, 1);
-    for (let r = 1; r < rows; r++) grid.lineBetween(left, m.firstRowY + (r - 0.5) * m.rowStep, right, m.firstRowY + (r - 0.5) * m.rowStep);
-    grid.lineBetween((m.bestX + m.currentX) / 2, gridTop, (m.bestX + m.currentX) / 2, gridBottom);
-    parts.push(grid);
-    parts.push(scene.add.text(m.bestX, m.headY, copy.best, ink(24, '#7a6a55')).setOrigin(0.5), scene.add.text(m.currentX, m.headY, copy.current, ink(24, '#7a6a55')).setOrigin(0.5));
-    const row = (i: number, label: string, best: string, current: string, record: boolean) => {
-      const y = m.firstRowY + i * m.rowStep;
-      parts.push(
-        scene.add.text(m.labelX, y, label, ink(30)).setOrigin(0, 0.5),
-        scene.add.text(m.bestX, y, best, ink(32)).setOrigin(0.5),
-        scene.add.text(m.currentX, y, current, record ? textStyle(32, '#ffd34d') : ink(32)).setOrigin(0.5),
-      );
-      if (record) parts.push(scene.add.text(m.tagX, y, copy.newBest, textStyle(20, '#ffd34d')).setOrigin(0, 0.5));
-    };
-    row(0, copy.platform, String(summary.best), String(summary.platform), summary.newBest);
-    row(1, copy.time, formatRunTime(summary.longestMs), formatRunTime(summary.timeMs), summary.newLongest);
-    row(2, copy.combo, String(summary.bestCombo), String(summary.combo), summary.newBestCombo);
-    const prompt = scene.add.text(0, h / 2 - 56, copy.retry, textStyle(40)).setOrigin(0.5);
-    parts.push(prompt);
-    scene.tweens.add({ targets: prompt, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.panel = scene.add.container(0, 0, parts).setScrollFactor(0).setDepth(DEPTH + 1);
-    this.layout(this.width, this.height, this.top);
-  }
-
   // `top`: the first free row under the device's safe area.
   layout(width: number, height: number, top: number): void {
     this.width = width;
     this.height = height;
-    this.top = top;
     this.banner.setPosition(width / 2, height * 0.22);
     this.floorLabel.setPosition(20, top + 22);
     this.floor.setPosition(20, top + 62);
@@ -367,6 +301,5 @@ export class RunHud {
     this.comboCount.setPosition(this.comboX, height * 0.3 + 52);
     this.comboGlow.setPosition(this.comboX, height * 0.3 + 52);
     this.comboFinish.setPosition(width / 2, height * 0.42);
-    this.panel?.setPosition(width / 2, height * 0.45);
   }
 }

@@ -77,6 +77,7 @@ import { PetEffects } from '../systems/PetEffects';
 import { AbilityHud } from '../ui/AbilityHud';
 import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
+import { GameOverPanel } from '../ui/GameOverPanel';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
@@ -207,6 +208,7 @@ export class ClimbScene extends Phaser.Scene {
   private atlasFound = false;
   private foundPanel?: AtlasFoundPanel;
   private atlasBook?: AtlasBook;
+  private gameOver?: GameOverPanel;
   // The chaser bees and their schedule, the side anchors already landed on, and the
   // ultimate orbs they shook loose (owner, 2026-10-26).
   private chaser!: ChaserScheduler;
@@ -289,6 +291,7 @@ export class ClimbScene extends Phaser.Scene {
     this.atlasFound = false;
     this.foundPanel = undefined;
     this.atlasBook = undefined;
+    this.gameOver = undefined;
     const startAt = Math.min(this.data_.startAt ?? 0, this.climb.platforms.length);
     const worldHeight = BASE_Y + FLOOR_FROM_BOTTOM;
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, worldHeight);
@@ -1320,29 +1323,28 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private endRun(): void {
-    const { state, hud } = this.run;
+    const { state } = this.run;
     if (state.status !== 'running') return;
     state.end();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
-    const { run, before, after } = this.saveRunRecords();
+    const { run } = this.saveRunRecords();
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
-      hud.showSummary({
-        title: RUN.copy.gameOver,
+      // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
+      // time; a new best only where records are kept (endless runs, not practice).
+      const keepsRecords = !this.practice && this.mode === 'endless';
+      this.gameOver = new GameOverPanel(this, {
         platform: state.platform,
-        best: Math.max(state.platform, state.bestAtStart ?? 0),
-        newBest: state.isNewBest,
         timeMs: run.timeMs,
-        longestMs: after.timeMs,
-        newLongest: !this.practice && run.timeMs > before.timeMs,
-        combo: run.combo,
-        bestCombo: after.combo,
-        newBestCombo: !this.practice && run.combo > before.combo,
+        previousBest: keepsRecords ? state.bestAtStart : null,
+        newBest: keepsRecords && state.isNewBest,
+        pet: this.pet.petId,
+        treat: this.itemArt.treat,
       });
-      // One tap (or Space/Enter) starts a new run.
-      this.time.delayedCall(RUN.retryGuardMs, () => {
+      // One tap (or Space/Enter) starts a new run (a new best's stamp is seen first).
+      this.time.delayedCall(this.gameOver.readyInMs, () => {
         const retry = () => this.restartRun();
         this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
         this.input.keyboard?.once('keydown-SPACE', retry);
@@ -1575,6 +1577,7 @@ export class ClimbScene extends Phaser.Scene {
     this.storePanel?.layout(width, height);
     this.foundPanel?.layout(width, height);
     this.atlasBook?.layout(width, height);
+    this.gameOver?.layout(width, height);
     // Below the floor counter and its best bubble, so they never cover them (dev server only).
     let y = insets.top + 200;
     for (const button of this.devButtons) {

@@ -106,8 +106,15 @@ Score:
 - Background tiers follow the platform number (§8).
 
 Game over and retry:
-- The game-over screen appears in under a second. Since 2026-10-27 (owner) it is a matrix: GAME OVER, then two columns, BEST and CURRENT, for three rows, PLATFORM, TIME and COMBO (the world's records, this run's included, against this run), and a NEW BEST tag right of a row only when this run set that record (its value in gold too); then TAP TO RETRY. (Until then it also showed the furthest background tier reached and the treats collected; the owner's layout leaves them out.)
-- One tap on `TAP TO RETRY` starts a new run from the base straight away. No loading, ads, popups, or extra screens come in between.
+- The game-over screen appears in under a second (owner, 2026-10-27: "make it satisfying"; it was a list of stats, then briefly a BEST | CURRENT table that "looked like an accounting system"). It shows only this run's **floor** and **time** on a cream card with the pet standing on its top edge:
+  - The floor counts up from 0, like a score tally, then punches. The time slides in under it.
+  - The headline says how it went: **NICE CLIMB!**, **SO CLOSE!** (gold) when the run ended within 10 floors or 10% of the best, or **FIRST CLIMB!** for a first run. The line under the button says how many floors would have beaten the best ("Just 8 floors to beat your best!"; "Just" only when close).
+  - The call to play again is the game's own name, **ONE MORE STEP!**, on a big breathing green button (replacing `TAP TO RETRY`, owner's request for more engaging words). A tap anywhere still starts the next run at once.
+  - **A new best** is a moment: the count turns gold as it passes the old best; a coral ribbon stamps **NEW BEST!** onto the card with a jolt and keeps swaying; pastel confetti (mint, cream, coral, powder blue, gold, lavender) bursts from it in straight lines; treats (the game's spinning treat art) pop out from behind the card; soft gold sun rays open and turn behind it; the pet on the card plays its celebration (its `-celebration` sheet) on a loop; the line reads "Can you climb even higher?". The tap that starts the next run waits until the ribbon has landed (about 1.5 s), so the moment is seen.
+  - New bests count only where records are kept (endless runs, not a test-play or the random run).
+  - Why this design (research, 2026-10-27): a game-over screen should invite a retry, not punish (a prominent, immediate retry; failure framed as feedback); near misses are, across 51 experiments, one of the strongest pulls to play again, so the screen points out how close the best was; scores that tally up and pulse feel rewarding ("juice"); a confetti burst reads cleanly when pieces fly in straight lines from one point, and stays light at about 50 pieces on mobile. The look keeps to the art direction: rounded, pastel, toy-like, the HUD font, the pet's and the treat's own art.
+  - Look, wording and timing **Temporary** (`RUN.gameOver`, `RUN.copy.over`).
+- One tap (on ONE MORE STEP!, or anywhere) starts a new run from the base straight away. No loading, ads, popups, or extra screens come in between.
 - Nothing is lost beyond the current run.
 
 Rewards:
@@ -123,7 +130,7 @@ Rewards:
 - **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice), the menu excluded (owner, 2026-10-24: the menu freezes the timer).
 - **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
-- **Game over** shows the run's time and best combo against the world's longest run and best combo, in the matrix above; a new record gets the NEW BEST tag.
+- **Game over** shows the run's time (above). The best combo and the longest run are still saved per world, not shown there since 2026-10-27 (owner: only the floor and time).
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
 - **Skip rewards** (owner, 2026-10-24): a combo landing that gains +4 floors or more earns 1 treat; from +5 it also restores mana, 3 for +5 and 1 more for each floor past 5 (+7: 5 mana and a treat). They pop beside the pet as `+5 mana` and `+1 treat`; mana stops at its max. Treats are saved like any other (not in a test-play). Values **Temporary** (the owner's; `SKIP_REWARDS`).
 - **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
@@ -141,7 +148,7 @@ Rewards:
 
 **Open** (temporary defaults in `TECH_STACK.md`, "Run loop"):
 - Whether the camera needs a small downward allowance, and exactly where the fall-out line is. Temporary: no downward scrolling; the fall-out line is the screen's bottom edge.
-- Game-over screen layout, wording, and typography; tier banner look and timing. `TAP TO RETRY` is Confirmed; the rest of the wording is temporary.
+- Game-over screen look, wording and timing (temporary since 2026-10-27, above; `TAP TO RETRY` was replaced by ONE MORE STEP! at the owner's request); tier banner look and timing.
 - Whether the game-over screen offers anything besides retry (e.g. home or pet change). No menu features are approved.
 - How long a typical run should last, and so the size of a climb and its tiers. Not yet playtested: at about 1 s per platform, reaching #1000 takes 16 minutes or more of play without a fall.
 
@@ -186,7 +193,7 @@ Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana
 - Treats are collectibles placed in the climb, like coins in other platform games. Touching one collects it: it disappears for the rest of that run and adds 1 to the player's balance at once.
 - Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a double jump, or a pet's skill.
 - The balance is saved on the device as soon as a treat is collected, and survives reloads, retries, falls, world changes and pet changes. It is separate from the treats placed in a climb.
-- The balance is shown at the top centre of the run's screen. (The game-over panel showed how many this run collected until its matrix layout, 2026-10-27.)
+- The balance is shown at the top centre of the run's screen. (The game-over screen no longer shows the treats collected: owner, 2026-10-27, only the floor and time.)
 - Treats in a World Generator test-play count for that run but are not added to the balance.
 - Treat placement works with the World Generator: generated in auto ranges, placed by hand in manual ranges (§6).
 - Treats buy mana and double jumps at store platforms (owner, 2026-10-23; §7.6). The store takes the price once per purchase and saves the new balance at once; the balance never goes below 0.
@@ -845,7 +852,7 @@ Every screen that has files to load (the splash, home, pet and world selection, 
 Welcome splash ──(~2.5 s or tap, then fade)──> Home screen ──(tap anywhere)──> Pet selection ──(pick a pet, START)──> World selection ──(pick an open world, START)──> Gameplay (the selected world)
 (World selection is always shown, with a "Coming soon" card for the next world.)
 
-Gameplay ──(fall below the screen)──> Game over ──(TAP TO RETRY)──> Gameplay (new run from the base, same world, a climb picked at random)
+Gameplay ──(fall below the screen)──> Game over ──(ONE MORE STEP!, a tap)──> Gameplay (new run from the base, same world, a climb picked at random)
 (No completion: the run is endless, §2.)
 
 Gameplay ──(pause button)──> Menu ──> RESUME (back to the run) | RESTART (a new run, same world) | CHANGE PET (pet selection → world selection → a new run) | WARP WORLD (world selection → a new run) | HOME (the home screen)
