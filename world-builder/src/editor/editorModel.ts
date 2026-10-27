@@ -1,7 +1,7 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, evenPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
-import { allowAt } from '../../../shared/src/levels/stageAllow';
+import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { generateClimbTreats, placeTreats } from '../../../shared/src/levels/treats';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
@@ -306,7 +306,7 @@ class EditorModel {
     const oldTopH = lastOld >= from ? pl[lastOld - 1].h : belowH;
     const inBand = (h: number) => h > belowH && h <= oldTopH;
     const keptWalls = this.climb.walls.filter((w) => !inBand(w.bottomH));
-    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), storeEveryOf(this.climb.plan, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, allowAt(this.climb.plan, tiers));
+    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), storeEveryOf(this.climb.plan, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
     const delta = (made.platforms.at(-1)?.h ?? oldTopH) - oldTopH;
     const above = pl.slice(lastOld).map((p) => ({ ...p, h: p.h + delta }));
     this.climb.platforms = [...pl.slice(0, from - 1), ...made.platforms, ...above];

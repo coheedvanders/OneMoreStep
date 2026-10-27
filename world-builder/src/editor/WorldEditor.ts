@@ -2,6 +2,35 @@ import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content
 import { STAGE_DANGERS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import { STORM_CLOUD } from '../../../game/src/config/platformConfig';
+
+// The floor each listable type starts at by the usual rules (placementConfig.ts, the
+// storm's STORM_CLOUD.from; the bees only come where a climb's Hazard ranges put them).
+function usualStart(kind: string): number {
+  const r = PLACEMENT.rules;
+  const unlock = (...kinds: string[]) => Math.min(...r.unlocks.filter((u) => kinds.includes(u.kind)).map((u) => u.from));
+  switch (kind) {
+    case 'moving':
+      return unlock('moverX', 'moverY');
+    case 'bouncy':
+      return unlock('mushroom');
+    case 'temporary':
+      return unlock('leaf');
+    case 'wallbounce':
+      return r.gates.fromFloor;
+    case 'falling':
+      return r.hazards.falling.from;
+    case 'fading':
+      return r.hazards.fading.from;
+    case 'punisher':
+      return STORM_CLOUD.from;
+    case 'pusher-blocker':
+      return r.pushers.from;
+    default:
+      return Infinity;
+  }
+}
 
 // The world editor (owner, 2026-10-26): makes a new world or changes one, saved as
 // game/content/worlds/<uniqueName>/world.json (version 2, the owner's structure). Its
@@ -293,6 +322,14 @@ export class WorldEditor {
 
   private stages(): Node[] {
     const stages = (this.w.stages as Obj[]).slice().sort((a, b) => (a.index as number) - (b.index as number));
+    // Each stage's floors by its default size (Generate may split a climb evenly instead).
+    let next = 1;
+    const bounds = stages.map((s, i) => {
+      const from = next;
+      const to = i === stages.length - 1 ? Infinity : from + (typeof s.floors === 'number' ? s.floors : 200) - 1;
+      next = to + 1;
+      return { from, to };
+    });
     const rows = stages.map((s, i) => {
       const last = i === stages.length - 1;
       // Top right, grey (owner, 2026-10-27).
@@ -309,8 +346,8 @@ export class WorldEditor {
         last
           ? el('div', { className: 'muted' }, 'The last stage is endless.')
           : el('div', { className: 'row' }, 'Floors', this.num(s, 'floors', true), 'Hand-made intro', this.num(s, 'intro', true), 'Blend from', this.num(s, 'start', true)),
-        this.chips(s, 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms', ['Standard', 'Store']),
-        this.chips(s, 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
+        this.chips(s, bounds[i], 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms', ['Standard', 'Store']),
+        this.chips(s, bounds[i], 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
       );
       block.classList.add('stage');
       return block;
@@ -327,25 +364,33 @@ export class WorldEditor {
     return [
       el('h2', {}, 'Stages'),
       el('div', { className: 'muted' }, "Saved climbs plan by stage: keep a stage's id when climbs use it."),
-      el('div', { className: 'muted' }, 'Each stage lists the platforms and dangers that can be generated in it (green: can come). Each still starts at its own floor (leaves #30, the storm #800…); hand-placed ones are always kept.'),
+      el('div', { className: 'muted' }, 'Each stage lists the platforms and dangers that can be generated in it (green: can come, from the floor shown). They start as the usual rules give them (leaves #30, falling #100, the storm #800 …). Turning one on in a stage before its usual floor brings it from the stage\'s first floor; turning one off keeps it out of the stage. Bees come only where a climb\'s Hazard ranges put them, unless a stage turns them on; a climb\'s Hazard ranges decide their danger by themselves. Hand-placed platforms are always kept.'),
       ...rows,
       el('div', { className: 'row' }, add),
     ];
   }
 
-  // A stage's list of what can be generated there (owner, 2026-10-27): every kind on by
-  // default; the file keeps the list only while something is off.
-  private chips<K extends string>(s: Obj, key: string, kinds: readonly K[], label: (k: K) => string, title: string, always: string[] = []): HTMLElement {
+  // A stage's list of what can be generated there (owner, 2026-10-27; the game's rules in
+  // shared/src/levels/stageAllow.ts). Without a list the chips show what the usual rules
+  // bring into the stage's floors; the file keeps a list only while it differs from that.
+  private chips<K extends string>(s: Obj, stage: { from: number; to: number }, key: string, kinds: readonly K[], label: (k: K) => string, title: string, always: string[] = []): HTMLElement {
     const list = Array.isArray(s[key]) ? (s[key] as K[]) : null;
-    const on = (k: K) => !list || list.includes(k);
+    const usual = (k: K) => Number.isFinite(usualStart(k)) && usualStart(k) <= stage.to;
+    const on = (k: K) => (list ? list.includes(k) : usual(k));
     const row = el('div', { className: 'row chips' }, el('span', { className: 'label' }, title));
     for (const name of always) row.append(el('button', { textContent: name, disabled: true, title: 'Always generated' }));
     for (const k of kinds) {
-      const b = el('button', { className: on(k) ? 'on' : '', textContent: label(k), title: on(k) ? 'Can be generated here (click to leave it out)' : 'Left out here (click to allow it)' });
+      // Where it starts in this stage: its usual floor if that is inside, else the stage's first.
+      const start = usual(k) ? Math.max(stage.from, usualStart(k)) : stage.from;
+      const b = el('button', {
+        className: on(k) ? 'on' : '',
+        textContent: on(k) && start > stage.from ? `${label(k)} #${start}` : label(k),
+        title: on(k) ? `Can be generated here from #${start} (click to leave it out)` : `Left out here (click to bring it from #${start})`,
+      });
       b.addEventListener('click', () => {
-        const next = kinds.filter((x) => (x === k ? !on(x) : on(x)));
-        if (next.length === kinds.length) delete s[key];
-        else s[key] = next;
+        const chosen = kinds.filter((x) => (x === k ? !on(x) : on(x)));
+        if (kinds.every((x) => chosen.includes(x) === usual(x))) delete s[key];
+        else s[key] = chosen;
         this.render();
       });
       row.append(b);

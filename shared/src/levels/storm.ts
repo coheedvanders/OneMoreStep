@@ -49,14 +49,19 @@ export class StormScheduler {
   // The climb's punisher ranges (owner, 2026-10-26): the cloud only comes while the pet
   // stands in one. None: from timing.from on, as before.
   private readonly ranges: readonly FloorRange[] | undefined;
+  // Where it comes, when the run decides that itself (the world's stage lists with the
+  // climb's ranges, levels/stageAllow.ts); otherwise the ranges or timing.from.
+  private readonly activeAt: ((standing: number) => boolean) | undefined;
 
-  constructor(timing: StormTiming, rng: () => number, ranges?: readonly FloorRange[]) {
+  constructor(timing: StormTiming, rng: () => number, ranges?: readonly FloorRange[], activeAt?: (standing: number) => boolean) {
     this.timing = timing;
     this.rng = rng;
     this.ranges = ranges && ranges.length ? ranges : undefined;
+    this.activeAt = activeAt;
   }
 
   private active(standing: number): boolean {
+    if (this.activeAt) return this.activeAt(standing);
     return this.ranges ? inRanges(this.ranges, standing) : standing >= this.timing.from;
   }
 

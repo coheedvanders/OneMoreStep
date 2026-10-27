@@ -96,6 +96,9 @@ export class Pet {
   private lastMultiplier = 1;
   // Momentum the pet had when it grabbed a wall; a wall bounce restores it.
   private wallMomentum = 0;
+  // From a wall bounce until the next landing: that landing keeps the momentum whole
+  // (owner, 2026-10-27; the bounce earned it), where any other landing cuts it.
+  private bounceCarry = false;
   // The pet's own behaviour (its signature skill, from its module and pet.json) and the
   // skill's per-air-time state.
   private behavior: PetBehavior;
@@ -476,7 +479,8 @@ export class Pet {
   // Launch the pet (wall bounce) and keep the horizontal push from being
   // overridden by input for lockMs.
   // A wall bounce keeps the momentum the pet had when it grabbed the wall, now
-  // heading away from it, so the next jump after landing stays boosted.
+  // heading away from it, so the next jump after landing stays boosted (the landing
+  // doesn't cut it; the chain starts over).
   launch(vx: number, vy: number, lockMs: number): void {
     this.body.setVelocity(vx, vy);
     this.forcedAt = this.scene.time.now;
@@ -488,6 +492,10 @@ export class Pet {
     this.momentum = this.wallMomentum;
     this.momentumDir = vx > 0 ? 1 : vx < 0 ? -1 : 0;
     this.wallMomentum = 0;
+    // Carried through the landing, but as a fresh start of a chain (owner, 2026-10-27).
+    this.bounceCarry = true;
+    this.chain = 0;
+    this.lastJumpWasMomentum = false;
   }
 
   // Momentum builds while running one way on the ground, is cut to MOMENTUM.landingKeep
@@ -501,7 +509,10 @@ export class Pet {
       this.landedAt = now;
       // A landing takes most of the speed away (owner, 2026-10-27), so a jump pressed
       // right after it is no longer an automatic momentum jump; running on rebuilds it.
-      this.momentum *= MOMENTUM.landingKeep;
+      // A wall bounce's landing keeps it: the bounce is the skill that earned it (its
+      // chain was reset by the bounce, so the next jump is one momentum jump, not 2×).
+      if (!this.bounceCarry) this.momentum *= MOMENTUM.landingKeep;
+      this.bounceCarry = false;
     }
     this.wasGrounded = grounded;
     const blocked = (move < 0 && body.blocked.left) || (move > 0 && body.blocked.right);

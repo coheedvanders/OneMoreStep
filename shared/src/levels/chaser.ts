@@ -23,10 +23,15 @@ export class ChaserScheduler {
   private readonly rng: () => number;
   private readonly ranges: readonly FloorRange[];
 
-  constructor(timing: ChaserTiming, rng: () => number, ranges: readonly FloorRange[] | undefined) {
+  // Where they come, when the run decides that itself (the world's stage lists with the
+  // climb's ranges, levels/stageAllow.ts); otherwise the ranges.
+  private readonly activeAt: ((standing: number) => boolean) | undefined;
+
+  constructor(timing: ChaserTiming, rng: () => number, ranges: readonly FloorRange[] | undefined, activeAt?: (standing: number) => boolean) {
     this.timing = timing;
     this.rng = rng;
     this.ranges = ranges ?? [];
+    this.activeAt = activeAt;
     this.left = this.nextWait();
   }
 
@@ -37,7 +42,7 @@ export class ChaserScheduler {
   // Run time passing while the pet last stood on `standing` with `live` bees about.
   // True when a new bee should come now.
   step(dtMs: number, standing: number, live: number): boolean {
-    if (!inRanges(this.ranges, standing)) return false;
+    if (!(this.activeAt ? this.activeAt(standing) : inRanges(this.ranges, standing))) return false;
     this.left -= dtMs;
     if (this.left > 0) return false;
     this.left = this.nextWait();

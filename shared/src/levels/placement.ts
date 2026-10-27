@@ -1,7 +1,7 @@
 import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher, type ClimbWall, type GateKind } from './climb.ts';
 import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
 import { pusherFor, type PusherRules } from './pushers.ts';
-import { allowsDanger, allowsPlatform, type AllowAt } from './stageAllow.ts';
+import { platformStart, typeStart, type StageLookup } from './stageAllow.ts';
 import type { StagePlatform } from '../content/schema.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 
@@ -43,7 +43,7 @@ export type { GateKind } from './climb.ts';
 // Pure, no Phaser, so it can be unit-tested (tests/placement.test.ts).
 
 export type PlacementKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
-// What a stage must allow for each kind to be placed there (levels/stageAllow.ts).
+// What a stage's list must name for each kind to be placed there (levels/stageAllow.ts).
 const KIND_NEEDS: Record<PlacementKind, readonly StagePlatform[]> = {
   standard: [],
   leaf: ['temporary'],
@@ -203,13 +203,13 @@ export class PlatformGenerator {
   private readonly known: readonly ClimbWall[];
   // Last floor a gate target may be on (generate's `lastFloor` − 1).
   private gateLimit = Infinity;
-  // What each floor's stage allows (owner, 2026-10-27; levels/stageAllow.ts).
-  private readonly allow: AllowAt;
+  // Each floor's stage and its list (owner, 2026-10-27; levels/stageAllow.ts).
+  private readonly stage: StageLookup | undefined;
 
   // `gates: false` makes backbone hops only, no gates or trunks (a manual range's first
   // draft). `walls`: trunks already in the climb, which new floors keep out of.
-  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[]; storeEvery?: number; allow?: AllowAt } = {}) {
-    this.allow = options.allow ?? (() => undefined);
+  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[]; storeEvery?: number; stage?: StageLookup } = {}) {
+    this.stage = options.stage;
     this.rules = rules;
     this.storeEvery = options.storeEvery ?? rules.stores.everyFloors;
     this.reach = reach;
@@ -264,7 +264,8 @@ export class PlatformGenerator {
   private maybePusher(all: readonly ClimbPlatform[], after: ClimbPlatform, floor: number): void {
     const r = this.rules.pushers;
     const target = all[all.length - 1];
-    if (!this.gatesOn || !target || floor < r.from || after.gate || floor - this.lastPusherAt < r.minHopsBetween || !allowsDanger(this.allow(floor), 'pusher-blocker')) return;
+    const from = typeStart(this.stage?.(floor), 'pusher-blocker', r.from, 'dangers');
+    if (!this.gatesOn || !target || floor < from || after.gate || floor - this.lastPusherAt < r.minHopsBetween) return;
     const others = [...all.slice(-10, -1), after];
     const walls = [...this.known, ...this.walls.slice(-6)];
     const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, floor, 0, 0);
@@ -313,7 +314,7 @@ export class PlatformGenerator {
   // wallbounce).
   private pickGate(floor: number): GateKind {
     const w = { ...this.rules.gates.weights };
-    if (!allowsPlatform(this.allow(floor), 'wallbounce')) w.wall = 0;
+    if (floor < platformStart(this.stage?.(floor), 'wallbounce', 0)) w.wall = 0;
     let roll = this.rng() * (w.momentum + w.skill + w.wall);
     if ((roll -= w.momentum) < 0) return 'momentum';
     if ((roll -= w.skill) < 0) return 'skill';
@@ -340,10 +341,14 @@ export class PlatformGenerator {
   private pickKind(floor: number, prev?: ClimbPlatform): PlacementKind {
     const afterMushroom = !!prev?.mushroom;
     const afterLeafOrMover = isTimeLimited(prev) || prev?.kind === 'mover';
-    const stage = this.allow(floor);
-    const inStage = (k: PlacementKind) => KIND_NEEDS[k].every((need) => allowsPlatform(stage, need));
-    const allowed = (k: PlacementKind) => inStage(k) && !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
-    const open = this.rules.unlocks.filter((u) => floor >= u.from && u.weight > 0 && allowed(u.kind));
+    // A kind opens at its unlock floor, or where its stage's list says (stageAllow.ts).
+    const stage = this.stage?.(floor);
+    const startOf = (u: { kind: PlacementKind; from: number }) => {
+      const needs = KIND_NEEDS[u.kind];
+      return needs.length ? Math.max(...needs.map((need) => platformStart(stage, need, u.from))) : u.from;
+    };
+    const allowed = (k: PlacementKind) => !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
+    const open = this.rules.unlocks.filter((u) => floor >= startOf(u) && u.weight > 0 && allowed(u.kind));
     const total = open.reduce((s, u) => s + u.weight, 0);
     let roll = this.rng() * total;
     for (const u of open) {
@@ -361,13 +366,15 @@ export class PlatformGenerator {
   private assignBehavior(p: ClimbPlatform, prev: ClimbPlatform | undefined, floor: number): void {
     if (!canTakeBehavior(p)) return;
     const chances = this.rules.hazards;
-    const stage = this.allow(floor);
-    const fading = isTimeLimited(prev) || !allowsPlatform(stage, 'fading') ? 0 : behaviorChance('fading', floor, chances);
+    // From its floor, or where the stage's list says, at the chance of its first floor.
+    const stage = this.stage?.(floor);
+    const chanceOf = (kind: 'falling' | 'fading') => (floor < platformStart(stage, kind, chances[kind].from) ? 0 : behaviorChance(kind, Math.max(floor, chances[kind].from), chances));
+    const fading = isTimeLimited(prev) ? 0 : chanceOf('fading');
     if (fading > 0 && this.rng() < fading) {
       p.behavior = 'fading';
       return;
     }
-    const falling = allowsPlatform(stage, 'falling') ? behaviorChance('falling', floor, chances) : 0;
+    const falling = chanceOf('falling');
     if (falling > 0 && this.rng() < falling) p.behavior = 'falling';
   }
 

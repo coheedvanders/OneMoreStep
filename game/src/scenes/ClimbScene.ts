@@ -36,8 +36,7 @@ import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, 
 import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
-import { allowAt, allowsDanger } from '../../../shared/src/levels/stageAllow';
-import type { StageDanger } from '../../../shared/src/content/schema';
+import { dangerActive, stageAt } from '../../../shared/src/levels/stageAllow';
 import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
@@ -304,8 +303,7 @@ export class ClimbScene extends Phaser.Scene {
     const stormArt = prepareStormCloud(this);
     this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
     // The storm keeps to the climb's punisher ranges (none: from #800, as before).
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random, this.climb.punisher);
-    this.chaser = new ChaserScheduler(CHASER, Math.random, this.climb.chaser);
+    this.makeHazardSchedulers(this.climb);
     this.bees = new ChaserBees(this);
     this.anchorsLanded = new Set();
     this.orbs = [];
@@ -675,8 +673,7 @@ export class ClimbScene extends Phaser.Scene {
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
     // The hazard ranges may have changed (owner's edits): new schedules.
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher);
-    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser);
+    this.makeHazardSchedulers(climb);
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
@@ -701,8 +698,8 @@ export class ClimbScene extends Phaser.Scene {
       cloud.clear();
       s.cancel();
     }
-    // Not over a platform whose stage leaves the storm out (owner, 2026-10-27).
-    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view) && this.dangerAllowed('punisher', n));
+    // Only over a platform where the storm may come (stage lists, owner, 2026-10-27).
+    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view) && this.stormAt(n));
     const surface = event ? this.stream.liveSurface(event.target) : null;
     if (event?.type === 'warn' && surface) cloud.warn(surface);
     else if (event?.type === 'strike' && surface) {
@@ -724,9 +721,16 @@ export class ClimbScene extends Phaser.Scene {
     return !!surface && surface.top < view.bottom && surface.top - STORM_CLOUD.hoverPx - STORM_CLOUD.width / 3 > view.top;
   }
 
-  // Whether the stage of floor n lets this danger come (world.json stage `dangers`).
-  private dangerAllowed(kind: StageDanger, n: number): boolean {
-    return allowsDanger(allowAt(this.climb.plan, this.tiers)(n), kind);
+  // Where the storm and the bees come (owner, 2026-10-27; levels/stageAllow.ts): the
+  // climb's own ranges for one decide alone; otherwise the world's stage lists, and
+  // without a list the usual rule (the storm from STORM_CLOUD.from, no bees).
+  private stormAt: (floor: number) => boolean = () => false;
+
+  private makeHazardSchedulers(climb: Climb): void {
+    const stage = stageAt(climb.plan, this.tiers);
+    this.stormAt = (f) => dangerActive(stage(f), 'punisher', f, climb.punisher, STORM_CLOUD.from);
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher, this.stormAt);
+    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser, (f) => dangerActive(stage(f), 'chaser', f, climb.chaser, Infinity));
   }
 
   // The pet landed on platform n: a trap there springs (once).
@@ -761,8 +765,7 @@ export class ClimbScene extends Phaser.Scene {
   private updateChasers(dtMs: number, view: Phaser.Geom.Rectangle): void {
     if (!this.bees.available) return;
     const b = this.pet.body;
-    // A stage that leaves the bees out sends none (owner, 2026-10-27).
-    if (this.chaser.step(dtMs, this.standing, this.bees.live) && this.dangerAllowed('chaser', this.standing)) this.bees.spawn(view, b.center.x, b.center.y, chaserSpeed(this.standing, CHASER));
+    if (this.chaser.step(dtMs, this.standing, this.bees.live)) this.bees.spawn(view, b.center.x, b.center.y, chaserSpeed(this.standing, CHASER));
     const stings = this.bees.update(dtMs, b, view, !this.pet.stunned);
     if (stings === 0) return;
     const taken = this.mana.drain(CHASER.manaLoss);
@@ -1512,7 +1515,7 @@ export class ClimbScene extends Phaser.Scene {
         walls: this.climb.walls,
         // Stores carry on at the climb's spacing (a tier's share in an evenly split climb).
         storeEvery: storeEveryOf(this.climb.plan, this.tiers, PLACEMENT.rules.stores.everyFloors),
-        allow: allowAt(this.climb.plan, this.tiers),
+        stage: stageAt(this.climb.plan, this.tiers),
       });
     const gen = this.endlessGen;
     const before = gen.walls.length;

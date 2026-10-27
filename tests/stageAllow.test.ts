@@ -1,6 +1,7 @@
 // What each stage lets the generator place and the run bring (owner, 2026-10-27:
 // world.json stage `platforms` and `dangers`): the file's lists, checked and
-// normalised, and the generator leaving out what a stage leaves out.
+// normalised; the generator leaving out what a stage leaves out and bringing what it
+// turns on from the stage's start; the storm and bees by the lists and climb ranges.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -10,7 +11,9 @@ import { defaultPlan, type WorldTier } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
-import { allowAt, allowsDanger, allowsPlatform } from '../shared/src/levels/stageAllow.ts';
+import { allowsDanger, dangerActive, platformStart, stageAt } from '../shared/src/levels/stageAllow.ts';
+import { StormScheduler } from '../shared/src/levels/storm.ts';
+import { ChaserScheduler } from '../shared/src/levels/chaser.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const raw = () => JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')) as Record<string, unknown> & { stages: Record<string, unknown>[] };
@@ -42,8 +45,11 @@ const REACH: PlacementReach = {
 test('a stage without lists allows everything (the world as saved)', () => {
   const tiers = validateWorld(raw(), WORLD_FILE).tiers;
   assert.ok(tiers.every((t) => t.allow === undefined));
-  assert.equal(allowsPlatform(undefined, 'temporary'), true);
-  assert.equal(allowsDanger(undefined, 'chaser'), true);
+  const stage = stageAt(defaultPlan(tiers), tiers)(10);
+  assert.equal(platformStart(stage, 'temporary', 30), 30, 'its usual floor');
+  assert.equal(allowsDanger(stage, 'chaser'), true);
+  assert.equal(dangerActive(stage, 'punisher', 799, undefined, 800), false);
+  assert.equal(dangerActive(stage, 'punisher', 800, undefined, 800), true, 'the usual rule');
 });
 
 test('stage lists are normalised onto the tiers, and wrong ones are rejected', () => {
@@ -63,15 +69,34 @@ test('stage lists are normalised onto the tiers, and wrong ones are rejected', (
   assert.throws(() => validateWorld(broken, WORLD_FILE), /stages\[0\]\.dangers/);
 });
 
-test('allowAt finds the stage of a floor, the endless stage past the plan', () => {
+test('a list keeps a type from its usual floor inside the stage, brings it from the stage start otherwise, or leaves it out', () => {
   const base = validateWorld(raw(), WORLD_FILE).tiers;
   const last = base.length - 1;
-  const tiers: WorldTier[] = base.map((t, i) => (i === 1 ? { ...t, allow: { dangers: [] } } : i === last ? { ...t, allow: { dangers: ['chaser'] } } : t));
-  const at = allowAt(defaultPlan(tiers), tiers);
-  assert.equal(allowsDanger(at(50), 'punisher'), true);
-  assert.equal(allowsDanger(at(150), 'punisher'), false, 'stage 2 (101–300) leaves the storm out');
-  assert.equal(allowsDanger(at(5000), 'punisher'), false, 'the endless stage lists only the bees');
-  assert.equal(allowsDanger(at(5000), 'chaser'), true);
+  const tiers: WorldTier[] = base.map((t, i) => (i === 0 ? { ...t, allow: { platforms: ['temporary', 'fading'], dangers: ['punisher'] } } : i === last ? { ...t, allow: { dangers: ['chaser'] } } : t));
+  const at = stageAt(defaultPlan(tiers), tiers);
+  const first = at(5); // #1–100
+  assert.deepEqual([first.from, first.to], [1, 100]);
+  assert.equal(platformStart(first, 'temporary', 30), 30, 'leaves keep #30, inside the stage');
+  assert.equal(platformStart(first, 'fading', 500), 1, 'fading, usually #500, comes from #1');
+  assert.equal(platformStart(first, 'moving', 60), Infinity, 'movers left out');
+  assert.equal(platformStart(at(150), 'fading', 500), 500, 'a stage without a list: the usual floor');
+  assert.equal(dangerActive(first, 'punisher', 3, undefined, 800), true, 'the storm turned on in stage 1');
+  assert.equal(dangerActive(at(5000), 'punisher', 5000, undefined, 800), false, 'the endless stage lists only the bees');
+  assert.equal(dangerActive(at(5000), 'chaser', 5000, undefined, Infinity), true, 'bees without climb ranges');
+  assert.equal(dangerActive(at(5000), 'chaser', 5000, [{ from: 10, to: 20 }], Infinity), false, 'a climb\'s ranges decide alone');
+  assert.equal(dangerActive(at(5000), 'punisher', 5000, [{ from: 4000 }], 800), true);
+});
+
+test('the storm and the bees follow the run\'s rule when given one', () => {
+  const timing = { from: 800, waitMs: [10, 10], retryMs: 10, warnMs: 10, trapMs: 10, ahead: [2, 4], kinds: { hold: 1, lightning: 1 } } as const;
+  const storm = new StormScheduler(timing, () => 0, undefined, (f) => f < 50);
+  storm.step(1, 10, () => true);
+  assert.notEqual(storm.phase, 'off', 'it comes at #10 when the rule says so');
+  const late = new StormScheduler(timing, () => 0, undefined, (f) => f < 50);
+  late.step(1, 900, () => true);
+  assert.equal(late.phase, 'off', 'not at #900, where the rule says no');
+  const bees = new ChaserScheduler({ waitMs: [1, 1], maxLive: 2, speed: { base: 150, perFloor: 0.12, max: 340 } }, () => 0, undefined, () => true);
+  assert.equal(bees.step(5, 10, 0), true, 'bees without ranges, where the rule says so');
 });
 
 test('the generator leaves out what a stage leaves out, and keeps the rest', () => {
@@ -85,6 +110,11 @@ test('the generator leaves out what a stage leaves out, and keeps the rest', () 
   const free = generateClimbPlatforms(plan, base, 7, PLACEMENT.rules, REACH);
   assert.ok(free.platforms.some((p) => p.kind === 'leaf') && free.platforms.some((p) => p.kind === 'mover') && free.platforms.some((p) => p.mushroom), 'without lists every type still comes');
   assert.ok(free.walls.length > 0);
+  // Fading platforms turned on in the first stage come below #500 (from its start).
+  const fadingEarly: WorldTier[] = base.map((t, i) => (i === 0 ? { ...t, allow: { platforms: ['fading'] } } : t));
+  const early = generateClimbPlatforms(plan, fadingEarly, 7, PLACEMENT.rules, REACH);
+  assert.ok(early.platforms.slice(0, plan[0].to).some((p) => p.behavior === 'fading'), 'a fading platform in stage 1');
+  assert.ok(early.platforms.slice(0, plan[0].to).every((p) => p.kind === 'standard' && !p.mushroom), 'and nothing else it left out');
   // Leaves only in stage 2: none elsewhere.
   const leavesIn2: WorldTier[] = base.map((t, i) => ({ ...t, allow: { platforms: i === 1 ? ['temporary'] : [] } }));
   const mixed = generateClimbPlatforms(plan, leavesIn2, 7, PLACEMENT.rules, REACH);
