@@ -38,8 +38,6 @@ export interface RunSummary {
   platform: number;
   best: number;
   newBest: boolean;
-  tierName: string;
-  treats: number; // collected this run
   timeMs: number; // this run's duration
   longestMs: number; // the world's longest run, this one included
   newLongest: boolean;
@@ -302,34 +300,53 @@ export class RunHud {
     });
   }
 
+  // The game-over card (owner, 2026-10-27: a matrix): GAME OVER, then BEST | CURRENT
+  // columns for PLATFORM, TIME and COMBO, a NEW BEST tag right of a row only when this
+  // run set that record (its current value in gold too), then TAP TO RETRY.
   showSummary(summary: RunSummary): void {
     const { scene } = this;
     const copy = RUN.copy;
+    const m = RUN.summary;
     this.panel?.destroy();
-    const lines: Phaser.GameObjects.GameObject[] = [];
+    const parts: Phaser.GameObjects.GameObject[] = [];
     const shade = scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.45);
     const box = scene.add.graphics();
-    box.fillStyle(0xfff6e6, 0.94).fillRoundedRect(-290, -300, 580, 600, 36);
-    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-290, -300, 580, 600, 36);
-    const title = scene.add.text(0, -235, summary.title, textStyle(52, OPENING.text.titleColor)).setOrigin(0.5);
+    const [w, h] = [m.width, m.height];
+    box.fillStyle(0xfff6e6, 0.94).fillRoundedRect(-w / 2, -h / 2, w, h, 36);
+    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 36);
+    const title = scene.add.text(0, -h / 2 + 62, summary.title, textStyle(52, OPENING.text.titleColor)).setOrigin(0.5);
     title.setStroke(OPENING.text.titleStroke, 9);
-    // A new record is drawn in gold.
-    const line = (y: number, text: string, size = 36, record = false) =>
-      scene.add.text(0, y, text, record ? textStyle(size, '#ffd34d') : { ...textStyle(size, '#3f2a1a'), strokeThickness: 0 }).setOrigin(0.5);
-    lines.push(shade, box, title);
-    lines.push(line(-165, `${copy.platform}  ${summary.platform}`));
-    lines.push(line(-120, `${copy.best}  ${summary.best}`));
-    if (summary.newBest) lines.push(line(-78, copy.newBest, 34, true));
-    lines.push(line(-28, `${copy.time}  ${formatRunTime(summary.timeMs)}`, 32, summary.newLongest));
-    lines.push(line(8, `${copy.longest}  ${formatRunTime(summary.longestMs)}`, 24));
-    lines.push(line(52, `${copy.combo}  ${summary.combo}`, 32, summary.newBestCombo));
-    lines.push(line(88, `${copy.bestCombo}  ${summary.bestCombo}`, 24));
-    lines.push(line(136, `${copy.reached}: ${summary.tierName}`, 28));
-    lines.push(line(174, `${copy.treats}  +${summary.treats}`, 26));
-    const prompt = scene.add.text(0, 236, copy.retry, textStyle(40)).setOrigin(0.5);
-    lines.push(prompt);
+    parts.push(shade, box, title);
+    const ink = (size: number, color = '#3f2a1a') => ({ ...textStyle(size, color), strokeThickness: 0 });
+    // The grid: a line under the heads, one between the rows, and BEST | CURRENT apart.
+    const grid = scene.add.graphics();
+    const rows = 3;
+    const left = m.labelX - 10;
+    const right = w / 2 - 24;
+    const gridTop = m.headY - 24;
+    const gridBottom = m.firstRowY + (rows - 0.5) * m.rowStep;
+    grid.lineStyle(3, 0x3f7a5a, 0.8).lineBetween(left, m.firstRowY - m.rowStep / 2, right, m.firstRowY - m.rowStep / 2);
+    grid.lineStyle(2, 0xd9c3a0, 1);
+    for (let r = 1; r < rows; r++) grid.lineBetween(left, m.firstRowY + (r - 0.5) * m.rowStep, right, m.firstRowY + (r - 0.5) * m.rowStep);
+    grid.lineBetween((m.bestX + m.currentX) / 2, gridTop, (m.bestX + m.currentX) / 2, gridBottom);
+    parts.push(grid);
+    parts.push(scene.add.text(m.bestX, m.headY, copy.best, ink(24, '#7a6a55')).setOrigin(0.5), scene.add.text(m.currentX, m.headY, copy.current, ink(24, '#7a6a55')).setOrigin(0.5));
+    const row = (i: number, label: string, best: string, current: string, record: boolean) => {
+      const y = m.firstRowY + i * m.rowStep;
+      parts.push(
+        scene.add.text(m.labelX, y, label, ink(30)).setOrigin(0, 0.5),
+        scene.add.text(m.bestX, y, best, ink(32)).setOrigin(0.5),
+        scene.add.text(m.currentX, y, current, record ? textStyle(32, '#ffd34d') : ink(32)).setOrigin(0.5),
+      );
+      if (record) parts.push(scene.add.text(m.tagX, y, copy.newBest, textStyle(20, '#ffd34d')).setOrigin(0, 0.5));
+    };
+    row(0, copy.platform, String(summary.best), String(summary.platform), summary.newBest);
+    row(1, copy.time, formatRunTime(summary.longestMs), formatRunTime(summary.timeMs), summary.newLongest);
+    row(2, copy.combo, String(summary.bestCombo), String(summary.combo), summary.newBestCombo);
+    const prompt = scene.add.text(0, h / 2 - 56, copy.retry, textStyle(40)).setOrigin(0.5);
+    parts.push(prompt);
     scene.tweens.add({ targets: prompt, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.panel = scene.add.container(0, 0, lines).setScrollFactor(0).setDepth(DEPTH + 1);
+    this.panel = scene.add.container(0, 0, parts).setScrollFactor(0).setDepth(DEPTH + 1);
     this.layout(this.width, this.height, this.top);
   }
 

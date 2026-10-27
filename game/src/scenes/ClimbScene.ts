@@ -1334,8 +1334,6 @@ export class ClimbScene extends Phaser.Scene {
         platform: state.platform,
         best: Math.max(state.platform, state.bestAtStart ?? 0),
         newBest: state.isNewBest,
-        tierName: this.tiers[state.furthestTier].name,
-        treats: this.treatsThisRun,
         timeMs: run.timeMs,
         longestMs: after.timeMs,
         newLongest: !this.practice && run.timeMs > before.timeMs,

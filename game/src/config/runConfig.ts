@@ -11,6 +11,10 @@ export const RUN = {
   // Confirmed), and taps are ignored for a moment after it appears, so a tap that
   // was meant as a jump can't skip it.
   endScreenDelayMs: 350,
+  // The game-over matrix (owner, 2026-10-27; RunHud.showSummary): the card's size, the
+  // row labels' left edge, the BEST and CURRENT columns' centres, the NEW BEST tag's
+  // left edge, the first row and the row step (px from the card's centre). TEMPORARY look.
+  summary: { width: 660, height: 520, labelX: -300, bestX: -20, currentX: 110, tagX: 188, headY: -100, firstRowY: -40, rowStep: 72 },
   retryGuardMs: 300,
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
@@ -62,8 +66,9 @@ export const RUN = {
     gameOver: 'GAME OVER',
     platform: 'PLATFORM',
     best: 'BEST',
-    newBest: 'NEW BEST!',
-    reached: 'REACHED',
+    // The game-over matrix (owner, 2026-10-27): the column heads and a row's record tag.
+    current: 'CURRENT',
+    newBest: 'NEW BEST',
     retry: 'TAP TO RETRY',
     bestLine: 'BEST',
     treats: 'TREATS',
@@ -139,9 +144,7 @@ export const RUN = {
       doubleJumpsLow: (left: number) => `Only ${left} double jump${left === 1 ? '' : 's'} left!`,
     },
     comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
-    bestCombo: 'BEST COMBO',
     time: 'TIME',
-    longest: 'LONGEST RUN',
     shopButton: 'SHOP',
     shop: {
       treats: 'Treats',

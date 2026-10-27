@@ -779,6 +779,13 @@ Owner, round 4b (same day): the stage lists as plain lists (+, a dropdown per en
 - [x] Loading screens. *(Game dev server with images delayed at random: the splash's and the run's screens with the bar, counts and file name; none left after loading.)* Not checked: the World Builder's (same code, its ClimbScene) and on the iPhone.
 - [x] Generate: a busy card while it works, a fresh test-play on the new climb, a completion prompt. *(World Builder dev server: the card 237 ms, the toast, the new floors in the data, the stream and the drawn platforms.)* I could not reproduce "the platforms don't update" before the change (the floors changed here too); the 2 s with no sign of anything happening is the likely reason, and the fresh restart makes the preview certain.
 
+## Milestone 9z2 — Game-Over Matrix
+
+Owner, 2026-10-27: the game-over screen as a matrix, BEST | CURRENT columns for PLATFORM, TIME and COMBO, a NEW BEST label right of a row only when it is a new best, then TAP TO RETRY.
+
+- [x] The matrix card. *(Game dev server, 375 × 812: a real game over in an endless run with stored records 412 / 3:12.4 / 57: no tags; a panel with a new best platform and combo: both tagged and gold, TIME not. `npm run build`, `npm test` pass.)*
+- [ ] Owner: the tier reached and the treats collected are no longer on it (not in the layout given); the look.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1011,6 +1018,7 @@ Most of these are implemented; later rows below revise some of them.
 | Sprite-sheet frame layout | Measured: see [`ASSET_INVENTORY.md`](ASSET_INVENTORY.md) |
 | Playtest round 4 (2026-10-27): live editor Replace, Restart in the toolbox (no menu button over the preview), Hide tools unarms, empty click deselects, treats draggable, Generate makes a new layout; world editor previews, platforms before stages, per-stage platform and danger lists, grey stage ✕ top right; atlas pictures; ultimate +1 per skip of +2 (not per landing); Choco's dashes paced against Boba's rocket; the wall grab faster; a mushroom keeps launching on a sinking platform; a landing cuts momentum; one double jump per air time (several only in test-plays); only the selected pet animates; ATLAS / ENDLESS as picture tiles | Confirmed (owner); implemented (Milestone 9z). Owner's answers the same day: +5 skips still +10 and the slower meter confirmed; wall-bounce landings keep their momentum (chain reset; my choice after research, as asked); a type turned on in a stage comes from its usual floor inside the stage, else the stage's start. Recommended: 25–30 floors per ultimate (30+ not balanced; analysis in GAME_DESIGN §3). Temporary (mine): 0.3 s between dashes; 40% of the momentum kept; several double jumps tied to the unlimited double jumps helper; values and looks |
 | Round 4b (2026-10-27): stage lists as plain lists (+, dropdown, ✕), only the listed generated in auto generation, any added by hand in the live editor; loading screens with the real-time status on every screen; Generate with a busy card, a fresh preview and a completion prompt | Confirmed (owner); implemented (Milestone 9z). Temporary (mine): the loading screen's and prompt's look and wording; a listed type keeps its usual start when it already comes in the stage |
+| Game-over screen as a matrix: BEST | CURRENT for PLATFORM, TIME, COMBO, a NEW BEST tag per row only when set, TAP TO RETRY (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z2). The tier reached and treats collected dropped (the layout given has none); look temporary |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

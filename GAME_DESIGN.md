@@ -106,7 +106,7 @@ Score:
 - Background tiers follow the platform number (§8).
 
 Game over and retry:
-- The game-over screen appears in under a second. It shows this run's platform, the best platform, and the furthest background tier reached (e.g. "The Cloudline").
+- The game-over screen appears in under a second. Since 2026-10-27 (owner) it is a matrix: GAME OVER, then two columns, BEST and CURRENT, for three rows, PLATFORM, TIME and COMBO (the world's records, this run's included, against this run), and a NEW BEST tag right of a row only when this run set that record (its value in gold too); then TAP TO RETRY. (Until then it also showed the furthest background tier reached and the treats collected; the owner's layout leaves them out.)
 - One tap on `TAP TO RETRY` starts a new run from the base straight away. No loading, ads, popups, or extra screens come in between.
 - Nothing is lost beyond the current run.
 
@@ -123,7 +123,7 @@ Rewards:
 - **Run timer:** the run's duration at the top right (m:ss.t). It starts at the player's first move or jump (owner, 2026-10-23: not when the run appears) and counts real time until game over, the open store included (owner's choice), the menu excluded (owner, 2026-10-24: the menu freezes the timer).
 - **Floor combo** (like Icy Tower's): continuous landings, each on a higher floor than the one it left and higher than the combo's last floor. The starting ground is floor 0. Its value is the floors climbed since it started (#12 → #15 → #19 is a combo of 7). After each qualifying landing the player has 1 s (configurable) on the ground to take off again; the clock stops in the air, so the combo lives until the next landing. Landing on the same or a lower floor, on a trunk top, or standing too long ends it.
 - The combo shows at the left edge while it is going (its floors and a bar draining with the window), from 2 floors; when it ends its total flashes ("7!").
-- **Game over** adds the run's time and best combo, with the world's longest run and best combo; a new record is drawn in gold.
+- **Game over** shows the run's time and best combo against the world's longest run and best combo, in the matrix above; a new record gets the NEW BEST tag.
 - **Saved records** (owner): the best combo and the longest run, per world, kept locally with the same safe fallback rules as the best platform. Not saved in a World Generator test-play.
 - **Skip rewards** (owner, 2026-10-24): a combo landing that gains +4 floors or more earns 1 treat; from +5 it also restores mana, 3 for +5 and 1 more for each floor past 5 (+7: 5 mana and a treat). They pop beside the pet as `+5 mana` and `+1 treat`; mana stops at its max. Treats are saved like any other (not in a test-play). Values **Temporary** (the owner's; `SKIP_REWARDS`).
 - **Combo treats** (owner, 2026-10-23): every 50 floors within one combo earn 1 treat (50, 100, 150 …; a landing that passes several marks earns them all), saved like a picked-up treat (not in a test-play), with a `+1 treat` pop by the combo.
@@ -186,7 +186,7 @@ Playtest feedback asked for a tutorial about the mechanics (treats, skills, mana
 - Treats are collectibles placed in the climb, like coins in other platform games. Touching one collects it: it disappears for the rest of that run and adds 1 to the player's balance at once.
 - Some sit along the normal route (just above a platform); others float in harder places, out of reach of a normal jump, so they take a momentum jump, a double jump, or a pet's skill.
 - The balance is saved on the device as soon as a treat is collected, and survives reloads, retries, falls, world changes and pet changes. It is separate from the treats placed in a climb.
-- The balance is shown at the top centre of the run's screen; the game-over panel shows how many this run collected.
+- The balance is shown at the top centre of the run's screen. (The game-over panel showed how many this run collected until its matrix layout, 2026-10-27.)
 - Treats in a World Generator test-play count for that run but are not added to the balance.
 - Treat placement works with the World Generator: generated in auto ranges, placed by hand in manual ranges (§6).
 - Treats buy mana and double jumps at store platforms (owner, 2026-10-23; §7.6). The store takes the price once per purchase and saves the new balance at once; the balance never goes below 0.
