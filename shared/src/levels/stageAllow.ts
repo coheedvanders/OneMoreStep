@@ -9,7 +9,8 @@ import { inRanges, planLength, type FloorRange, type TierPlan } from './climb.ts
 // - a type it leaves out never comes in that stage;
 // - a type it names comes from its usual floor if that falls inside the stage (or
 //   before it), so a stage keeps its introductions; otherwise from the stage's first
-//   floor (fading platforms listed in the first stage come from #1).
+//   floor (fading platforms listed in the first stage come from #1). A list that names
+//   what the usual rules bring into the stage generates exactly as without one.
 // A climb's own hazard ranges (the World Builder's Hazard ranges) are more specific and
 // decide that danger by themselves (dangerActive).
 
@@ -23,18 +24,21 @@ export interface StageAt {
 
 export type StageLookup = (floor: number) => StageAt;
 
-// The floor a platform kind (or what it needs) starts at in this stage: `usualFrom`
-// without a list, Infinity when the list leaves it out.
-export function typeStart(stage: StageAt | undefined, kind: StagePlatform | StageDanger, usualFrom: number, list: 'platforms' | 'dangers'): number {
+// The floor a type starts at in this stage. `typeFrom` is the type's usual first floor
+// (for movers the earliest of their variants), `ownFrom` a variant's own (an up-and-down
+// mover's, a mushroom on a mover's; the type's by default). Without a list: `ownFrom`.
+// Left out of the list: Infinity. Listed: `ownFrom` when the type already comes by this
+// stage's last floor (so every variant keeps its usual start), else the stage's first
+// floor (a danger that never comes by itself, Infinity, too).
+export function typeStart(stage: StageAt | undefined, kind: StagePlatform | StageDanger, typeFrom: number, list: 'platforms' | 'dangers', ownFrom = typeFrom): number {
   const named = stage?.allow?.[list];
-  if (!stage || !named) return usualFrom;
+  if (!stage || !named) return ownFrom;
   if (!(named as readonly string[]).includes(kind)) return Infinity;
-  // (A danger that never comes by itself, Infinity, comes from the stage's start.)
-  return Number.isFinite(usualFrom) && usualFrom <= stage.to ? usualFrom : stage.from;
+  return Number.isFinite(typeFrom) && typeFrom <= stage.to ? ownFrom : stage.from;
 }
 
-export function platformStart(stage: StageAt | undefined, kind: StagePlatform, usualFrom: number): number {
-  return typeStart(stage, kind, usualFrom, 'platforms');
+export function platformStart(stage: StageAt | undefined, kind: StagePlatform, typeFrom: number, ownFrom = typeFrom): number {
+  return typeStart(stage, kind, typeFrom, 'platforms', ownFrom);
 }
 
 // Whether a danger may target or reach a platform in this stage at all (not left out).

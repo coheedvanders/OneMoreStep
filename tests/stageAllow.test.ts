@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
-import { defaultPlan, type WorldTier } from '../shared/src/levels/climb.ts';
+import { defaultPlan, evenPlan, type WorldTier } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
@@ -16,7 +16,16 @@ import { StormScheduler } from '../shared/src/levels/storm.ts';
 import { ChaserScheduler } from '../shared/src/levels/chaser.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
-const raw = () => JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')) as Record<string, unknown> & { stages: Record<string, unknown>[] };
+const saved = () => JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')) as Record<string, unknown> & { stages: Record<string, unknown>[] };
+// The world without its stage lists (the usual rules).
+const raw = () => {
+  const w = saved();
+  for (const s of w.stages) {
+    delete s.platforms;
+    delete s.dangers;
+  }
+  return w;
+};
 
 const P: ReachParams = {
   jumpVelocity: 1040,
@@ -42,7 +51,24 @@ const REACH: PlacementReach = {
   doubleJump: assistedReach(P, { doubleJumps: 1, skillRise: riseFor(900, P) }),
 };
 
-test('a stage without lists allows everything (the world as saved)', () => {
+test('the saved world\'s stage lists generate the same climbs as the usual rules', () => {
+  const listed = validateWorld(saved(), WORLD_FILE).tiers;
+  const usual = validateWorld(raw(), WORLD_FILE).tiers;
+  assert.ok(listed.every((t) => t.allow?.platforms && t.allow.dangers), 'every stage has its lists');
+  for (const plan of [defaultPlan(usual), evenPlan(usual, 1000)]) {
+    for (const seed of [7, 99]) {
+      const a = generateClimbPlatforms(plan, listed, seed, PLACEMENT.rules, REACH);
+      const b = generateClimbPlatforms(plan, usual, seed, PLACEMENT.rules, REACH);
+      assert.deepEqual(a, b, `seed ${seed}`);
+    }
+    // And the storm comes where it did (no climb ranges): from #800 only.
+    const at = stageAt(plan, listed);
+    for (const f of [1, 300, 700, 799, 800, 999, 1500]) assert.equal(dangerActive(at(f), 'punisher', f, undefined, 800), f >= 800, `storm at #${f}`);
+    for (const f of [1, 999, 1500]) assert.equal(dangerActive(at(f), 'chaser', f, undefined, Infinity), false, `no bees at #${f}`);
+  }
+});
+
+test('a stage without lists allows everything (the usual rules)', () => {
   const tiers = validateWorld(raw(), WORLD_FILE).tiers;
   assert.ok(tiers.every((t) => t.allow === undefined));
   const stage = stageAt(defaultPlan(tiers), tiers)(10);

@@ -45,7 +45,7 @@ import { endlessChunk, generateClimbPlatforms, mulberry32, randomClimb } from '.
 import { PlatformGenerator } from '../../../shared/src/levels/placement';
 import { climbReach, placementReach, reachParamsFromConfig } from '../levels/reachConfig';
 import { placeTreats } from '../../../shared/src/levels/treats';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
 import { petName } from '../pets/petIds';
 import { loadPlatformArt } from '../platforms/platformArt';
@@ -266,6 +266,7 @@ export class ClimbScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
+    showLoading(this);
     loadBackgrounds(this);
     loadPlatformArt(this);
     loadPetSources(this, [getSelectedPet()]);

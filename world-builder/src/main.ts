@@ -14,7 +14,7 @@ void loadTextFonts();
 // only editing view). Its output is the game's content (climbs saved into game/content).
 document.body.classList.add('editor-mode');
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: LOGICAL_WIDTH,
@@ -29,3 +29,5 @@ new Phaser.Game({
   // The first scene listed starts automatically.
   scene: [BuilderScene, ClimbScene],
 });
+// The page's own "Loading…" (index.html) gives way to the World Builder.
+game.events.once(Phaser.Core.Events.READY, () => document.getElementById('boot-loading')?.remove());

@@ -3,7 +3,7 @@ import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { coverImage, fitCamera, pointOnImage } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY, prepareLogo } from '../ui/logo';
 import { safeAreaInsets } from '../ui/safeArea';
@@ -22,6 +22,7 @@ export class HomeScene extends Phaser.Scene {
   preload(): void {
     // Normally already loaded during the splash; this covers starting here directly.
     reportLoadErrors(this);
+    showLoading(this);
     loadImage(this, GAME.opening.home.image);
     if (!this.textures.exists(LOGO_DISPLAY_KEY)) loadImage(this, GAME.opening.home.logo.image);
   }

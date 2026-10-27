@@ -3,33 +3,16 @@ import { STAGE_DANGERS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS } fr
 import { el, Modal } from './editorDom';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import { typeUsualStart } from '../../../shared/src/levels/placement';
 import { STORM_CLOUD } from '../../../game/src/config/platformConfig';
 
-// The floor each listable type starts at by the usual rules (placementConfig.ts, the
-// storm's STORM_CLOUD.from; the bees only come where a climb's Hazard ranges put them).
+// The floor each listable type starts at by the usual rules (placement.ts
+// typeUsualStart; the storm's STORM_CLOUD.from; the bees only come where a climb's
+// Hazard ranges put them): a stage without a list starts from what these bring into it.
 function usualStart(kind: string): number {
-  const r = PLACEMENT.rules;
-  const unlock = (...kinds: string[]) => Math.min(...r.unlocks.filter((u) => kinds.includes(u.kind)).map((u) => u.from));
-  switch (kind) {
-    case 'moving':
-      return unlock('moverX', 'moverY');
-    case 'bouncy':
-      return unlock('mushroom');
-    case 'temporary':
-      return unlock('leaf');
-    case 'wallbounce':
-      return r.gates.fromFloor;
-    case 'falling':
-      return r.hazards.falling.from;
-    case 'fading':
-      return r.hazards.fading.from;
-    case 'punisher':
-      return STORM_CLOUD.from;
-    case 'pusher-blocker':
-      return r.pushers.from;
-    default:
-      return Infinity;
-  }
+  if (kind === 'punisher') return STORM_CLOUD.from;
+  if (kind === 'chaser') return Infinity;
+  return typeUsualStart(PLACEMENT.rules, kind as Parameters<typeof typeUsualStart>[1]);
 }
 
 // The world editor (owner, 2026-10-26): makes a new world or changes one, saved as
@@ -122,10 +105,10 @@ const STYLE = `
 .world-editor .tier.stage { position: relative; padding-right: 44px; }
 .world-editor .tier.stage button.stage-remove { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
   background: #a69a8a; color: #fff; font-size: 14px; line-height: 28px; }
-.world-editor .chips button { padding: 3px 10px; border-radius: 12px; font-size: 13px; background: #d9cbb4; color: #6b5a45; box-shadow: none; }
-.world-editor .chips button.on { background: #3f7a5a; color: #fff; }
-.world-editor .chips button:disabled { opacity: 1; background: #b9cdbf; color: #3f2a1a; }
-.world-editor .chips .label { min-width: 70px; color: #7a6a55; }
+.world-editor .kind-list { margin: 6px 0 2px; }
+.world-editor .kind-list select { flex: 1; min-width: 0; }
+.world-editor .kind-list button.kind-add { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 30px; }
+.world-editor .kind-list button.kind-remove { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: #a69a8a; font-size: 14px; line-height: 30px; flex: none; }
 `;
 
 function ensureStyle(): void {
@@ -346,8 +329,8 @@ export class WorldEditor {
         last
           ? el('div', { className: 'muted' }, 'The last stage is endless.')
           : el('div', { className: 'row' }, 'Floors', this.num(s, 'floors', true), 'Hand-made intro', this.num(s, 'intro', true), 'Blend from', this.num(s, 'start', true)),
-        this.chips(s, bounds[i], 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms', ['Standard', 'Store']),
-        this.chips(s, bounds[i], 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
+        this.kindList(s, bounds[i], 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms'),
+        this.kindList(s, bounds[i], 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
       );
       block.classList.add('stage');
       return block;
@@ -364,38 +347,45 @@ export class WorldEditor {
     return [
       el('h2', {}, 'Stages'),
       el('div', { className: 'muted' }, "Saved climbs plan by stage: keep a stage's id when climbs use it."),
-      el('div', { className: 'muted' }, 'Each stage lists the platforms and dangers that can be generated in it (green: can come, from the floor shown). They start as the usual rules give them (leaves #30, falling #100, the storm #800 …). Turning one on in a stage before its usual floor brings it from the stage\'s first floor; turning one off keeps it out of the stage. Bees come only where a climb\'s Hazard ranges put them, unless a stage turns them on; a climb\'s Hazard ranges decide their danger by themselves. Hand-placed platforms are always kept.'),
+      el('div', { className: 'muted' }, "Each stage lists the platforms and dangers auto generation may place in it: only those are generated there (standard floors and stores always are). The live editor's toolbox can still add any platform by hand. A climb's own Hazard ranges decide the storm and the bees by themselves."),
       ...rows,
       el('div', { className: 'row' }, add),
     ];
   }
 
-  // A stage's list of what can be generated there (owner, 2026-10-27; the game's rules in
-  // shared/src/levels/stageAllow.ts). Without a list the chips show what the usual rules
-  // bring into the stage's floors; the file keeps a list only while it differs from that.
-  private chips<K extends string>(s: Obj, stage: { from: number; to: number }, key: string, kinds: readonly K[], label: (k: K) => string, title: string, always: string[] = []): HTMLElement {
-    const list = Array.isArray(s[key]) ? (s[key] as K[]) : null;
-    const usual = (k: K) => Number.isFinite(usualStart(k)) && usualStart(k) <= stage.to;
-    const on = (k: K) => (list ? list.includes(k) : usual(k));
-    const row = el('div', { className: 'row chips' }, el('span', { className: 'label' }, title));
-    for (const name of always) row.append(el('button', { textContent: name, disabled: true, title: 'Always generated' }));
-    for (const k of kinds) {
-      // Where it starts in this stage: its usual floor if that is inside, else the stage's first.
-      const start = usual(k) ? Math.max(stage.from, usualStart(k)) : stage.from;
-      const b = el('button', {
-        className: on(k) ? 'on' : '',
-        textContent: on(k) && start > stage.from ? `${label(k)} #${start}` : label(k),
-        title: on(k) ? `Can be generated here from #${start} (click to leave it out)` : `Left out here (click to bring it from #${start})`,
-      });
-      b.addEventListener('click', () => {
-        const chosen = kinds.filter((x) => (x === k ? !on(x) : on(x)));
-        if (kinds.every((x) => chosen.includes(x) === usual(x))) delete s[key];
-        else s[key] = chosen;
+  // A stage's list of what auto generation may place there (owner, 2026-10-27: a plain
+  // list, + to add, a dropdown per entry, ✕ to remove; no floor numbers). Only the listed
+  // ones are generated in the stage (shared/src/levels/stageAllow.ts); the live editor's
+  // toolbox can still add any type by hand. A stage without a list in the file starts
+  // from what the usual rules bring into its floors, and is saved with it.
+  private kindList<K extends string>(s: Obj, stage: { from: number; to: number }, key: string, kinds: readonly K[], label: (k: K) => string, title: string): HTMLElement {
+    if (!Array.isArray(s[key])) s[key] = kinds.filter((k) => Number.isFinite(usualStart(k)) && usualStart(k) <= stage.to);
+    const list = s[key] as K[];
+    const box = el('div', { className: 'kind-list' });
+    const add = el('button', { className: 'kind-add', textContent: '+', title: `Add to the ${title.toLowerCase()} generated in this stage`, disabled: list.length >= kinds.length });
+    add.addEventListener('click', () => {
+      const free = kinds.find((k) => !list.includes(k));
+      if (!free) return;
+      s[key] = [...list, free];
+      this.render();
+    });
+    box.append(el('div', { className: 'row' }, el('strong', {}, title), add));
+    list.forEach((k, i) => {
+      const select = el('select');
+      for (const option of kinds) if (option === k || !list.includes(option)) select.append(el('option', { value: option, textContent: label(option), selected: option === k }));
+      select.addEventListener('change', () => {
+        s[key] = list.map((x, j) => (j === i ? (select.value as K) : x));
         this.render();
       });
-      row.append(b);
-    }
-    return row;
+      const remove = el('button', { className: 'kind-remove', textContent: '✕', title: 'Remove from this stage' });
+      remove.addEventListener('click', () => {
+        s[key] = list.filter((_, j) => j !== i);
+        this.render();
+      });
+      box.append(el('div', { className: 'row kind-row' }, select, remove));
+    });
+    if (list.length === 0) box.append(el('div', { className: 'muted' }, 'None'));
+    return box;
   }
 
   private platformLabel(k: (typeof STAGE_PLATFORMS)[number]): string {
