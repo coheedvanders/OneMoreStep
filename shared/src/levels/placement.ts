@@ -43,6 +43,28 @@ export type { GateKind } from './climb.ts';
 // Pure, no Phaser, so it can be unit-tested (tests/placement.test.ts).
 
 export type PlacementKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
+// The floor a stage-listable type first comes at by the usual rules: for movers and
+// mushrooms the earliest of their kinds' unlocks, gates for wallbounce, the hazards'
+// and pushers' first floors (levels/stageAllow.ts; the World Builder shows lists from it).
+export function typeUsualStart(rules: PlacementRules, type: StagePlatform | 'pusher-blocker'): number {
+  const unlock = (...kinds: PlacementKind[]) => Math.min(...rules.unlocks.filter((u) => kinds.includes(u.kind)).map((u) => u.from));
+  switch (type) {
+    case 'moving':
+      return unlock('moverX', 'moverY', 'moverMushroom');
+    case 'bouncy':
+      return unlock('mushroom', 'moverMushroom');
+    case 'temporary':
+      return unlock('leaf');
+    case 'wallbounce':
+      return rules.gates.fromFloor;
+    case 'falling':
+    case 'fading':
+      return rules.hazards[type].from;
+    case 'pusher-blocker':
+      return rules.pushers.from;
+  }
+}
+
 // What a stage's list must name for each kind to be placed there (levels/stageAllow.ts).
 const KIND_NEEDS: Record<PlacementKind, readonly StagePlatform[]> = {
   standard: [],
@@ -345,7 +367,7 @@ export class PlatformGenerator {
     const stage = this.stage?.(floor);
     const startOf = (u: { kind: PlacementKind; from: number }) => {
       const needs = KIND_NEEDS[u.kind];
-      return needs.length ? Math.max(...needs.map((need) => platformStart(stage, need, u.from))) : u.from;
+      return needs.length ? Math.max(...needs.map((need) => platformStart(stage, need, typeUsualStart(this.rules, need), u.from))) : u.from;
     };
     const allowed = (k: PlacementKind) => !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
     const open = this.rules.unlocks.filter((u) => floor >= startOf(u) && u.weight > 0 && allowed(u.kind));

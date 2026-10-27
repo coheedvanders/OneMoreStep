@@ -3,7 +3,7 @@ import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY } from '../ui/logo';
 import { setting } from '../state/settingsStore';
@@ -22,6 +22,7 @@ export class SplashScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
+    showLoading(this);
     loadImage(this, GAME.opening.splash.image);
   }
 

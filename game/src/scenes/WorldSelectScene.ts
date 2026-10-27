@@ -7,7 +7,7 @@ import type { WorldAccess } from '../../../shared/src/content/worldOrder';
 import type { WorldContent } from '../../../shared/src/content/schema';
 import { climbsFor } from '../levels/climbLibrary';
 import { loadAtlasArt, prepareAtlasArt } from '../ui/AtlasBook';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { loadBestPlatforms } from '../state/bestPlatformStore';
 import { hasAtlas } from '../state/atlasStore';
 import type { ClimbType } from '../../../shared/src/levels/climb';
@@ -61,6 +61,7 @@ export class WorldSelectScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
+    showLoading(this);
     loadImage(this, GAME.opening.petSelect.background);
     for (const { world } of worldsWithAccess()) {
       loadImage(this, world.tiers[0].background);

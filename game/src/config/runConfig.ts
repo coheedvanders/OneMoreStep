@@ -11,6 +11,22 @@ export const RUN = {
   // Confirmed), and taps are ignored for a moment after it appears, so a tap that
   // was meant as a jump can't skip it.
   endScreenDelayMs: 350,
+  // The game-over screen (owner, 2026-10-27: "make it satisfying; if a new best was
+  // reached, an animation that makes the player want to beat their highest more";
+  // ui/GameOverPanel.ts). Only this run's floor and time; the floor counts up; a near
+  // miss says how close the best was; a new best stamps a ribbon, bursts pastel confetti
+  // and treats, turns sun rays behind the card and has the pet celebrate on it. Sizes in
+  // logical px, times in ms. TEMPORARY look and values.
+  gameOver: {
+    card: { width: 600, height: 560, radius: 40 },
+    countMs: { min: 450, perFloor: 2, max: 1300 }, // the floor's count-up
+    nearMiss: { floors: 10, share: 0.1 }, // within this many floors (or share of the best): "SO CLOSE!"
+    confetti: { count: 46, speed: [420, 900], gravity: 1100, lifeMs: 1700, size: [8, 16] },
+    treats: { count: 10, speed: [520, 820], gravity: 1500, size: 46, lifeMs: 1500 },
+    rays: { count: 14, radius: 560, alpha: 0.22, turnMs: 14000 },
+    petScale: 1.15, // the pet standing on the card, × its in-run size
+    colors: { confetti: [0x9be3c4, 0xfff3d6, 0xff8fa3, 0x9fd0ff, 0xf6c453, 0xc9b6ff], ribbon: 0xff8fa3, ribbonTail: 0xe86a82, rays: 0xffe08a, pill: 0x3f7a5a },
+  },
   retryGuardMs: 300,
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
@@ -59,12 +75,23 @@ export const RUN = {
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
-    gameOver: 'GAME OVER',
+    // The game-over screen (2026-10-27): its headline by how the run went, the floor and
+    // time labels, the call to play again (the game's name, owner: "more engaging words
+    // than tap to retry") and the line under it.
+    over: {
+      nice: 'NICE CLIMB!',
+      close: 'SO CLOSE!',
+      first: 'FIRST CLIMB!',
+      floor: 'FLOOR',
+      time: 'TIME',
+      again: 'ONE MORE STEP!',
+      toBeat: (floors: number, close: boolean) => `${close ? 'Just ' : ''}${floors} floor${floors === 1 ? '' : 's'} to beat your best!`,
+      higher: 'Can you climb even higher?',
+      tap: 'Tap anywhere to climb again',
+    },
     platform: 'PLATFORM',
     best: 'BEST',
     newBest: 'NEW BEST!',
-    reached: 'REACHED',
-    retry: 'TAP TO RETRY',
     bestLine: 'BEST',
     treats: 'TREATS',
     treatPlus: '+1',
@@ -139,9 +166,7 @@ export const RUN = {
       doubleJumpsLow: (left: number) => `Only ${left} double jump${left === 1 ? '' : 's'} left!`,
     },
     comboTreats: (count: number) => `+${count} treat${count === 1 ? '' : 's'}`,
-    bestCombo: 'BEST COMBO',
     time: 'TIME',
-    longest: 'LONGEST RUN',
     shopButton: 'SHOP',
     shop: {
       treats: 'Treats',

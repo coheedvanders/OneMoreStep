@@ -5,6 +5,7 @@ import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { EditorPanel } from './EditorPanel';
+import { runBusy, showToast } from './editorDom';
 import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
@@ -111,6 +112,8 @@ class PlayEditor {
   private built = { climb: editorModel.climb, platforms: editorModel.climb.platforms, walls: editorModel.climb.walls };
   // The Replace row is open for the selected platform (owner, 2026-10-27).
   private replacing = false;
+  // A Generate is about to restart the test-play (the old level isn't rebuilt first).
+  private restarting = false;
   // Typing in a field: the game's keyboard is off, so letters (A, W, S, D, X…) reach the
   // field instead of moving the pet or being swallowed by the game's key capture.
   // Checked on focus changes and every frame (a field hidden with its modal may not blur).
@@ -154,13 +157,7 @@ class PlayEditor {
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
         // A new pet: the test-play starts again with it, from the floor the pet stands on.
         petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
-        // Generate rebuilt the level in place: the menu closes on the new floors, the pet
-        // put on the floor of the same number (owner, 2026-10-27).
-        generated: () => {
-          this.panel.close();
-          const n = Math.min(this.scene.standingFloor, editorModel.climb.platforms.length);
-          if (n > 0) this.jumpTo(n);
-        },
+        generate: (total) => this.generate(total),
       },
     );
     scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
@@ -198,6 +195,8 @@ class PlayEditor {
   // The World Generator's model changed: a new climb (Generate, another saved climb)
   // rebuilds the level; another world starts the test-play again.
   private onModel(): void {
+    // A Generate restarts the test-play on the new climb itself.
+    if (this.restarting) return;
     this.render();
     // The menu shows the climb as it is now (its seed, size, Play from the selection).
     if (this.panel.isOpen) this.panel.render();
@@ -327,6 +326,25 @@ class PlayEditor {
       editorModel.replaceType(index, type);
       this.reload();
     });
+  }
+
+  // Generate from the menu (owner, 2026-10-27: it seemed not to update the platforms, and
+  // there was no sign it had finished): a busy card while the climb is made, then the
+  // test-play starts afresh on the new climb from the floor of the same number (a fresh
+  // scene, so nothing of the old layout is left), and a prompt says it is done.
+  private async generate(total: number): Promise<void> {
+    this.restarting = true;
+    try {
+      await runBusy(`Generating ${total} floors…`, () => editorModel.generateCount(total, true));
+    } catch (error) {
+      this.restarting = false;
+      showToast(`Generate failed: ${String(error)}`, true);
+      return;
+    }
+    this.panel.close();
+    const startAt = Math.min(this.scene.standingFloor, editorModel.climb.platforms.length);
+    showToast(`✓ Generated ${editorModel.climb.platforms.length} floors (seed ${editorModel.climb.seed}): the preview shows the new climb`);
+    this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt, cheats: loadCheats() });
   }
 
   // Back to pet: the view follows the pet again.

@@ -4,7 +4,7 @@ import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { getPetVisual, loadPetSources, petAnimKey, preparePetVisuals } from '../pets/petAtlas';
 import { petIds, petName, type PetId } from '../pets/petIds';
 import { getSelectedPet, setSelectedPet } from '../state/petSelectionStore';
@@ -45,6 +45,7 @@ export class PetSelectScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
+    showLoading(this);
     loadImage(this, GAME.opening.petSelect.background);
     loadPetSources(this, petIds());
   }

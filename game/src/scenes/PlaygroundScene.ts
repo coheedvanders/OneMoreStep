@@ -10,7 +10,7 @@ import { loadEffectSources } from '../effects/effectAtlas';
 import { EffectPlayer } from '../effects/EffectPlayer';
 import { loadPetAbilityArt } from '../pets/index';
 import { Pet, type GroundSupport } from '../entities/Pet';
-import { reportLoadErrors } from '../loading';
+import { reportLoadErrors, showLoading } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
 import { petName } from '../pets/petIds';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
@@ -78,6 +78,7 @@ export class PlaygroundScene extends Phaser.Scene {
 
   preload(): void {
     reportLoadErrors(this);
+    showLoading(this);
     loadBackgrounds(this);
     loadPlatformArt(this);
     // Only the selected pet is needed. Usually its atlas already exists (built on

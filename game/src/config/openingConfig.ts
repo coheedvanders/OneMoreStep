@@ -64,6 +64,18 @@ export const OPENING = {
     locked: 'Reach platform {platform} in {world}',
     fadeInMs: 300,
   },
+  // The loading screen every scene shows while its files load (owner, 2026-10-27:
+  // "preloaders for every screen, with the real-time status of what is being loaded";
+  // loading.ts). TEMPORARY wording and look. {done}, {total}, {file} are filled in.
+  loading: {
+    title: 'LOADING',
+    status: '{done} / {total}  ·  {file}',
+    finishing: 'Getting ready…',
+    shade: 0x1d3a2b,
+    shadeAlpha: 0.92,
+    bar: { width: 520, height: 34, fill: 0xf6c945, back: 0x0f2419, edge: 0xfff6e6 },
+    // (Before the game's code runs, the page shows its own "Loading…": index.html.)
+  },
   // TEMPORARY typography; font, sizes, and colours are Open. (The title colours are
   // still used by the pet-selection heading and the run's banners and panel.)
   text: {

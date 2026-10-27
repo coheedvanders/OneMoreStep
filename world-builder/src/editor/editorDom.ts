@@ -53,6 +53,50 @@ const CSS = `
 .editor-card button.close { background: #7a6a55; border-radius: 50%; width: 38px; height: 38px; padding: 0; font-size: 18px; flex: none; }
 `;
 
+// Long jobs (Generate) and their outcome (owner, 2026-10-27: "a prompt that it has
+// completed generating"): a busy card over everything while the work runs, then a toast.
+const FEEDBACK_CSS = `
+.editor-busy { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgba(29, 58, 43, 0.55); }
+.editor-busy .editor-card { padding: 18px 26px; border: 6px solid #3f7a5a; border-radius: 24px; display: flex; gap: 14px; align-items: center; font-size: 18px; font-weight: 700; }
+.editor-busy .spinner { width: 26px; height: 26px; border-radius: 50%; border: 5px solid #e3d3b6; border-top-color: #3f7a5a; animation: editor-spin .8s linear infinite; }
+@keyframes editor-spin { to { transform: rotate(360deg); } }
+.editor-toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 95; padding: 12px 22px; border-radius: 18px; border: 4px solid #3f7a5a;
+  background: #fff6e6; color: #3f2a1a; font: 700 16px/1.3 "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif; box-shadow: 0 4px 0 rgba(63, 42, 26, .25); transition: opacity .4s; }
+.editor-toast.error { border-color: #b5503f; }
+`;
+
+function ensureFeedbackStyle(): void {
+  if (document.getElementById('editor-feedback-style')) return;
+  const style = document.createElement('style');
+  style.id = 'editor-feedback-style';
+  style.textContent = FEEDBACK_CSS;
+  document.head.append(style);
+}
+
+// Show `message` with a spinner, let the browser paint it, run `work`, then remove it.
+export async function runBusy<T>(message: string, work: () => T): Promise<T> {
+  ensureEditorStyle();
+  ensureFeedbackStyle();
+  const shade = el('div', { className: 'editor-busy' }, el('div', { className: 'editor-card' }, el('div', { className: 'spinner' }), message));
+  document.body.append(shade);
+  try {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return work();
+  } finally {
+    shade.remove();
+  }
+}
+
+// A short message at the top of the screen that fades by itself.
+export function showToast(message: string, error = false, ms = 3500): void {
+  ensureFeedbackStyle();
+  document.querySelector('.editor-toast')?.remove();
+  const toast = el('div', { className: `editor-toast${error ? ' error' : ''}`, textContent: message });
+  document.body.append(toast);
+  setTimeout(() => (toast.style.opacity = '0'), ms);
+  setTimeout(() => toast.remove(), ms + 500);
+}
+
 export function ensureEditorStyle(): void {
   if (document.getElementById('editor-style')) return;
   const style = document.createElement('style');

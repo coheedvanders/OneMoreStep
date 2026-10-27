@@ -11,7 +11,7 @@ import { colorOf, ensureHudFont, HUD_GLOW, hudText } from './hudFont';
 // across the world, the floor counter and run timer at the top corners, the floor
 // combo at the left edge (owner, 2026-10-23; its number punches on every increase and
 // takes the aura stage's colour, and reaching a stage adds a glow and a short label:
-// COMBO_FEEDBACK), and the game-over panel. Visual only:
+// COMBO_FEEDBACK). (The game-over screen is ui/GameOverPanel.ts.) Visual only:
 // it reads the run's numbers and never touches physics or input. Look and wording are
 // TEMPORARY (Open); fonts and colours follow the home screen's temporary typography.
 
@@ -33,21 +33,6 @@ function textStyle(size: number, color: string = OPENING.text.promptColor): Phas
   };
 }
 
-export interface RunSummary {
-  title: string;
-  platform: number;
-  best: number;
-  newBest: boolean;
-  tierName: string;
-  treats: number; // collected this run
-  timeMs: number; // this run's duration
-  longestMs: number; // the world's longest run, this one included
-  newLongest: boolean;
-  combo: number; // this run's best floor combo
-  bestCombo: number; // the world's best combo, this one included
-  newBestCombo: boolean;
-}
-
 export class RunHud {
   private readonly banner: Phaser.GameObjects.Text;
   // The floor counter: a small FLOOR label over a big number (2026-10-23 feedback: the
@@ -66,10 +51,8 @@ export class RunHud {
   // The big finish when a combo ends.
   private readonly comboFinish: Phaser.GameObjects.BitmapText;
   private readonly comboBar: Phaser.GameObjects.Graphics;
-  private panel?: Phaser.GameObjects.Container;
   private width = 0;
   private height = 0;
-  private top = 0;
   private comboShown = 0;
   private stageShown: ComboStage = 'none';
   private milestoneUntil = 0; // a stage's glow runs until then; plain increases leave it alone
@@ -302,42 +285,10 @@ export class RunHud {
     });
   }
 
-  showSummary(summary: RunSummary): void {
-    const { scene } = this;
-    const copy = RUN.copy;
-    this.panel?.destroy();
-    const lines: Phaser.GameObjects.GameObject[] = [];
-    const shade = scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.45);
-    const box = scene.add.graphics();
-    box.fillStyle(0xfff6e6, 0.94).fillRoundedRect(-290, -300, 580, 600, 36);
-    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-290, -300, 580, 600, 36);
-    const title = scene.add.text(0, -235, summary.title, textStyle(52, OPENING.text.titleColor)).setOrigin(0.5);
-    title.setStroke(OPENING.text.titleStroke, 9);
-    // A new record is drawn in gold.
-    const line = (y: number, text: string, size = 36, record = false) =>
-      scene.add.text(0, y, text, record ? textStyle(size, '#ffd34d') : { ...textStyle(size, '#3f2a1a'), strokeThickness: 0 }).setOrigin(0.5);
-    lines.push(shade, box, title);
-    lines.push(line(-165, `${copy.platform}  ${summary.platform}`));
-    lines.push(line(-120, `${copy.best}  ${summary.best}`));
-    if (summary.newBest) lines.push(line(-78, copy.newBest, 34, true));
-    lines.push(line(-28, `${copy.time}  ${formatRunTime(summary.timeMs)}`, 32, summary.newLongest));
-    lines.push(line(8, `${copy.longest}  ${formatRunTime(summary.longestMs)}`, 24));
-    lines.push(line(52, `${copy.combo}  ${summary.combo}`, 32, summary.newBestCombo));
-    lines.push(line(88, `${copy.bestCombo}  ${summary.bestCombo}`, 24));
-    lines.push(line(136, `${copy.reached}: ${summary.tierName}`, 28));
-    lines.push(line(174, `${copy.treats}  +${summary.treats}`, 26));
-    const prompt = scene.add.text(0, 236, copy.retry, textStyle(40)).setOrigin(0.5);
-    lines.push(prompt);
-    scene.tweens.add({ targets: prompt, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
-    this.panel = scene.add.container(0, 0, lines).setScrollFactor(0).setDepth(DEPTH + 1);
-    this.layout(this.width, this.height, this.top);
-  }
-
   // `top`: the first free row under the device's safe area.
   layout(width: number, height: number, top: number): void {
     this.width = width;
     this.height = height;
-    this.top = top;
     this.banner.setPosition(width / 2, height * 0.22);
     this.floorLabel.setPosition(20, top + 22);
     this.floor.setPosition(20, top + 62);
@@ -350,6 +301,5 @@ export class RunHud {
     this.comboCount.setPosition(this.comboX, height * 0.3 + 52);
     this.comboGlow.setPosition(this.comboX, height * 0.3 + 52);
     this.comboFinish.setPosition(width / 2, height * 0.42);
-    this.panel?.setPosition(width / 2, height * 0.45);
   }
 }

@@ -34,6 +34,8 @@ function start(): void {
     input: { activePointers: 5 },
     scene: scenes,
   });
+  // The page's own "Loading…" (index.html) gives way to the game's screens.
+  game.events.once(Phaser.Core.Events.READY, () => document.getElementById('boot-loading')?.remove());
   // Dev-server-only hook for automated checks in the browser (never in builds).
   if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
 }

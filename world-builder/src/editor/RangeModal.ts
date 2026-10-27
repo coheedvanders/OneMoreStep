@@ -1,4 +1,4 @@
-import { el, Modal, numberInput } from './editorDom';
+import { el, Modal, numberInput, runBusy, showToast } from './editorDom';
 import { editorModel } from './editorModel';
 
 // Range generate (owner, 2026-10-25): pick a range of floors and generate it afresh, in
@@ -35,9 +35,12 @@ export class RangeModal {
     go.addEventListener('click', () => {
       this.from = Number(from.value);
       this.to = Number(to.value);
-      const problem = editorModel.generateRange(this.from, this.to);
-      if (problem) return this.render(problem);
-      this.modal.close();
+      const [a, b] = [this.from, this.to];
+      void runBusy(`Generating floors #${a}–#${b}…`, () => editorModel.generateRange(a, b)).then((problem) => {
+        if (problem) return this.render(problem);
+        this.modal.close();
+        showToast(`✓ Generated floors #${a}–#${b}`);
+      });
     });
     this.modal.setContent(
       'Range generate',

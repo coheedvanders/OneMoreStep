@@ -145,7 +145,15 @@
       "bg_asset": "world/the-sprout-trail/background/background-starting.jpg",
       "start": 0,
       "floors": 100,
-      "intro": 20
+      "intro": 20,
+      "platforms": [
+        "moving",
+        "bouncy",
+        "temporary",
+        "wallbounce",
+        "falling"
+      ],
+      "dangers": []
     },
     {
       "id": "lower",
@@ -154,7 +162,15 @@
       "bg_asset": "world/the-sprout-trail/background/background-lower.jpg",
       "start": 0.15,
       "floors": 200,
-      "intro": 15
+      "intro": 15,
+      "platforms": [
+        "moving",
+        "bouncy",
+        "temporary",
+        "wallbounce",
+        "falling"
+      ],
+      "dangers": []
     },
     {
       "id": "mid",
@@ -163,7 +179,16 @@
       "bg_asset": "world/the-sprout-trail/background/background-mid.jpg",
       "start": 0.35,
       "floors": 300,
-      "intro": 15
+      "intro": 15,
+      "platforms": [
+        "moving",
+        "bouncy",
+        "temporary",
+        "wallbounce",
+        "falling",
+        "fading"
+      ],
+      "dangers": []
     },
     {
       "id": "higher",
@@ -172,14 +197,37 @@
       "bg_asset": "world/the-sprout-trail/background/background-higher.jpg",
       "start": 0.55,
       "floors": 399,
-      "intro": 20
+      "intro": 20,
+      "platforms": [
+        "moving",
+        "bouncy",
+        "temporary",
+        "wallbounce",
+        "falling",
+        "fading"
+      ],
+      "dangers": [
+        "punisher"
+      ]
     },
     {
       "id": "peak",
       "title": "The Vinebound Peak",
       "index": 5,
       "bg_asset": "world/the-sprout-trail/background/background-peak.jpg",
-      "start": 0.8
+      "start": 0.8,
+      "platforms": [
+        "moving",
+        "bouncy",
+        "temporary",
+        "wallbounce",
+        "falling",
+        "fading"
+      ],
+      "dangers": [
+        "punisher",
+        "pusher-blocker"
+      ]
     }
   ],
   "tints": {

@@ -7,6 +7,8 @@
     <title>ONE MORE STEP</title>
   </head>
   <body>
+    <!-- Shown until the game's code has started (main.ts removes it); then each screen shows its own loading status. -->
+    <div id="boot-loading" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1d3a2b; color: #fff6e6; font: bold 28px 'Arial Rounded MT Bold', 'Nunito', 'Trebuchet MS', system-ui, sans-serif; letter-spacing: 0.06em; z-index: 1000">Loading…</div>
     <div id="game"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
