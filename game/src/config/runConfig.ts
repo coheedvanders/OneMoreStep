@@ -61,6 +61,9 @@ export const RUN = {
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
   popMs: 900,
+  // A cast's name where it was cast (owner, 2026-10-28): the skill's name or "Double
+  // jump!", rising and fading from just above the pet's head, in the world. TEMPORARY look.
+  castPop: { size: 34, above: 24, ms: 1200, edge: 8, skillColor: '#9fd0ff', doubleJumpColor: '#ffd34d' },
   // TEMPORARY: after the store closes, jump and skill presses are ignored this long,
   // so the tap that closed it can't fire one.
   storeResumeGuardMs: 150,
@@ -97,6 +100,8 @@ export const RUN = {
     treatPlus: '+1',
     chargePlus: '+1',
     doubleJumpMax: 'MAX',
+    doubleJumpCast: 'Double jump!',
+    skillCast: { carrot: 'Carrot!', pawquake: 'Pawquake!' } as Record<string, string>,
     noMana: 'OUT OF MANA',
     manaSpent: (cost: number) => `−${cost}`,
     manaGained: (amount: number) => `+${amount} mana`,

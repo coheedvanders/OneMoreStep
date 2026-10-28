@@ -844,6 +844,13 @@ Owner, 2026-10-28: generate wallbounces with a launch platform (85–245 px up, 
 - [ ] Not verified: playing the new wall gates (the bounce onto the receiver is the owner's measurement, not modelled); the owner's own browser.
 - [x] Generated side anchors, some with a bounce (owner, 2026-10-28: "yes"): from #40 (bounces from #120), flush with an edge, a stage list type of their own. *(Three seeds: 65–81 per 999 floors, 16–24 with a bounce; a 300-floor Generate in the browser, #120 drawn with its bounce; `tests/placement.test.ts`; 158 tests pass; both builds pass.)*
 
+## Milestone 9z9 — Cast Names
+
+Owner, 2026-10-28: "during the casting of skill and double jump add a fading text of their skill and 'double jump!' to where it was casted".
+
+- [x] "Double jump!" and the skill's name ("Pawquake!", "Carrot!") rise and fade where they were cast, inside the playable width. *(Game dev server, both pets: the texts over the pet at the cast; 158 tests pass; both builds pass.)*
+- [ ] Not verified: a phone; how it reads at full speed during play.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1086,6 +1093,7 @@ Most of these are implemented; later rows below revise some of them.
 | Shift + click measures wallbounces too, by their trunk across and their bottom (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7) |
 | Wallbounces always on a side (face automatic, randomly buried, random size within the world's Generated size); generated with a launch platform (85–245 up, 217–352 across) and a receiver (290–405 up, 211–311 out) and a mix of approach jumps; side anchors grow from a trunk's face; bounces on side anchors (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8), replacing the three layouts of 2026-10-23. Bury 0–50% generated / 0–80% by hand, 320–560 px, the approach mix (equal among normal and the stage's help gaps) and the trunk-reach model are mine (temporary). Open: generated side anchors |
 | The generator places side anchors, some with a bounce (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8). From #40 / bounces from #120, weights 0.5 / 0.25, never falling, fading or a pusher's platform, edge only (not from trunks) are mine (temporary) |
+| A cast's name where it was cast: "Double jump!" and the skill's name (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z9). Colours, size, 1.2 s hold-then-fade and the names' wording ("Pawquake!", "Carrot!") are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

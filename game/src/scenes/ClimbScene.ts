@@ -32,7 +32,7 @@ import { ensureHudFont, hudText } from '../ui/hudFont';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { Pet } from '../entities/Pet';
 import { climbTypeOf, type ClimbType } from '../../../shared/src/levels/climb';
-import { centerOf, climbStoreEvery, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
+import { centerOf, climbStoreEvery, defaultPlan, progressForPlatform, tierIndexOf, tierOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
 import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
@@ -873,14 +873,20 @@ export class ClimbScene extends Phaser.Scene {
       const at = this.abilityHud.manaAnchor;
       this.abilityHud.pop(at.x, at.y, RUN.copy.manaSpent(this.skillCost()), '#9fd0ff', true);
     }
-    // The skill's own look (pets/<id>/skills.ts).
-    if (skill) pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: b.center.x, feetY: b.bottom, facing: pet.facingDirection });
+    // The skill's own look (pets/<id>/skills.ts), and its name where it was cast (owner,
+    // 2026-10-28).
+    if (skill) {
+      pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: b.center.x, feetY: b.bottom, facing: pet.facingDirection });
+      const name = pet.petSkill && RUN.copy.skillCast[pet.petSkill];
+      if (name) this.castPop(name, RUN.castPop.skillColor);
+    }
     // JUMP in midair: a double jump, if one is ready (one press, one double jump). Not
     // on a frame the skill fired, so the two never stack.
     if (jumpPressed && !skill && this.canDoubleJump() && pet.doubleJump()) {
       this.charges.use(true);
       this.doubleJumpedThisAir = true;
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
+      this.castPop(RUN.copy.doubleJumpCast, RUN.castPop.doubleJumpColor);
     }
     this.touch.setJumpBoost(this.canDoubleJump());
     // The skill rests while the ultimate runs.
@@ -888,6 +894,14 @@ export class ClimbScene extends Phaser.Scene {
     this.offerAbilityTips();
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
     this.abilityHud.setMana(this.mana.value);
+  }
+
+  // A cast's name rising from just above the pet's head, where it was cast, inside the
+  // playable width, holding a moment and then fading.
+  private castPop(text: string, color: string): void {
+    const b = this.pet.body;
+    const c = RUN.castPop;
+    this.abilityHud.pop(b.center.x, b.top - c.above, text, color, false, c.size, { keepWithin: [c.edge, WORLD_WIDTH - c.edge], ms: c.ms, fadeEase: 'Quad.In' });
   }
 
   // A double jump is ready, the pet is in the air for it, and none was used in this air
