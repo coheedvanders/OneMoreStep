@@ -105,6 +105,13 @@ export function platformDistance(a: { left: number; right: number; h: number }, 
   return { gap: Math.round(gap), rise: Math.round(rise), centres: Math.round(centres) };
 }
 
+// What Shift + click measures: a platform, or a wallbounce (by its bottom; owner,
+// 2026-10-28: "for wallbounce type it measures horizontal and vertical gap from the bottom").
+type Measured = { type: 'platform' | 'wall'; index: number };
+const measuredName = (m: Measured) => (m.type === 'platform' ? `#${m.index + 1}` : `Wallbounce ${m.index + 1} (bottom)`);
+const measuredExists = (m: Measured) => (m.type === 'platform' ? m.index < editorModel.climb.platforms.length : m.index < editorModel.climb.walls.length);
+const sameItem = (a: Measured | null | undefined, b: Measured | null | undefined) => !!a && !!b && a.type === b.type && a.index === b.index;
+
 type Drag =
   | { type: 'pan'; startY: number; startScroll: number; looking: boolean }
   | { type: 'bounce'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
@@ -144,8 +151,9 @@ class PlayEditor {
   private built = { climb: editorModel.climb, platforms: editorModel.climb.platforms, walls: editorModel.climb.walls };
   // The Replace row is open for the selected platform (owner, 2026-10-27).
   private replacing = false;
-  // Shift + click: a second platform measured against the selected one (owner, 2026-10-27).
-  private second: number | null = null;
+  // Shift + click: a second platform (or wallbounce, owner 2026-10-28) measured against the
+  // selected one (owner, 2026-10-27).
+  private second: Measured | null = null;
   private measureLabels: Phaser.GameObjects.Text[] = [];
   // The toolbox's measurement line, kept so a drag updates it live (owner, 2026-10-28).
   private measureLine: HTMLElement | null = null;
@@ -320,8 +328,8 @@ class PlayEditor {
       row(remove, replace, jump, this.backButton),
       line(editorModel.tool === 'mushroom' ? 'Click a platform (standard or mover) to put the bounce on; click Bounce again to stop.' : editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'Pick a type, then click where it goes.'),
       line(this.selectionText()),
-      (this.measureLine = line(this.measureText(), this.second !== null ? 'warning' : 'muted')),
-      ...(this.pair() ? [line('Hold Ctrl (⌘ on a Mac) and drag either platform or its ends: both stay selected and the numbers follow.')] : []),
+      (this.measureLine = line(this.measureText(), this.second ? 'warning' : 'muted')),
+      ...(this.pair() ? [line('Hold Ctrl (⌘ on a Mac) and drag either one or its ends: both stay selected and the numbers follow.')] : []),
     ];
     if (platform && sel?.type === 'platform' && this.replacing) {
       const current = typeNameOf(platform);
@@ -342,35 +350,53 @@ class PlayEditor {
     this.bar.replaceChildren(...children);
   }
 
-  // The measurement between the selected platform and the second one, or how to make one.
+  // The measurement between the selected platform (or wallbounce) and the second one, or
+  // how to make one.
   private measureText(): string {
     const pair = this.pair();
-    if (!pair) return 'Shift + click a second platform to measure between them.';
-    const [i, j] = pair;
-    const d = platformDistance(this.liveRect(i), this.liveRect(j));
+    if (!pair) return 'Shift + click a second platform or wallbounce to measure between them.';
+    const [a, b] = pair;
+    const d = platformDistance(this.liveRect(a), this.liveRect(b));
     const sideways = d.gap >= 0 ? `${d.gap} px apart sideways` : `overlapping ${-d.gap} px sideways`;
-    return `#${i + 1} → #${j + 1}: ${sideways}, ${d.rise >= 0 ? `${d.rise} px up` : `${-d.rise} px down`}, ${d.centres} px centre to centre.`;
+    return `${measuredName(a)} → ${measuredName(b)}: ${sideways}, ${d.rise >= 0 ? `${d.rise} px up` : `${-d.rise} px down`}, ${d.centres} px centre to centre.`;
   }
 
-  // A platform as saved, or where the drag in progress puts it (the measurement follows a
-  // drag live, owner 2026-10-28).
-  private liveRect(index: number): { left: number; right: number; h: number } {
-    const p = editorModel.climb.platforms[index];
+  // A measured platform as saved, or where the drag in progress puts it (the measurement
+  // follows a drag live, owner 2026-10-28); a wallbounce as its solid trunk across and its
+  // bottom (`h`), with its top for the outline.
+  private liveRect(item: Measured): { left: number; right: number; h: number; top?: number } {
     const d = this.drag;
-    if (d?.type === 'platform' && d.index === index && d.moved) {
+    if (item.type === 'wall') {
+      const w = editorModel.climb.walls[item.index];
+      let { faceX, bottomH, topH } = w;
+      if (d?.type === 'wall' && d.index === item.index && d.moved) {
+        faceX = d.x;
+        topH = d.bottom + (topH - bottomH);
+        bottomH = d.bottom;
+      } else if (d?.type === 'wallResize' && d.index === item.index && d.moved) {
+        bottomH = d.bottom;
+        topH = d.top;
+      }
+      const core = wallCoreWidth(topH - bottomH);
+      const left = w.faceDir === 1 ? faceX - core : faceX;
+      return { left, right: left + core, h: bottomH, top: topH };
+    }
+    const p = editorModel.climb.platforms[item.index];
+    if (d?.type === 'platform' && d.index === item.index && d.moved) {
       const half = (p.right - p.left) / 2;
       return { left: d.x - half, right: d.x + half, h: d.h };
     }
-    if (d?.type === 'resize' && d.index === index && d.moved) return { left: d.left, right: d.right, h: p.h };
+    if (d?.type === 'resize' && d.index === item.index && d.moved) return { left: d.left, right: d.right, h: p.h };
     return p;
   }
 
-  // The two platforms measured (the selected one first), when both still exist.
-  private pair(): [number, number] | null {
+  // The two measured (the selected one first), when both still exist.
+  private pair(): [Measured, Measured] | null {
     const sel = editorModel.selected;
-    const n = editorModel.climb.platforms.length;
-    if (this.second === null || sel?.type !== 'platform' || sel.index === this.second || this.second >= n || sel.index >= n) return null;
-    return [sel.index, this.second];
+    if (!this.second || (sel?.type !== 'platform' && sel?.type !== 'wall')) return null;
+    const first: Measured = { type: sel.type, index: sel.index };
+    if (sameItem(first, this.second) || !measuredExists(first) || !measuredExists(this.second)) return null;
+    return [first, this.second];
   }
 
   private toggleLog(): void {
@@ -585,9 +611,9 @@ class PlayEditor {
   // With Ctrl held while measuring, the second platform's ends too (owner, 2026-10-28).
   private edgeAt(x: number, h: number, ctrl = false): { index: number; side: -1 | 1 } | null {
     const sel = editorModel.selected;
-    if (sel?.type !== 'platform') return null;
     const pair = ctrl ? this.pair() : null;
-    for (const index of pair ?? [sel.index]) {
+    const indices = pair ? pair.filter((m) => m.type === 'platform').map((m) => m.index) : sel?.type === 'platform' ? [sel.index] : [];
+    for (const index of indices) {
       const p = editorModel.climb.platforms[index];
       if (!p || !editorModel.isEditable(index) || h > p.h + EDGE_GRAB || h < p.h - PLATFORM_HIT_BELOW) continue;
       if (Math.abs(x - p.left) <= EDGE_GRAB) return { index, side: -1 };
@@ -596,17 +622,20 @@ class PlayEditor {
     return null;
   }
 
-  // The top or bottom end of the selected wallbounce (a hand-placed one), for resizing.
-  private wallEdgeAt(x: number, h: number): { index: number; end: 'top' | 'bottom' } | null {
+  // With Ctrl held while measuring, a measured wallbounce's ends too.
+  private wallEdgeAt(x: number, h: number, ctrl = false): { index: number; end: 'top' | 'bottom' } | null {
     const sel = editorModel.selected;
-    if (sel?.type !== 'wall' || !editorModel.isWallEditable(sel.index)) return null;
-    const w = editorModel.climb.walls[sel.index];
-    if (!w) return null;
-    const core = wallCoreWidth(w.topH - w.bottomH);
-    const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
-    if (x < left - EDGE_GRAB || x > left + core + EDGE_GRAB) return null;
-    if (Math.abs(h - w.topH) <= EDGE_GRAB) return { index: sel.index, end: 'top' };
-    if (Math.abs(h - w.bottomH) <= EDGE_GRAB) return { index: sel.index, end: 'bottom' };
+    const pair = ctrl ? this.pair() : null;
+    const indices = pair ? pair.filter((m) => m.type === 'wall').map((m) => m.index) : sel?.type === 'wall' ? [sel.index] : [];
+    for (const index of indices) {
+      const w = editorModel.climb.walls[index];
+      if (!w || !editorModel.isWallEditable(index)) continue;
+      const core = wallCoreWidth(w.topH - w.bottomH);
+      const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+      if (x < left - EDGE_GRAB || x > left + core + EDGE_GRAB) continue;
+      if (Math.abs(h - w.topH) <= EDGE_GRAB) return { index, end: 'top' };
+      if (Math.abs(h - w.bottomH) <= EDGE_GRAB) return { index, end: 'bottom' };
+    }
     return null;
   }
 
@@ -651,7 +680,7 @@ class PlayEditor {
       this.drag = { type: 'resize', index: edge.index, side: edge.side, left: p.left, right: p.right, moved: false };
       return;
     }
-    const wallEdge = this.wallEdgeAt(x, h);
+    const wallEdge = this.wallEdgeAt(x, h, ctrl);
     if (wallEdge) {
       const w = editorModel.climb.walls[wallEdge.index];
       this.freezeForDrag();
@@ -669,18 +698,19 @@ class PlayEditor {
       this.props.open();
       return;
     }
-    // Shift + click on another platform: measure it against the selected one (two at most;
-    // a new one replaces the second).
+    // Shift + click on another platform or wallbounce: measure it against the selected one
+    // (two at most; a new one replaces the second).
     const shift = !!event?.shiftKey;
-    if (shift && target?.type === 'platform' && editorModel.selected?.type === 'platform' && editorModel.selected.index !== target.index) {
-      this.second = target.index;
+    const sel = editorModel.selected;
+    if (shift && (target?.type === 'platform' || target?.type === 'wall') && (sel?.type === 'platform' || sel?.type === 'wall') && !sameItem(sel as Measured, target as Measured)) {
+      this.second = { type: target.type, index: target.index };
       this.render();
       return;
     }
-    // Ctrl (or ⌘) held on either measured platform keeps both selected while it is dragged,
-    // and the measurement follows (owner, 2026-10-28).
+    // Ctrl (or ⌘) held on either measured one keeps both selected while it is dragged, and
+    // the measurement follows (owner, 2026-10-28).
     const pair = this.pair();
-    const keepPair = ctrl && !!pair && target?.type === 'platform' && pair.includes(target.index);
+    const keepPair = ctrl && !!pair && !!target && pair.some((m) => sameItem(m, target as Measured));
     if (!keepPair) this.second = null;
     if (!target && editorModel.tool) {
       const tool = editorModel.tool;
@@ -796,7 +826,7 @@ class PlayEditor {
   private drop(drag: Exclude<Drag, { type: 'pan' }>): void {
     // The measured pair, to keep across a renumbering (a platform moved past another).
     const pair = this.pair();
-    const pairRefs = pair?.map((i) => editorModel.climb.platforms[i]);
+    const pairRefs = pair?.map((m) => (m.type === 'platform' ? editorModel.climb.platforms[m.index] : null));
     if (drag.type === 'bounceResize') {
       editorModel.resizeBounce(drag.index, drag.width);
     } else if (drag.type === 'bounce') {
@@ -824,10 +854,10 @@ class PlayEditor {
       // A side anchor goes to the edge it is dropped nearer (and stays flush with it).
       const anchor = p.anchor ? (center < WORLD_WIDTH / 2 ? 'left' : 'right') : undefined;
       const moved = editorModel.updatePlatform(drag.index, { left: Math.round(center - half), right: Math.round(center + half), h: drag.h, ...(anchor ? { anchor } : {}) });
-      // Both measured platforms stay selected under their new numbers.
+      // Both measured stay selected, a platform under its new number.
       if (pair && pairRefs) {
-        const [first, second] = pair.map((i, k) => (i === drag.index ? moved : editorModel.climb.platforms.indexOf(pairRefs[k])));
-        editorModel.select({ type: 'platform', index: first });
+        const [first, second] = pair.map((m, k): Measured => (m.type === 'wall' ? m : { type: 'platform', index: m.index === drag.index ? moved : editorModel.climb.platforms.indexOf(pairRefs[k]!) }));
+        editorModel.select(first);
         this.second = second;
       }
     } else {
@@ -864,7 +894,14 @@ class PlayEditor {
     const a = this.liveRect(pair[0]);
     const b = this.liveRect(pair[1]);
     const d = platformDistance(a, b);
-    g.lineStyle(4, MEASURE.color, 1).strokeRect(b.left - 6, baseY - b.h - 6, b.right - b.left + 12, 28);
+    // The second outlined: a platform's top, or a wallbounce's whole trunk (measured from
+    // its bottom, marked).
+    if (b.top === undefined) g.lineStyle(4, MEASURE.color, 1).strokeRect(b.left - 6, baseY - b.h - 6, b.right - b.left + 12, 28);
+    else {
+      g.lineStyle(4, MEASURE.color, 1).strokeRect(b.left - 6, baseY - b.top - 6, b.right - b.left + 12, b.top - b.h + 12);
+      g.lineStyle(6, MEASURE.color, 1).lineBetween(b.left - 6, baseY - b.h, b.right + 6, baseY - b.h);
+    }
+    if (a.top !== undefined) g.lineStyle(6, MEASURE.color, 1).lineBetween(a.left - 6, baseY - a.h, a.right + 6, baseY - a.h);
     const ax = (a.left + a.right) / 2;
     const bx = (b.left + b.right) / 2;
     g.lineStyle(2, MEASURE.color, 0.9).lineBetween(ax, baseY - a.h, bx, baseY - b.h);
@@ -908,7 +945,7 @@ class PlayEditor {
     // Playing again (a jump) while looking around: the view follows the pet again.
     if (this.scene.isLooking && this.drag?.type !== 'pan' && this.scene.playPet.events.jumped) this.backToPet();
     // The measurement's numbers follow a drag (owner, 2026-10-28).
-    if (this.measureLine && this.second !== null) {
+    if (this.measureLine && this.second) {
       const text = this.measureText();
       if (this.measureLine.textContent !== text) this.measureLine.textContent = text;
     }

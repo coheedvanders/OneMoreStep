@@ -831,6 +831,7 @@ Owner, 2026-10-28: "platform floors generation gap logic: distance of alternate 
 - [ ] Owner: Normal off keeps the older spacing (my choice); double-jump and skill gaps no longer have to be beyond full momentum or the skill (the bands overlap those reaches); a single full-momentum jump only just skips a normal gap.
 - [x] The combinations as toggles of their own: normal + double jump 345–475, normal + skill 310–510, normal + double jump + skill 420–715 px (owner, 2026-10-28). *(All six on, four seeds per pet: every gap in its band and reachable with its help; the world editor's six toggles in the browser; 153 tests pass; both builds pass.)*
 - [ ] Owner: the combinations are off in The Sprout Trail until turned on; the tops of Normal + skill (above ~470–490) and of all three (above ~670–690) are past the pets' comfortable reach, so they aren't made.
+- [x] Shift + click measures a wallbounce too (by its trunk across and its bottom), either end, Ctrl-drag included (owner, 2026-10-28). *(Browser: #78 → Wallbounce 1 (bottom) 281 px sideways, 128 px up; reverse order; Ctrl drag 281 → 341.)*
 
 ## Milestone 10 — Opening Experience and Pet Selection
 
@@ -1071,6 +1072,7 @@ Most of these are implemented; later rows below revise some of them.
 | The bounce (mushroom) is an object of its own in the live editor, put on a platform; Ctrl keeps a measured pair while adjusting with live numbers; the view keeps following the pet (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z6). The climb format is unchanged; Bounce leaving the Type list, the 8 px pan start, and a jump bringing the view back are mine (temporary) |
 | Floor gaps from #n to #n+2 (normal 280–293, double jump 300–460, skill 400–500 px, vertical), toggled per stage; normal backbone with occasional double-jump and skill gaps; momentum and wall gates kept; bounce size set in the live preview; treats per stage in the Generate table (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7). Normal off = the older spacing, the gap requirement (more than a normal jump, within the help), bounce limits 40–400 px, and a stage's treats one per platform at most are mine (temporary) |
 | Combination gaps as toggles of their own: normal + double jump 345–475, normal + skill 310–510, normal + double jump + skill 420–715 px (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7). Picked at random among those on at the gates' rate, off by default (a stage without a list has the first three) are mine (temporary) |
+| Shift + click measures wallbounces too, by their trunk across and their bottom (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |
