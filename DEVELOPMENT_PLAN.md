@@ -850,6 +850,7 @@ Owner, 2026-10-28: "during the casting of skill and double jump add a fading tex
 
 - [x] "Double jump!" and the skill's name ("Pawquake!", "Carrot!") rise and fade where they were cast, inside the playable width. *(Game dev server, both pets: the texts over the pet at the cast; 158 tests pass; both builds pass.)*
 - [ ] Not verified: a phone; how it reads at full speed during play.
+- [x] The world editor's stage lists offer every type in every dropdown ("(listed)" ones disabled), named by type with the art's name (owner, 2026-10-28: "it should list all the platforms"). *(Browser: six rows, seven options each.)*
 
 ## Milestone 10 — Opening Experience and Pet Selection
 

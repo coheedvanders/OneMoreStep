@@ -374,8 +374,13 @@ export class WorldEditor {
     });
     box.append(el('div', { className: 'row' }, el('strong', {}, title), add));
     list.forEach((k, i) => {
+      // Every type, always (owner, 2026-10-28: "it should list all the platforms"); those in
+      // another row of the list are shown but can't be picked twice.
       const select = el('select');
-      for (const option of kinds) if (option === k || !list.includes(option)) select.append(el('option', { value: option, textContent: label(option), selected: option === k }));
+      for (const option of kinds) {
+        const taken = option !== k && list.includes(option);
+        select.append(el('option', { value: option, textContent: `${label(option)}${taken ? ' (listed)' : ''}`, selected: option === k, disabled: taken }));
+      }
       select.addEventListener('change', () => {
         s[key] = list.map((x, j) => (j === i ? (select.value as K) : x));
         this.render();
@@ -442,11 +447,13 @@ export class WorldEditor {
     return el('div', {}, el('div', { className: 'row' }, el('strong', {}, 'Generated size'), 'height from', lo, 'to', hi, 'px'), el('div', { className: 'muted' }, 'Each generated wallbounce is a random height in this range, on a side, partly buried in the edge. Resize one by hand in the live editor.'));
   }
 
+  // A stage list's platform: its type by the toolbox's names, then the world's own name
+  // for its art ("Wallbounce (Tree trunk)").
   private platformLabel(k: (typeof STAGE_PLATFORMS)[number]): string {
-    if (k === 'falling') return 'Falling';
-    if (k === 'fading') return 'Fading';
-    const entry = (this.w.platform as Obj | undefined)?.[k];
-    return isObj(entry) && typeof entry.name === 'string' && entry.name ? entry.name : k;
+    const types: Record<(typeof STAGE_PLATFORMS)[number], string> = { moving: 'Mover', bouncy: 'Bounce', temporary: 'Temporary', wallbounce: 'Wallbounce', falling: 'Falling', fading: 'Fading', 'side-anchor': 'Side anchor' };
+    const entry = k === 'falling' || k === 'fading' ? undefined : (this.w.platform as Obj | undefined)?.[k];
+    const own = isObj(entry) && typeof entry.name === 'string' && entry.name ? entry.name : '';
+    return own && own !== types[k] ? `${types[k]} (${own})` : types[k];
   }
 
   private dangerLabel(k: (typeof STAGE_DANGERS)[number]): string {
