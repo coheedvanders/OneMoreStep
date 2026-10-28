@@ -1,9 +1,10 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { BOUNCE_WIDTH, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
+import { BOUNCE_WIDTH, DANGER_NAMES, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
+import { DANGER_TRIGGERS, sidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
@@ -65,6 +66,7 @@ export class PropertiesModal {
     if (sel.type === 'wall') return this.renderWall(sel.index);
     if (sel.type === 'treat') return this.renderTreat(sel.index);
     if (sel.type === 'text') return this.renderText(sel.index);
+    if (sel.type === 'danger') return this.renderDanger(sel.index);
     // A bounce's properties are its platform's (Bounce on it, Bounce at %).
     this.renderPlatform(sel.index);
   }
@@ -215,6 +217,54 @@ export class PropertiesModal {
     if (editable) rows.push(el('div', { className: 'row' }, 'x', numberInput(t.x, (v) => update({ x: v }), 5), 'height', numberInput(t.h, (v) => update({ h: v }), 5)));
     rows.push(el('div', { className: 'row' }, remove));
     this.modal.setContent('Treat', ...rows);
+  }
+
+  // A danger (owner, 2026-10-28): what it is, which side of its platform it waits on, and
+  // what sets it off. Once set off it acts by its kind: the storm strikes the platform
+  // once, the bees chase once, the pusher keeps pushing.
+  private renderDanger(index: number): void {
+    const d = editorModel.climb.dangers?.[index];
+    if (!d) return this.modal.close();
+    const update = (patch: Parameters<typeof editorModel.updateDanger>[1]) => {
+      editorModel.updateDanger(index, patch);
+      this.edited();
+      this.render();
+    };
+    const kind = el('select');
+    for (const k of ['punisher', 'chaser', 'pusher-blocker'] as DangerKind[]) kind.append(el('option', { value: k, textContent: DANGER_NAMES[k], selected: k === d.kind }));
+    kind.addEventListener('change', () => update({ kind: kind.value as DangerKind }));
+    const side = el('select');
+    for (const s of sidesFor(d.kind)) side.append(el('option', { value: s, textContent: s === 'above' ? 'above it' : `${s} side`, selected: s === d.side }));
+    side.addEventListener('change', () => update({ side: side.value as DangerSide }));
+    const names: Record<DangerTriggerOn, string> = { visible: 'time visible', passed: 'passed through', touched: 'platform touched', collision: 'collision' };
+    const trigger = el('select');
+    for (const t of DANGER_TRIGGERS) trigger.append(el('option', { value: t, textContent: names[t], selected: t === d.trigger.on }));
+    trigger.addEventListener('change', () => {
+      const on = trigger.value as DangerTriggerOn;
+      update({ trigger: (on === 'visible' ? { on, seconds: 2 } : { on }) as DangerTrigger });
+    });
+    const seconds = d.trigger.on === 'visible' ? numberInput(d.trigger.seconds, (v) => update({ trigger: { on: 'visible', seconds: Math.max(0, Math.round(v * 10) / 10) } }), 0.5) : null;
+    if (seconds) seconds.step = '0.5';
+    const help: Record<DangerTriggerOn, string> = {
+      visible: 'once it has been on screen this many seconds',
+      passed: 'once the pet stands on a floor above its platform',
+      touched: 'once the pet lands on its platform',
+      collision: 'once the pet, on its platform, touches it',
+    };
+    const remove = el('button', { className: 'danger', textContent: `Delete ${DANGER_NAMES[d.kind].toLowerCase()}` });
+    remove.addEventListener('click', () => {
+      editorModel.removeDanger(index);
+      this.edited();
+      this.modal.close();
+    });
+    this.modal.setContent(
+      `${DANGER_NAMES[d.kind]} by #${d.platform}`,
+      el('div', { className: 'row' }, 'Danger', kind, 'Waits', side),
+      el('div', { className: 'row' }, 'Trigger', trigger, ...(seconds ? [seconds, 'sec'] : [])),
+      el('div', { className: 'muted' }, `Sets off ${help[d.trigger.on]}. Then: ${d.kind === 'punisher' ? 'the cloud gathers over its platform and strikes it once (a trap for a few seconds)' : d.kind === 'chaser' ? 'a bee flies out and chases the pet once' : 'its arm comes out of the wall and keeps pushing'}.`),
+      ...(d.generated ? [el('div', { className: 'muted' }, 'Generated: changing it makes it hand-placed.')] : []),
+      el('div', { className: 'row' }, remove),
+    );
   }
 
   private renderWall(index: number): void {

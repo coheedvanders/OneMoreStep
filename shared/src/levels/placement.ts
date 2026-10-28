@@ -1,4 +1,4 @@
-import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher, type ClimbWall, type GateKind } from './climb.ts';
+import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
 import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
 import { pusherFor, type PusherRules } from './pushers.ts';
 import { gapAllowed, platformStart, typeStart, type StageLookup } from './stageAllow.ts';
@@ -6,6 +6,9 @@ import type { StageGap } from '../content/schema.ts';
 import type { StagePlatform } from '../content/schema.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 import { anchoredFace, type WallSide } from './wallAnchor.ts';
+import { pickTrigger, sidesFor, type ClimbDanger } from './dangers.ts';
+import { canTarget } from './storm.ts';
+import { DANGERS } from '../config/dangerConfig.ts';
 
 export type { GateKind } from './climb.ts';
 
@@ -251,6 +254,9 @@ export class PlatformGenerator {
   private readonly rng: () => number;
   private lastGateAt = -Infinity; // floor of the last gate target
   private lastWallGateAt = -Infinity; // floor of the last wall-bounce gate's receiver
+  // Every wall-bounce gate's receiver floor so far (the climb's before this range too), for
+  // a stage's count (StageAt.walls).
+  private readonly wallFloors: number[] = [];
   private lastDoubleJumpGateAt = 0;
   private pendingGate: GateKind | null = null; // decided on the runway, placed next
   private pendingGap: HelpGap | null = null; // which help gap a double-jump or skill gate is
@@ -258,8 +264,12 @@ export class PlatformGenerator {
   // Trunks placed for wall-bounce gates (the climb's walls).
   readonly walls: ClimbWall[] = [];
   // Wall pushers (from #1000), and the floor of the last one.
-  readonly pushers: ClimbPusher[] = [];
+  // The dangers placed by platforms (owner, 2026-10-28; levels/dangers.ts): wall pushers
+  // (from #1000), storm clouds (from #800) and chaser bees (where a stage lists them), and
+  // the floor of the last of each.
+  readonly dangers: ClimbDanger[] = [];
   private lastPusherAt = -Infinity;
+  private readonly lastDangerAt: Record<'punisher' | 'chaser', number> = { punisher: -Infinity, chaser: -Infinity };
   // Floors of each gate placed, for the stats and tests.
   readonly gates: { floor: number; kind: GateKind; approach?: WallApproach; gap?: HelpGap }[] = [];
   // A wall-bounce gate planned on its launch platform, placed on the next floor: the
@@ -294,11 +304,12 @@ export class PlatformGenerator {
   // last one). `lastFloor`: the floor that ends a range followed by another, so a gate
   // never lands on it (a wall gate's trunk would poke into the next range).
   generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number, lastFloor = Infinity): ClimbPlatform[] {
-    // The last wall-bounce gate already in the climb (a stage owes one: wallOwed).
+    // The wall-bounce gates already in the climb (a stage owes one, or its count: wallOwed).
     for (let back = 1; back <= existing.length; back++) {
       if (existing[existing.length - back].gate !== 'wall') continue;
-      this.lastWallGateAt = Math.max(this.lastWallGateAt, firstFloor - back);
-      break;
+      const floor = firstFloor - back;
+      this.lastWallGateAt = Math.max(this.lastWallGateAt, floor);
+      if (!this.wallFloors.includes(floor)) this.wallFloors.push(floor);
     }
     for (let back = 1; back <= existing.length && back <= 10; back++) {
       const gate = existing[existing.length - back].gate;
@@ -331,26 +342,48 @@ export class PlatformGenerator {
   // known, the last one may get a wall pusher (its neighbours are then both known).
   private next(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
     const p = this.nextPlatform(all, floor);
-    this.maybePusher(all, p, floor - 1);
+    this.maybeDangers(all, p, floor - 1);
     return p;
   }
 
-  // A wall pusher on platform `floor` (all's last), between its take-off and `after`
-  // (levels/pushers.ts). Only where the generator places gates, never on a gate's runway,
-  // and the dice are only rolled from the first floor that may have one.
-  private maybePusher(all: readonly ClimbPlatform[], after: ClimbPlatform, floor: number): void {
-    const r = this.rules.pushers;
+  // Dangers by platform `floor` (all's last), once the next floor (`after`) is known: a
+  // wall pusher where one fits (levels/pushers.ts), else a storm cloud or chaser bees on a
+  // plain platform, each by its chance, from its first floor or where the stage's list
+  // brings it, apart from the last of its kind, with a trigger and side at random (owner,
+  // 2026-10-28: "include them as well in the generation as randomly placed"). Never on a
+  // gate's runway. The dice are only rolled where a kind may come, so lower floors stay
+  // as they were.
+  private maybeDangers(all: readonly ClimbPlatform[], after: ClimbPlatform, floor: number): void {
     const target = all[all.length - 1];
-    const from = typeStart(this.stage?.(floor), 'pusher-blocker', r.from, 'dangers');
-    if (!this.gatesOn || !target || floor < from || after.gate || floor - this.lastPusherAt < r.minHopsBetween) return;
-    const others = [...all.slice(-10, -1), after];
-    const walls = [...this.known, ...this.walls.slice(-6)];
-    const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, floor, 0, 0);
-    if (!fits || this.rng() >= r.chance) return;
-    fits.waitMs = Math.round(this.between(r.waitMs[0], r.waitMs[1]));
-    fits.offsetMs = Math.round(this.rng() * 10000);
-    this.pushers.push(fits);
-    this.lastPusherAt = floor;
+    if (!this.gatesOn || !target || after.gate) return;
+    const stage = this.stage?.(floor);
+    const r = this.rules.pushers;
+    if (floor >= typeStart(stage, 'pusher-blocker', r.from, 'dangers') && floor - this.lastPusherAt >= r.minHopsBetween) {
+      const others = [...all.slice(-10, -1), after];
+      const walls = [...this.known, ...this.walls.slice(-6)];
+      const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, floor, 0, 0);
+      if (fits && this.rng() < r.chance) {
+        this.dangers.push({ kind: 'pusher-blocker', platform: floor, side: fits.side < 0 ? 'left' : 'right', trigger: this.dangerTrigger('pusher-blocker'), generated: true });
+        this.lastPusherAt = floor;
+        return;
+      }
+    }
+    // A plain platform whose take-off the pet can wait on (the storm's own rule).
+    if (!canTarget(all, all.length)) return;
+    for (const kind of ['punisher', 'chaser'] as const) {
+      const g = DANGERS.generate[kind];
+      if (floor < typeStart(stage, kind, g.from, 'dangers') || floor - this.lastDangerAt[kind] < g.minHopsBetween) continue;
+      if (this.rng() >= g.chance) continue;
+      const sides = sidesFor(kind);
+      this.dangers.push({ kind, platform: floor, side: sides[Math.floor(this.rng() * sides.length)], trigger: this.dangerTrigger(kind), generated: true });
+      this.lastDangerAt[kind] = floor;
+      return;
+    }
+  }
+
+  private dangerTrigger(kind: ClimbDanger['kind']) {
+    const [lo, hi] = DANGERS.visibleSeconds;
+    return pickTrigger(DANGERS.triggers[kind], this.rng(), this.between(lo, hi));
   }
 
   private nextPlatform(all: readonly ClimbPlatform[], floor: number): ClimbPlatform {
@@ -371,7 +404,7 @@ export class PlatformGenerator {
     const g = r.gates;
     const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
     const gateFits = this.gatesOn && floor + 1 <= this.gateLimit;
-    const owed = this.wallOwed(floor + 1);
+    const owed = this.wallOwed(floor + 1) !== null;
     if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && (owed || this.rng() < g.chance)) {
       const doubles = this.helpGapsOn(floor + 1, 'doubleJump');
       const canDouble = doubles.length > 0 && floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
@@ -382,7 +415,7 @@ export class PlatformGenerator {
       if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
       // A wall gate needs its launch platform in a set place; if that can't be reached, no gate.
       const last = all[all.length - 1];
-      const plan = this.planWall(last ? centerOf(last) : WORLD_WIDTH / 2, floor);
+      const plan = this.planWall(last ? centerOf(last) : WORLD_WIDTH / 2, floor, this.wallOwed(floor + 1) ?? undefined);
       const runway = plan && this.backbone(all, floor, [plan.width, plan.width], () => 'standard', plan.center);
       if (runway) return runway;
       this.pendingGate = null;
@@ -398,19 +431,32 @@ export class PlatformGenerator {
   // each stage generates a wall bounce"): none in it yet and past `wall.owedFrom` of its
   // floors; in the endless stage, none in the last `wall.endlessEvery` floors. Only where
   // the stage lets wallbounces come.
-  private wallOwed(floor: number): boolean {
+  // With a count for the stage (owner, 2026-10-28: "generate a wallbounce more frequently
+  // per stage, both sides", set per climb), exactly that many, spread evenly through it,
+  // alternating left and right; then none come by chance there. Returns the side owed
+  // (or 'any'), or null when none is owed.
+  private wallOwed(floor: number): WallSide | 'any' | null {
     const stage = this.stage?.(floor);
-    if (!this.gatesOn || !stage || floor < platformStart(stage, 'wallbounce', 0)) return false;
+    if (!this.gatesOn || !stage || floor < platformStart(stage, 'wallbounce', 0)) return null;
     const wall = this.rules.gates.wall;
-    if (stage.to === Infinity) return floor - Math.max(this.lastWallGateAt, stage.from) >= wall.endlessEvery;
-    return this.lastWallGateAt < stage.from && floor - stage.from >= (stage.to - stage.from) * wall.owedFrom;
+    if (stage.walls !== undefined && stage.to !== Infinity) {
+      const done = this.wallFloors.filter((f) => f >= stage.from && f <= stage.to).length;
+      if (done >= stage.walls) return null;
+      const due = stage.from + ((done + 0.5) * (stage.to - stage.from + 1)) / stage.walls;
+      return floor >= due ? (done % 2 === 0 ? 'left' : 'right') : null;
+    }
+    if (stage.to === Infinity) return floor - Math.max(this.lastWallGateAt, stage.from) >= wall.endlessEvery ? 'any' : null;
+    return this.lastWallGateAt < stage.from && floor - stage.from >= (stage.to - stage.from) * wall.owedFrom ? 'any' : null;
   }
 
   // Momentum, skill or wall gate, by their weights (no wall gate where its stage has no
   // wallbounce).
   private pickGate(floor: number): GateKind {
     const w = { ...this.rules.gates.weights };
-    if (floor < platformStart(this.stage?.(floor), 'wallbounce', 0)) w.wall = 0;
+    const stage = this.stage?.(floor);
+    // No wall gate where its stage has no wallbounce, nor by chance where the climb sets
+    // the stage's count.
+    if (floor < platformStart(stage, 'wallbounce', 0) || (stage?.walls !== undefined && stage.to !== Infinity)) w.wall = 0;
     if (!this.helpGapsOn(floor, 'skill').length) w.skill = 0;
     let roll = this.rng() * (w.momentum + w.skill + w.wall);
     if ((roll -= w.momentum) < 0) return 'momentum';
@@ -603,13 +649,14 @@ export class PlatformGenerator {
   // `launch.gap` from the face. How the pet gets onto the trunk is picked here too: a
   // normal jump or one of the stage's help gaps (`floor`: the launch platform's floor).
   // Returns where the launch platform should go, or null.
-  private planWall(from: number, floor: number): { center: number; width: number } | null {
+  // `side`: the side owed (a stage's count alternates them).
+  private planWall(from: number, floor: number, side?: WallSide | 'any'): { center: number; width: number } | null {
     const cfg = this.rules.gates.wall;
     const corePer = this.reach.normal.trunkCorePerHeight;
     const height = Math.round(this.between(cfg.height[0], cfg.height[1]));
     const core = corePer * height;
     const width = Math.round(this.between(this.widthAt(floor)[0], this.widthAt(floor)[1]));
-    const preferred: WallSide = from < WORLD_WIDTH / 2 ? 'right' : 'left';
+    const preferred: WallSide = side && side !== 'any' ? side : from < WORLD_WIDTH / 2 ? 'right' : 'left';
     for (const side of [preferred, preferred === 'left' ? 'right' : 'left'] as WallSide[]) {
       const face = anchoredFace(side, core, this.between(cfg.bury[0], cfg.bury[1]));
       const visible = side === 'left' ? face.faceX : WORLD_WIDTH - face.faceX;
@@ -664,6 +711,7 @@ export class PlatformGenerator {
         this.walls.push(wall);
         this.lastGateAt = floor;
         this.lastWallGateAt = floor;
+        this.wallFloors.push(floor);
         this.gates.push({ floor, kind: 'wall', approach });
         target.gate = 'wall';
         return target;

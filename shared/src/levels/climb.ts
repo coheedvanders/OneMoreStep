@@ -7,6 +7,7 @@
 // world, and h is the height of the walkable top above the base (the starting
 // ground at h = 0), positive upward. The art is drawn from these surfaces.
 // No runtime imports, so the logic can be unit-tested outside the game.
+import type { ClimbDanger } from './dangers.ts';
 //
 // Tiers belong to the world (content/worlds/<world>/world.json, owner 2026-10-22): an
 // ordered list whose last tier is endless (generated during play, never planned).
@@ -34,6 +35,9 @@ export interface TierPlan {
   // How many treats Generate places in this stage (owner, 2026-10-28: the World Generator's
   // stage table). Left out: by the placement chances, as before (levels/treats.ts).
   treats?: number;
+  // How many wall-bounce gates Generate places in this stage, alternating sides (owner,
+  // 2026-10-28: "set per climb"). Left out: by the gate chances, at least one a stage.
+  walls?: number;
 }
 
 export type PlatformKind = 'standard' | 'leaf' | 'mover';
@@ -122,13 +126,6 @@ export interface ClimbTreat {
 export type ClimbType = 'atlas' | 'endless';
 export const CLIMB_TYPES: readonly ClimbType[] = ['atlas', 'endless'];
 
-// A floor range for a hazard (owner, 2026-10-26): from `from` to `to` (inclusive); no
-// `to`: for good (in an endless climb, the random floors too).
-export interface FloorRange {
-  from: number;
-  to?: number;
-}
-
 // The fonts a climb's text can use (owner, 2026-10-26: five, matching the game's art;
 // the game bundles them, game/src/ui/textFonts.ts).
 export const TEXT_FONT_IDS = ['fredoka', 'baloo', 'nunito', 'sniglet', 'chewy'] as const;
@@ -163,13 +160,11 @@ export interface Climb {
   // Treats: generated in auto ranges, placed by hand in manual ranges. Optional, so
   // climbs saved before treats existed still load.
   treats?: ClimbTreat[];
-  // Wall pushers (the random run's, generated with its platforms). Optional.
-  pushers?: ClimbPusher[];
-  // Where the storm cloud (punisher) and the chaser bees come (owner, 2026-10-26). A
-  // climb without punisher ranges has the storm from #800, as before; without chaser
-  // ranges, no bees.
-  punisher?: FloorRange[];
-  chaser?: FloorRange[];
+  // The dangers placed by platforms (owner, 2026-10-28; levels/dangers.ts): the storm
+  // cloud, the chaser bees and the wall pusher, each with its side and trigger. They
+  // replaced `pushers` and the storm and bee floor ranges (`punisher`, `chaser`), which
+  // older files may still carry and nothing reads. Optional.
+  dangers?: ClimbDanger[];
   texts?: ClimbText[];
   // A store platform on every multiple of this floor, the endless part included (owner,
   // 2026-10-27: set per climb in the World Generator). Missing: storeEveryOf's spacing.
@@ -183,11 +178,6 @@ export function climbTypeOf(climb: Pick<Climb, 'type'>): ClimbType {
 // A climb's file in its world's folder: <world>-<type>-<id>.json (owner, 2026-10-26).
 export function climbFileName(climb: Pick<Climb, 'world' | 'id' | 'type'>): string {
   return `${climb.world}-${climbTypeOf(climb)}-${climb.id}.json`;
-}
-
-// Whether floor n is inside any of the ranges.
-export function inRanges(ranges: readonly FloorRange[] | undefined, n: number): boolean {
-  return !!ranges?.some((r) => n >= r.from && (r.to === undefined || n <= r.to));
 }
 
 export const WORLD_WIDTH = 720;
@@ -260,8 +250,9 @@ export function storeEveryOf(plan: readonly TierPlan[], tiers: readonly WorldTie
 // are set per climb, each stage its number, all of them generated): the world's stages
 // in order with their floors (one number per planned stage; 0 leaves a stage out), each
 // one generated range; the endless stage follows the last floor.
-// `treats`: each stage's treat count, in the same order (left out: by chance).
-export function planFromFloors(tiers: readonly WorldTier[], floors: readonly number[], treats?: readonly number[]): TierPlan[] {
+// `treats`: each stage's treat count, in the same order (left out: by chance); `walls`: its
+// wall-bounce gates (left out: by chance, at least one a stage).
+export function planFromFloors(tiers: readonly WorldTier[], floors: readonly number[], treats?: readonly number[], walls?: readonly number[]): TierPlan[] {
   const plan: TierPlan[] = [];
   let next = 1;
   plannedTiers(tiers).forEach((t, i) => {
@@ -270,7 +261,15 @@ export function planFromFloors(tiers: readonly WorldTier[], floors: readonly num
     const from = next;
     const to = next + count - 1;
     const treatCount = treats?.[i];
-    plan.push({ tier: t.id, from, to, ranges: [{ from, to, mode: 'auto' }], ...(treatCount !== undefined && Number.isFinite(treatCount) ? { treats: Math.max(0, Math.round(treatCount)) } : {}) });
+    const wallCount = walls?.[i];
+    plan.push({
+      tier: t.id,
+      from,
+      to,
+      ranges: [{ from, to, mode: 'auto' }],
+      ...(treatCount !== undefined && Number.isFinite(treatCount) ? { treats: Math.max(0, Math.round(treatCount)) } : {}),
+      ...(wallCount !== undefined && Number.isFinite(wallCount) ? { walls: Math.max(0, Math.round(wallCount)) } : {}),
+    });
     next = to + 1;
   });
   return plan;

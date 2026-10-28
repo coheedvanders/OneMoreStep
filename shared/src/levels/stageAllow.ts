@@ -1,5 +1,5 @@
 import { DEFAULT_STAGE_GAPS, type StageAllow, type StageDanger, type StageGap, type StagePlatform, type WorldTier } from '../content/schema.ts';
-import { inRanges, planLength, type FloorRange, type TierPlan } from './climb.ts';
+import { planLength, type TierPlan } from './climb.ts';
 
 // What a stage lets the generator place and the run bring (owner, 2026-10-27: each
 // stage lists the platforms and dangers that can be generated there; world.json stage
@@ -11,8 +11,6 @@ import { inRanges, planLength, type FloorRange, type TierPlan } from './climb.ts
 //   before it), so a stage keeps its introductions; otherwise from the stage's first
 //   floor (fading platforms listed in the first stage come from #1). A list that names
 //   what the usual rules bring into the stage generates exactly as without one.
-// A climb's own hazard ranges (the World Builder's Hazard ranges) are more specific and
-// decide that danger by themselves (dangerActive).
 
 // A floor's stage: its list (if any) and its first and last floor (Infinity for the
 // endless stage), in the numbering the caller uses.
@@ -20,6 +18,8 @@ export interface StageAt {
   allow?: StageAllow;
   from: number;
   to: number;
+  // How many wall-bounce gates a climb gives the stage (TierPlan.walls; owner, 2026-10-28).
+  walls?: number;
 }
 
 export type StageLookup = (floor: number) => StageAt;
@@ -53,15 +53,6 @@ export function gapAllowed(stage: StageAt | undefined, gap: StageGap): boolean {
   return (stage?.allow?.gaps ?? DEFAULT_STAGE_GAPS).includes(gap);
 }
 
-// Whether a danger comes while the pet stands on `floor`: a climb's own ranges for it
-// decide alone; otherwise the stage's list (from its usual floor or the stage's start,
-// as typeStart); without a list, from `usualFrom` (Infinity: never, as the bees without
-// ranges).
-export function dangerActive(stage: StageAt | undefined, kind: StageDanger, floor: number, climbRanges: readonly FloorRange[] | undefined, usualFrom: number): boolean {
-  if (climbRanges?.length) return inRanges(climbRanges, floor);
-  return floor >= typeStart(stage, kind, usualFrom, 'dangers');
-}
-
 // The stage of a platform number in a plan (past the plan: the endless stage).
 export function stageAt(plan: readonly TierPlan[], tiers: readonly WorldTier[]): StageLookup {
   const end = planLength(plan);
@@ -69,7 +60,7 @@ export function stageAt(plan: readonly TierPlan[], tiers: readonly WorldTier[]):
   return (floor) => {
     const n = Math.max(1, floor);
     const t = plan.find((p) => n >= p.from && n <= p.to);
-    if (t) return { allow: tiers.find((w) => w.id === t.tier)?.allow, from: t.from, to: t.to };
+    if (t) return { allow: tiers.find((w) => w.id === t.tier)?.allow, from: t.from, to: t.to, walls: t.walls };
     return { allow: endless?.allow, from: end + 1, to: Infinity };
   };
 }

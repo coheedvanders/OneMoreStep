@@ -135,21 +135,17 @@ export const COLLAPSE_WAVE = {
   shakeHz: 24,
 } as const;
 
-// The storm cloud (owner, 2026-10-24; from #800, levels/storm.ts): after a wait of
-// `waitMs` it appears over a platform `ahead` floors above the one stood on, strikes
-// after `warnMs`, and leaves a trap that lasts `trapMs`. Landing on it springs it once:
+// The storm cloud (owner, 2026-10-24; placed by platforms since 2026-10-28,
+// levels/dangers.ts, levels/storm.ts): when its trigger fires it gathers over its
+// platform, strikes after `warnMs`, and leaves a trap that lasts `trapMs`. Landing on it springs it once:
 // Hold (`holdMs` with no moving, jumping or skill) or Lightning (`manaLoss` mana, never
 // below 0, and a `freezeMs` freeze that keeps momentum and the combo); `kinds` weighs
 // them. Both pause the combo's window. The look: the cloud `width` px wide, its centre
 // `hoverPx` above the platform; the trap tints the platform and crackles in the kind's
 // colour with a label (RUN.copy.storm); the pet is tinted while caught. TEMPORARY values.
 export const STORM_CLOUD = {
-  from: 800,
-  waitMs: [12000, 25000],
-  retryMs: 2000,
   warnMs: 1500,
   trapMs: 5000,
-  ahead: [2, 6],
   kinds: { hold: 1, lightning: 1 },
   holdMs: 1500,
   freezeMs: 1000,
@@ -191,13 +187,11 @@ export const PUSHER = {
   base: { width: 44, extraHeight: 34, radius: 12, fill: 0x8d8576, edge: 0x5b5246, socket: 0x3a332b },
 } as const;
 
-// The chaser bees (owner, 2026-10-26; levels/chaser.ts, effects/ChaserBees.ts): in a
-// climb's chaser ranges a bee flies in from a side of the screen now and then and homes
-// in on the pet, faster on higher floors; reaching it, it stings (a freeze that keeps
+// The chaser bees (owner, 2026-10-26; placed by platforms since 2026-10-28,
+// levels/dangers.ts, effects/ChaserBees.ts): when their trigger fires a bee leaves its
+// spot by the platform and homes in on the pet, faster on higher floors; reaching it, it stings (a freeze that keeps
 // momentum, and mana lost) and flies off. TEMPORARY values.
 export const CHASER = {
-  waitMs: [3500, 7000],
-  maxLive: 2,
   speed: { base: 150, perFloor: 0.12, max: 340 }, // px/s
   turnPerSecond: 2.4, // how fast a bee turns toward the pet (radians)
   lifeMs: 9000, // gives up after this and flies off

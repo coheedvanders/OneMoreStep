@@ -1,5 +1,6 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
-import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
+import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb';
+import { renumberDangers, sidesFor, type ClimbDanger, type DangerKind, type DangerSide } from '../../../shared/src/levels/dangers';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
@@ -29,12 +30,18 @@ export function editorWorld() {
 
 // A bounce (the mushroom) is selected by its host platform's index (owner, 2026-10-28: an
 // object of its own, put on a platform).
-export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text' | 'bounce'; index: number } | null;
+// A danger (owner, 2026-10-28) by its place in the climb's danger list.
+export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text' | 'bounce' | 'danger'; index: number } | null;
 
 // The toolbox (owner, 2026-10-22; named by type, 2026-10-25): types that can be added
 // anywhere, in the World Generator and while test-playing. A new mover moves sideways;
 // its direction is set in its properties.
-export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'anchor' | 'treat' | 'text';
+export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'anchor' | 'treat' | 'text' | DangerTool;
+// The dangers, placed by a platform (owner, 2026-10-28): the storm cloud, the chaser bees,
+// the wall pusher.
+export type DangerTool = 'storm' | 'bees' | 'pusher';
+export const DANGER_TOOLS: Record<DangerTool, DangerKind> = { storm: 'punisher', bees: 'chaser', pusher: 'pusher-blocker' };
+export const DANGER_NAMES: Record<DangerKind, string> = { punisher: 'Storm cloud', chaser: 'Bees', 'pusher-blocker': 'Pusher' };
 export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
   { kind: 'standard', label: 'Standard', title: 'Standard platform' },
   { kind: 'mover', label: 'Mover', title: 'Moving platform (sideways; up and down in its properties)' },
@@ -45,6 +52,9 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'anchor', label: 'Side anchor', title: 'Side anchor: a branch from the left or right edge (the side you click nearer)' },
   { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
   { kind: 'text', label: 'Text', title: 'Free text: any spot, size, angle, font and colour (double-click to edit)' },
+  { kind: 'storm', label: 'Storm', title: 'Storm cloud: click a platform where it waits (above it, or beside an end); once triggered it strikes the platform once' },
+  { kind: 'bees', label: 'Bees', title: 'Bees: click a platform where they wait (above it, or beside an end); once triggered a bee chases the pet once' },
+  { kind: 'pusher', label: 'Pusher', title: "Wall pusher: click a platform's left or right half (the wall it comes out of); once triggered it keeps pushing" },
 ];
 
 // A new text's look (owner, 2026-10-26).
@@ -119,7 +129,7 @@ export function bounceAt(at: number): number {
 }
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
-function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text' | 'mushroom'>, x: number, h: number): ClimbPlatform {
+function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text' | 'mushroom' | DangerTool>, x: number, h: number): ClimbPlatform {
   const at = (w: number) => {
     const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
     return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
@@ -148,11 +158,18 @@ export interface SaveResult {
 
 // What Generate makes (owner, 2026-10-27: set per climb): the floors of each of the
 // world's stages before the endless one (0 leaves a stage out), and the store spacing.
-// Each stage's treats too (owner, 2026-10-28).
+// Each stage's treats and wall-bounce gates too (owner, 2026-10-28).
 export interface GenerateSetup {
   floors: number[];
   treats: number[];
+  walls: number[];
   storeEvery: number;
+}
+
+// A stage's wall-bounce gates for a new climb: one per 50 floors, at least two (one each
+// side). TEMPORARY.
+export function defaultWalls(floors: number): number {
+  return floors > 0 ? Math.max(2, Math.round(floors / 50)) : 0;
 }
 
 // A stage's treats for a new climb: as many as the placement chances give on average
@@ -183,7 +200,13 @@ export function setupOf(climb: Climb | null): GenerateSetup {
     const high = climb.platforms[p.to - 1]?.h ?? Infinity;
     return (climb.treats ?? []).filter((tr) => !tr.hand && tr.h > low && tr.h <= high + 400).length;
   });
-  return { floors, treats, storeEvery: climb ? climbStoreEvery(climb, tiers, PLACEMENT.rules.stores.everyFloors) : PLACEMENT.rules.stores.everyFloors };
+  // Its wall-bounce gates: its count, else the gates it has, else the default.
+  const walls = planned.map((t, i) => {
+    const p = climb?.plan.find((x) => x.tier === t.id);
+    if (!climb || !p) return defaultWalls(floors[i]);
+    return p.walls ?? climb.platforms.slice(p.from - 1, p.to).filter((q) => q.gate === 'wall').length;
+  });
+  return { floors, treats, walls, storeEvery: climb ? climbStoreEvery(climb, tiers, PLACEMENT.rules.stores.everyFloors) : PLACEMENT.rules.stores.everyFloors };
 }
 
 function randomSeed(): number {
@@ -205,7 +228,7 @@ export function blankClimb(type: ClimbType): Climb | null {
   const id = nextClimbId(type);
   if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: planFromFloors(world.tiers, setupOf(null).floors, setupOf(null).treats), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: planFromFloors(world.tiers, setupOf(null).floors, setupOf(null).treats, setupOf(null).walls), platforms: [], walls: [] };
 }
 
 // What to show when nothing else is open: the world's first saved climb, else a new atlas one.
@@ -335,6 +358,8 @@ class EditorModel {
       for (const t of handTreats) if (t.h > m.oldBelowH && t.h < m.oldAboveH + 400) t.h += m.delta;
     }
     this.climb.walls = [...handWalls, ...made.walls];
+    // Hand-placed dangers stay on their floors; generated ones are redone.
+    this.climb.dangers = [...(this.climb.dangers ?? []).filter((d) => !d.generated && d.platform <= made.platforms.length), ...made.dangers];
     if (this.selected?.type === 'wall') this.selected = null;
     this.climb.treats = [...handTreats, ...generateClimbTreats(this.climb.plan, this.climb.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig())];
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
@@ -345,13 +370,13 @@ class EditorModel {
 
   // Generate (owner, 2026-10-27, set per climb: each stage's floors and the store
   // spacing; every floor generated, no hand-made stretch): the whole climb made afresh,
-  // platforms, wallbounces, treats and pushers; a new layout every time when `newSeed`.
+  // platforms, wallbounces, treats and dangers; a new layout every time when `newSeed`.
   // Only the draft changes: the repo file is written by Save to repo. Everything is
   // editable afterwards in the live editor.
   generateClimb(setup: GenerateSetup, newSeed = false): void {
     if (newSeed) this.climb.seed = randomSeed();
     const tiers = editorWorld().tiers;
-    const plan = planFromFloors(tiers, setup.floors, setup.treats);
+    const plan = planFromFloors(tiers, setup.floors, setup.treats, setup.walls);
     if (plan.length === 0) throw new Error('Give at least one stage some floors.');
     const storeEvery = Math.max(1, Math.round(setup.storeEvery));
     this.climb.storeEvery = storeEvery;
@@ -359,7 +384,8 @@ class EditorModel {
     this.climb.plan = plan;
     this.climb.platforms = made.platforms;
     this.climb.walls = made.walls;
-    this.climb.pushers = made.pushers;
+    this.climb.dangers = made.dangers;
+    delete (this.climb as { pushers?: unknown }).pushers;
     this.climb.treats = generateClimbTreats(plan, made.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig());
     this.lastGeneratedPlan = structuredClone(plan);
     this.planIssues = planProblems(plan);
@@ -394,7 +420,13 @@ class EditorModel {
     const treats = (this.climb.treats ?? []).filter((t) => !inBand(t.h)).map(shift);
     const added = placeTreats(this.climb.platforms, from - 1, to, TREATS.placement, mulberry32(randomSeed()), reachParamsFromConfig());
     this.climb.treats = [...treats, ...added];
-    this.climb.pushers = [...(this.climb.pushers ?? []).filter((p) => p.floor < from || p.floor > lastOld).map(shift), ...made.pushers];
+    // Dangers on the replaced floors go (the range's own come with it); those above shift
+    // with their floors' new numbers.
+    const grown = made.platforms.length - Math.max(0, lastOld - from + 1);
+    this.climb.dangers = [
+      ...renumberDangers(this.climb.dangers ?? [], (n) => (n < from ? n : n > lastOld ? n + grown : null)),
+      ...made.dangers,
+    ];
     // Past the end: the last tier (and its last range) grows to the new length.
     const length = this.climb.platforms.length;
     const last = this.climb.plan.at(-1);
@@ -508,8 +540,9 @@ class EditorModel {
       this.changed(false);
       return message;
     };
-    // A bounce goes on a platform (placeBounce), never on its own.
+    // A bounce or a danger goes by a platform (placeBounce, placeDanger), never on its own.
     if (tool === 'mushroom') return fail('Click a platform (standard or mover) to put the bounce on.');
+    if (tool === 'storm' || tool === 'bees' || tool === 'pusher') return fail('Click a platform for the danger to wait by.');
     if (!this.inSync()) return fail("Generate first: the platforms don't match the plan.");
     const range = this.rangeForHeight(h);
     if (!range) return fail('Generate first.');
@@ -546,6 +579,7 @@ class EditorModel {
       let index = pl.findIndex((p) => p.h > platform.h);
       if (index < 0) index = pl.length;
       pl.splice(index, 0, platform);
+      this.renumber((n) => (n > index ? n + 1 : n));
       this.shiftPlan(range, 1);
       this.selected = { type: 'platform', index };
     }
@@ -626,6 +660,7 @@ class EditorModel {
       return;
     }
     this.climb.platforms.splice(index, 1);
+    this.renumber((n) => (n === index + 1 ? null : n > index + 1 ? n - 1 : n));
     this.shiftPlan(where.range, -1);
     this.selected = null;
     this.notice = '';
@@ -641,11 +676,52 @@ class EditorModel {
     const pl = this.climb.platforms;
     const moved = pl[index];
     const { from, to } = where.range;
-    const ordered = pl.slice(from - 1, to).sort((a, b) => a.h - b.h);
+    const before = pl.slice(from - 1, to);
+    const ordered = [...before].sort((a, b) => a.h - b.h);
     pl.splice(from - 1, ordered.length, ...ordered);
+    // The dangers keep to their platforms under the new numbers.
+    this.renumber((n) => (n >= from && n <= to ? from + ordered.indexOf(before[n - from]) : n));
     const next = pl.indexOf(moved);
     if ((this.selected?.type === 'platform' || this.selected?.type === 'bounce') && this.selected.index === index) this.selected = { type: this.selected.type, index: next };
     return next;
+  }
+
+  // ---- Dangers (owner, 2026-10-28) ----
+  // Each waits by a platform on a side and acts once its trigger fires (levels/dangers.ts).
+
+  private renumber(map: (floor: number) => number | null): void {
+    if (this.climb.dangers?.length) this.climb.dangers = renumberDangers(this.climb.dangers, map);
+  }
+
+  // A danger by platform `index` on `side` (one the kind can take: else its first).
+  placeDanger(kind: DangerKind, index: number, side: DangerSide): void {
+    if (!this.climb.platforms[index]) return;
+    const sides = sidesFor(kind);
+    const danger: ClimbDanger = { kind, platform: index + 1, side: sides.includes(side) ? side : sides[0], trigger: { on: 'touched' } };
+    (this.climb.dangers ??= []).push(danger);
+    this.notice = '';
+    this.selected = { type: 'danger', index: this.climb.dangers.length - 1 };
+    this.changed();
+  }
+
+  // A change to danger i (its kind, side, trigger, or platform `platform` as a floor).
+  updateDanger(i: number, patch: Partial<ClimbDanger>): void {
+    const d = this.climb.dangers?.[i];
+    if (!d) return;
+    const next: ClimbDanger = { ...d, ...patch };
+    const sides = sidesFor(next.kind);
+    if (!sides.includes(next.side)) next.side = sides[0];
+    delete next.generated;
+    this.climb.dangers![i] = next;
+    this.selected = { type: 'danger', index: i };
+    this.changed();
+  }
+
+  removeDanger(i: number): void {
+    if (!this.climb.dangers?.[i]) return;
+    this.climb.dangers.splice(i, 1);
+    this.selected = null;
+    this.changed();
   }
 
   // Grow or shrink a range by delta; every later range and tier moves with it.
@@ -753,14 +829,6 @@ class EditorModel {
     if (!this.climb.texts?.[index]) return;
     this.climb.texts.splice(index, 1);
     this.selected = null;
-    this.changed();
-  }
-
-  // Where the storm cloud (punisher) or the chaser bees come: floor ranges.
-  setRanges(kind: 'punisher' | 'chaser', ranges: FloorRange[]): void {
-    const clean = ranges.filter((r) => Number.isInteger(r.from) && r.from >= 1 && (r.to === undefined || r.to >= r.from)).sort((a, b) => a.from - b.from);
-    if (clean.length) this.climb[kind] = clean;
-    else delete this.climb[kind];
     this.changed();
   }
 

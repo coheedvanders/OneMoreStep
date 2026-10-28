@@ -87,10 +87,28 @@ export class WallPusher {
     }
   }
 
+  // A placed pusher (owner, 2026-10-28) waits in the wall until its trigger fires, then
+  // its arm comes out at once and keeps repeating (wait, out, hold, back).
+  private startedAt: number | null = null;
+
+  start(clockMs: number): void {
+    if (this.startedAt !== null) return;
+    this.startedAt = clockMs;
+    this.pusher.offsetMs = this.pusher.waitMs - clockMs;
+  }
+
+  get started(): boolean {
+    return this.startedAt !== null;
+  }
+
   // `clockMs`: the run's time (it pauses with the run). Moves the arm, and pushes the
   // pet away from the wall while it touches the arm's sweep.
   update(clockMs: number, pet: Pet): void {
     const p = this.pusher;
+    if (this.startedAt === null) {
+      this.arm.setVisible(false);
+      return;
+    }
     const ext = pusherExtension(clockMs, p, PUSHER);
     const tip = ext * p.reach;
     this.arm.setVisible(ext > 0).setX(p.side < 0 ? tip : WORLD_WIDTH - tip);

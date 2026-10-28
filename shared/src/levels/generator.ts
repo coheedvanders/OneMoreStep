@@ -1,4 +1,5 @@
-import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
+import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
+import type { ClimbDanger } from './dangers.ts';
 import { mulberry32, PlatformGenerator, type PlacementReach, type PlacementRules } from './placement.ts';
 import { stageAt, type StageAt, type StageLookup } from './stageAllow.ts';
 
@@ -33,8 +34,8 @@ export interface GeneratedClimb {
   platforms: ClimbPlatform[];
   // The trunks of the auto ranges' wall-bounce gates, marked `generated`.
   walls: ClimbWall[];
-  // Wall pushers (from #1000).
-  pushers: ClimbPusher[];
+  // The dangers placed by platforms (owner, 2026-10-28), marked `generated`.
+  dangers: ClimbDanger[];
 }
 
 export interface GenerateOptions {
@@ -68,7 +69,7 @@ export function generateClimbPlatforms(
 ): GeneratedClimb {
   const platforms: ClimbPlatform[] = [];
   const walls: ClimbWall[] = [];
-  const pushers: ClimbPusher[] = [];
+  const dangers: ClimbDanger[] = [];
   const defaults = options.reference ?? defaultPlan(tiers);
   const length = planLength(plan);
   plan.forEach((tier, tierIndex) => {
@@ -87,7 +88,7 @@ export function generateClimbPlatforms(
       // The range's stage decides what may be placed in it; its floors count from the
       // reference plan, so the stage's bounds are the reference's too.
       const ref = defaults.find((d) => d.tier === tier.tier) ?? tier;
-      const stage: StageAt = { allow: tiers.find((t) => t.id === tier.tier)?.allow, from: ref.from, to: ref.to };
+      const stage: StageAt = { allow: tiers.find((t) => t.id === tier.tier)?.allow, from: ref.from, to: ref.to, walls: tier.walls };
       const gen = new PlatformGenerator(rules, reach, mulberry32(rangeSeed(seed, tierIndex, rangeIndex)), {
         gates: range.mode === 'auto',
         walls: [...handWalls, ...walls],
@@ -99,10 +100,10 @@ export function generateClimbPlatforms(
       // Every 200th floor is a store platform (the generator places them).
       platforms.push(...gen.generate(platforms, count, first, last));
       walls.push(...gen.walls.map((w) => ({ ...w, generated: true as const })));
-      pushers.push(...gen.pushers);
+      dangers.push(...gen.dangers);
     });
   });
-  return { platforms: platforms.slice(0, length), walls, pushers };
+  return { platforms: platforms.slice(0, length), walls, dangers: dangers.filter((d) => d.platform <= length) };
 }
 
 // Floors from..to generated afresh, carrying on from the platforms below them (the World
@@ -121,7 +122,7 @@ export function generateRange(
 ): GeneratedClimb {
   const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery, stage });
   const platforms = gen.generate(below, Math.max(0, to - from + 1), from);
-  return { platforms, walls: gen.walls.map((w) => ({ ...w, generated: true as const })), pushers: gen.pushers };
+  return { platforms, walls: gen.walls.map((w) => ({ ...w, generated: true as const })), dangers: gen.dangers };
 }
 
 // The endless part after a climb, one chunk at a time from the same generator (so its
@@ -139,7 +140,7 @@ export function randomClimb(world: string, tiers: readonly WorldTier[], seed: nu
   const generator = new PlatformGenerator(rules, reach, mulberry32(seed), { stage: stageAt(plan, tiers) });
   const platforms: ClimbPlatform[] = [];
   for (const tier of plan) platforms.push(...generator.generate(platforms, tier.to - tier.from + 1, platforms.length + 1));
-  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls, pushers: generator.pushers };
+  const climb: Climb = { version: 1, world, id: 'random', name: `Random run (seed ${seed})`, seed, plan, platforms: platforms.slice(0, planLength(plan)), walls: generator.walls, dangers: generator.dangers };
   return { climb, generator };
 }
 

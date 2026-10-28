@@ -23,53 +23,59 @@ test('targets plain platforms with a take-off the pet can wait on', () => {
   assert.equal(canTarget(with_(1, { store: true }), 3), true, 'waiting on a store is fine');
 });
 
-test('nothing before #800; then a wait, a warning, a strike, and a trap that wears off', () => {
+// Placed storm clouds (owner, 2026-10-28): nothing comes by itself; a trigger queues its
+// platform, and the cloud warns, strikes and leaves a trap that wears off.
+test('nothing by itself; a trigger brings a warning, a strike, and a trap that wears off', () => {
   const s = new StormScheduler(STORM_CLOUD, () => 0);
-  const all = () => true;
-  assert.equal(s.step(60000, 799, all), null);
+  assert.equal(s.step(600000), null, 'no storm without a trigger');
   assert.equal(s.phase, 'off');
-  assert.equal(s.step(16, 800, all), null);
-  assert.equal(s.phase, 'waiting');
-  assert.equal(s.step(STORM_CLOUD.waitMs[0] - 100, 800, all), null, 'still waiting');
-  assert.deepEqual(s.step(200, 800, all), { type: 'warn', target: 802 });
-  assert.equal(s.step(STORM_CLOUD.warnMs - 100, 801, all), null);
-  assert.deepEqual(s.step(200, 801, all), { type: 'strike', target: 802, trap: 'hold' });
-  assert.equal(s.step(STORM_CLOUD.trapMs - 100, 801, all), null);
-  assert.deepEqual(s.step(200, 801, all), { type: 'expire', target: 802 });
-  assert.equal(s.phase, 'waiting');
+  s.trigger(802);
+  assert.deepEqual(s.step(16), { type: 'warn', target: 802 });
+  assert.equal(s.step(STORM_CLOUD.warnMs - 100), null);
+  assert.deepEqual(s.step(200), { type: 'strike', target: 802, trap: 'hold' });
+  assert.equal(s.step(STORM_CLOUD.trapMs - 100), null);
+  assert.deepEqual(s.step(200), { type: 'expire', target: 802 });
+  assert.equal(s.phase, 'off');
+  assert.equal(s.step(600000), null, 'and nothing after');
 });
 
-test('the target is 2–6 floors ahead and eligible; none fits → it tries again soon', () => {
-  let roll = 0.99;
-  const s = new StormScheduler(STORM_CLOUD, () => roll);
-  s.step(16, 900, () => true);
-  roll = 0;
-  assert.equal(s.step(STORM_CLOUD.waitMs[1] + 1, 900, () => false), null);
-  assert.equal(s.phase, 'waiting');
-  assert.equal(s.step(STORM_CLOUD.retryMs - 10, 900, (n) => n === 905), null);
-  const ev = s.step(20, 900, (n) => n === 905 || n === 910);
-  assert.deepEqual(ev, { type: 'warn', target: 905 });
+test('one storm at a time: triggers wait their turn, the same platform once', () => {
+  const s = new StormScheduler(STORM_CLOUD, () => 0);
+  s.trigger(10);
+  s.trigger(20);
+  s.trigger(20);
+  assert.deepEqual(s.step(16), { type: 'warn', target: 10 });
+  s.trigger(10);
+  s.step(STORM_CLOUD.warnMs);
+  s.step(STORM_CLOUD.trapMs);
+  assert.deepEqual(s.step(16), { type: 'warn', target: 20 }, 'the next one queued');
+  s.cancel();
+  assert.equal(s.step(16), null, 'nothing else queued (10 again was dropped while it played)');
+  s.trigger(30);
+  s.reset();
+  assert.equal(s.step(16), null, 'reset drops the queue');
 });
 
 test('landing on the trap springs it once; elsewhere, or before the strike, nothing', () => {
-  let roll = 0.75; // the waits, then 'lightning'
+  let roll = 0.75; // 'lightning'
   const s = new StormScheduler(STORM_CLOUD, () => roll);
-  s.step(16, 800, () => true);
-  s.step(STORM_CLOUD.waitMs[1], 800, (n) => n === 803);
+  s.trigger(803);
+  s.step(16);
   assert.equal(s.land(803), null, 'only a warning yet');
-  s.step(STORM_CLOUD.warnMs, 801, () => true);
+  s.step(STORM_CLOUD.warnMs);
   assert.equal(s.trap, 'lightning');
   assert.equal(s.land(802), null);
   assert.equal(s.land(803), 'lightning');
   assert.equal(s.land(803), null, 'once');
-  assert.equal(s.phase, 'waiting');
+  assert.equal(s.phase, 'off');
   // Both kinds come up, by their weights.
   roll = 0.25;
-  s.step(STORM_CLOUD.waitMs[1], 803, (n) => n === 806);
-  s.step(STORM_CLOUD.warnMs, 803, () => true);
+  s.trigger(806);
+  s.step(16);
+  s.step(STORM_CLOUD.warnMs);
   assert.equal(s.trap, 'hold');
   s.cancel();
-  assert.equal(s.phase, 'waiting');
+  assert.equal(s.phase, 'off');
 });
 
 test('lightning takes mana, never below 0', () => {

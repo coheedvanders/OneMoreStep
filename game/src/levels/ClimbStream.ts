@@ -7,12 +7,13 @@ import { MovingPlatform } from '../platforms/MovingPlatform';
 import { addSideAnchorArt, addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { StoreStall, type StallArt } from '../platforms/StoreStall';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
-import { WallPusher, type PusherArt } from '../platforms/WallPusher';
+import { DangerField, type DangerActions, type DangerLooks } from './DangerField';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { restsOn } from '../platforms/contact';
 import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
-import type { Climb, ClimbMushroom, ClimbPlatform, ClimbPusher, ClimbWall } from '../../../shared/src/levels/climb';
+import type { Climb, ClimbMushroom, ClimbPlatform, ClimbWall } from '../../../shared/src/levels/climb';
+import type { ClimbDanger } from '../../../shared/src/levels/dangers';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
 import { worldContent } from '../content/content';
 import { multiply, stageTints, type WorldStages } from '../../../shared/src/levels/stages';
@@ -82,12 +83,13 @@ export interface ClimbStreamOptions {
   showNumbers?: boolean;
   // The world's shop stall art; without it store platforms are plain platforms.
   stall?: StallArt | null;
-  // The world's wall pusher art; without it pushers aren't built.
-  pusher?: PusherArt | null;
+  // The placed dangers' looks and what they do once triggered (DangerField); without it
+  // none are shown.
+  dangers?: { looks: DangerLooks; actions: DangerActions };
   // Makes the endless part (the Peak, generated during the run by the placement rules):
-  // `count` platforms after `context`, and any new trunks and wall pushers; `first` is
+  // `count` platforms after `context`, and any new trunks and dangers; `first` is
   // true for the first chunk (it opens with the Peak's store).
-  generateEndless?: (context: ClimbPlatform[], count: number) => { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers?: ClimbPusher[] };
+  generateEndless?: (context: ClimbPlatform[], count: number) => { platforms: ClimbPlatform[]; walls: ClimbWall[]; dangers?: ClimbDanger[] };
 }
 
 const NUMBER_DEPTH = 6; // above the pet, so numbers stay readable
@@ -114,11 +116,9 @@ export class ClimbStream {
   private peakGenerated = 0;
   // The climb's trunks followed by the Peak's (a copy, so the saved climb is untouched).
   private readonly trunks: ClimbWall[];
-  // Wall pushers (from #1000, levels/pushers.ts), the live ones, and their clock (the
-  // run's time: it only moves with updatePlatforms, so it pauses with the run).
-  private readonly pushers: ClimbPusher[];
-  private readonly pusherSpawned = new Map<number, WallPusher>();
-  private pusherMs = 0;
+  // The dangers placed by platforms (owner, 2026-10-28): shown near the view, triggered
+  // and played by DangerField (the scene runs its update with the run's frame).
+  readonly dangers: DangerField | null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -132,7 +132,8 @@ export class ClimbStream {
   ) {
     this.platforms = climb.platforms.map((p) => structuredClone(p));
     this.trunks = climb.walls.map((w) => ({ ...w }));
-    this.pushers = (climb.pushers ?? []).map((p) => ({ ...p }));
+    const d = this.options.dangers;
+    this.dangers = d ? new DangerField(scene, baseY, climb.dangers ?? [], this.platforms, d.looks, d.actions) : null;
     this.stages = worldContent(climb.world).stages;
     this.wallBounce = new WallBounce(this.walls);
     this.next = firstIndex;
@@ -166,16 +167,7 @@ export class ClimbStream {
       else if (live && w.topH < bottomLimit) this.despawnWall(i);
     });
 
-    const art = this.options.pusher;
-    if (art)
-      this.pushers.forEach((p, i) => {
-        const live = this.pusherSpawned.get(i);
-        if (!live && p.h - 100 <= topLimit && p.h + 100 >= bottomLimit) this.pusherSpawned.set(i, new WallPusher(this.scene, art, p, this.baseY));
-        else if (live && live.topH < bottomLimit) {
-          live.destroy();
-          this.pusherSpawned.delete(i);
-        }
-      });
+    this.dangers?.stream(topLimit, bottomLimit);
   }
 
   // Per frame, after the physics step and before the pet moves (same order as the
@@ -205,8 +197,6 @@ export class ClimbStream {
     for (const leaf of this.leaves) leaf.update(this.pet, now);
     for (const f of this.falling) f.update(this.pet, now, dt);
     for (const f of this.fading) f.update(now);
-    this.pusherMs += dt * 1000;
-    for (const pusher of this.pusherSpawned.values()) pusher.update(this.pusherMs, this.pet);
     this.wallBounce.update(this.pet, intent, now, dt);
     return support;
   }
@@ -229,8 +219,7 @@ export class ClimbStream {
   destroyAll(): void {
     for (const index of [...this.spawned.keys()]) this.despawn(index);
     for (const i of [...this.wallSpawned.keys()]) this.despawnWall(i);
-    for (const pusher of this.pusherSpawned.values()) pusher.destroy();
-    this.pusherSpawned.clear();
+    this.dangers?.destroyAll();
   }
 
   // The platform number the grounded pet stands on (its host's number when on a
@@ -387,7 +376,7 @@ export class ClimbStream {
     const made = this.options.generateEndless(context, STREAM.peakChunk);
     this.platforms.push(...made.platforms);
     this.trunks.push(...made.walls);
-    this.pushers.push(...(made.pushers ?? []));
+    this.dangers?.add(made.dangers ?? []);
     this.peakGenerated += made.platforms.length;
   }
 

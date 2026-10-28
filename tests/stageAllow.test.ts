@@ -12,9 +12,8 @@ import { defaultPlan, evenPlan, type WorldTier } from '../shared/src/levels/clim
 import { generateClimbPlatforms, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
-import { allowsDanger, dangerActive, gapAllowed, platformStart, stageAt } from '../shared/src/levels/stageAllow.ts';
-import { StormScheduler } from '../shared/src/levels/storm.ts';
-import { ChaserScheduler } from '../shared/src/levels/chaser.ts';
+import { canTarget } from '../shared/src/levels/storm.ts';
+import { allowsDanger, gapAllowed, platformStart, stageAt, typeStart } from '../shared/src/levels/stageAllow.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const saved = () => JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')) as Record<string, unknown> & { stages: Record<string, unknown>[] };
@@ -63,10 +62,10 @@ test('the saved world\'s stage lists generate the same climbs as the usual rules
       const b = generateClimbPlatforms(plan, usual, seed, PLACEMENT.rules, REACH);
       assert.deepEqual(a, b, `seed ${seed}`);
     }
-    // And the storm comes where it did (no climb ranges): from #800 only.
+    // And the storm comes where it did: from #800 only.
     const at = stageAt(plan, listed);
-    for (const f of [1, 300, 700, 799, 800, 999, 1500]) assert.equal(dangerActive(at(f), 'punisher', f, undefined, 800), f >= 800, `storm at #${f}`);
-    for (const f of [1, 999, 1500]) assert.equal(dangerActive(at(f), 'chaser', f, undefined, Infinity), false, `no bees at #${f}`);
+    for (const f of [1, 300, 700, 799, 800, 999, 1500]) assert.equal(f >= typeStart(at(f), 'punisher', 800, 'dangers'), f >= 800, `storm at #${f}`);
+    for (const f of [1, 999, 1500]) assert.equal(f >= typeStart(at(f), 'chaser', Infinity, 'dangers'), false, `no bees at #${f}`);
   }
 });
 
@@ -76,8 +75,8 @@ test('a stage without lists allows everything (the usual rules)', () => {
   const stage = stageAt(defaultPlan(tiers), tiers)(10);
   assert.equal(platformStart(stage, 'temporary', 30), 30, 'its usual floor');
   assert.equal(allowsDanger(stage, 'chaser'), true);
-  assert.equal(dangerActive(stage, 'punisher', 799, undefined, 800), false);
-  assert.equal(dangerActive(stage, 'punisher', 800, undefined, 800), true, 'the usual rule');
+  assert.equal(799 >= typeStart(stage, 'punisher', 800, 'dangers'), false);
+  assert.equal(800 >= typeStart(stage, 'punisher', 800, 'dangers'), true, 'the usual rule');
 });
 
 test('stage lists are normalised onto the tiers, and wrong ones are rejected', () => {
@@ -122,23 +121,34 @@ test('a list keeps a type from its usual floor inside the stage, brings it from 
   assert.equal(platformStart(first, 'fading', 500), 1, 'fading, usually #500, comes from #1');
   assert.equal(platformStart(first, 'moving', 60), Infinity, 'movers left out');
   assert.equal(platformStart(at(150), 'fading', 500), 500, 'a stage without a list: the usual floor');
-  assert.equal(dangerActive(first, 'punisher', 3, undefined, 800), true, 'the storm turned on in stage 1');
-  assert.equal(dangerActive(at(5000), 'punisher', 5000, undefined, 800), false, 'the endless stage lists only the bees');
-  assert.equal(dangerActive(at(5000), 'chaser', 5000, undefined, Infinity), true, 'bees without climb ranges');
-  assert.equal(dangerActive(at(5000), 'chaser', 5000, [{ from: 10, to: 20 }], Infinity), false, 'a climb\'s ranges decide alone');
-  assert.equal(dangerActive(at(5000), 'punisher', 5000, [{ from: 4000 }], 800), true);
+  assert.equal(3 >= typeStart(first, 'punisher', 800, 'dangers'), true, 'the storm turned on in stage 1');
+  assert.equal(5000 >= typeStart(at(5000), 'punisher', 800, 'dangers'), false, 'the endless stage lists only the bees');
+  assert.equal(5000 >= typeStart(at(5000), 'chaser', Infinity, 'dangers'), true, 'the bees, listed');
 });
 
-test('the storm and the bees follow the run\'s rule when given one', () => {
-  const timing = { from: 800, waitMs: [10, 10], retryMs: 10, warnMs: 10, trapMs: 10, ahead: [2, 4], kinds: { hold: 1, lightning: 1 } } as const;
-  const storm = new StormScheduler(timing, () => 0, undefined, (f) => f < 50);
-  storm.step(1, 10, () => true);
-  assert.notEqual(storm.phase, 'off', 'it comes at #10 when the rule says so');
-  const late = new StormScheduler(timing, () => 0, undefined, (f) => f < 50);
-  late.step(1, 900, () => true);
-  assert.equal(late.phase, 'off', 'not at #900, where the rule says no');
-  const bees = new ChaserScheduler({ waitMs: [1, 1], maxLive: 2, speed: { base: 150, perFloor: 0.12, max: 340 } }, () => 0, undefined, () => true);
-  assert.equal(bees.step(5, 10, 0), true, 'bees without ranges, where the rule says so');
+// Placed dangers (owner, 2026-10-28): the generator puts storm clouds and bees by platforms
+// only where a stage lists them, the storm from #800 by the usual rule, the bees only where
+// listed; each with a trigger and a side its kind can take.
+test('generated storms and bees keep to the stage lists, each with a trigger and a side', () => {
+  const base = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
+  const plan = defaultPlan(base);
+  const first = plan[0];
+  const tiers: WorldTier[] = base.map((t, i) => ({ ...t, allow: { dangers: i === 0 ? ['chaser'] : [] } }));
+  const made = generateClimbPlatforms(plan, tiers, 4, PLACEMENT.rules, REACH);
+  assert.ok(made.dangers.length > 0, 'bees in stage 1');
+  for (const d of made.dangers) {
+    assert.equal(d.kind, 'chaser');
+    assert.ok(d.platform >= first.from && d.platform <= first.to, `bees by #${d.platform}, in stage 1`);
+    assert.ok(['above', 'left', 'right'].includes(d.side) && ['visible', 'passed', 'touched', 'collision'].includes(d.trigger.on));
+    assert.equal(d.generated, true);
+  }
+  // Without lists: the storm from #800, no bees (they come only where listed).
+  const climb = generateClimbPlatforms(plan, base, 4, PLACEMENT.rules, REACH);
+  const usual = climb.dangers;
+  assert.ok(usual.some((d) => d.kind === 'punisher'));
+  assert.ok(usual.every((d) => d.kind !== 'chaser' && (d.kind !== 'punisher' || d.platform >= 800)));
+  // A storm only by a plain platform whose take-off can be waited on.
+  for (const d of usual) if (d.kind === 'punisher') assert.ok(canTarget(climb.platforms, d.platform), `storm by #${d.platform}`);
 });
 
 test('the generator leaves out what a stage leaves out, and keeps the rest', () => {
@@ -174,8 +184,8 @@ test('the random run and the Peak keep to the stages too (no pushers where the e
   const { climb, generator } = randomClimb('the-sprout-trail', noPushers, 3, PLACEMENT.rules, REACH);
   const more = generator.generate(climb.platforms, 600, climb.platforms.length + 1);
   assert.ok(more.length === 600);
-  assert.equal(generator.pushers.length, 0);
+  assert.equal(generator.dangers.filter((d) => d.kind === 'pusher-blocker').length, 0);
   const { generator: withPushers, climb: c2 } = randomClimb('the-sprout-trail', base, 3, PLACEMENT.rules, REACH);
   withPushers.generate(c2.platforms, 600, c2.platforms.length + 1);
-  assert.ok(withPushers.pushers.length > 0, 'without lists the Peak has pushers');
+  assert.ok(withPushers.dangers.some((d) => d.kind === 'pusher-blocker'), 'without lists the Peak has pushers');
 });

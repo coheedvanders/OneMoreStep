@@ -8,13 +8,14 @@ import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
 import { mushroomHeight, mushroomWidth } from '../../../shared/src/levels/reach';
+import { dangerBox, type ClimbDanger, type DangerKind, type DangerSide } from '../../../shared/src/levels/dangers';
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
-import { bounceAt, BOUNCE_WIDTH, WALL_BURY, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
+import { bounceAt, BOUNCE_WIDTH, DANGER_NAMES, DANGER_TOOLS, WALL_BURY, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
-import { HazardRangeModal } from './HazardRangeModal';
 import { loadCheats } from './testCheats';
 import { BUILDER_SCENE } from './builderKeys';
 import { WorldEditor } from './WorldEditor';
@@ -31,7 +32,7 @@ import { WorldEditor } from './WorldEditor';
 // World Generator's draft and the level is rebuilt in place. The toolbox folds away to
 // one button (remembered). Since 2026-10-26 the live editor is the World Builder's only
 // view (owner: the schematic view went): ☰ MENU at the top of the toolbox opens the
-// menu; the toolbox has side anchors, free text and the hazards' floor ranges too.
+// menu; the toolbox has side anchors, free text and the dangers too.
 
 // In the run menu's look (owner, 2026-10-24), like the World Generator's panel.
 const CSS = `
@@ -118,6 +119,7 @@ type Drag =
   | { type: 'pan'; startY: number; startScroll: number; looking: boolean }
   | { type: 'bounce'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'bounceResize'; index: number; width: number; moved: boolean }
+  | { type: 'danger'; index: number; x: number; h: number; moved: boolean }
   | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
@@ -136,7 +138,6 @@ class PlayEditor {
   private readonly props: PropertiesModal;
   private readonly panel: EditorPanel;
   private readonly range = new RangeModal();
-  private readonly hazards: HazardRangeModal;
   private readonly worldEditor: WorldEditor;
   private drag?: Drag;
   // The run is frozen only for a drag in progress (its rebuild comes on release).
@@ -190,7 +191,6 @@ class PlayEditor {
     this.bar.id = 'play-editor';
     document.body.append(this.bar);
     this.g = scene.add.graphics().setDepth(7);
-    this.hazards = new HazardRangeModal(() => this.live(() => this.reload()));
     this.worldEditor = new WorldEditor();
     this.props = new PropertiesModal({
       edited: () => this.live(() => this.reload()),
@@ -244,7 +244,6 @@ class PlayEditor {
     this.props.destroy();
     this.panel.destroy();
     this.range.destroy();
-    this.hazards.destroy();
     this.worldEditor.destroy();
     this.bar.remove();
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.draw, this);
@@ -309,7 +308,6 @@ class PlayEditor {
         return button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
       }),
       button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
-      button('⚡ Hazard ranges', () => this.hazards.open(), 'secondary', 'Where the storm cloud and the chaser bees come'),
       button('📏 Jump log', () => this.toggleLog(), this.logOpen ? 'armed' : 'secondary', 'Show or hide the log of each jump: from which floor, how high and how far across'),
     );
     const sel = editorModel.selected;
@@ -330,7 +328,17 @@ class PlayEditor {
       line('Live: drag platforms (or their ends), treats and texts, scroll to look around, double-click for properties.', ''),
       tools,
       row(remove, replace, jump, this.backButton),
-      line(editorModel.tool === 'mushroom' ? 'Click a platform (standard or mover) to put the bounce on; click Bounce again to stop.' : editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'Pick a type, then click where it goes.'),
+      line(
+        editorModel.tool === 'mushroom'
+          ? 'Click a platform (standard or mover) to put the bounce on; click Bounce again to stop.'
+          : editorModel.tool && editorModel.tool in DANGER_TOOLS
+            ? editorModel.tool === 'pusher'
+              ? "Click a platform's left or right half: the pusher comes out of that wall."
+              : 'Click a platform: near its left or right end puts the danger beside that end, the middle above it.'
+            : editorModel.tool
+              ? 'Click where it goes; click the type again to stop.'
+              : 'Pick a type, then click where it goes.',
+      ),
       line(this.selectionText()),
       (this.measureLine = line(this.measureText(), this.second ? 'warning' : 'muted')),
       ...(this.pair() ? [line('Hold Ctrl (⌘ on a Mac) and drag either one or its ends: both stay selected and the numbers follow.')] : []),
@@ -419,6 +427,12 @@ class PlayEditor {
     if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
     if (sel.type === 'treat') return 'Treat selected.';
     if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
+    if (sel.type === 'danger') {
+      const d = editorModel.climb.dangers?.[sel.index];
+      if (!d) return 'Nothing selected.';
+      const trigger = d.trigger.on === 'visible' ? `${d.trigger.seconds} s on screen` : d.trigger.on === 'passed' ? 'passed' : d.trigger.on === 'touched' ? 'its platform touched' : 'touched while on its platform';
+      return `${DANGER_NAMES[d.kind]} by #${d.platform}, ${d.side === 'above' ? 'above it' : `on its ${d.side}`}; triggered when ${trigger} (double-click to change; drag it to another platform or side).`;
+    }
     if (sel.type === 'bounce') {
       const p = editorModel.climb.platforms[sel.index];
       if (!p?.mushroom) return 'Nothing selected.';
@@ -518,11 +532,12 @@ class PlayEditor {
     // Backspace while typing in a modal edits the field, not the climb.
     if ((document.activeElement as HTMLElement | null)?.closest?.('.editor-card')) return;
     const sel = editorModel.selected;
-    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'bounce' || sel?.type === 'wall' || sel?.type === 'text' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
+    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'bounce' || sel?.type === 'danger' || sel?.type === 'wall' || sel?.type === 'text' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
     if (!sel || !canRemove) return;
     this.live(() => {
       if (sel.type === 'platform') editorModel.removePlatform(sel.index);
       else if (sel.type === 'bounce') editorModel.removeBounce(sel.index);
+      else if (sel.type === 'danger') editorModel.removeDanger(sel.index);
       else if (sel.type === 'wall') editorModel.removeWall(sel.index);
       else if (sel.type === 'text') editorModel.removeText(sel.index);
       else editorModel.removeTreat(sel.index);
@@ -583,8 +598,47 @@ class PlayEditor {
     return best;
   }
 
-  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text' | 'treat' | 'bounce'; index: number } | null {
+  // A danger's idle box (as the game places it), by its place in the list.
+  private dangerBoxOf(d: ClimbDanger): { left: number; right: number; bottomH: number; topH: number } | null {
+    const p = editorModel.climb.platforms[d.platform - 1];
+    return p ? dangerBox(d, p, PLACEMENT.rules.pushers) : null;
+  }
+
+  // The platform a danger dropped (or placed) at (x, h) waits by: the one under the
+  // pointer, else the nearest whose top is within 300 px (one below the pointer preferred:
+  // dangers wait above and beside their platforms).
+  private dangerHostAt(x: number, h: number): number | null {
+    let best: number | null = null;
+    let bestD = Infinity;
+    editorModel.climb.platforms.forEach((p, i) => {
+      if (Math.abs(h - p.h) > 300) return;
+      const across = x < p.left ? p.left - x : x > p.right ? x - p.right : 0;
+      const up = h - p.h;
+      const d = across + (up >= -PLATFORM_HIT_BELOW ? Math.max(0, up - PLATFORM_HIT_ABOVE) : -up * 3);
+      if (d < bestD) {
+        best = i;
+        bestD = d;
+      }
+    });
+    return best;
+  }
+
+  // The side of platform p a danger at x takes: a pusher the wall on that half; the others
+  // beside an end when near it, else above.
+  private dangerSideAt(kind: DangerKind, p: { left: number; right: number }, x: number): DangerSide {
+    const w = p.right - p.left;
+    if (kind === 'pusher-blocker') return x < (p.left + p.right) / 2 ? 'left' : 'right';
+    return x < p.left + w * 0.2 ? 'left' : x > p.right - w * 0.2 ? 'right' : 'above';
+  }
+
+  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text' | 'treat' | 'bounce' | 'danger'; index: number } | null {
     const { climb } = editorModel;
+    // Dangers first: they wait over and beside platforms (owner, 2026-10-28).
+    const dangers = climb.dangers ?? [];
+    for (let i = dangers.length - 1; i >= 0; i--) {
+      const b = this.dangerBoxOf(dangers[i]);
+      if (b && x >= b.left && x <= b.right && h >= b.bottomH && h <= b.topH) return { type: 'danger', index: i };
+    }
     for (let i = (climb.texts?.length ?? 0) - 1; i >= 0; i--) {
       const b = this.textBox(i);
       if (b && x >= b.left && x <= b.right && h >= b.bottom && h <= b.top) return { type: 'text', index: i };
@@ -658,6 +712,23 @@ class PlayEditor {
     const { x, h } = this.worldAt(pointer);
     const event = pointer.event as MouseEvent | undefined;
     const ctrl = !!(event?.ctrlKey || event?.metaKey);
+    // A danger (owner, 2026-10-28): by the platform clicked, on the side clicked.
+    const tool = editorModel.tool;
+    if (tool === 'storm' || tool === 'bees' || tool === 'pusher') {
+      const host = this.dangerHostAt(x, h);
+      if (host === null) {
+        editorModel.addAt(tool, x, h);
+        this.render();
+        return;
+      }
+      const kind = DANGER_TOOLS[tool];
+      this.second = null;
+      this.live(() => {
+        editorModel.placeDanger(kind, host, this.dangerSideAt(kind, editorModel.climb.platforms[host], x));
+        this.reload();
+      });
+      return;
+    }
     // Bounce (owner, 2026-10-28): an object of its own, put on the platform clicked.
     if (editorModel.tool === 'mushroom') {
       const host = this.bounceHostAt(x, h) ?? this.platformUnder(x, h);
@@ -737,6 +808,11 @@ class PlayEditor {
       return;
     }
     if (!keepPair) editorModel.select(target);
+    if (target.type === 'danger') {
+      this.freezeForDrag();
+      this.drag = { type: 'danger', index: target.index, x, h, moved: false };
+      return;
+    }
     if (target.type === 'bounce') {
       const p = editorModel.climb.platforms[target.index];
       const bx = p.left + (p.mushroom?.at ?? 0.5) * (p.right - p.left);
@@ -807,6 +883,9 @@ class PlayEditor {
       const p = editorModel.climb.platforms[drag.index];
       const center = p.left + (p.mushroom?.at ?? 0.5) * (p.right - p.left);
       drag.width = Math.min(BOUNCE_WIDTH[1], Math.max(BOUNCE_WIDTH[0], Math.round(Math.abs(x - center)) * 2));
+    } else if (drag.type === 'danger') {
+      drag.x = Math.round(x);
+      drag.h = Math.round(h);
     } else if (drag.type === 'bounce') {
       drag.x = Math.min(WORLD_WIDTH, Math.max(0, Math.round(x - drag.dx)));
       drag.h = Math.round(h - drag.dy);
@@ -834,7 +913,12 @@ class PlayEditor {
     // The measured pair, to keep across a renumbering (a platform moved past another).
     const pair = this.pair();
     const pairRefs = pair?.map((m) => (m.type === 'platform' ? editorModel.climb.platforms[m.index] : null));
-    if (drag.type === 'bounceResize') {
+    if (drag.type === 'danger') {
+      // By the platform nearest the drop, on the side it was dropped.
+      const d = editorModel.climb.dangers?.[drag.index];
+      const host = this.dangerHostAt(drag.x, drag.h);
+      if (d && host !== null) editorModel.updateDanger(drag.index, { platform: host + 1, side: this.dangerSideAt(d.kind, editorModel.climb.platforms[host], drag.x) });
+    } else if (drag.type === 'bounceResize') {
       editorModel.resizeBounce(drag.index, drag.width);
     } else if (drag.type === 'bounce') {
       // Onto the platform under it (its own or another); anywhere else it stays put.
@@ -981,6 +1065,14 @@ class PlayEditor {
         // Resize handles at both ends (manual ranges only).
         if (editorModel.isEditable(sel.index)) for (const x of [p.left, p.right]) handle(x - 7, baseY - p.h - 12, 14, 40);
       }
+    } else if (sel?.type === 'danger') {
+      const d = editorModel.climb.dangers?.[sel.index];
+      const b = d && this.dangerBoxOf(d);
+      const p = d && editorModel.climb.platforms[d.platform - 1];
+      if (b && p) {
+        g.lineStyle(4, 0xffffff, 1).strokeRect(b.left - 4, baseY - b.topH - 4, b.right - b.left + 8, b.topH - b.bottomH + 8);
+        g.lineStyle(2, 0xffffff, 0.8).lineBetween((b.left + b.right) / 2, baseY - (b.topH + b.bottomH) / 2, (p.left + p.right) / 2, baseY - p.h);
+      }
     } else if (sel?.type === 'bounce') {
       const p = editorModel.climb.platforms[sel.index];
       if (p?.mushroom) {
@@ -1024,6 +1116,17 @@ class PlayEditor {
       const b = this.textBox(drag.index);
       const t = editorModel.climb.texts?.[drag.index];
       if (b && t) g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - (b.right - b.left) / 2, baseY - drag.h - (b.top - b.bottom) / 2, b.right - b.left, b.top - b.bottom);
+    } else if (drag?.type === 'danger' && drag.moved) {
+      // Where it would wait: by the nearest platform, on that side.
+      const d = editorModel.climb.dangers?.[drag.index];
+      const host = this.dangerHostAt(drag.x, drag.h);
+      const p = host === null ? null : editorModel.climb.platforms[host];
+      if (d && p) {
+        const b = dangerBox({ kind: d.kind, side: this.dangerSideAt(d.kind, p, drag.x) }, p, PLACEMENT.rules.pushers);
+        g.fillStyle(0xf6c945, 0.35).fillRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
+        g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
+        g.lineStyle(3, 0xf6c945, 1).strokeRect(p.left - 6, baseY - p.h - 6, p.right - p.left + 12, 28);
+      }
     } else if (drag?.type === 'bounceResize' && drag.moved) {
       const p = editorModel.climb.platforms[drag.index];
       const b = this.bounceBox(p, undefined, undefined, { width: drag.width });

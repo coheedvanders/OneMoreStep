@@ -5,14 +5,14 @@ import { DEFAULT_STAGE_FLOORS } from './editorModel';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { typeUsualStart } from '../../../shared/src/levels/placement';
-import { STORM_CLOUD } from '../../../game/src/config/platformConfig';
+import { DANGERS } from '../../../shared/src/config/dangerConfig';
 
 // The floor each listable type starts at by the usual rules (placement.ts
-// typeUsualStart; the storm's STORM_CLOUD.from; the bees only come where a climb's
-// Hazard ranges put them): a stage without a list starts from what these bring into it.
+// typeUsualStart; the storm's and the bees' DANGERS.generate, the bees only where a
+// stage lists them):
+// a stage without a list starts from what these bring into it.
 function usualStart(kind: string): number {
-  if (kind === 'punisher') return STORM_CLOUD.from;
-  if (kind === 'chaser') return Infinity;
+  if (kind === 'punisher' || kind === 'chaser') return DANGERS.generate[kind].from;
   return typeUsualStart(PLACEMENT.rules, kind as Parameters<typeof typeUsualStart>[1]);
 }
 
@@ -349,7 +349,7 @@ export class WorldEditor {
     return [
       el('h2', {}, 'Stages'),
       el('div', { className: 'muted' }, "How many floors each stage has is set per climb (the World Generator's Generate). Saved climbs plan by stage: keep a stage's id when climbs use it."),
-      el('div', { className: 'muted' }, "Each stage lists the platforms and dangers auto generation may place in it: only those are generated there (standard floors and stores always are). The live editor's toolbox can still add any platform by hand. A climb's own Hazard ranges decide the storm and the bees by themselves."),
+      el('div', { className: 'muted' }, "Each stage lists the platforms and dangers auto generation may place in it: only those are generated there (standard floors and stores always are). The live editor's toolbox can still add any platform, and any danger, by hand. Generated dangers are placed by platforms with a random trigger (owner, 2026-10-28)."),
       el('div', { className: 'muted' }, 'Floor gaps, measured from a floor to the floor after next (the vertical gap Shift + click shows): Normal is the backbone; the others come now and then, at the gates\' rate, picked at random among those turned on. Momentum and wall-bounce gaps stay.'),
       ...rows,
       el('div', { className: 'row' }, add),

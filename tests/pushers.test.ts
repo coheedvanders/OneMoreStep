@@ -11,6 +11,7 @@ import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
 import { isTimeLimited } from '../shared/src/levels/hazards.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import { pusherCycleMs, pusherExtension, pusherFor, pusherZone } from '../shared/src/levels/pushers.ts';
+import { pusherArm } from '../shared/src/levels/dangers.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 
 const P: ReachParams = {
@@ -69,10 +70,13 @@ test('the generator places them from #1000 only, like a gate, and leaves lower f
   const counts: number[] = [];
   for (const seed of [3, 41, 2026, 7, 8, 9, 10, 11]) {
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, REACH);
-    assert.equal(generator.pushers.length, 0, `seed ${seed}: none in the first 999`);
+    const pushersOf = () => generator.dangers.filter((d) => d.kind === 'pusher-blocker');
+    assert.equal(pushersOf().length, 0, `seed ${seed}: none in the first 999`);
     const all = [...climb.platforms];
     for (let k = 0; k < 16; k++) all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1));
-    const pushers = generator.pushers;
+    // Placed by platforms since 2026-10-28 (levels/dangers.ts), each with a trigger.
+    const pushers = pushersOf().map((d) => pusherArm(d, all[d.platform - 1], R, R.waitMs[0]));
+    assert.ok(pushersOf().every((d) => d.generated && ['visible', 'touched', 'collision'].includes(d.trigger.on)), 'generated, with a trigger');
     counts.push(pushers.length);
     assert.ok(pushers.length >= 5, `seed ${seed}: ${pushers.length} pushers over ${all.length - 999} Peak floors`);
     let last = -Infinity;
@@ -86,7 +90,6 @@ test('the generator places them from #1000 only, like a gate, and leaves lower f
       assert.ok(!isTimeLimited(before), `#${pu.floor}'s take-off can be waited on`);
       assert.ok(!all[pu.floor].gate, `#${pu.floor} is not a gate's runway`);
       assert.ok(pu.reach <= R.maxReach);
-      assert.ok(pu.waitMs >= R.waitMs[0] && pu.waitMs <= R.waitMs[1]);
       // The arm, fully out, covers the target's far edge and stays clear of the
       // neighbours' standing room.
       const zone = pusherZone(pu, 1, R.halfBand);

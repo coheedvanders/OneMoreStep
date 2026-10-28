@@ -26,17 +26,18 @@ import { hasAtlas, markAtlasFound } from '../state/atlasStore';
 import { ChaserBees, loadChaserArt } from '../effects/ChaserBees';
 import { UltimateOrb } from '../effects/UltimateOrb';
 import { addClimbText } from '../levels/ClimbTexts';
-import { ChaserScheduler, chaserSpeed } from '../../../shared/src/levels/chaser';
+import { chaserSpeed } from '../../../shared/src/levels/chaser';
 import { spitFor } from '../../../shared/src/levels/sideAnchor';
 import { ensureHudFont, hudText } from '../ui/hudFont';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { Pet } from '../entities/Pet';
 import { climbTypeOf, type ClimbType } from '../../../shared/src/levels/climb';
-import { centerOf, climbStoreEvery, defaultPlan, progressForPlatform, tierIndexOf, tierOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
+import { centerOf, climbStoreEvery, defaultPlan, progressForPlatform, tierIndexOf, tierOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall } from '../../../shared/src/levels/climb';
 import { mix, stageTints } from '../../../shared/src/levels/stages';
-import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
+import { StormScheduler } from '../../../shared/src/levels/storm';
+import type { ClimbDanger } from '../../../shared/src/levels/dangers';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
-import { dangerActive, stageAt } from '../../../shared/src/levels/stageAllow';
+import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
 import { ClimbStream } from '../levels/ClimbStream';
@@ -130,8 +131,8 @@ function pickClimb(type: ClimbType): Climb {
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const plan = defaultPlan(world.tiers);
-  const { platforms, walls } = generateClimbPlatforms(plan, world.tiers, seed, placementRules(world), climbReach());
-  return { version: 1, world: world.id, id: 'generated', type, name: 'Generated climb', seed, plan, platforms, walls };
+  const { platforms, walls, dangers } = generateClimbPlatforms(plan, world.tiers, seed, placementRules(world), climbReach());
+  return { version: 1, world: world.id, id: 'generated', type, name: 'Generated climb', seed, plan, platforms, walls, dangers };
 }
 
 export class ClimbScene extends Phaser.Scene {
@@ -211,7 +212,6 @@ export class ClimbScene extends Phaser.Scene {
   private gameOver?: GameOverPanel;
   // The chaser bees and their schedule, the side anchors already landed on, and the
   // ultimate orbs they shook loose (owner, 2026-10-26).
-  private chaser!: ChaserScheduler;
   private bees!: ChaserBees;
   private anchorsLanded = new Set<number>();
   private orbs: UltimateOrb[] = [];
@@ -306,8 +306,7 @@ export class ClimbScene extends Phaser.Scene {
     this.pusherArt = preparePusherArt(this);
     const stormArt = prepareStormCloud(this);
     this.stormCloud = stormArt ? new StormCloud(this, stormArt) : null;
-    // The storm keeps to the climb's punisher ranges (none: from #800, as before).
-    this.makeHazardSchedulers(this.climb);
+    this.storm = new StormScheduler(STORM_CLOUD, Math.random);
     this.bees = new ChaserBees(this);
     this.anchorsLanded = new Set();
     this.orbs = [];
@@ -494,7 +493,8 @@ export class ClimbScene extends Phaser.Scene {
     const noCollapse = !!(this.data_.playtest && this.data_.cheats?.noCollapse);
     const collapse = noCollapse ? null : this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
-    this.updateStorm(delta, view);
+    this.updateDangers(delta, view);
+    this.updateStorm(delta);
     this.updateChasers(delta, view);
     this.updateOrbs(delta);
 
@@ -687,7 +687,7 @@ export class ClimbScene extends Phaser.Scene {
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
     // The hazard ranges may have changed (owner's edits): new schedules.
-    this.makeHazardSchedulers(climb);
+    this.storm.reset();
     const viewBottomH = BASE_Y - (this.cameras.main.scrollY + this.scale.height);
     let first = 0;
     while (first < climb.platforms.length - 1 && climb.platforms[first].h < viewBottomH - 600) first++;
@@ -704,7 +704,7 @@ export class ClimbScene extends Phaser.Scene {
   // The storm cloud (high-floor progression, phase C; levels/storm.ts): from #800 it
   // comes now and then, marks a platform a few floors ahead, strikes, and leaves a trap
   // there for a few seconds. It runs with the run, so it pauses with the store.
-  private updateStorm(dtMs: number, view: Phaser.Geom.Rectangle): void {
+  private updateStorm(dtMs: number): void {
     const cloud = this.stormCloud;
     if (!cloud) return;
     const s = this.storm;
@@ -712,10 +712,11 @@ export class ClimbScene extends Phaser.Scene {
       cloud.clear();
       s.cancel();
     }
-    // Only over a platform where the storm may come (stage lists, owner, 2026-10-27).
-    const event = s.step(dtMs, this.standing, (n) => canTarget(this.stream.platforms, n) && this.stormFits(n, view) && this.stormAt(n));
+    // Over the platform of a placed storm cloud whose trigger fired (owner, 2026-10-28).
+    const event = s.step(dtMs);
     const surface = event ? this.stream.liveSurface(event.target) : null;
-    if (event?.type === 'warn' && surface) cloud.warn(surface);
+    if (event?.type === 'warn' && !surface) s.cancel();
+    else if (event?.type === 'warn' && surface) cloud.warn(surface);
     else if (event?.type === 'strike' && surface) {
       cloud.strike(event.trap, surface);
       this.stream.setHighlight(event.target, STORM_CLOUD.trapTint);
@@ -728,23 +729,15 @@ export class ClimbScene extends Phaser.Scene {
     cloud.update(dtMs);
   }
 
-  // Whether the cloud can hang over platform n where the player sees it: the platform
-  // is built and on screen, and the cloud above it is inside the view.
-  private stormFits(n: number, view: Phaser.Geom.Rectangle): boolean {
-    const surface = this.stream.liveSurface(n);
-    return !!surface && surface.top < view.bottom && surface.top - STORM_CLOUD.hoverPx - STORM_CLOUD.width / 3 > view.top;
-  }
-
-  // Where the storm and the bees come (owner, 2026-10-27; levels/stageAllow.ts): the
-  // climb's own ranges for one decide alone; otherwise the world's stage lists, and
-  // without a list the usual rule (the storm from STORM_CLOUD.from, no bees).
-  private stormAt: (floor: number) => boolean = () => false;
-
-  private makeHazardSchedulers(climb: Climb): void {
-    const stage = stageAt(climb.plan, this.tiers);
-    this.stormAt = (f) => dangerActive(stage(f), 'punisher', f, climb.punisher, STORM_CLOUD.from);
-    this.storm = new StormScheduler(STORM_CLOUD, Math.random, climb.punisher, this.stormAt);
-    this.chaser = new ChaserScheduler(CHASER, Math.random, climb.chaser, (f) => dangerActive(stage(f), 'chaser', f, climb.chaser, Infinity));
+  // The placed dangers (owner, 2026-10-28; levels/DangerField.ts): their triggers this
+  // frame, from what the pet did. They pause with the run.
+  private updateDangers(dtMs: number, view: Phaser.Geom.Rectangle): void {
+    const field = this.stream.dangers;
+    if (!field) return;
+    const pet = this.pet;
+    const on = pet.grounded && !pet.perched ? this.stream.standingNumber() : null;
+    const landedOn = pet.events.landed && !pet.events.landed.perch ? on : null;
+    field.update({ dtMs, view, pet, standing: this.standing, landedOn, standingOn: on });
   }
 
   // The pet landed on platform n: a trap there springs (once).
@@ -773,13 +766,13 @@ export class ClimbScene extends Phaser.Scene {
     this.texts = (this.climb.texts ?? []).map((t) => addClimbText(this, t, BASE_Y));
   }
 
-  // The chaser bees (owner, 2026-10-26): in the climb's chaser ranges one comes now and
-  // then, at its floor's speed; reaching the pet it stings: a freeze that keeps momentum,
-  // and mana lost. They pause with the run (this runs after the update's early return).
+  // The chaser bees (owner, 2026-10-26; placed by platforms since 2026-10-28): a bee whose
+  // trigger fired flies out at its floor's speed; reaching the pet it stings: a freeze
+  // that keeps momentum, and mana lost. They pause with the run (this runs after the
+  // update's early return).
   private updateChasers(dtMs: number, view: Phaser.Geom.Rectangle): void {
     if (!this.bees.available) return;
     const b = this.pet.body;
-    if (this.chaser.step(dtMs, this.standing, this.bees.live)) this.bees.spawn(view, b.center.x, b.center.y, chaserSpeed(this.standing, CHASER));
     const stings = this.bees.update(dtMs, b, view, !this.pet.stunned);
     if (stings === 0) return;
     const taken = this.mana.drain(CHASER.manaLoss);
@@ -1515,7 +1508,15 @@ export class ClimbScene extends Phaser.Scene {
 
   private streamOptions() {
     // An atlas climb ends at its atlas: no random floors after it.
-    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, pusher: this.pusherArt, generateEndless: this.mode === 'endless' ? this.endless : undefined };
+    const cloud = this.stormCloud;
+    const dangers = {
+      looks: { pusher: this.pusherArt, cloud: cloud ? (x: number, y: number, width: number) => cloud.idle(x, y, width) : null, bee: this.bees.available ? (x: number, y: number) => this.bees.idle(x, y) : null },
+      actions: {
+        storm: (n: number) => this.storm.trigger(n),
+        bees: (x: number, y: number) => this.bees.spawnAt(x, y, this.pet.body.center.x, chaserSpeed(this.standing, CHASER)),
+      },
+    };
+    return { showNumbers: !!this.data_.playtest || !!this.data_.random, stall: this.stallArt, dangers, generateEndless: this.mode === 'endless' ? this.endless : undefined };
   }
 
   // The random run's climb: a playable random climb over the world's plan (tiers,
@@ -1533,7 +1534,7 @@ export class ClimbScene extends Phaser.Scene {
   // carries on; otherwise a new generator each run with a random seed (the Peak is
   // random each run, Confirmed), its gates fitted to the pet being played and clear of
   // the climb's trunks. Stores come every 200 floors, as in the climb.
-  private readonly endless = (context: ClimbPlatform[], count: number): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
+  private readonly endless = (context: ClimbPlatform[], count: number): { platforms: ClimbPlatform[]; walls: ClimbWall[]; dangers: ClimbDanger[] } => {
     this.endlessGen ??=
       this.randomGen ??
       new PlatformGenerator(placementRules(), placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), {
@@ -1544,9 +1545,9 @@ export class ClimbScene extends Phaser.Scene {
       });
     const gen = this.endlessGen;
     const before = gen.walls.length;
-    const pushersBefore = gen.pushers.length;
+    const dangersBefore = gen.dangers.length;
     const platforms = endlessChunk(gen, context, count, this.stream.platforms.length + 1);
-    return { platforms, walls: gen.walls.slice(before), pushers: gen.pushers.slice(pushersBefore) };
+    return { platforms, walls: gen.walls.slice(before), dangers: gen.dangers.slice(dangersBefore) };
   };
 
   // A new run: a fresh random climb (Confirmed), or the same climb and start for a

@@ -855,6 +855,18 @@ Owner, 2026-10-28: "during the casting of skill and double jump add a fading tex
 - [ ] Owner: the saved climbs still hold the old trunks (atlas climb 1: 9 facing pairs; endless climb 1: 12) until Generate is pressed for them.
 - [x] The world editor's stage lists offer every type in every dropdown ("(listed)" ones disabled), named by type with the art's name (owner, 2026-10-28: "it should list all the platforms"). *(Browser: six rows, seven options each.)*
 
+## Milestone 9z10 — Placed Dangers, Wallbounces per Stage
+
+Owner, 2026-10-28: "change the behavior of the dangers into something like a platform that can be manually placed", with four triggers (time visible, passed through, platform touched, collision), "placed at any side of the platform", "once triggered only will play its animation to strike or chase", "include them as well in the generation as randomly placed", and "generate a wallbounce more frequently per stage both sides". Answers: all three dangers; "it depends on the behavior of the danger … the knocker/pusher repeats its action"; the automatic storm and bees: "Replace them"; how many wallbounces: "Set per climb".
+
+- [x] Climb format: `dangers` (kind, platform, side, trigger), replacing `pushers` and the storm and bee ranges; trigger checks, spots, the pusher's arm by its platform, renumbering. *(`tests/dangers.test.ts`; 161 tests pass; both builds pass.)*
+- [x] The run: dangers wait idle by their platforms and fire on their trigger: the storm warns and strikes once, the bees chase once, the pusher cycles for good; the storm's timer, the bee spawner and the ranges are gone. *(World Builder test-play: storm trap on #3 about 2 s after showing (Time visible 1 s); collision bees chased on standing on #2; passed and touched fired on landing on #5; the pusher's arm at x 620, 106, hidden, 23 over its cycles; a bee flew from x 648 toward the pet. `tests/storm.test.ts`.)*
+- [x] The live editor: Storm, Bees, Pusher in the toolbox, placed by clicking a platform on the side nearer the click, selected, dragged to another platform or side, deleted; properties set the side and trigger (seconds for Time visible). Hazard ranges removed. *(Browser: storm above #3, bees right of #4, pusher left of #5; triggers set on four dangers.)*
+- [x] Generated: pushers as before, storm clouds and bees by plain platforms at random, by the stage lists, with a random side and trigger; Generate keeps hand-placed dangers. *(Seeds 1 / 77 / 2026: 4 / 1 / 2 storms in #800–999; the Peak made 6 dangers in the browser; `tests/stageAllow.test.ts`.)*
+- [x] Wallbounces per stage: a Wallbounces column in the Generate table, exactly that many wall-bounce gates per stage, evenly spread, alternating left and right. *(Browser: 6 in #1–150 at 20, 40, 64, 89, 114, 139, L R L R L R; 4 in #151–300, L R L R; `tests/dangers.test.ts`.)*
+- [ ] Not verified: playing the dangers by hand for feel (the chances, spots and trigger weights); a phone; the owner's own browser.
+- [ ] Owner: the saved climbs (atlas climb 1, endless climb 1) have no dangers and keep their old wall gates until Generate is pressed for them.
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1099,6 +1111,7 @@ Most of these are implemented; later rows below revise some of them.
 | The generator places side anchors, some with a bounce (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8). From #40 / bounces from #120, weights 0.5 / 0.25, never falling, fading or a pusher's platform, edge only (not from trunks) are mine (temporary) |
 | A cast's name where it was cast: "Double jump!" and the skill's name (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z9). Colours, size, 1.2 s hold-then-fade and the names' wording ("Pawquake!", "Carrot!") are mine (temporary) |
 | Every stage generates a wall-bounce gate; no gate-like pair of facing trunks; the editor's cards scroll both ways (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z9). Owed from a stage's middle, every 150 floors in the endless stage, 150 px apart, and the game's keys off while a card is open are mine (temporary) |
+| Dangers placed by platforms with a trigger (time visible, passed through, platform touched, collision) and a side; storm and bees act once, the pusher repeats; generated at random; the storm's timer, bee spawner and Hazard ranges replaced; a Wallbounces count per stage, both sides (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z10). Idle spots and hit boxes, generator chances (storm 6%, bees 5%, 6 floors apart), trigger weights and 1–3 s, a new danger's Platform touched, the idle looks, the Wallbounces default (one per 50 floors, at least 2), the even spread and left-first order are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

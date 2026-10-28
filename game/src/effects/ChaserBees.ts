@@ -64,6 +64,24 @@ export class ChaserBees {
     this.bees.push({ sprite, x, y, angle: fromLeft ? 0 : Math.PI, speed, age: 0, fleeing: false });
   }
 
+  // A bee waiting by its platform (a placed danger, owner 2026-10-28): it hovers there,
+  // facing the middle of the world, until its trigger fires. Null without the art.
+  idle(x: number, y: number): Phaser.GameObjects.Sprite | null {
+    if (!this.art) return null;
+    const sprite = this.scene.add.sprite(x, y, this.art.key, this.art.frames[0]).setDepth(CHASER.depth).setScale(CHASER.width / this.art.width).setFlipX(x > 360);
+    sprite.play(this.anim);
+    this.scene.tweens.add({ targets: sprite, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    return sprite;
+  }
+
+  // A bee leaving where it waited and chasing the pet at `speed` (its trigger fired).
+  spawnAt(x: number, y: number, petX: number, speed: number): void {
+    if (!this.art) return;
+    const sprite = this.scene.add.sprite(x, y, this.art.key, this.art.frames[0]).setDepth(CHASER.depth).setScale(CHASER.width / this.art.width);
+    sprite.play(this.anim);
+    this.bees.push({ sprite, x, y, angle: petX >= x ? 0 : Math.PI, speed, age: 0, fleeing: false });
+  }
+
   // Run time passing; returns how many bees reached the pet this frame (they sting).
   update(dtMs: number, body: Phaser.Physics.Arcade.Body, view: Phaser.Geom.Rectangle, canSting: boolean): number {
     const dt = dtMs / 1000;

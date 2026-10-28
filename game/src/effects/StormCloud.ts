@@ -78,6 +78,14 @@ export class StormCloud {
     this.label = hudText(scene, '', C.labelSize).setOrigin(0.5, 1).setDepth(C.depth).setVisible(false);
   }
 
+  // A small cloud waiting by its platform (a placed danger, owner 2026-10-28) until its
+  // trigger fires; then the big one gathers over the platform (warn).
+  idle(x: number, y: number, width: number): Phaser.GameObjects.Sprite {
+    const sprite = this.cloud.scene.add.sprite(x, y, this.art.key, this.art.frames[0]).setScale(width / this.art.width).setDepth(STORM_CLOUD.depth).setAlpha(0.92);
+    this.cloud.scene.tweens.add({ targets: sprite, y: y - 6, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    return sprite;
+  }
+
   // The cloud appears over a platform (its centre x and top, world coordinates).
   warn(surface: { left: number; right: number; top: number }): void {
     this.marked = surface;
