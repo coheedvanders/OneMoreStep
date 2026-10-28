@@ -115,8 +115,8 @@ test('a climb\'s stage table makes its plan, all generated; 0 leaves a stage out
 // Treats per stage (owner, 2026-10-28): the table's count is placed exactly (one per
 // platform at most, none on movers, mushrooms or stores); a stage without one, by chance.
 test('a stage\'s treat count: exactly that many treats there', () => {
-  const plan = planFromFloors(TIERS, [100, 0, 150, 50], [12, 99, 0, 40]);
-  assert.deepEqual(plan.map((t) => t.treats), [12, 0, 40], 'the left-out stage drops its count');
+  const plan = planFromFloors(TIERS, [100, 0, 150, 50], [12, 99, 0, 25]);
+  assert.deepEqual(plan.map((t) => t.treats), [12, 0, 25], 'the left-out stage drops its count');
   const made = generateClimbPlatforms(plan, TIERS, 8, RULES, CLIMB, undefined, undefined, [], { reference: plan });
   const rules = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
   const treats = generateClimbTreats(plan, made.platforms, 8, rules, P);
@@ -124,7 +124,7 @@ test('a stage\'s treat count: exactly that many treats there', () => {
     const low = from > 1 ? made.platforms[from - 2].h : -Infinity;
     return treats.filter((t) => t.h > low && t.h <= made.platforms[to - 1].h + 500 && (to === 300 || t.h < made.platforms[to].h + 1)).length;
   };
-  assert.equal(treats.length, 52);
+  assert.equal(treats.length, 37);
   assert.equal(inStage(1, 100), 12);
   // Each treat over a platform that can have one, one per platform.
   const hosts = treats.map((t) => made.platforms.findIndex((p) => Math.round((p.left + p.right) / 2) === t.x && t.h > p.h && t.h - p.h < 600));
@@ -133,7 +133,11 @@ test('a stage\'s treat count: exactly that many treats there', () => {
   // The same seed, the same treats; no count, by chance as before.
   assert.deepEqual(generateClimbTreats(plan, made.platforms, 8, rules, P), treats);
   const byChance = generateClimbTreats(plan.map(({ treats: _t, ...rest }) => rest), made.platforms, 8, rules, P);
-  assert.ok(byChance.length > 20 && byChance.length !== 52);
+  assert.ok(byChance.length > 20, `${byChance.length} by chance`);
+  // More than the stage has platforms for: one on each that can have one.
+  const many = generateClimbTreats(planFromFloors(TIERS, [100], [500]), made.platforms, 8, rules, P);
+  const eligible = made.platforms.slice(0, 100).filter((p) => p.kind !== 'mover' && !p.mushroom && !p.store).length;
+  assert.equal(many.length, eligible);
 });
 
 test('a climb\'s own store spacing wins; without one, the old rule', () => {

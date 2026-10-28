@@ -253,7 +253,7 @@ export class WorldEditor {
     });
     const fields: Node[] = [];
     for (const [key, value] of Object.entries(entry)) {
-      if (['image', 'name', 'description', 'story'].includes(key) || isBoxList(value) || isObj(value)) continue;
+      if (['image', 'name', 'description', 'story', 'generatedHeight'].includes(key) || isBoxList(value) || isObj(value)) continue;
       if (typeof value === 'number') fields.push(el('label', { className: 'row' }, key, this.num(entry, key)));
       else if (typeof value === 'boolean') {
         const box = el('input', { type: 'checkbox', checked: value });
@@ -421,6 +421,27 @@ export class WorldEditor {
     return box;
   }
 
+  // The heights generated trunks take (owner, 2026-10-28: "the generated must also be
+  // random size"): least and most, px; empty: the placement rules' own.
+  private wallSizes(entry: Obj): HTMLElement {
+    const fallback = PLACEMENT.rules.gates.wall.height;
+    const range = Array.isArray(entry.generatedHeight) ? (entry.generatedHeight as number[]) : null;
+    const input = (i: 0 | 1) => {
+      const box = el('input', { type: 'number', value: range ? String(range[i]) : '', placeholder: String(fallback[i]), min: '150', step: '10' });
+      box.style.width = '80px';
+      box.addEventListener('change', () => {
+        const least = Number(lo.value || fallback[0]);
+        const most = Number(hi.value || fallback[1]);
+        if (!lo.value && !hi.value) delete entry.generatedHeight;
+        else if (Number.isFinite(least) && Number.isFinite(most)) entry.generatedHeight = [Math.round(Math.min(least, most)), Math.round(Math.max(least, most))];
+      });
+      return box;
+    };
+    const lo = input(0);
+    const hi = input(1);
+    return el('div', {}, el('div', { className: 'row' }, el('strong', {}, 'Generated size'), 'height from', lo, 'to', hi, 'px'), el('div', { className: 'muted' }, 'Each generated wallbounce is a random height in this range, on a side, partly buried in the edge. Resize one by hand in the live editor.'));
+  }
+
   private platformLabel(k: (typeof STAGE_PLATFORMS)[number]): string {
     if (k === 'falling') return 'Falling';
     if (k === 'fading') return 'Fading';
@@ -440,7 +461,7 @@ export class WorldEditor {
     for (const key of WORLD_PLATFORM_KEYS) {
       const entry = pl[key];
       if (!isObj(entry)) continue;
-      nodes.push(this.block(...this.asset(key, entry), ...this.info(entry)));
+      nodes.push(this.block(...this.asset(key, entry), ...(key === 'wallbounce' ? [this.wallSizes(entry)] : []), ...this.info(entry)));
     }
     return nodes;
   }

@@ -5,6 +5,7 @@ import { gapAllowed, platformStart, typeStart, type StageLookup } from './stageA
 import type { StageGap } from '../content/schema.ts';
 import type { StagePlatform } from '../content/schema.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
+import { anchoredFace, type WallSide } from './wallAnchor.ts';
 
 export type { GateKind } from './climb.ts';
 
@@ -26,11 +27,15 @@ export type { GateKind } from './climb.ts';
 //   would hide it); and the next floor is spaced from a mover's highest point and
 //   clear of the space a sideways mover sweeps.
 // - Wall-bounce gates (owner, 2026-10-23: trunks are extra fun, so the random run makes
-//   them, replacing the hand-placed-only rule here), in the owner's three layouts: a
-//   trunk out across a wide gap, a trunk against the screen's edge (parkour), and two
-//   facing trunks (ninja-like shaft). The jump model can't follow a wall bounce, so
-//   these are sized from the measured bounce (~176 px above the grab) and tested by
-//   playing. Later floors are kept out of a trunk's way.
+//   them, replacing the hand-placed-only rule here). Since 2026-10-28 (owner) a trunk is
+//   always on a side, its face into the playable area, a random height and a random part
+//   of it buried in the edge, with a launch platform before it and a receiver after it,
+//   at the owner's measured gaps (`gates.wall`): the trunk's bottom 85–245 px above the
+//   launch platform and its face 217–352 px across from it; the receiver 290–405 px above
+//   the trunk's bottom and 211–311 px out from its face. The jump onto the trunk is a mix:
+//   a normal jump, or one that needs the stage's help (the skill, a double jump, the
+//   combinations), by the jump model; the bounce itself is sized by the owner's
+//   measurements and tested by playing. Later floors are kept out of a trunk's way.
 // - Now and then a challenge hop ("gate") that needs help: a momentum jump, the pet's
 //   skill, or (rarely) a double jump. The platform before a gate is a wide plain
 //   runway to line up and build speed; gates never come back to back, none early,
@@ -82,7 +87,9 @@ const KIND_NEEDS: Record<PlacementKind, readonly StagePlatform[]> = {
   mushroom: ['bouncy'],
   moverMushroom: ['moving', 'bouncy'],
 };
-export type WallVariant = 'gap' | 'side' | 'shaft';
+// How the pet gets onto a generated trunk from its launch platform (owner, 2026-10-28: a
+// mix): a normal jump, or a jump that needs one of the stage's help gaps.
+export type WallApproach = 'normal' | HelpGap;
 
 // Small, fast, seedable PRNG (mulberry32). Returns floats in [0, 1).
 export function mulberry32(seed: number): () => number {
@@ -155,16 +162,16 @@ export interface PlacementRules {
     chance: number; // per eligible hop
     minHopsBetween: number; // hops after a gate before the next can start
     weights: { momentum: number; skill: number; wall: number };
-    // Wall-bounce gates: how often each layout comes; a single trunk's gap from the
-    // runway, the target's rise above the runway, the target's near edge from the
-    // trunk's face, how far the trunk reaches above the target and below the runway, and
-    // (gap layout) the open space left beyond it; a shaft's inner width, its bounces,
-    // the height of the first jump and of each bounce, the trunks' bottom above the
-    // runway and top below the target, and their tallest segment.
+    // Wall-bounce gates (owner, 2026-10-28): a trunk on a side, `height` px tall (the
+    // world's range when it sets one), `bury` of its solid width in the edge; its bottom
+    // `launch.rise` above the launch platform's top and its face `launch.gap` across from
+    // the launch platform's near end; the receiver's top `receiver.rise` above the trunk's
+    // bottom and its near end `receiver.gap` out from the face. All px.
     wall: {
-      variants: Record<WallVariant, number>;
-      single: { gap: [number, number]; targetRise: [number, number]; targetOffset: [number, number]; topAbove: number; bottomBelow: number; openBeyond: number };
-      shaft: { inner: [number, number]; bounces: [number, number]; firstRise: number; perBounce: number; bottomAbove: number; topBelow: number; maxSegment: number };
+      height: [number, number];
+      bury: [number, number];
+      launch: { rise: [number, number]; gap: [number, number] };
+      receiver: { rise: [number, number]; gap: [number, number] };
     };
     doubleJump: { chance: number; minHops: number }; // chance per gate; hops since the start / the last one
     runwayWidth: number;
@@ -239,9 +246,10 @@ export class PlatformGenerator {
   readonly pushers: ClimbPusher[] = [];
   private lastPusherAt = -Infinity;
   // Floors of each gate placed, for the stats and tests.
-  readonly gates: { floor: number; kind: GateKind; variant?: WallVariant; gap?: HelpGap }[] = [];
-  // A wall-bounce gate planned on its runway, placed on the next floor.
-  private pendingWall: { variant: WallVariant; s: 1 | -1; inner: number; bounces: number; rise: number; gap: number } | null = null;
+  readonly gates: { floor: number; kind: GateKind; approach?: WallApproach; gap?: HelpGap }[] = [];
+  // A wall-bounce gate planned on its launch platform, placed on the next floor: the
+  // trunk's side, height and solid width, and how the pet gets onto it.
+  private pendingWall: { side: WallSide; height: number; core: number; approach: WallApproach } | null = null;
 
   private readonly gatesOn: boolean;
   // A store platform on every multiple of this floor (the climb's tier share).
@@ -350,9 +358,9 @@ export class PlatformGenerator {
       const family = this.pendingGate === 'doubleJump' ? doubles : this.pendingGate === 'skill' ? this.helpGapsOn(floor + 1, 'skill') : [];
       this.pendingGap = family.length > 1 ? family[Math.floor(this.rng() * family.length)] : (family[0] ?? null);
       if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
-      // A wall gate needs its runway in a set place; if that can't be reached, no gate.
+      // A wall gate needs its launch platform in a set place; if that can't be reached, no gate.
       const last = all[all.length - 1];
-      const plan = this.planWall(last ? centerOf(last) : WORLD_WIDTH / 2);
+      const plan = this.planWall(last ? centerOf(last) : WORLD_WIDTH / 2, floor);
       const runway = plan && this.backbone(all, floor, [plan.width, plan.width], () => 'standard', plan.center);
       if (runway) return runway;
       this.pendingGate = null;
@@ -553,118 +561,100 @@ export class PlatformGenerator {
     return undefined;
   }
 
-  // Plan a wall-bounce gate before its runway is placed (owner's rules, 2026-10-23):
-  // "gap", a free-standing trunk out across a wide gap from the runway; "side", a trunk
-  // against the screen's edge for parkour; "shaft", two facing trunks for ninja-like
-  // back-and-forth bounces. Returns where the runway should go, or null.
-  // `from`: the centre of the floor before the runway; the trunk goes on the far side.
-  private planWall(from: number): { center: number; width: number } | null {
+  // Plan a wall-bounce gate before its launch platform is placed (owner, 2026-10-28): a
+  // trunk on a side (preferring the side away from `from`, the floor before), a random
+  // height and bury, and the launch platform's centre and width so its near end is
+  // `launch.gap` from the face. How the pet gets onto the trunk is picked here too: a
+  // normal jump or one of the stage's help gaps (`floor`: the launch platform's floor).
+  // Returns where the launch platform should go, or null.
+  private planWall(from: number, floor: number): { center: number; width: number } | null {
     const cfg = this.rules.gates.wall;
-    const c = this.reach.normal.trunkCorePerHeight;
-    const v = cfg.variants;
-    let roll = this.rng() * (v.gap + v.side + v.shaft);
-    const variant: WallVariant = (roll -= v.gap) < 0 ? 'gap' : (roll -= v.side) < 0 ? 'side' : 'shaft';
-    const s: 1 | -1 = from < WORLD_WIDTH / 2 ? 1 : -1;
-    if (variant === 'shaft') {
-      const sh = cfg.shaft;
-      const inner = Math.round(this.between(sh.inner[0], sh.inner[1]));
-      const bounces = Math.round(this.between(sh.bounces[0], sh.bounces[1]));
-      const height = sh.firstRise + bounces * sh.perBounce - sh.topBelow - sh.bottomAbove;
-      const core = c * (height / Math.ceil(height / sh.maxSegment));
-      const lo = EDGE + core + inner / 2;
-      const hi = WORLD_WIDTH - EDGE - core - inner / 2;
-      if (lo > hi) return null;
-      this.pendingWall = { variant, s, inner, bounces, rise: 0, gap: 0 };
-      return { center: this.between(lo, hi), width: inner - 30 };
+    const corePer = this.reach.normal.trunkCorePerHeight;
+    const height = Math.round(this.between(cfg.height[0], cfg.height[1]));
+    const core = corePer * height;
+    const width = Math.round(this.between(this.widthAt(floor)[0], this.widthAt(floor)[1]));
+    const preferred: WallSide = from < WORLD_WIDTH / 2 ? 'right' : 'left';
+    for (const side of [preferred, preferred === 'left' ? 'right' : 'left'] as WallSide[]) {
+      const face = anchoredFace(side, core, this.between(cfg.bury[0], cfg.bury[1]));
+      const visible = side === 'left' ? face.faceX : WORLD_WIDTH - face.faceX;
+      // The most the gap can be with the launch platform still inside the world.
+      const most = Math.min(cfg.launch.gap[1], WORLD_WIDTH - EDGE - width - visible);
+      if (most < cfg.launch.gap[0]) continue;
+      const gap = this.between(cfg.launch.gap[0], most);
+      const near = side === 'left' ? face.faceX + gap : face.faceX - gap;
+      const approaches: WallApproach[] = ['normal', ...this.helpGapsOn(floor + 1, 'doubleJump'), ...this.helpGapsOn(floor + 1, 'skill')];
+      this.pendingWall = { side, height, core, approach: approaches[Math.floor(this.rng() * approaches.length)] };
+      return { center: side === 'left' ? near + width / 2 : near - width / 2, width };
     }
-    const one = cfg.single;
-    const rise = this.between(one.targetRise[0], one.targetRise[1]);
-    const gap = this.between(one.gap[0], one.gap[1]);
-    const core = c * (rise + one.topAbove + one.bottomBelow);
-    const w = this.rules.gates.runwayWidth;
-    // The trunk's straight face, then the runway's centre on the far side of the gap.
-    let face: number;
-    if (variant === 'side') face = s > 0 ? WORLD_WIDTH - EDGE - core : EDGE + core;
-    else {
-      const near = s > 0 ? EDGE + w + gap : WORLD_WIDTH - EDGE - w - gap;
-      const far = s > 0 ? WORLD_WIDTH - EDGE - one.openBeyond - core : EDGE + one.openBeyond + core;
-      if (s > 0 ? near > far : near < far) return null;
-      face = this.between(Math.min(near, far), Math.max(near, far));
-    }
-    this.pendingWall = { variant, s, inner: 0, bounces: 0, rise, gap };
-    return { center: face - s * (gap + w / 2), width: w };
+    return null;
   }
 
-  // The wall-bounce gate planned on the runway, fitted to where the runway landed.
+  // The jump an approach allows (HELP_GAPS's helps).
+  private approachReach(approach: WallApproach): ReachParams {
+    if (approach === 'normal') return this.reach.normal;
+    const help = HELP_GAPS[approach].help;
+    return help === 'doubleJumpOnly' ? this.doubleJumpOnly : this.reach[help];
+  }
+
+  // The wall-bounce gate planned on the launch platform, fitted to where it landed: the
+  // trunk's face `launch.gap` from its near end (the bury giving way, within its range),
+  // its bottom `launch.rise` above it, reachable by the planned approach (and, for a help
+  // approach, not by a normal jump; if that can't be, by a normal jump); then the receiver.
   private wallGate(all: readonly ClimbPlatform[], floor: number): ClimbPlatform | undefined {
     const plan = this.pendingWall;
     this.pendingWall = null;
-    const runway = all[all.length - 1];
-    if (!plan || !runway || runway.mover) return undefined;
-    const placed = plan.variant === 'shaft' ? this.shaft(all, runway, plan) : this.singleTrunk(all, runway, plan);
-    if (!placed) return undefined;
-    this.walls.push(...placed.walls);
-    this.lastGateAt = floor;
-    this.gates.push({ floor, kind: 'wall', variant: plan.variant });
-    placed.target.gate = 'wall';
-    return placed.target;
-  }
-
-  // One trunk out across a gap (or against the screen's edge), the target hanging back
-  // above the gap on the runway's side: jump at the trunk, grab it near the top of the
-  // jump, and bounce back up onto the target. Out of a normal and a momentum jump's reach.
-  private singleTrunk(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<PlatformGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
-    const one = this.rules.gates.wall.single;
-    const p = this.reach.normal;
-    const s = plan.s;
-    const targetH = Math.round(runway.h + plan.rise);
-    const bottomH = Math.round(runway.h - one.bottomBelow);
-    const topH = Math.round(targetH + one.topAbove);
-    const core = p.trunkCorePerHeight * (topH - bottomH);
-    const faceX = Math.round(plan.variant === 'side' ? (s > 0 ? WORLD_WIDTH - EDGE - core : EDGE + core) : s > 0 ? runway.right + plan.gap : runway.left - plan.gap);
-    const gap = s > 0 ? faceX - runway.right : runway.left - faceX;
-    const back = faceX + s * core;
-    if (gap < one.gap[0] - 20 || gap > one.gap[1] + 30 || back < EDGE - 1 || back > WORLD_WIDTH - EDGE + 1) return undefined;
-    const wall: ClimbWall = { faceX, faceDir: s > 0 ? -1 : 1, bottomH, topH };
-    const width = this.widthAt(0);
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const w = Math.round(this.between(width[0], width[1]));
-      const target = this.make('standard', this.clampCenter(faceX - s * (w / 2 + this.between(one.targetOffset[0], one.targetOffset[1])), w), w, targetH);
-      if (s > 0 ? target.right > faceX - 20 : target.left < faceX + 20) continue;
-      if (canHop(runway, target, p).ok || canHop(runway, target, this.reach.momentum).ok || inRecentArc(all, target, p) || !this.clearOfTrunks(all, target)) continue;
-      if (!this.trunkFits(all, wall)) return undefined;
-      return { walls: [wall], target };
+    const launch = all[all.length - 1];
+    if (!plan || !launch || launch.mover) return undefined;
+    const cfg = this.rules.gates.wall;
+    const s = plan.side === 'left' ? 1 : -1;
+    const near = plan.side === 'left' ? launch.left : launch.right;
+    // Where the face may stand: its gap from the launch platform, and its bury.
+    const byGap = plan.side === 'left' ? [near - cfg.launch.gap[1], near - cfg.launch.gap[0]] : [near + cfg.launch.gap[0], near + cfg.launch.gap[1]];
+    const deep = anchoredFace(plan.side, plan.core, cfg.bury[1]).faceX;
+    const shallow = anchoredFace(plan.side, plan.core, cfg.bury[0]).faceX;
+    const lo = Math.max(byGap[0], Math.min(deep, shallow));
+    const hi = Math.min(byGap[1], Math.max(deep, shallow));
+    if (lo > hi) return undefined;
+    const normal = this.reach.normal;
+    for (const approach of plan.approach === 'normal' ? ['normal' as const] : [plan.approach, 'normal' as const]) {
+      const help = this.approachReach(approach);
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const faceX = Math.round(this.between(lo, hi));
+        const bottomH = Math.round(launch.h + this.between(cfg.launch.rise[0], cfg.launch.rise[1]));
+        const wall: ClimbWall = { faceX, faceDir: s as 1 | -1, bottomH, topH: bottomH + plan.height };
+        if (!reachesTrunk(launch, wall, help) || (approach !== 'normal' && reachesTrunk(launch, wall, normal))) continue;
+        const target = this.receiver(all, wall);
+        if (!target || !this.trunkFits(all, wall)) continue;
+        this.walls.push(wall);
+        this.lastGateAt = floor;
+        this.gates.push({ floor, kind: 'wall', approach });
+        target.gate = 'wall';
+        return target;
+      }
     }
     return undefined;
   }
 
-  // Two facing trunks above the runway: jump up between them and bounce from one to the
-  // other until the target, which spans the shaft just above the trunks' tops. Each
-  // side is cut into segments no taller than maxSegment (a trunk's width grows with
-  // its height).
-  private shaft(all: readonly ClimbPlatform[], runway: ClimbPlatform, plan: NonNullable<PlatformGenerator['pendingWall']>): { walls: ClimbWall[]; target: ClimbPlatform } | undefined {
-    const sh = this.rules.gates.wall.shaft;
-    const p = this.reach.normal;
-    const center = centerOf(runway);
-    const targetH = Math.round(runway.h + sh.firstRise + plan.bounces * sh.perBounce);
-    const bottomH = runway.h + sh.bottomAbove;
-    const topH = targetH - sh.topBelow;
-    const pieces = Math.ceil((topH - bottomH) / sh.maxSegment);
-    const segment = (topH - bottomH) / pieces;
-    const core = p.trunkCorePerHeight * segment;
-    const leftFace = Math.round(center - plan.inner / 2);
-    const rightFace = Math.round(center + plan.inner / 2);
-    if (leftFace - core < EDGE || rightFace + core > WORLD_WIDTH - EDGE) return undefined;
-    const walls: ClimbWall[] = [];
-    for (let j = 0; j < pieces; j++) {
-      const lo = Math.round(bottomH + j * segment);
-      const hi = Math.round(bottomH + (j + 1) * segment) + (j < pieces - 1 ? 2 : 0);
-      walls.push({ faceX: leftFace, faceDir: 1, bottomH: lo, topH: hi }, { faceX: rightFace, faceDir: -1, bottomH: lo, topH: hi });
+  // The receiver: its top `receiver.rise` above the trunk's bottom, its near end
+  // `receiver.gap` out from the face (narrowed to fit the world), out of a normal or
+  // momentum jump's reach from the launch platform, clear of recent hops and trunks.
+  private receiver(all: readonly ClimbPlatform[], wall: ClimbWall): ClimbPlatform | undefined {
+    const cfg = this.rules.gates.wall.receiver;
+    const launch = all[all.length - 1];
+    const width = this.widthAt(0);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const gap = this.between(cfg.gap[0], cfg.gap[1]);
+      const near = wall.faceX + wall.faceDir * gap;
+      const room = wall.faceDir > 0 ? WORLD_WIDTH - EDGE - near : near - EDGE;
+      const w = Math.round(Math.min(room, this.between(width[0], width[1])));
+      if (w < this.rules.ramp.minWidth) continue;
+      const center = near + (wall.faceDir * w) / 2;
+      const target = this.make('standard', center, w, wall.bottomH + this.between(cfg.rise[0], cfg.rise[1]));
+      if (canHop(launch, target, this.reach.normal).ok || canHop(launch, target, this.reach.momentum).ok) continue;
+      if (inRecentArc(all, target, this.reach.normal) || !this.clearOfTrunks(all, target)) continue;
+      return target;
     }
-    const w = plan.inner - 24;
-    const target = this.make('standard', center, w, targetH);
-    if (inRecentArc(all, target, p) || !this.clearOfTrunks(all, target) || !walls.every((wall) => this.trunkFits(all, wall))) return undefined;
-    return { walls, target };
+    return undefined;
   }
 
   // A new trunk overlaps no recent floor and stands in none of the last few hops.
@@ -760,6 +750,21 @@ export class PlatformGenerator {
     p.h += clearanceLift(all, p, normal);
     return p;
   }
+}
+
+// Whether a jump from `from` toward a trunk on its side (owner, 2026-10-28) gets the pet
+// onto its face: taking off from the near end (the body half over the edge) and running
+// at `runSpeed`, by the time its body reaches the face (the distance spread by
+// `reachSafety`) its feet are high enough that its head is 40 px past the trunk's bottom
+// (the rise eased by `riseSafety`), and still below its top. The jump model as for hops
+// (`jumpEfficiency` scales the arc); a stronger take-off stands for the help.
+export function reachesTrunk(from: Surface, wall: ClimbWall, p: ReachParams): boolean {
+  const near = wall.faceDir > 0 ? from.left : from.right;
+  const across = Math.abs(near - wall.faceX) - p.bodyWidth / 2;
+  const t = Math.max(0, across) / p.reachSafety / p.runSpeed;
+  const feet = (p.jumpVelocity * t - (p.gravity * t * t) / 2) * p.jumpEfficiency;
+  if (t > (2 * p.jumpVelocity) / p.gravity) return false;
+  return feet * p.riseSafety + p.bodyHeight >= wall.bottomH - from.h + 40 && feet <= wall.topH - from.h - 20;
 }
 
 // The overlap of two height bands, or null.

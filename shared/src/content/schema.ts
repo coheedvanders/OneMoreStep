@@ -293,6 +293,9 @@ export interface WallArt {
   straightEdgeX: number;
   backEdgeX: number;
   topSurfaceY: number;
+  // The heights generated trunks take, least and most, px (owner, 2026-10-28; the world
+  // editor's Generated size). Left out: PLACEMENT.rules.gates.wall.height.
+  generatedHeight?: [number, number];
 }
 
 // Effect roles the game plays; a world gives each its sheet (any may be missing).
@@ -811,6 +814,9 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
     art(p, pl.bouncy, 'platforms.bouncy', { frames: 'rects', base: 'num', collisionTop: 'num', bodyWidthOfCap: 'num' });
     art(p, pl.temporary, 'platforms.temporary', { frames: 'rects', restTop: 'num', collisionTop: 'num', surface: 'range', collisionDepth: 'num' });
     art(p, pl.wallbounce, 'platforms.wallbounce', { bbox: 'rect', straightEdgeX: 'num', backEdgeX: 'num', topSurfaceY: 'num' });
+    const sizes = isObj(pl.wallbounce) ? pl.wallbounce.generatedHeight : undefined;
+    if (sizes !== undefined && !(Array.isArray(sizes) && sizes.length === 2 && sizes.every((v) => isNum(v)) && (sizes[0] as number) >= 150 && (sizes[0] as number) <= (sizes[1] as number)))
+      p.add('platforms.wallbounce.generatedHeight', 'should be [least, most] px, at least 150, least not above most');
   }
   if (isObj(pl) && pl.store !== undefined) {
     art(p, pl.store, 'platforms.store', { frames: 'rects', base: 'num', fps: 'num' });

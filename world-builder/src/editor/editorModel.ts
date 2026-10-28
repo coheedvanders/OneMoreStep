@@ -1,13 +1,15 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
+import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
+import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { generateClimbTreats, placeTreats } from '../../../shared/src/levels/treats';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
 import { generateClimbPlatforms, generateRange, mulberry32 } from '../../../shared/src/levels/generator';
 import { checkClimb, type ClimbIssue } from '../../../shared/src/levels/reach';
-import { climbReach, reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
+import { climbReach, placementRules, reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 
 // State of the World Generator (dev only), shared by its panel and its scene. The
@@ -38,7 +40,7 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'mover', label: 'Mover', title: 'Moving platform (sideways; up and down in its properties)' },
   { kind: 'leaf', label: 'Temporary', title: 'Temporary leaf: collapses after landing' },
   { kind: 'mushroom', label: 'Bounce', title: 'Bounce: a bouncy mushroom; click a platform (standard or mover) to put it on' },
-  { kind: 'trunk', label: 'Wallbounce', title: 'Wallbounce: grab it and jump off' },
+  { kind: 'trunk', label: 'Wallbounce', title: 'Wallbounce: grab it and jump off (on the side you click nearer, its face into the playable area)' },
   { kind: 'store', label: 'Store', title: "Store platform (the world's shop)" },
   { kind: 'anchor', label: 'Side anchor', title: 'Side anchor: a branch from the left or right edge (the side you click nearer)' },
   { kind: 'treat', label: 'Treat', title: 'Treat (the collectible currency)' },
@@ -49,13 +51,31 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
 const NEW_TEXT: Omit<ClimbText, 'x' | 'h'> = { text: 'Text', size: 40, angle: 0, font: 'fredoka', color: '#fff6e6' };
 const ANCHOR_WIDTH = 140;
 
-// A side anchor's surface for its side and width: flush with the edge (the branch art's
-// bare end on it), as the game draws it.
-function snapAnchor(p: ClimbPlatform): ClimbPlatform {
+// How much of a hand-placed wallbounce may be buried in its edge (owner, 2026-10-28: always
+// on a side). TEMPORARY.
+export const WALL_BURY: readonly [number, number] = [0, 0.8];
+
+// The face a side anchor grows from (owner, 2026-10-28: "make the side anchor platform
+// anchorable to wall bounce too"): the face of a wallbounce on its side at its height (the
+// one standing furthest in), else none (the world's edge).
+function anchorFace(p: ClimbPlatform, walls: readonly ClimbWall[]): number | undefined {
+  const corePer = wallShape().corePerHeight;
+  const faces = walls
+    .filter((w) => wallSide(w) === p.anchor && p.h >= w.bottomH && p.h <= w.topH && wallBury(w, corePer * (w.topH - w.bottomH)) > -0.05)
+    .map((w) => w.faceX);
+  if (!faces.length) return undefined;
+  return p.anchor === 'left' ? Math.max(...faces) : Math.min(...faces);
+}
+
+// A side anchor's surface for its side and width: flush with the edge, or with the face of
+// a wallbounce at its height (the branch art's bare end on it), as the game draws it.
+function snapAnchor(p: ClimbPlatform, walls: readonly ClimbWall[] = []): ClimbPlatform {
   if (!p.anchor) return p;
   const art = editorWorld().platforms.sideAnchor;
   const width = Math.max(60, p.right - p.left);
-  const span = art ? anchorSpan(p.anchor, width, art, WORLD_WIDTH) : p.anchor === 'left' ? { left: 0, right: width } : { left: WORLD_WIDTH - width, right: WORLD_WIDTH };
+  const edge = anchorFace(p, walls);
+  const from = edge ?? (p.anchor === 'left' ? 0 : WORLD_WIDTH);
+  const span = art ? anchorSpan(p.anchor, width, art, WORLD_WIDTH, edge) : p.anchor === 'left' ? { left: from, right: from + width } : { left: from - width, right: from };
   return { ...p, left: Math.round(span.left), right: Math.round(span.right) };
 }
 
@@ -72,7 +92,7 @@ export function typeNameOf(p: ClimbPlatform): TypeName {
 // The patch that turns platform p into a type, keeping its place (the properties' Type
 // and the live editor's Replace, owner 2026-10-27): store a plain one with the shop, a side
 // anchor a branch from the nearer edge. A bounce on it stays where a type can carry one
-// (standard, mover) and goes with a temporary leaf, a store or a side anchor.
+// (standard, mover, side anchor: owner 2026-10-28) and goes with a temporary leaf or a store.
 export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatform> {
   switch (type) {
     case 'standard':
@@ -84,7 +104,7 @@ export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatfo
     case 'store':
       return { kind: 'standard', mushroom: undefined, store: true, behavior: undefined, anchor: undefined };
     case 'side anchor':
-      return { kind: 'standard', mushroom: undefined, store: undefined, behavior: undefined, anchor: p.anchor ?? ((p.left + p.right) / 2 < WORLD_WIDTH / 2 ? 'left' : 'right') };
+      return { kind: 'standard', store: undefined, behavior: undefined, anchor: p.anchor ?? ((p.left + p.right) / 2 < WORLD_WIDTH / 2 ? 'left' : 'right') };
   }
 }
 
@@ -303,7 +323,7 @@ class EditorModel {
     const previous = resetManual ? undefined : { plan: this.lastGeneratedPlan ?? this.climb.plan, platforms: this.climb.platforms };
     const moves: { oldBelowH: number; oldAboveH: number; delta: number }[] = [];
     const handWalls = this.climb.walls.filter((w) => !w.generated);
-    const made = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, PLACEMENT.rules, climbReach(), previous, (m) => moves.push(m), handWalls);
+    const made = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), previous, (m) => moves.push(m), handWalls);
     this.climb.platforms = made.platforms;
     for (const m of moves) {
       for (const w of handWalls) {
@@ -335,7 +355,7 @@ class EditorModel {
     if (plan.length === 0) throw new Error('Give at least one stage some floors.');
     const storeEvery = Math.max(1, Math.round(setup.storeEvery));
     this.climb.storeEvery = storeEvery;
-    const made = generateClimbPlatforms(plan, tiers, this.climb.seed, PLACEMENT.rules, climbReach(), undefined, undefined, [], { storeEvery, reference: plan });
+    const made = generateClimbPlatforms(plan, tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), undefined, undefined, [], { storeEvery, reference: plan });
     this.climb.plan = plan;
     this.climb.platforms = made.platforms;
     this.climb.walls = made.walls;
@@ -365,7 +385,7 @@ class EditorModel {
     const oldTopH = lastOld >= from ? pl[lastOld - 1].h : belowH;
     const inBand = (h: number) => h > belowH && h <= oldTopH;
     const keptWalls = this.climb.walls.filter((w) => !inBand(w.bottomH));
-    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), climbStoreEvery(this.climb, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
+    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), placementRules(editorWorld()), climbReach(), climbStoreEvery(this.climb, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
     const delta = (made.platforms.at(-1)?.h ?? oldTopH) - oldTopH;
     const above = pl.slice(lastOld).map((p) => ({ ...p, h: p.h + delta }));
     this.climb.platforms = [...pl.slice(0, from - 1), ...made.platforms, ...above];
@@ -421,9 +441,10 @@ class EditorModel {
     if (!platform.store || platform.kind !== 'standard' || platform.mushroom) delete platform.store;
     // Falling and fading are plain static standard platforms too (hazards.ts).
     if (!platform.behavior || platform.kind !== 'standard' || platform.mushroom || platform.store) delete platform.behavior;
-    // A side anchor is a plain standard platform flush with its edge.
-    if (!platform.anchor || platform.kind !== 'standard' || platform.mushroom || platform.store || platform.behavior) delete platform.anchor;
-    platform = snapAnchor(platform);
+    // A side anchor is a plain standard platform flush with its edge (or a wallbounce's
+    // face); it may carry a bounce (owner, 2026-10-28).
+    if (!platform.anchor || platform.kind !== 'standard' || platform.store || platform.behavior) delete platform.anchor;
+    platform = snapAnchor(platform, this.climb.walls);
     this.climb.platforms[index] = platform;
     // A finished height change keeps the range ordered by height.
     const at = recheck && patch.h !== undefined ? this.settle(index) : index;
@@ -508,11 +529,18 @@ class EditorModel {
       return null;
     }
     if (tool === 'trunk') {
-      const wall: ClimbWall = { faceX: Math.round(Math.min(WORLD_WIDTH, Math.max(0, x))), faceDir: x > WORLD_WIDTH / 2 ? -1 : 1, bottomH: Math.round(h - 100), topH: Math.round(h + 500) };
+      // On the side nearer the click, its face into the playable area, not buried, as tall
+      // as the middle of the world's generated sizes (owner, 2026-10-28).
+      const [least, most] = placementRules(editorWorld()).gates.wall.height;
+      const height = Math.round((least + most) / 2);
+      const core = wallShape().corePerHeight * height;
+      const wall: ClimbWall = { ...anchoredFace(x < WORLD_WIDTH / 2 ? 'left' : 'right', core, 0), bottomH: Math.round(h - 100), topH: Math.round(h - 100 + height) };
       this.climb.walls.push(wall);
       this.selected = { type: 'wall', index: this.climb.walls.length - 1 };
+      this.settleAnchors();
     } else {
-      const platform = makePlatform(tool, x, h);
+      const made = makePlatform(tool, x, h);
+      const platform = made.anchor ? snapAnchor(made, this.climb.walls) : made;
       const pl = this.climb.platforms;
       // Numbered by height: in front of the first platform above it.
       let index = pl.findIndex((p) => p.h > platform.h);
@@ -537,7 +565,6 @@ class EditorModel {
     if (p.kind === 'leaf') return "A bounce can't go on a temporary leaf.";
     if (p.store) return "A bounce can't go on a store.";
     if (p.behavior) return `A bounce can't go on a ${p.behavior} platform.`;
-    if (p.anchor) return "A bounce can't go on a side anchor.";
     return null;
   }
 
@@ -662,9 +689,17 @@ class EditorModel {
     return !!this.climb.walls[index];
   }
 
+  // A wallbounce is always on a side, its face into the playable area (owner, 2026-10-28):
+  // a move (`faceX`) puts it on the side nearer its face, buried by how far in the face
+  // stands (WALL_BURY); a resize keeps its side and how much is buried. Side anchors at its
+  // height follow its face.
   updateWall(index: number, patch: Partial<ClimbWall>, recheck = true): void {
     if (!this.isWallEditable(index)) return;
-    this.climb.walls[index] = { ...this.climb.walls[index], ...patch };
+    const before = this.climb.walls[index];
+    const next = { ...before, ...patch };
+    const corePer = wallShape().corePerHeight;
+    this.climb.walls[index] = patch.faceX !== undefined ? anchorWallAt(next, patch.faceX, corePer, WALL_BURY) : reanchorWall(next, before, corePer, WALL_BURY);
+    this.settleAnchors();
     if (recheck) this.recheck();
     this.changed(recheck);
   }
@@ -673,8 +708,14 @@ class EditorModel {
     if (!this.isWallEditable(index)) return;
     this.climb.walls.splice(index, 1);
     this.selected = null;
+    this.settleAnchors();
     this.recheck();
     this.changed();
+  }
+
+  // Every side anchor flush with its edge or the wallbounce at its height again.
+  private settleAnchors(): void {
+    this.climb.platforms = this.climb.platforms.map((p) => (p.anchor ? snapAnchor(p, this.climb.walls) : p));
   }
 
   // Treats: hand-placed ones (in manual ranges) can be moved and deleted; generated

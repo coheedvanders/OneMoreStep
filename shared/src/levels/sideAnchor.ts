@@ -25,9 +25,11 @@ export function spitFor(roll: number, c: SpitChances): SpitKind | null {
 
 // Where a side anchor's walkable surface lies for a given surface width: the art's bare
 // end (its bbox's left edge) touches the left or right edge of the world, mirrored on
-// the right. `art` is the world's side-anchor art (bbox and surfaceX in source px).
-export function anchorSpan(side: 'left' | 'right', width: number, art: { bbox: readonly number[]; surfaceX: readonly number[] }, worldWidth: number): { left: number; right: number } {
+// the right, or `edgeX`, the face of a wallbounce it grows from (owner, 2026-10-28). `art`
+// is the world's side-anchor art (bbox and surfaceX in source px).
+export function anchorSpan(side: 'left' | 'right', width: number, art: { bbox: readonly number[]; surfaceX: readonly number[] }, worldWidth: number, edgeX?: number): { left: number; right: number } {
   const scale = width / (art.surfaceX[1] - art.surfaceX[0]);
   const gap = (art.surfaceX[0] - art.bbox[0]) * scale;
-  return side === 'left' ? { left: gap, right: gap + width } : { left: worldWidth - gap - width, right: worldWidth - gap };
+  const edge = edgeX ?? (side === 'left' ? 0 : worldWidth);
+  return side === 'left' ? { left: edge + gap, right: edge + gap + width } : { left: edge - gap - width, right: edge - gap };
 }

@@ -50,20 +50,18 @@ export const PLACEMENT = {
       chance: 1 / 12, // about 1 hop in 12 is a gate
       minHopsBetween: 3, // never back to back
       weights: { momentum: 3, skill: 2, wall: 3 },
-      // Wall-bounce gates, the owner's three layouts (2026-10-23), equally likely:
-      // - gap: a free-standing trunk 100–150 px out from the runway (you jump at it and
-      //   grab near the top of the jump), at least 90 px of open space beyond it;
-      // - side: the same, with the trunk against the screen's edge (parkour);
-      //   for both, the target 250–310 px above the runway (past a momentum jump's ~253)
-      //   and its near edge 40–100 px back from the trunk, so the bounce carries you up
-      //   onto it; the trunk reaches 90 px above the target and 30 px below the runway;
-      // - shaft: two facing trunks 200–230 px apart above the runway (ninja-like), the
-      //   target 2–3 bounces up (first jump 200 px, ~150 px per bounce), just above the
-      //   trunks' tops; trunk segments at most 340 px tall.
+      // Wall-bounce gates (owner, 2026-10-28; they replaced the three layouts of 2026-10-23,
+      // the free-standing trunk, the trunk at the edge and the two-trunk shaft): a trunk on
+      // a side, its face into the playable area, 320–560 px tall (a world can set its own
+      // range: world.json platform.wallbounce.generatedHeight) with 0–50% of its solid width
+      // buried in the edge (TEMPORARY); its bottom 85–245 px above the launch platform and
+      // its face 217–352 px across from it; the receiver 290–405 px above the trunk's bottom
+      // and 211–311 px out from its face (the owner's measurements).
       wall: {
-        variants: { gap: 1, side: 1, shaft: 1 },
-        single: { gap: [100, 150], targetRise: [250, 310], targetOffset: [40, 100], topAbove: 90, bottomBelow: 30, openBeyond: 90 },
-        shaft: { inner: [200, 230], bounces: [2, 3], firstRise: 200, perBounce: 150, bottomAbove: 200, topBelow: 10, maxSegment: 340 },
+        height: [320, 560],
+        bury: [0, 0.5],
+        launch: { rise: [85, 245], gap: [217, 352] },
+        receiver: { rise: [290, 405], gap: [211, 311] },
       },
       // 1 gate in 3 may need a double jump (so about 1 hop in 40), but only after 8
       // hops since the start or the last one (5 higher landings earn a double jump).

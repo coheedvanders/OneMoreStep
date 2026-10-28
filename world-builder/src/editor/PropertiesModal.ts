@@ -1,7 +1,9 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { BOUNCE_WIDTH, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
+import { BOUNCE_WIDTH, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
+import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
+import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
@@ -229,9 +231,16 @@ export class PropertiesModal {
       editorModel.updateWall(index, patch);
       this.edited();
     };
-    const face = el('select');
-    face.append(el('option', { value: '-1', textContent: 'straight face left', selected: w.faceDir === -1 }), el('option', { value: '1', textContent: 'straight face right', selected: w.faceDir === 1 }));
-    face.addEventListener('change', () => update({ faceDir: Number(face.value) as -1 | 1 }));
+    // Always on a side, its face into the playable area (owner, 2026-10-28): the side, how
+    // much of it is buried in the edge, and its size (height).
+    const corePer = wallShape().corePerHeight;
+    const core = corePer * (w.topH - w.bottomH);
+    const bury = Math.max(0, Math.round(wallBury(w, core) * 100));
+    const side = el('select');
+    for (const v of ['left', 'right'] as const) side.append(el('option', { value: v, textContent: `${v} side`, selected: wallSide(w) === v }));
+    side.addEventListener('change', () => update({ faceX: anchoredFace(side.value as WallSide, core, bury / 100).faceX }));
+    const buried = numberInput(bury, (v) => update({ faceX: anchoredFace(wallSide(w), core, Math.min(WALL_BURY[1], Math.max(WALL_BURY[0], v / 100))).faceX }), 5);
+    const height = numberInput(w.topH - w.bottomH, (v) => update({ topH: w.bottomH + Math.max(150, Math.round(v)) }), 10);
     const remove = el('button', { className: 'danger', textContent: 'Delete wallbounce' });
     remove.addEventListener('click', () => {
       editorModel.removeWall(index);
@@ -240,9 +249,9 @@ export class PropertiesModal {
     });
     this.modal.setContent(
       `Wallbounce ${index + 1}`,
-      el('div', { className: 'row' }, 'Face x', numberInput(w.faceX, (v) => update({ faceX: Math.round(v) }), 5), face),
-      el('div', { className: 'row' }, 'Bottom', numberInput(w.bottomH, (v) => update({ bottomH: Math.round(v) }), 10), 'Top', numberInput(w.topH, (v) => update({ topH: Math.round(v) }), 10)),
-      el('div', { className: 'muted' }, 'Or drag its top or bottom end to resize it. Wallbounces are checked by playing: the checker only warns next to them.'),
+      el('div', { className: 'row' }, 'On the', side, 'Buried %', buried, el('span', { className: 'muted' }, `(0–${WALL_BURY[1] * 100}; the face is ${Math.round(core * (1 - bury / 100))} px in)`)),
+      el('div', { className: 'row' }, 'Bottom', numberInput(w.bottomH, (v) => update({ bottomH: Math.round(v) }), 10), 'Size (height)', height),
+      el('div', { className: 'muted' }, 'Drag it across to change its side and how deep it is buried; drag its top or bottom end to resize it. Its face always points into the playable area. Wallbounces are checked by playing: the checker only warns next to them.'),
       el('div', { className: 'row' }, remove),
     );
   }

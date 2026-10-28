@@ -43,7 +43,7 @@ import { ClimbStream } from '../levels/ClimbStream';
 import { TreatField } from '../levels/TreatField';
 import { endlessChunk, generateClimbPlatforms, mulberry32, randomClimb } from '../../../shared/src/levels/generator';
 import { PlatformGenerator } from '../../../shared/src/levels/placement';
-import { climbReach, placementReach, reachParamsFromConfig } from '../levels/reachConfig';
+import { climbReach, placementReach, placementRules, reachParamsFromConfig } from '../levels/reachConfig';
 import { placeTreats } from '../../../shared/src/levels/treats';
 import { reportLoadErrors, showLoading } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
@@ -130,7 +130,7 @@ function pickClimb(type: ClimbType): Climb {
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const plan = defaultPlan(world.tiers);
-  const { platforms, walls } = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT.rules, climbReach());
+  const { platforms, walls } = generateClimbPlatforms(plan, world.tiers, seed, placementRules(world), climbReach());
   return { version: 1, world: world.id, id: 'generated', type, name: 'Generated climb', seed, plan, platforms, walls };
 }
 
@@ -1489,7 +1489,7 @@ export class ClimbScene extends Phaser.Scene {
       generatedFloors: this.stream.platforms.length,
       floorsInReport: ps.length,
       notes,
-      rules: PLACEMENT.rules,
+      rules: placementRules(),
       gates: (this.randomGen?.gates ?? []).filter((g) => g.floor <= upTo),
       // Wall-bounce trunks among those floors: the straight face's x and which way it
       // faces, and the trunk's bottom and top heights.
@@ -1509,7 +1509,7 @@ export class ClimbScene extends Phaser.Scene {
   private randomRunClimb(): Climb {
     const world = currentWorld();
     const seed = Math.floor(Math.random() * 1_000_000_000);
-    const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill));
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, placementRules(world), placementReach(petContent(getSelectedPet()).skill));
     this.randomGen = generator;
     climb.treats = placeTreats(climb.platforms, 0, climb.platforms.length, TREATS.placement, mulberry32((seed ^ 0x7ea75) >>> 0), reachParamsFromConfig());
     return climb;
@@ -1522,7 +1522,7 @@ export class ClimbScene extends Phaser.Scene {
   private readonly endless = (context: ClimbPlatform[], count: number): { platforms: ClimbPlatform[]; walls: ClimbWall[]; pushers: ClimbPusher[] } => {
     this.endlessGen ??=
       this.randomGen ??
-      new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), {
+      new PlatformGenerator(placementRules(), placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), {
         walls: this.climb.walls,
         // Stores carry on at the climb's spacing (a tier's share in an evenly split climb).
         storeEvery: climbStoreEvery(this.climb, this.tiers, PLACEMENT.rules.stores.everyFloors),

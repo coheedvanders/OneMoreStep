@@ -437,6 +437,7 @@
       "straightEdgeX": 1572,
       "backEdgeX": 1141,
       "topSurfaceY": 176,
+      "generatedHeight": [320, 560],
       "name": "Tree trunk",
       "description": "Grab its side, slide down, and press JUMP to bounce off. Two trunks side by side make a climbable shaft."
     },

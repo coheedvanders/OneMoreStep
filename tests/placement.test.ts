@@ -8,7 +8,8 @@ import { savedWorld } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { mulberry32, randomClimb } from '../shared/src/levels/generator.ts';
-import { assistedReach, HELP_GAPS, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
+import { assistedReach, HELP_GAPS, momentumReach, PlatformGenerator, reachesTrunk, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
+import { wallBury } from '../shared/src/levels/wallAnchor.ts';
 import { STAGE_GAPS } from '../shared/src/content/schema.ts';
 import type { ClimbPlatform } from '../shared/src/levels/climb.ts';
 import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../shared/src/levels/reach.ts';
@@ -59,35 +60,31 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
         }
         assert.equal(canHop(prev, pl, P).ok, false, `seed ${seed}: gate #${floor} needs help`);
         if (kind === 'wall') {
-          const runway = ps[i - 1];
-          const variant = generator.gates.find((g) => g.floor === floor)!.variant!;
-          variants.add(variant);
-          if (variant === 'shaft') {
-            // Two facing trunks above the runway; the target spans the shaft above them.
-            const left = climb.walls.find((w) => w.faceDir === 1 && w.faceX <= runway.left && w.bottomH > runway.h && w.topH <= pl.h && pl.left > w.faceX);
-            const right = climb.walls.find((w) => w.faceDir === -1 && w.faceX >= runway.right && w.bottomH > runway.h && w.topH <= pl.h && pl.right < w.faceX);
-            assert.ok(left && right, `seed ${seed}: a shaft over the runway of #${floor}`);
-            const inner = right!.faceX - left!.faceX;
-            assert.ok(inner >= 199 && inner <= 231, `seed ${seed}: shaft #${floor} ${inner} px wide`);
-            assert.ok(pl.h - runway.h >= 490, `seed ${seed}: shaft #${floor} two bounces up or more`);
-          } else {
-            // One trunk out across a 80–180 px gap from the runway, from below the runway
-            // up past the target; the target back on the runway's side.
-            const gapOf = (w: { faceX: number; faceDir: number }) => (w.faceDir < 0 ? w.faceX - runway.right : runway.left - w.faceX);
-            const trunk = climb.walls.find((w) => gapOf(w) >= 80 && gapOf(w) <= 180 && w.bottomH <= runway.h && w.topH > pl.h);
-            assert.ok(trunk, `seed ${seed}: a trunk across the gap from the runway of #${floor}`);
-            assert.ok(trunk!.faceDir < 0 ? pl.right <= trunk!.faceX - 20 : pl.left >= trunk!.faceX + 20, `seed ${seed}: #${floor} on the runway's side of the trunk`);
-            assert.equal(canHop(prev, pl, reach.momentum).ok, false, `seed ${seed}: wall gate #${floor} needs more than momentum`);
-            const back = trunk!.faceX - trunk!.faceDir * 0.355 * (trunk!.topH - trunk!.bottomH);
-            const edgeRoom = trunk!.faceDir < 0 ? 708 - back : back - 12;
-            if (variant === 'side') assert.ok(edgeRoom < 3, `seed ${seed}: side trunk #${floor} against the edge (${edgeRoom} px)`);
-            else assert.ok(edgeRoom >= 80, `seed ${seed}: gap trunk #${floor} free-standing (${edgeRoom} px)`);
-          }
+          // A trunk on a side (owner, 2026-10-28): its back in the edge (0–50% of its solid
+          // width buried), its face into the playable area; the launch platform before it
+          // and the receiver after it at the owner's gaps; the approach as planned.
+          const launch = ps[i - 1];
+          const cfg = RULES.gates.wall;
+          const trunk = climb.walls.find((w) => w.bottomH - launch.h >= cfg.launch.rise[0] - 0.5 && w.bottomH - launch.h <= cfg.launch.rise[1] + 0.5 && pl.h - w.bottomH >= cfg.receiver.rise[0] - 0.5 && pl.h - w.bottomH <= cfg.receiver.rise[1] + 0.5);
+          assert.ok(trunk, `seed ${seed}: a trunk between launch #${floor - 1} and receiver #${floor}`);
+          const height = trunk!.topH - trunk!.bottomH;
+          assert.ok(height >= cfg.height[0] && height <= cfg.height[1], `seed ${seed}: trunk ${height} px tall`);
+          const bury = wallBury(trunk!, P.trunkCorePerHeight * height);
+          assert.ok(bury >= cfg.bury[0] - 0.01 && bury <= cfg.bury[1] + 0.01, `seed ${seed}: trunk #${floor} ${Math.round(bury * 100)}% buried`);
+          const gapOf = (q: { left: number; right: number }) => (trunk!.faceDir > 0 ? q.left - trunk!.faceX : trunk!.faceX - q.right);
+          assert.ok(gapOf(launch) >= cfg.launch.gap[0] - 0.5 && gapOf(launch) <= cfg.launch.gap[1] + 0.5, `seed ${seed}: launch #${floor - 1} ${gapOf(launch)} px from the face`);
+          assert.ok(gapOf(pl) >= cfg.receiver.gap[0] - 0.5 && gapOf(pl) <= cfg.receiver.gap[1] + 0.5, `seed ${seed}: receiver #${floor} ${gapOf(pl)} px from the face`);
+          assert.equal(canHop(prev, pl, reach.momentum).ok, false, `seed ${seed}: wall gate #${floor} needs more than momentum`);
+          const approach = generator.gates.find((g) => g.floor === floor)!.approach!;
+          variants.add(approach === 'normal' ? 'normal' : 'help');
+          const help = approach === 'normal' ? P : HELP_GAPS[approach].help === 'doubleJumpOnly' ? assistedReach(P, { doubleJumps: 1, skillRise: 0 }) : reach[HELP_GAPS[approach].help];
+          assert.ok(reachesTrunk(launch, trunk!, help), `seed ${seed}: trunk of #${floor} reachable by its approach (${approach})`);
+          if (approach !== 'normal') assert.equal(reachesTrunk(launch, trunk!, P), false, `seed ${seed}: trunk of #${floor} needs ${approach}`);
         } else if (kind === 'momentum') assert.ok(canHop(prev, pl, reach.momentum).ok, `seed ${seed}: gate #${floor} reachable with momentum`);
         else assertHelpGap(ps, i, generator.gates.find((g) => g.floor === floor)!.gap!, reach, `seed ${seed}`);
         // The runway before a gate: a wide plain standard platform.
         const runway = ps[i - 1];
-        assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? 160 : 220), `seed ${seed}: runway before #${floor}`);
+        assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? RULES.ramp.minWidth : 220), `seed ${seed}: runway before #${floor}`);
         assert.ok(floor >= RULES.gates.fromFloor, `seed ${seed}: no gate before #${RULES.gates.fromFloor}`);
       });
       const gates = generator.gates;
@@ -111,7 +108,7 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
       assert.ok(ps.slice(0, 29).every((pl) => pl.kind === 'standard' && !pl.mushroom), `seed ${seed}: only standard before #30`);
       assert.ok(ps.some((pl) => pl.kind === 'leaf') && ps.some((pl) => pl.mover?.axis === 'y') && ps.some((pl) => pl.kind === 'mover' && pl.mushroom));
     }
-    assert.deepEqual([...variants].sort(), ['gap', 'shaft', 'side'], 'all three wall layouts over the seeds');
+    assert.deepEqual([...variants].sort(), ['help', 'normal'], 'trunks reached by a normal jump and with help over the seeds');
   });
 }
 

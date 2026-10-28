@@ -833,6 +833,17 @@ Owner, 2026-10-28: "platform floors generation gap logic: distance of alternate 
 - [ ] Owner: the combinations are off in The Sprout Trail until turned on; the tops of Normal + skill (above ~470–490) and of all three (above ~670–690) are past the pets' comfortable reach, so they aren't made.
 - [x] Shift + click measures a wallbounce too (by its trunk across and its bottom), either end, Ctrl-drag included (owner, 2026-10-28). *(Browser: #78 → Wallbounce 1 (bottom) 281 px sideways, 128 px up; reverse order; Ctrl drag 281 → 341.)*
 
+## Milestone 9z8 — Wallbounces on a Side, Their Generation, Side Anchors on Trunks
+
+Owner, 2026-10-28: generate wallbounces with a launch platform (85–245 px up, 217–352 px across to the trunk) and a receiver (290–405 px up, 211–311 px out from the trunk), a mix of approach jumps (normal, skill, combinations), a random size; "wallbounce must always be anchored to the side … the face must be auto"; "randomize the burying"; "make the side anchor platform anchorable to wall bounce too"; a bounce on side anchors "by hand or auto generated"; "the placement of the wallbounce is at random but must always have a launch platform and a receiver platform".
+
+- [x] Generated wall gates: a trunk on a side, random height (the world's Generated size) and bury, the launch platform and receiver at the owner's gaps, a mix of approaches by the jump model. *(Four seeds: 68 gates, every gap in its band; a 300-floor Generate in the browser; `tests/placement.test.ts`, `tests/wallAnchor.test.ts`; 157 tests pass; both builds pass.)*
+- [x] Hand-placed wallbounces always on a side, face automatic, bury by dragging across, side and bury kept when resized; properties side / Buried % / Size. *(Browser: right edge, dragged to the left side, resized.)*
+- [x] Side anchors grow from a wallbounce's face at their height and follow it; a bounce can stand on a side anchor (by hand). *(Browser: anchor 112 on a face at 43, moved with it to 164; bounce placed on it.)*
+- [x] The world's Generated size for wallbounces (world editor, world.json `generatedHeight`). *(Browser: the row read 320–560; validation test.)*
+- [ ] Not verified: playing the new wall gates (the bounce onto the receiver is the owner's measurement, not modelled); the owner's own browser.
+- [ ] Open: the generator places no side anchors, so it puts no bounces on them; should it place side anchors (and bounces on them)?
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1073,6 +1084,7 @@ Most of these are implemented; later rows below revise some of them.
 | Floor gaps from #n to #n+2 (normal 280–293, double jump 300–460, skill 400–500 px, vertical), toggled per stage; normal backbone with occasional double-jump and skill gaps; momentum and wall gates kept; bounce size set in the live preview; treats per stage in the Generate table (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7). Normal off = the older spacing, the gap requirement (more than a normal jump, within the help), bounce limits 40–400 px, and a stage's treats one per platform at most are mine (temporary) |
 | Combination gaps as toggles of their own: normal + double jump 345–475, normal + skill 310–510, normal + double jump + skill 420–715 px (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7). Picked at random among those on at the gates' rate, off by default (a stage without a list has the first three) are mine (temporary) |
 | Shift + click measures wallbounces too, by their trunk across and their bottom (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z7) |
+| Wallbounces always on a side (face automatic, randomly buried, random size within the world's Generated size); generated with a launch platform (85–245 up, 217–352 across) and a receiver (290–405 up, 211–311 out) and a mix of approach jumps; side anchors grow from a trunk's face; bounces on side anchors (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8), replacing the three layouts of 2026-10-23. Bury 0–50% generated / 0–80% by hand, 320–560 px, the approach mix (equal among normal and the stage's help gaps) and the trunk-reach model are mine (temporary). Open: generated side anchors |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

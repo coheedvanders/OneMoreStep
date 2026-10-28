@@ -7,6 +7,10 @@ import { allPets } from '../content/content';
 import type { PetSkill } from '../../../shared/src/content/schema';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../../../shared/src/levels/placement';
 import type { ReachParams } from '../../../shared/src/levels/reach';
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import type { PlacementRules } from '../../../shared/src/levels/placement';
+import type { WorldContent } from '../../../shared/src/content/schema';
+import { currentWorld } from '../content/content';
 
 // The jump model's inputs, from the game's live values (MOVEMENT can change in the
 // tuning panel, so read this when checking or generating, not once at startup).
@@ -64,4 +68,13 @@ function reachWithSkillRise(skillRise: number): PlacementReach {
 // 2026-10-25), a perch to jump from again, so a fresh normal jump from where it was placed.
 function skillRiseOf(skill: PetSkill, p: ReachParams): number {
   return riseFor(skill === 'pawquake' ? PAWQUAKE.upSpeed : MOVEMENT.jumpVelocity, p);
+}
+
+// The placement rules for a world (owner, 2026-10-28): its generated trunks' heights when
+// it sets them (world.json platform.wallbounce.generatedHeight), else the rules' own.
+export function placementRules(world: WorldContent = currentWorld()): PlacementRules {
+  const heights = world.platforms.wallbounce.generatedHeight;
+  if (!heights) return PLACEMENT.rules;
+  const { gates } = PLACEMENT.rules;
+  return { ...PLACEMENT.rules, gates: { ...gates, wall: { ...gates.wall, height: [heights[0], heights[1]] } } };
 }

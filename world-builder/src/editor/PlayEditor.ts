@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
-import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
+import { wallCoreWidth, wallShape } from '../../../game/src/platforms/WallBounceSurface';
+import { anchorWallAt, reanchorWall } from '../../../shared/src/levels/wallAnchor';
+import type { ClimbWall } from '../../../shared/src/levels/climb';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
@@ -9,7 +11,7 @@ import { mushroomHeight, mushroomWidth } from '../../../shared/src/levels/reach'
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
-import { bounceAt, BOUNCE_WIDTH, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
+import { bounceAt, BOUNCE_WIDTH, WALL_BURY, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { HazardRangeModal } from './HazardRangeModal';
@@ -367,19 +369,10 @@ class PlayEditor {
   private liveRect(item: Measured): { left: number; right: number; h: number; top?: number } {
     const d = this.drag;
     if (item.type === 'wall') {
-      const w = editorModel.climb.walls[item.index];
-      let { faceX, bottomH, topH } = w;
-      if (d?.type === 'wall' && d.index === item.index && d.moved) {
-        faceX = d.x;
-        topH = d.bottom + (topH - bottomH);
-        bottomH = d.bottom;
-      } else if (d?.type === 'wallResize' && d.index === item.index && d.moved) {
-        bottomH = d.bottom;
-        topH = d.top;
-      }
-      const core = wallCoreWidth(topH - bottomH);
-      const left = w.faceDir === 1 ? faceX - core : faceX;
-      return { left, right: left + core, h: bottomH, top: topH };
+      const w = this.liveWall(item.index);
+      const core = wallCoreWidth(w.topH - w.bottomH);
+      const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+      return { left, right: left + core, h: w.bottomH, top: w.topH };
     }
     const p = editorModel.climb.platforms[item.index];
     if (d?.type === 'platform' && d.index === item.index && d.moved) {
@@ -388,6 +381,18 @@ class PlayEditor {
     }
     if (d?.type === 'resize' && d.index === item.index && d.moved) return { left: d.left, right: d.right, h: p.h };
     return p;
+  }
+
+  // A wallbounce as saved, or where the drag in progress puts it: on the side nearer its
+  // face, buried by how far in the face is (a move), or its side and bury kept (a resize),
+  // as the model will store it (owner, 2026-10-28).
+  private liveWall(index: number): ClimbWall {
+    const w = editorModel.climb.walls[index];
+    const d = this.drag;
+    const corePer = wallShape().corePerHeight;
+    if (d?.type === 'wall' && d.index === index && d.moved) return anchorWallAt({ ...w, bottomH: d.bottom, topH: d.bottom + (w.topH - w.bottomH) }, d.x, corePer, WALL_BURY);
+    if (d?.type === 'wallResize' && d.index === index && d.moved) return reanchorWall({ ...w, bottomH: d.bottom, topH: d.top }, w, corePer, WALL_BURY);
+    return w;
   }
 
   // The two measured (the selected one first), when both still exist.
@@ -1004,10 +1009,10 @@ class PlayEditor {
       g.fillStyle(0xf6c945, 0.55).fillRect(drag.left, baseY - p.h, drag.right - drag.left, 18);
       g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.left, baseY - p.h, drag.right - drag.left, 18);
     } else if (drag?.type === 'wallResize' && drag.moved) {
-      const w = editorModel.climb.walls[drag.index];
-      const core = wallCoreWidth(drag.top - drag.bottom);
+      const w = this.liveWall(drag.index);
+      const core = wallCoreWidth(w.topH - w.bottomH);
       const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
-      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - drag.top, core, drag.top - drag.bottom);
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - w.topH, core, w.topH - w.bottomH);
     } else if (drag?.type === 'platform' && drag.moved) {
       const p = editorModel.climb.platforms[drag.index];
       const w = p.right - p.left;
@@ -1038,11 +1043,12 @@ class PlayEditor {
       g.fillStyle(0xf6c945, 0.45).fillCircle(drag.x, baseY - drag.h, TREAT_HIT);
       g.lineStyle(3, 0xf6c945, 1).strokeCircle(drag.x, baseY - drag.h, TREAT_HIT);
     } else if (drag?.type === 'wall' && drag.moved) {
-      const w = editorModel.climb.walls[drag.index];
+      // Where it lands: on the side nearer its face, buried by how far in the face is.
+      const w = this.liveWall(drag.index);
       const core = wallCoreWidth(w.topH - w.bottomH);
-      const left = w.faceDir === 1 ? drag.x - core : drag.x;
-      const height = w.topH - w.bottomH;
-      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - drag.bottom - height, core, height);
+      const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
+      g.fillStyle(0xf6c945, 0.3).fillRect(left, baseY - w.topH, core, w.topH - w.bottomH);
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(left, baseY - w.topH, core, w.topH - w.bottomH);
     }
   }
 }
