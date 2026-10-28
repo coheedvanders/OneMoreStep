@@ -9,6 +9,7 @@ import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { climbStoreEvery, defaultPlan, evenPlan, planFromFloors, planLength, planProblems, progressForPlatform, storeEveryOf, tierOf } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, generateRange } from '../shared/src/levels/generator.ts';
+import { generateClimbTreats } from '../shared/src/levels/treats.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import { checkClimb, type ReachParams } from '../shared/src/levels/reach.ts';
 
@@ -109,6 +110,30 @@ test('a climb\'s stage table makes its plan, all generated; 0 leaves a stage out
   const made = generateClimbPlatforms(plan, TIERS, 3, RULES, CLIMB, undefined, undefined, [], { storeEvery: 40, reference: plan });
   assert.equal(made.platforms.length, 200);
   assert.deepEqual(made.platforms.flatMap((p, i) => (p.store ? [i + 1] : [])), [40, 80, 120, 160, 200], 'a store every 40 floors');
+});
+
+// Treats per stage (owner, 2026-10-28): the table's count is placed exactly (one per
+// platform at most, none on movers, mushrooms or stores); a stage without one, by chance.
+test('a stage\'s treat count: exactly that many treats there', () => {
+  const plan = planFromFloors(TIERS, [100, 0, 150, 50], [12, 99, 0, 40]);
+  assert.deepEqual(plan.map((t) => t.treats), [12, 0, 40], 'the left-out stage drops its count');
+  const made = generateClimbPlatforms(plan, TIERS, 8, RULES, CLIMB, undefined, undefined, [], { reference: plan });
+  const rules = { route: 0.15, bonus: 0.04, aboveSurface: 48, bonusFeetRise: 1.4, hitRadius: 24 };
+  const treats = generateClimbTreats(plan, made.platforms, 8, rules, P);
+  const inStage = (from: number, to: number) => {
+    const low = from > 1 ? made.platforms[from - 2].h : -Infinity;
+    return treats.filter((t) => t.h > low && t.h <= made.platforms[to - 1].h + 500 && (to === 300 || t.h < made.platforms[to].h + 1)).length;
+  };
+  assert.equal(treats.length, 52);
+  assert.equal(inStage(1, 100), 12);
+  // Each treat over a platform that can have one, one per platform.
+  const hosts = treats.map((t) => made.platforms.findIndex((p) => Math.round((p.left + p.right) / 2) === t.x && t.h > p.h && t.h - p.h < 600));
+  assert.ok(hosts.every((i) => i >= 0 && made.platforms[i].kind !== 'mover' && !made.platforms[i].mushroom && !made.platforms[i].store));
+  assert.equal(new Set(hosts).size, hosts.length);
+  // The same seed, the same treats; no count, by chance as before.
+  assert.deepEqual(generateClimbTreats(plan, made.platforms, 8, rules, P), treats);
+  const byChance = generateClimbTreats(plan.map(({ treats: _t, ...rest }) => rest), made.platforms, 8, rules, P);
+  assert.ok(byChance.length > 20 && byChance.length !== 52);
 });
 
 test('a climb\'s own store spacing wins; without one, the old rule', () => {

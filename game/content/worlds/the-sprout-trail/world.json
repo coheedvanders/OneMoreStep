@@ -152,7 +152,12 @@
         "wallbounce",
         "falling"
       ],
-      "dangers": []
+      "dangers": [],
+      "gaps": [
+        "normal",
+        "double-jump",
+        "skill"
+      ]
     },
     {
       "id": "lower",
@@ -167,7 +172,12 @@
         "wallbounce",
         "falling"
       ],
-      "dangers": []
+      "dangers": [],
+      "gaps": [
+        "normal",
+        "double-jump",
+        "skill"
+      ]
     },
     {
       "id": "mid",
@@ -183,7 +193,12 @@
         "falling",
         "fading"
       ],
-      "dangers": []
+      "dangers": [],
+      "gaps": [
+        "normal",
+        "double-jump",
+        "skill"
+      ]
     },
     {
       "id": "higher",
@@ -201,6 +216,11 @@
       ],
       "dangers": [
         "punisher"
+      ],
+      "gaps": [
+        "normal",
+        "double-jump",
+        "skill"
       ]
     },
     {
@@ -220,6 +240,11 @@
       "dangers": [
         "punisher",
         "pusher-blocker"
+      ],
+      "gaps": [
+        "normal",
+        "double-jump",
+        "skill"
       ]
     }
   ],

@@ -31,9 +31,19 @@ export interface TierPlan {
   from: number;
   to: number;
   ranges: ClimbRange[];
+  // How many treats Generate places in this stage (owner, 2026-10-28: the World Generator's
+  // stage table). Left out: by the placement chances, as before (levels/treats.ts).
+  treats?: number;
 }
 
 export type PlatformKind = 'standard' | 'leaf' | 'mover';
+
+// A bouncy mushroom on its host platform: where along it (0 = left end, 1 = right end) and,
+// when resized, its cap's width in px.
+export interface ClimbMushroom {
+  at: number;
+  width?: number;
+}
 
 export interface ClimbPlatform {
   kind: PlatformKind;
@@ -46,7 +56,9 @@ export interface ClimbPlatform {
   mover?: { axis: 'x' | 'y'; range: number };
   // A bouncy mushroom standing on this platform (standard or mover only), at a
   // fraction along its surface (0 = left end, 1 = right end).
-  mushroom?: { at: number };
+  // `width`: the cap's width in px (owner, 2026-10-28: resized in the World Builder); left
+  // out, half the host's walkable width (MUSHROOM.capOfHostSurface).
+  mushroom?: ClimbMushroom;
   // A store platform (owner, 2026-10-23): a static standard platform with the world's
   // shop stall on it. Every planned tier after the first opens with one; the owner
   // can add more in manual ranges. Shown as a plain platform in a world without a
@@ -248,7 +260,8 @@ export function storeEveryOf(plan: readonly TierPlan[], tiers: readonly WorldTie
 // are set per climb, each stage its number, all of them generated): the world's stages
 // in order with their floors (one number per planned stage; 0 leaves a stage out), each
 // one generated range; the endless stage follows the last floor.
-export function planFromFloors(tiers: readonly WorldTier[], floors: readonly number[]): TierPlan[] {
+// `treats`: each stage's treat count, in the same order (left out: by chance).
+export function planFromFloors(tiers: readonly WorldTier[], floors: readonly number[], treats?: readonly number[]): TierPlan[] {
   const plan: TierPlan[] = [];
   let next = 1;
   plannedTiers(tiers).forEach((t, i) => {
@@ -256,7 +269,8 @@ export function planFromFloors(tiers: readonly WorldTier[], floors: readonly num
     if (count === 0) return;
     const from = next;
     const to = next + count - 1;
-    plan.push({ tier: t.id, from, to, ranges: [{ from, to, mode: 'auto' }] });
+    const treatCount = treats?.[i];
+    plan.push({ tier: t.id, from, to, ranges: [{ from, to, mode: 'auto' }], ...(treatCount !== undefined && Number.isFinite(treatCount) ? { treats: Math.max(0, Math.round(treatCount)) } : {}) });
     next = to + 1;
   });
   return plan;

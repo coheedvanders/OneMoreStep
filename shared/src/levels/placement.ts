@@ -1,7 +1,8 @@
 import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher, type ClimbWall, type GateKind } from './climb.ts';
 import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
 import { pusherFor, type PusherRules } from './pushers.ts';
-import { platformStart, typeStart, type StageLookup } from './stageAllow.ts';
+import { gapAllowed, platformStart, typeStart, type StageLookup } from './stageAllow.ts';
+import type { StageGap } from '../content/schema.ts';
 import type { StagePlatform } from '../content/schema.ts';
 import { ARC_MARGIN, arcConflicts, BASE_SURFACE, canHop, hopArc, inArc, jumpRise, trunkBox, trunkConflicts, type ReachParams, type Surface } from './reach.ts';
 
@@ -35,6 +36,13 @@ export type { GateKind } from './climb.ts';
 //   runway to line up and build speed; gates never come back to back, none early,
 //   and a double-jump gate only once the player could have earned a double jump.
 //   Every gate is reachable with exactly the help it allows, and not without it.
+// - Floor gaps (owner, 2026-10-28), measured from a floor to the floor after next (#n to
+//   #n+2, the vertical gap the World Builder's Shift + click shows): the backbone's normal
+//   gaps rise `gaps.normal` (so a normal jump can't skip a floor); a double-jump gap's and
+//   a skill gap's target rises `gaps.doubleJump` / `gaps.skill` above the floor before its
+//   runway, out of a normal jump's reach from the runway and within that help's. Each
+//   stage turns them on or off (world.json `gaps`); momentum and wall-bounce gates stay.
+//   After a gate the backbone first gets back into the normal band.
 // - A ramp (Icy Tower): every 100 floors platforms get a little narrower and hops a
 //   little taller, up to a limit; every 50th floor is a wide breather.
 // - Types unlock with height, each with its own weight (Doodle Jump's score-gated
@@ -135,6 +143,8 @@ export interface PlacementRules {
     stackedMinRise: number; // px above the last floor when the two overlap sideways
   };
   ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
+  // The rise from a floor to the floor after next, px, by gap kind (owner, 2026-10-28).
+  gaps: { normal: [number, number]; doubleJump: [number, number]; skill: [number, number] };
   breather: { everyFloors: number; width: number };
   stores: { everyFloors: number };
   // A kind appears from floor `from` with relative weight `weight`.
@@ -203,6 +213,8 @@ export function riseFor(upSpeed: number, p: ReachParams): number {
 export class PlatformGenerator {
   private readonly rules: PlacementRules;
   private readonly reach: PlacementReach;
+  // A double jump without the skill (a double-jump gap's help).
+  private readonly doubleJumpOnly: ReachParams;
   private readonly rng: () => number;
   private lastGateAt = -Infinity; // floor of the last gate target
   private lastDoubleJumpGateAt = 0;
@@ -235,6 +247,7 @@ export class PlatformGenerator {
     this.rules = rules;
     this.storeEvery = options.storeEvery ?? rules.stores.everyFloors;
     this.reach = reach;
+    this.doubleJumpOnly = assistedReach(reach.normal, { doubleJumps: 1, skillRise: 0 });
     this.rng = rng;
     this.gatesOn = options.gates ?? true;
     this.known = options.walls ?? [];
@@ -315,7 +328,7 @@ export class PlatformGenerator {
     const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
     const gateFits = this.gatesOn && floor + 1 <= this.gateLimit;
     if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
-      const canDouble = floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
+      const canDouble = this.gapOn(floor + 1, 'double-jump') && floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
       this.pendingGate = canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate(floor + 1);
       if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
       // A wall gate needs its runway in a set place; if that can't be reached, no gate.
@@ -337,10 +350,35 @@ export class PlatformGenerator {
   private pickGate(floor: number): GateKind {
     const w = { ...this.rules.gates.weights };
     if (floor < platformStart(this.stage?.(floor), 'wallbounce', 0)) w.wall = 0;
+    if (!this.gapOn(floor, 'skill')) w.skill = 0;
     let roll = this.rng() * (w.momentum + w.skill + w.wall);
     if ((roll -= w.momentum) < 0) return 'momentum';
     if ((roll -= w.skill) < 0) return 'skill';
     return 'wall';
+  }
+
+  // Whether the floor's stage has this kind of gap (all of them without a list).
+  private gapOn(floor: number, gap: StageGap): boolean {
+    return gapAllowed(this.stage?.(floor), gap);
+  }
+
+  // The heights the next backbone floor may take with the stage's normal gaps (null: the
+  // usual rise band): two floors up from the floor before the last, `gaps.normal`; a
+  // comfortable normal jump from the last floor; and low enough to let the floor after do
+  // the same. Where that can't be (after a gate or a lifting mover) the last two only, so
+  // the floor after gets back into the band.
+  // `loose`: the last two only (a wall gate's runway, which must also stand in a set place).
+  private normalBand(all: readonly ClimbPlatform[], floor: number, loose = false): [number, number] | null {
+    if (!all.length || !this.gapOn(floor, 'normal')) return null;
+    const prev = all[all.length - 1];
+    const before: ClimbPlatform | Surface = all.length >= 2 ? all[all.length - 2] : BASE_SURFACE;
+    const [a0, a1] = this.rules.gaps.normal;
+    const lo = this.rules.backbone.rise[0];
+    const most = jumpRise(this.reach.normal) * this.reach.normal.riseSafety - 4;
+    const reachable: [number, number] = [topOf(prev) + lo, topOf(prev) + most];
+    const next: [number, number] = [prev.h + a0 - most, prev.h + a1 - lo];
+    const inBand = loose ? null : overlap([before.h + a0, before.h + a1], reachable);
+    return (inBand && overlap(inBand, next)) ?? overlap(reachable, next);
   }
 
   private step(floor: number): number {
@@ -421,7 +459,12 @@ export class PlatformGenerator {
     // and keep heading that way, so the next floors clear the launch's tall arc (the
     // World Generator's old rule; without it the floor after could find no room).
     const cap = isPlatform(prev) && prev.mushroom ? prev.left + prev.mushroom.at * (prev.right - prev.left) : undefined;
+    const strict = this.normalBand(all, floor);
+    const loose = at === undefined ? strict : this.normalBand(all, floor, true);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      // A wall gate's runway may leave the band for its later tries (it must stand where
+      // the trunk needs it).
+      const band = attempt < ATTEMPTS / 2 ? strict : loose;
       const w = Math.round(this.between(width[0], width[1]));
       // Zig-zag: step `dir`-wards; a step that would cross a wall heads back instead.
       let dir = this.dir;
@@ -439,12 +482,14 @@ export class PlatformGenerator {
       c = this.clampCenter(c, w);
       // Keep the least sideways step (relaxed for the last tries, so a floor is found).
       if (at === undefined && cap === undefined && Math.abs(c - prevCenter) < side[0] && attempt < ATTEMPTS * 0.75) continue;
-      const p = this.make(kind(), c, w, prevTop + this.between(rise[0], rise[1]));
+      const p = this.make(kind(), c, w, band ? this.between(band[0], band[1]) : prevTop + this.between(rise[0], rise[1]));
       const span = spanOf(p);
       const overlaps = span[0] < prevSpan[1] && span[1] > prevSpan[0];
       if (overlaps && aboveStore) continue; // the stall would hide it
       if (overlaps) p.h = Math.max(p.h, Math.round(prevTop + stackedMinRise));
       p.h += clearanceLift(all, p, normal);
+      // Lifted out of the normal gaps' band: try another (relaxed for the last tries).
+      if (band && p.h > band[1] + 0.5 && attempt < ATTEMPTS * 0.75) continue;
       if (acceptable(all, prev, p, normal) && this.clearOfTrunks(all, p)) {
         this.dir = cap !== undefined || this.rng() < keepDirection ? dir : dir === 1 ? -1 : 1;
         return p;
@@ -457,15 +502,22 @@ export class PlatformGenerator {
   // platform, so the hard part is the jump.
   private gate(all: readonly ClimbPlatform[], kind: Exclude<GateKind, 'wall'>, floor: number): ClimbPlatform | undefined {
     const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
-    const help = this.reach[kind];
-    const without = kind === 'momentum' ? [this.reach.normal] : kind === 'skill' ? [this.reach.momentum] : [this.reach.momentum, this.reach.skill];
+    // A double-jump or skill gap (owner, 2026-10-28): its target `gaps.doubleJump` /
+    // `gaps.skill` above the floor before the runway, out of a normal jump's reach from the
+    // runway, within the help's (a double jump alone; the weakest pet's skill). A momentum
+    // gate: out of a normal jump's reach, within a full-momentum jump's.
+    const help = kind === 'doubleJump' ? this.doubleJumpOnly : this.reach[kind];
+    const without = [this.reach.normal];
+    const before: ClimbPlatform | Surface = all.length >= 2 ? all[all.length - 2] : BASE_SURFACE;
+    const band = kind === 'momentum' ? null : this.rules.gaps[kind];
     const maxRise = jumpRise(help) * help.riseSafety;
     const minRise = this.riseAt(floor)[0];
     const width = this.widthAt(floor);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const w = Math.round(this.between(width[0], width[1]));
       const c = this.clampCenter(this.between(w / 2 + EDGE, WORLD_WIDTH - w / 2 - EDGE), w);
-      const p = this.make('standard', c, w, prev.h + this.between(minRise, maxRise));
+      const p = this.make('standard', c, w, band ? before.h + this.between(band[0], band[1]) : prev.h + this.between(minRise, maxRise));
+      if (p.h <= prev.h) continue;
       if (canHop(prev, p, help).ok && !without.some((r) => canHop(prev, p, r).ok) && !inRecentArc(all, p, this.reach.normal) && this.clearOfTrunks(all, p)) {
         this.lastGateAt = floor;
         if (kind === 'doubleJump') this.lastDoubleJumpGateAt = floor;
@@ -664,7 +716,12 @@ export class PlatformGenerator {
     for (let c = EDGE + width / 2; c <= WORLD_WIDTH - EDGE - width / 2; c += 20) centers.push(c);
     centers.sort((a, b) => Math.abs(a - aim) - Math.abs(b - aim));
     const most = jumpRise(normal) * normal.riseSafety;
-    for (let rise = this.rules.backbone.rise[0]; rise <= most; rise += 10) {
+    // The normal gaps' band first (the store and breather floors land here too).
+    const rises: number[] = [];
+    const band = all.length ? this.normalBand(all, all.length + 1) : null;
+    if (band) for (let h = band[0]; h <= band[1]; h += 5) rises.push(Math.round(h - prevTop));
+    for (let rise = this.rules.backbone.rise[0]; rise <= most; rise += 10) rises.push(rise);
+    for (const rise of rises) {
       for (const c of centers) {
         const p = this.make('standard', c, width, prevTop + rise);
         const overlaps = p.left < prevSpan[1] && p.right > prevSpan[0];
@@ -679,6 +736,13 @@ export class PlatformGenerator {
     p.h += clearanceLift(all, p, normal);
     return p;
   }
+}
+
+// The overlap of two height bands, or null.
+function overlap(a: readonly [number, number], b: readonly [number, number]): [number, number] | null {
+  const lo = Math.max(a[0], b[0]);
+  const hi = Math.min(a[1], b[1]);
+  return lo <= hi ? [lo, hi] : null;
 }
 
 // A platform's highest walkable point along its path (a vertical mover's peak).

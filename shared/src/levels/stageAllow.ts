@@ -1,4 +1,4 @@
-import type { StageAllow, StageDanger, StagePlatform, WorldTier } from '../content/schema.ts';
+import type { StageAllow, StageDanger, StageGap, StagePlatform, WorldTier } from '../content/schema.ts';
 import { inRanges, planLength, type FloorRange, type TierPlan } from './climb.ts';
 
 // What a stage lets the generator place and the run bring (owner, 2026-10-27: each
@@ -45,6 +45,13 @@ export function platformStart(stage: StageAt | undefined, kind: StagePlatform, t
 export function allowsDanger(stage: StageAt | undefined, kind: StageDanger): boolean {
   const named = stage?.allow?.dangers;
   return !named || named.includes(kind);
+}
+
+// Whether a stage has this kind of floor gap (owner, 2026-10-28; world.json stage `gaps`):
+// without a list, all of them.
+export function gapAllowed(stage: StageAt | undefined, gap: StageGap): boolean {
+  const named = stage?.allow?.gaps;
+  return !named || named.includes(gap);
 }
 
 // Whether a danger comes while the pet stands on `floor`: a climb's own ranges for it

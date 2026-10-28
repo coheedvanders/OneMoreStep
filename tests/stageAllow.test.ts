@@ -12,7 +12,7 @@ import { defaultPlan, evenPlan, type WorldTier } from '../shared/src/levels/clim
 import { generateClimbPlatforms, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
-import { allowsDanger, dangerActive, platformStart, stageAt } from '../shared/src/levels/stageAllow.ts';
+import { allowsDanger, dangerActive, gapAllowed, platformStart, stageAt } from '../shared/src/levels/stageAllow.ts';
 import { StormScheduler } from '../shared/src/levels/storm.ts';
 import { ChaserScheduler } from '../shared/src/levels/chaser.ts';
 
@@ -24,6 +24,7 @@ const raw = () => {
   for (const s of w.stages) {
     delete s.platforms;
     delete s.dangers;
+    delete s.gaps;
   }
   return w;
 };
@@ -94,6 +95,19 @@ test('stage lists are normalised onto the tiers, and wrong ones are rejected', (
   const broken = raw();
   broken.stages[0].dangers = ['storm'];
   assert.throws(() => validateWorld(broken, WORLD_FILE), /stages\[0\]\.dangers/);
+  // Floor gaps (owner, 2026-10-28): a toggle each, normalised like the lists.
+  const gaps = raw();
+  gaps.stages[2].gaps = ['normal', 'skill'];
+  const gapTiers = validateWorld(gaps, WORLD_FILE).tiers;
+  assert.deepEqual(gapTiers[2].allow, { gaps: ['normal', 'skill'] });
+  assert.equal(gapAllowed({ allow: gapTiers[2].allow, from: 1, to: 2 }, 'double-jump'), false);
+  assert.equal(gapAllowed({ allow: gapTiers[2].allow, from: 1, to: 2 }, 'skill'), true);
+  assert.equal(gapAllowed(undefined, 'double-jump'), true, 'no list: all three');
+  for (const bad of [['jump'], ['normal', 'normal'], 'normal']) {
+    const wrong = raw();
+    wrong.stages[0].gaps = bad;
+    assert.throws(() => validateWorld(wrong, WORLD_FILE), /stages\[0\]\.gaps/);
+  }
 });
 
 test('a list keeps a type from its usual floor inside the stage, brings it from the stage start otherwise, or leaves it out', () => {

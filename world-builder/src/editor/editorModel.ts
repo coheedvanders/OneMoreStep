@@ -90,6 +90,9 @@ export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatfo
 
 export const TYPE_NAMES: readonly TypeName[] = ['standard', 'mover', 'temporary', 'store', 'side anchor'];
 
+// A bounce's cap width, px, when resized by hand (owner, 2026-10-28). TEMPORARY limits.
+export const BOUNCE_WIDTH: readonly [number, number] = [40, 400];
+
 // A bounce's place along its host, kept 10–90% (as the properties keep it).
 export function bounceAt(at: number): number {
   return Math.round(Math.min(0.9, Math.max(0.1, at)) * 100) / 100;
@@ -125,9 +128,17 @@ export interface SaveResult {
 
 // What Generate makes (owner, 2026-10-27: set per climb): the floors of each of the
 // world's stages before the endless one (0 leaves a stage out), and the store spacing.
+// Each stage's treats too (owner, 2026-10-28).
 export interface GenerateSetup {
   floors: number[];
+  treats: number[];
   storeEvery: number;
+}
+
+// A stage's treats for a new climb: as many as the placement chances give on average
+// (TREATS.placement route + bonus per floor).
+export function defaultTreats(floors: number): number {
+  return Math.round(floors * (TREATS.placement.route + TREATS.placement.bonus));
 }
 
 export const DEFAULT_STAGE_FLOORS = 200;
@@ -142,7 +153,17 @@ export function setupOf(climb: Climb | null): GenerateSetup {
     const p = climb.plan.find((x) => x.tier === t.id);
     return p ? p.to - p.from + 1 : 0;
   });
-  return { floors, storeEvery: climb ? climbStoreEvery(climb, tiers, PLACEMENT.rules.stores.everyFloors) : PLACEMENT.rules.stores.everyFloors };
+  // A stage's treats: its count, else the generated treats the climb has there (between
+  // its first floor and the next stage's), else the default for its floors.
+  const treats = planned.map((t, i) => {
+    const p = climb?.plan.find((x) => x.tier === t.id);
+    if (!climb || !p) return defaultTreats(floors[i]);
+    if (p.treats !== undefined) return p.treats;
+    const low = p.from > 1 ? climb.platforms[p.from - 2]?.h ?? 0 : -Infinity;
+    const high = climb.platforms[p.to - 1]?.h ?? Infinity;
+    return (climb.treats ?? []).filter((tr) => !tr.hand && tr.h > low && tr.h <= high + 400).length;
+  });
+  return { floors, treats, storeEvery: climb ? climbStoreEvery(climb, tiers, PLACEMENT.rules.stores.everyFloors) : PLACEMENT.rules.stores.everyFloors };
 }
 
 function randomSeed(): number {
@@ -164,7 +185,7 @@ export function blankClimb(type: ClimbType): Climb | null {
   const id = nextClimbId(type);
   if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: planFromFloors(world.tiers, setupOf(null).floors), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: planFromFloors(world.tiers, setupOf(null).floors, setupOf(null).treats), platforms: [], walls: [] };
 }
 
 // What to show when nothing else is open: the world's first saved climb, else a new atlas one.
@@ -310,7 +331,7 @@ class EditorModel {
   generateClimb(setup: GenerateSetup, newSeed = false): void {
     if (newSeed) this.climb.seed = randomSeed();
     const tiers = editorWorld().tiers;
-    const plan = planFromFloors(tiers, setup.floors);
+    const plan = planFromFloors(tiers, setup.floors, setup.treats);
     if (plan.length === 0) throw new Error('Give at least one stage some floors.');
     const storeEvery = Math.max(1, Math.round(setup.storeEvery));
     this.climb.storeEvery = storeEvery;
@@ -520,12 +541,13 @@ class EditorModel {
     return null;
   }
 
-  // Put the bounce on platform `index` at `at` (its own bounce moves there).
-  placeBounce(index: number, at: number): string | null {
+  // Put the bounce on platform `index` at `at` (its own bounce moves there, keeping its
+  // size); `width`: the cap's width in px (left out: the bounce's own, else its host's share).
+  placeBounce(index: number, at: number, width = this.climb.platforms[index]?.mushroom?.width): string | null {
     const problem = this.bounceHostProblem(index);
     if (problem) return this.refuse(problem);
     this.notice = '';
-    this.updatePlatform(index, { mushroom: { at: bounceAt(at) } });
+    this.updatePlatform(index, { mushroom: { at: bounceAt(at), ...(width ? { width: Math.round(width) } : {}) } });
     this.selected = { type: 'bounce', index };
     this.changed(false);
     return null;
@@ -538,8 +560,20 @@ class EditorModel {
     if (this.climb.platforms[to]?.mushroom) return this.refuse(`#${to + 1} already has a bounce.`);
     const problem = this.bounceHostProblem(to);
     if (problem) return this.refuse(problem);
+    const width = this.climb.platforms[from].mushroom?.width;
     this.updatePlatform(from, { mushroom: undefined }, false);
-    return this.placeBounce(to, at);
+    return this.placeBounce(to, at, width);
+  }
+
+  // The bounce's size (owner, 2026-10-28: resized in the live preview): its cap's width in
+  // px, kept BOUNCE_WIDTH; it stays centred where it stands.
+  resizeBounce(index: number, width: number): void {
+    const m = this.climb.platforms[index]?.mushroom;
+    if (!m) return;
+    this.notice = '';
+    this.updatePlatform(index, { mushroom: { ...m, width: Math.round(Math.min(BOUNCE_WIDTH[1], Math.max(BOUNCE_WIDTH[0], width))) } });
+    this.selected = { type: 'bounce', index };
+    this.changed(false);
   }
 
   removeBounce(index: number): void {

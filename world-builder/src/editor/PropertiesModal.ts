@@ -1,6 +1,7 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
+import { BOUNCE_WIDTH, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
+import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
@@ -94,7 +95,9 @@ export class PropertiesModal {
     const canCarry = editorModel.bounceHostProblem(index) === null;
     const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable || (!p.mushroom && !canCarry) });
     mushroom.addEventListener('change', () => update({ mushroom: mushroom.checked ? { at: 0.5 } : undefined }));
-    const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
+    const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { ...p.mushroom, at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
+    // Its size (owner, 2026-10-28): the cap's width, px (until resized, half the platform's).
+    const bounceWidth = numberInput(p.mushroom?.width ?? Math.round((p.right - p.left) * MUSHROOM.capOfHostSurface), (v) => update({ mushroom: { at: p.mushroom?.at ?? 0.5, width: Math.round(Math.min(BOUNCE_WIDTH[1], Math.max(BOUNCE_WIDTH[0], v))) } }), 5);
     // Falling or fading (phase B): plain standard platforms only.
     const behavior = el('select', { disabled: !editable || p.kind !== 'standard' || !!p.mushroom || !!p.store || !!p.mover });
     for (const [v, label] of [['', 'none'], ['falling', 'falling'], ['fading', 'fading']] as const) behavior.append(el('option', { value: v, textContent: label, selected: (p.behavior ?? '') === v }));
@@ -107,7 +110,7 @@ export class PropertiesModal {
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
       el('div', { className: 'row' }, 'Width', width, el('span', { className: 'muted' }, 'or drag its ends')),
       ...(canCarry || p.mushroom ? [el('label', { className: 'row' }, mushroom, 'Bounce on it')] : []),
-      ...(p.mushroom ? [el('div', { className: 'row' }, 'Bounce at %', at)] : []),
+      ...(p.mushroom ? [el('div', { className: 'row' }, 'Bounce at %', at, 'Bounce width', bounceWidth)] : []),
       el('div', { className: 'row', title: 'Falling: drops after you land. Fading: fades out and back in.' }, 'Behaviour', behavior),
     ];
     if (p.anchor) {

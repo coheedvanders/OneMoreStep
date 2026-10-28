@@ -161,15 +161,24 @@ export class EditorPanel {
       input.style.width = '90px';
       return input;
     });
+    // Treats per stage (owner, 2026-10-28): exactly that many are generated there.
+    const treatInputs = planned.map((_, i) => {
+      const input = el('input', { type: 'number', value: String(setup.treats[i] ?? 0), min: '0', step: '5' });
+      input.style.width = '80px';
+      return input;
+    });
     const store = el('input', { type: 'number', value: String(setup.storeEvery), min: '1', step: '10' });
     store.style.width = '90px';
     const total = el('span', { className: 'muted' });
-    const read = (): GenerateSetup => ({ floors: inputs.map((x) => Math.max(0, Math.round(Number(x.value) || 0))), storeEvery: Math.max(1, Math.round(Number(store.value) || 1)) });
+    const count = (x: HTMLInputElement) => Math.max(0, Math.round(Number(x.value) || 0));
+    const read = (): GenerateSetup => ({ floors: inputs.map(count), treats: treatInputs.map(count), storeEvery: Math.max(1, Math.round(Number(store.value) || 1)) });
     const showTotal = () => {
-      const n = read().floors.reduce((a, b) => a + b, 0);
-      total.textContent = `${n} floors, then ${endless.name} (endless) from #${n + 1}.`;
+      const { floors, treats } = read();
+      const n = floors.reduce((a, b) => a + b, 0);
+      const t = treats.reduce((a, b, i) => a + (floors[i] ? b : 0), 0);
+      total.textContent = `${n} floors and ${t} treats, then ${endless.name} (endless) from #${n + 1}.`;
     };
-    for (const x of inputs) x.addEventListener('input', showTotal);
+    for (const x of [...inputs, ...treatInputs]) x.addEventListener('input', showTotal);
     showTotal();
     const generate = el('button', { textContent: 'Generate' });
     generate.title = 'Make the whole climb afresh from this table: every floor generated (a new layout every time)';
@@ -192,9 +201,9 @@ export class EditorPanel {
       }
     });
     const table = el('table', { className: 'stage-table' });
-    table.append(el('tr', {}, el('th', {}, 'Stage'), el('th', {}, 'Floors')));
-    planned.forEach((t, i) => table.append(el('tr', {}, el('td', {}, t.name), el('td', {}, inputs[i]))));
-    table.append(el('tr', {}, el('td', {}, endless.name), el('td', { className: 'muted' }, 'endless')));
+    table.append(el('tr', {}, el('th', {}, 'Stage'), el('th', {}, 'Floors'), el('th', { title: 'How many treats are generated in the stage (one per platform at most; not on movers, bounces or stores)' }, 'Treats')));
+    planned.forEach((t, i) => table.append(el('tr', {}, el('td', {}, t.name), el('td', {}, inputs[i]), el('td', {}, treatInputs[i]))));
+    table.append(el('tr', {}, el('td', {}, endless.name), el('td', { className: 'muted' }, 'endless'), el('td', { className: 'muted' }, 'by chance')));
     this.sections.plan.replaceChildren(
       el('h2', {}, 'Generate'),
       table,

@@ -58,16 +58,21 @@ export function launchRise(p: ReachParams): number {
   return ((p.launchVelocity * p.launchVelocity) / (2 * p.gravity)) * p.launchEfficiency;
 }
 
-export function mushroomHeight(p: ReachParams, host: Surface): number {
-  return (host.right - host.left) * p.mushroomHeightPerHostWidth;
+// The mushroom's cap width: its own (resized in the World Builder), else its host's share.
+export function mushroomWidth(p: ReachParams, host: Surface, mushroom?: { width?: number }): number {
+  return mushroom?.width && mushroom.width > 0 ? mushroom.width : (host.right - host.left) * p.capOfHost;
+}
+
+export function mushroomHeight(p: ReachParams, host: Surface, mushroom?: { width?: number }): number {
+  return (mushroomWidth(p, host, mushroom) * p.mushroomHeightPerHostWidth) / p.capOfHost;
 }
 
 // The mushroom's solid top.
-export function mushroomCap(p: ReachParams, host: Surface, at: number): Surface & { top: number } {
+export function mushroomCap(p: ReachParams, host: Surface, mushroom: { at: number; width?: number }): Surface & { top: number } {
   const width = host.right - host.left;
-  const center = host.left + at * width;
-  const half = (width * p.capOfHost * p.bodyOfCap) / 2;
-  const top = host.h + mushroomHeight(p, host);
+  const center = host.left + mushroom.at * width;
+  const half = (mushroomWidth(p, host, mushroom) * p.bodyOfCap) / 2;
+  const top = host.h + mushroomHeight(p, host, mushroom);
   return { left: center - half, right: center + half, h: top, top };
 }
 
@@ -115,7 +120,7 @@ export function canHop(from: ClimbPlatform | Surface, to: ClimbPlatform | Surfac
       if (jump === 'ok') return { ok: true, how: 'jump' };
       if (jump === 'too far') reason = 'too far';
       if (mushroom) {
-        const cap = mushroomCap(p, a, mushroom.at);
+        const cap = mushroomCap(p, a, mushroom);
         // A launch goes straight up; it takes a moment to reach full air speed.
         const launch = tryTakeOff(cap.top, [cap.left, cap.right], p.launchVelocity, launchRise(p), 0.15, b, land, p);
         if (launch === 'ok') return { ok: true, how: 'launch' };
@@ -234,7 +239,7 @@ export function arcConflicts(
     const catches = surfacePositions(other).some((c) => {
       if (inArc(arc, c)) return true;
       if (!other.mushroom) return false;
-      const cap = mushroomCap(p, c, other.mushroom.at);
+      const cap = mushroomCap(p, c, other.mushroom);
       return inArc(arc, { left: cap.left, right: cap.right, h: cap.top });
     });
     if (catches) hits.push(j);
@@ -305,7 +310,7 @@ export function hopArc(platforms: readonly ClimbPlatform[], i: number, how: 'jum
   const half = p.bodyWidth / 2;
   const toCenter = (b.left + b.right) / 2;
   if (how === 'launch' && fromPlatform?.mushroom) {
-    const cap = mushroomCap(p, a, fromPlatform.mushroom.at);
+    const cap = mushroomCap(p, a, fromPlatform.mushroom);
     const capCenter = (cap.left + cap.right) / 2;
     return {
       corridor: withOvershoot(capCenter, toCenter, half),

@@ -5,11 +5,11 @@ import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
-import { mushroomHeight } from '../../../shared/src/levels/reach';
+import { mushroomHeight, mushroomWidth } from '../../../shared/src/levels/reach';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
-import { bounceAt, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
+import { bounceAt, BOUNCE_WIDTH, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { HazardRangeModal } from './HazardRangeModal';
@@ -108,6 +108,7 @@ export function platformDistance(a: { left: number; right: number; h: number }, 
 type Drag =
   | { type: 'pan'; startY: number; startScroll: number; looking: boolean }
   | { type: 'bounce'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
+  | { type: 'bounceResize'; index: number; width: number; moved: boolean }
   | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
@@ -386,8 +387,10 @@ class PlayEditor {
     if (sel.type === 'treat') return 'Treat selected.';
     if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
     if (sel.type === 'bounce') {
-      const at = editorModel.climb.platforms[sel.index]?.mushroom?.at;
-      return at === undefined ? 'Nothing selected.' : `Bounce on #${sel.index + 1}, ${Math.round(at * 100)}% along it (drag it along or onto another platform).`;
+      const p = editorModel.climb.platforms[sel.index];
+      if (!p?.mushroom) return 'Nothing selected.';
+      const width = Math.round(mushroomWidth(this.reach, p, p.mushroom));
+      return `Bounce on #${sel.index + 1}, ${Math.round(p.mushroom.at * 100)}% along it, ${width} px wide (drag it along or onto another platform; drag its sides to resize).`;
     }
     const p = editorModel.climb.platforms[sel.index];
     if (!p) return 'Nothing selected.';
@@ -509,11 +512,22 @@ class PlayEditor {
 
   // A bounce's box in the view: its cap's width (half its host's), from the host's top to a
   // little over the cap (owner, 2026-10-28: picked on its own, before its platform).
-  private bounceBox(p: { left: number; right: number; h: number; mushroom?: { at: number } }, at = p.mushroom?.at ?? 0.5, center?: number): { left: number; right: number; bottom: number; top: number } {
-    const width = p.right - p.left;
-    const cap = width * this.reach.capOfHost;
-    const x = center ?? p.left + at * width;
-    return { left: x - cap / 2, right: x + cap / 2, bottom: p.h + 6, top: p.h + mushroomHeight(this.reach, p) + cap * 0.2 };
+  // `size`: the bounce's own size to draw (a dragged or resized one), else the platform's.
+  private bounceBox(p: { left: number; right: number; h: number; mushroom?: { at: number; width?: number } }, at = p.mushroom?.at ?? 0.5, center?: number, size: { width?: number } | undefined = p.mushroom): { left: number; right: number; bottom: number; top: number } {
+    const cap = mushroomWidth(this.reach, p, size);
+    const x = center ?? p.left + at * (p.right - p.left);
+    return { left: x - cap / 2, right: x + cap / 2, bottom: p.h + 6, top: p.h + mushroomHeight(this.reach, p, size) + cap * 0.2 };
+  }
+
+  // A side of the selected bounce under the pointer, for resizing it (owner, 2026-10-28).
+  private bounceEdgeAt(x: number, h: number): number | null {
+    const sel = editorModel.selected;
+    if (sel?.type !== 'bounce') return null;
+    const p = editorModel.climb.platforms[sel.index];
+    if (!p?.mushroom) return null;
+    const b = this.bounceBox(p);
+    if (h < b.bottom - EDGE_GRAB || h > b.top + EDGE_GRAB) return null;
+    return Math.abs(x - b.left) <= EDGE_GRAB || Math.abs(x - b.right) <= EDGE_GRAB ? sel.index : null;
   }
 
   // The platform (or the bounce on it) under the pointer.
@@ -621,6 +635,13 @@ class PlayEditor {
       this.live(() => {
         if (editorModel.placeBounce(host, (x - p.left) / (p.right - p.left)) === null) this.reload();
       });
+      return;
+    }
+    const bounceEdge = this.bounceEdgeAt(x, h);
+    if (bounceEdge !== null) {
+      const p = editorModel.climb.platforms[bounceEdge];
+      this.freezeForDrag();
+      this.drag = { type: 'bounceResize', index: bounceEdge, width: mushroomWidth(this.reach, p, p.mushroom), moved: false };
       return;
     }
     const edge = this.edgeAt(x, h, ctrl);
@@ -744,6 +765,11 @@ class PlayEditor {
       const half = (p.right - p.left) / 2;
       drag.x = Math.min(WORLD_WIDTH - half, Math.max(half, snap(x - drag.dx)));
       drag.h = snap(h - drag.dy);
+    } else if (drag.type === 'bounceResize') {
+      // Both sides move together: the bounce stays centred where it stands.
+      const p = editorModel.climb.platforms[drag.index];
+      const center = p.left + (p.mushroom?.at ?? 0.5) * (p.right - p.left);
+      drag.width = Math.min(BOUNCE_WIDTH[1], Math.max(BOUNCE_WIDTH[0], Math.round(Math.abs(x - center)) * 2));
     } else if (drag.type === 'bounce') {
       drag.x = Math.min(WORLD_WIDTH, Math.max(0, Math.round(x - drag.dx)));
       drag.h = Math.round(h - drag.dy);
@@ -771,7 +797,9 @@ class PlayEditor {
     // The measured pair, to keep across a renumbering (a platform moved past another).
     const pair = this.pair();
     const pairRefs = pair?.map((i) => editorModel.climb.platforms[i]);
-    if (drag.type === 'bounce') {
+    if (drag.type === 'bounceResize') {
+      editorModel.resizeBounce(drag.index, drag.width);
+    } else if (drag.type === 'bounce') {
       // Onto the platform under it (its own or another); anywhere else it stays put.
       const host = this.bounceHostAt(drag.x, drag.h);
       if (host === null) {
@@ -914,6 +942,8 @@ class PlayEditor {
       if (p?.mushroom) {
         const b = this.bounceBox(p);
         g.lineStyle(4, 0xffffff, 1).strokeRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
+        // Resize handles at both sides.
+        for (const x of [b.left, b.right]) handle(x - 7, baseY - (b.top + b.bottom) / 2 - 20, 14, 40);
       }
     } else if (sel?.type === 'treat') {
       const t = editorModel.climb.treats?.[sel.index];
@@ -950,6 +980,11 @@ class PlayEditor {
       const b = this.textBox(drag.index);
       const t = editorModel.climb.texts?.[drag.index];
       if (b && t) g.lineStyle(3, 0xf6c945, 1).strokeRect(drag.x - (b.right - b.left) / 2, baseY - drag.h - (b.top - b.bottom) / 2, b.right - b.left, b.top - b.bottom);
+    } else if (drag?.type === 'bounceResize' && drag.moved) {
+      const p = editorModel.climb.platforms[drag.index];
+      const b = this.bounceBox(p, undefined, undefined, { width: drag.width });
+      g.fillStyle(0xf6c945, 0.4).fillRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
+      g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
     } else if (drag?.type === 'bounce' && drag.moved) {
       // Where it would go: on the platform under it (green), or nowhere (red: it stays).
       const host = this.bounceHostAt(drag.x, drag.h);
@@ -957,7 +992,7 @@ class PlayEditor {
       const ok = !!p && host !== null && editorModel.bounceHostProblem(host) === null && (host === drag.index || !p.mushroom);
       const source = editorModel.climb.platforms[drag.index];
       const on = p ?? { left: source.left, right: source.right, h: drag.h };
-      const b = this.bounceBox(on, p ? bounceAt((drag.x - on.left) / (on.right - on.left)) : 0.5, p ? undefined : drag.x);
+      const b = this.bounceBox(on, p ? bounceAt((drag.x - on.left) / (on.right - on.left)) : 0.5, p ? undefined : drag.x, source.mushroom?.width ? source.mushroom : undefined);
       const color = ok ? 0x6fcf73 : 0xff6b5a;
       g.fillStyle(color, 0.4).fillRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);
       g.lineStyle(3, color, 1).strokeRect(b.left, baseY - b.top, b.right - b.left, b.top - b.bottom);

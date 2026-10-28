@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { withSavedLayout } from './savedLayout.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../shared/src/levels/climb.ts';
-import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../shared/src/levels/reach.ts';
+import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, mushroomCap, mushroomHeight, trunkBox, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The real world's tiers (content/worlds/the-sprout-trail/world.json).
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
@@ -223,4 +223,17 @@ test('a trunk beside a hop but below its take-off is not in the way', () => {
   const platforms = [std(100, 250, 500), std(300, 450, 600)];
   const issues = checkClimb({ platforms, walls: [{ faceX: 330, faceDir: -1, bottomH: 0, topH: 480 }] }, P);
   assert.deepEqual(trunkIssues(issues), []);
+});
+
+// A resized bounce (owner, 2026-10-28): its own cap width sets its cap and height; without
+// one, half its host's width as before.
+test('a bounce\'s own width sizes its cap and its height', () => {
+  const host = { left: 100, right: 300, h: 500 };
+  const usual = mushroomCap(P, host, { at: 0.5 });
+  assert.ok(Math.abs(usual.right - usual.left - 200 * P.capOfHost * P.bodyOfCap) < 1e-9);
+  assert.ok(Math.abs(mushroomHeight(P, host) - 200 * P.mushroomHeightPerHostWidth) < 1e-9);
+  const big = mushroomCap(P, host, { at: 0.5, width: 200 });
+  assert.ok(Math.abs(big.right - big.left - 200 * P.bodyOfCap) < 1e-9);
+  assert.ok(Math.abs(mushroomHeight(P, host, { width: 200 }) - 2 * mushroomHeight(P, host)) < 1e-9, 'twice as wide, twice as tall');
+  assert.equal((big.left + big.right) / 2, 200, 'still where it stands');
 });

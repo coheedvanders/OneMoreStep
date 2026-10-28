@@ -169,9 +169,16 @@ export const STAGE_PLATFORMS = ['moving', 'bouncy', 'temporary', 'wallbounce', '
 export type StagePlatform = (typeof STAGE_PLATFORMS)[number];
 export const STAGE_DANGERS = ['punisher', 'chaser', 'pusher-blocker'] as const;
 export type StageDanger = (typeof STAGE_DANGERS)[number];
+// The floor gaps a stage's generated floors may have (owner, 2026-10-28; world.json stage
+// `gaps`, levels/placement.ts): `normal`, the backbone, whose alternate floors (#n to #n+2)
+// rise a set band; `double-jump` and `skill`, the occasional gaps that need that help.
+// Left out: all three.
+export const STAGE_GAPS = ['normal', 'double-jump', 'skill'] as const;
+export type StageGap = (typeof STAGE_GAPS)[number];
 export interface StageAllow {
   platforms?: StagePlatform[];
   dangers?: StageDanger[];
+  gaps?: StageGap[];
 }
 
 export interface StandardArt {
@@ -381,10 +388,11 @@ export function worldAssetPaths(w: WorldContent): string[] {
 //   punisher: [{ main_asset, name, description }]                  (storm art)
 //   chaser: [{ main_asset, name, description }]                    (chaser art)
 //   atlas: atlas art
-//   stages: [{ id?, title, index, bg_asset, start?, platforms?, dangers? }]
+//   stages: [{ id?, title, index, bg_asset, start?, platforms?, dangers?, gaps? }]
 //     (a stage's floors are set per climb in the World Generator since 2026-10-27; an old
 //     file's `floors` is only the default a new climb's table starts with, `intro` is ignored)
-//     (platforms / dangers: what may be generated there, STAGE_PLATFORMS / STAGE_DANGERS)
+//     (platforms / dangers: what may be generated there, STAGE_PLATFORMS / STAGE_DANGERS;
+//     gaps?: the floor gaps there, STAGE_GAPS)
 //   tints?: the visual sub-stages (WorldStages)
 //   effects: { landing, landing-multiplier, running, walking }
 //   platform: { standard, moving, bouncy, temporary, wallbounce, store, pusher-blocker,
@@ -423,7 +431,9 @@ export function normalizeWorld(raw: Obj): Obj {
     backgroundStart: isNum(s.start) ? s.start : i / Math.max(1, n),
     // Every floor is generated (owner, 2026-10-27: no hand-made intro).
     ...(i < n - 1 ? { platforms: isNum(s.floors) ? s.floors : DEFAULT_STAGE_FLOORS, manualIntro: 0 } : { endless: true }),
-    ...(Array.isArray(s.platforms) || Array.isArray(s.dangers) ? { allow: { ...(Array.isArray(s.platforms) ? { platforms: s.platforms } : {}), ...(Array.isArray(s.dangers) ? { dangers: s.dangers } : {}) } } : {}),
+    ...(Array.isArray(s.platforms) || Array.isArray(s.dangers) || Array.isArray(s.gaps)
+      ? { allow: { ...(Array.isArray(s.platforms) ? { platforms: s.platforms } : {}), ...(Array.isArray(s.dangers) ? { dangers: s.dangers } : {}), ...(Array.isArray(s.gaps) ? { gaps: s.gaps } : {}) } }
+      : {}),
   }));
   const pl: Obj = isObj(raw.platform) ? raw.platform : {};
   const fx: Obj = isObj(raw.effects) ? raw.effects : {};
@@ -507,7 +517,7 @@ function checkWorldFile(p: Problems, w: Obj): void {
       if (!isObj(s)) return p.add(path, 'should be an object');
       str(p, s, 'title', path);
       asset(p, s, 'bg_asset', path);
-      for (const [key, known] of [['platforms', STAGE_PLATFORMS], ['dangers', STAGE_DANGERS]] as const) {
+      for (const [key, known] of [['platforms', STAGE_PLATFORMS], ['dangers', STAGE_DANGERS], ['gaps', STAGE_GAPS]] as const) {
         const list = s[key];
         if (list === undefined) continue;
         if (!Array.isArray(list) || !list.every((k) => (known as readonly unknown[]).includes(k)) || new Set(list).size !== list.length) p.add(`${path}.${key}`, `should list each at most once of ${known.join(', ')} (or be left out for all)`);

@@ -12,7 +12,7 @@ import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { restsOn } from '../platforms/contact';
 import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
-import type { Climb, ClimbPlatform, ClimbPusher, ClimbWall } from '../../../shared/src/levels/climb';
+import type { Climb, ClimbMushroom, ClimbPlatform, ClimbPusher, ClimbWall } from '../../../shared/src/levels/climb';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
 import { worldContent } from '../content/content';
 import { multiply, stageTints, type WorldStages } from '../../../shared/src/levels/stages';
@@ -426,7 +426,7 @@ export class ClimbStream {
       const mover = new MovingPlatform(scene, moverPlacement(p, baseY));
       mover.setTint(this.tintFor(index));
       const collider = this.collide(mover.zone);
-      const mushroom = p.mushroom ? this.addMushroom(mover.surface, p.mushroom.at, mover) : undefined;
+      const mushroom = p.mushroom ? this.addMushroom(mover.surface, p.mushroom, mover) : undefined;
       this.movers.push(mover);
       this.spawned.set(index, {
         index,
@@ -480,7 +480,7 @@ export class ClimbStream {
     const zone = addSurfaceBody(scene, p.left, p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
     const collider = this.collide(zone);
     const surface = { left: p.left, right: p.right, top: placement.topY };
-    const mushroom = p.mushroom ? this.addMushroom(surface, p.mushroom.at) : undefined;
+    const mushroom = p.mushroom ? this.addMushroom(surface, p.mushroom) : undefined;
     const stall = p.store && this.options.stall ? new StoreStall(scene, this.options.stall, placement.centerX, placement.topY, placement.surfaceWidth) : undefined;
     this.spawned.set(index, {
       index,
@@ -508,10 +508,13 @@ export class ClimbStream {
     return stageTints(index + 1, this.stages).platform;
   }
 
-  // Mushrooms stand on their host, sized from its surface width (Confirmed).
-  private addMushroom(host: { left: number; right: number; top: number }, at: number, mover?: MovingPlatform) {
+  // Mushrooms stand on their host, sized from its surface width (Confirmed), or their own
+  // cap width when resized in the World Builder (owner, 2026-10-28).
+  private addMushroom(host: { left: number; right: number; top: number }, placed: ClimbMushroom, mover?: MovingPlatform) {
+    const { at } = placed;
     const width = host.right - host.left;
-    const mushroom = new BouncyMushroom(this.scene, host.left + at * width, host.top, width * MUSHROOM.capOfHostSurface);
+    const cap = placed.width && placed.width > 0 ? placed.width : width * MUSHROOM.capOfHostSurface;
+    const mushroom = new BouncyMushroom(this.scene, host.left + at * width, host.top, cap);
     const collider = this.collide(mushroom.zone);
     const entry = { mushroom, mover, at, host: { ...host }, sink: 0 };
     this.mushrooms.push(entry);

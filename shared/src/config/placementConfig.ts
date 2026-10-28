@@ -20,6 +20,13 @@ export const PLACEMENT = {
     // Every 100 floors: 10 px narrower and 3 px taller hops, at most 8 times (rises never
     // past a comfortable normal jump).
     ramp: { everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 },
+    // Floor gaps (owner, 2026-10-28): the rise from a floor to the floor after next (#n to
+    // #n+2, the vertical gap Shift + click shows in the World Builder). Normal gaps make the
+    // backbone (each hop then about 140–147 px, under a normal jump's 199 px, so a normal
+    // jump can't skip a floor); a double-jump gap and a skill gap come now and then, at the
+    // gates' rate, each needing more than a normal jump. Each stage turns them on or off
+    // (world.json `gaps`).
+    gaps: { normal: [280, 293], doubleJump: [300, 460], skill: [400, 500] },
     // Every 50th floor: a wide breather.
     breather: { everyFloors: 50, width: 420 },
     // Every 200th floor: a store platform (owner, 2026-10-24; it replaced one opening each

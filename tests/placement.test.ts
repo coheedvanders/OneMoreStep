@@ -81,9 +81,14 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
             if (variant === 'side') assert.ok(edgeRoom < 3, `seed ${seed}: side trunk #${floor} against the edge (${edgeRoom} px)`);
             else assert.ok(edgeRoom >= 80, `seed ${seed}: gap trunk #${floor} free-standing (${edgeRoom} px)`);
           }
-        } else assert.ok(canHop(prev, pl, reach[kind]).ok, `seed ${seed}: gate #${floor} reachable with ${kind}`);
-        if (kind !== 'momentum' && kind !== 'wall') assert.equal(canHop(prev, pl, reach.momentum).ok, false, `seed ${seed}: gate #${floor} needs more than momentum`);
-        if (kind === 'doubleJump') assert.equal(canHop(prev, pl, reach.skill).ok, false, `seed ${seed}: gate #${floor} needs the double jump`);
+        } else assert.ok(canHop(prev, pl, kind === 'doubleJump' ? assistedReach(P, { doubleJumps: 1, skillRise: 0 }) : reach[kind]).ok, `seed ${seed}: gate #${floor} reachable with ${kind}`);
+        // A double-jump or skill gap (owner, 2026-10-28): its target rises the gap kind's band
+        // above the floor before the runway.
+        if (kind === 'doubleJump' || kind === 'skill') {
+          const rise = pl.h - (i >= 2 ? ps[i - 2].h : 0);
+          const [lo, hi] = RULES.gaps[kind];
+          assert.ok(rise >= lo - 0.5 && rise <= hi + 0.5, `seed ${seed}: ${kind} gap #${floor - 2} → #${floor} rises ${rise}`);
+        }
         // The runway before a gate: a wide plain standard platform.
         const runway = ps[i - 1];
         assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? 160 : 220), `seed ${seed}: runway before #${floor}`);
@@ -113,6 +118,42 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
     assert.deepEqual([...variants].sort(), ['gap', 'shaft', 'side'], 'all three wall layouts over the seeds');
   });
 }
+
+// Normal gaps (owner, 2026-10-28): #n to #n+2 rises RULES.gaps.normal on the backbone.
+// Not around a gate (its own gap), and not where an up-and-down mover or a mushroom sits
+// one or two floors back (the next floor clears the mover's peak or the launch's arc).
+function normalGapShare(ps: readonly { h: number; mover?: { axis: string }; mushroom?: unknown }[], gates: ReadonlySet<number>): number {
+  let inBand = 0;
+  let n = 0;
+  for (let i = 2; i < ps.length; i++) {
+    const floor = i + 1;
+    if (gates.has(floor) || gates.has(floor - 1)) continue;
+    if ([ps[i - 1], ps[i - 2]].some((q) => q.mover?.axis === 'y' || q.mushroom)) continue;
+    n++;
+    const rise = ps[i].h - ps[i - 2].h;
+    if (rise >= RULES.gaps.normal[0] - 0.5 && rise <= RULES.gaps.normal[1] + 0.5) inBand++;
+  }
+  return inBand / n;
+}
+
+test('normal gaps: alternate floors (#n to #n+2) rise 280–293 px on the backbone', () => {
+  for (const [reach, seed] of [[BOBA, 1], [CHOCO, 77], [BOBA, 2026]] as const) {
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, reach);
+    const share = normalGapShare(climb.platforms, new Set(generator.gates.map((g) => g.floor)));
+    assert.ok(share > 0.95, `seed ${seed}: ${(share * 100).toFixed(1)}% of backbone floors in the normal band`);
+  }
+});
+
+test("a stage's gap toggles: without double-jump and skill gaps none come; without normal gaps the backbone keeps its old spacing", () => {
+  const only = (gaps: ('normal' | 'double-jump' | 'skill')[]) => world.tiers.map((t) => ({ ...t, allow: { ...t.allow, gaps } }));
+  const plain = randomClimb(world.id, only(['normal']), 5, RULES, BOBA);
+  assert.deepEqual(plain.generator.gates.filter((g) => g.kind === 'doubleJump' || g.kind === 'skill'), []);
+  assert.ok(plain.generator.gates.some((g) => g.kind === 'momentum') && plain.generator.gates.some((g) => g.kind === 'wall'), 'momentum and wall gates stay');
+  const old = randomClimb(world.id, only(['double-jump', 'skill']), 5, RULES, BOBA);
+  const share = normalGapShare(old.climb.platforms, new Set(old.generator.gates.map((g) => g.floor)));
+  assert.ok(share < 0.5, `${(share * 100).toFixed(1)}% in the band without normal gaps`);
+  assert.ok(old.generator.gates.some((g) => g.kind === 'doubleJump') && old.generator.gates.some((g) => g.kind === 'skill'));
+});
 
 test('a normal jump never skips a floor: no higher platform sits in the arc of a normal hop', () => {
   for (const [reach, seed] of [[BOBA, 3], [CHOCO, 11]] as const) {
