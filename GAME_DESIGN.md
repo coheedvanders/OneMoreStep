@@ -570,7 +570,7 @@ Behavior:
 - Tune bounce strength and animation timing through playtesting.
 
 Placement and collision (**Confirmed**, 2026-10-21; revised 2026-10-22):
-- Bouncy mushrooms only appear on top of standard or moving platforms, or side anchors (owner, 2026-10-28; placed by hand), never on their own. On a moving platform, the mushroom moves with it.
+- Bouncy mushrooms only appear on top of standard or moving platforms, or side anchors (owner, 2026-10-28; by hand and generated), never on their own. On a moving platform, the mushroom moves with it.
 - A mushroom is scaled down to suit its host platform (temporary: cap width = half the host's walkable width), unless it was resized in the World Builder (owner, 2026-10-28: "make the bounce platform size resizeable from the preview"): then its own cap width, 40–400 px, its height growing with it (climb `mushroom.width`).
 - The mushroom is **jump-through** like every platform (owner, 2026-10-22). It was solid at first, but a solid mushroom stopped jumps from the platform below dead ("bumping the head"). Only its top collides: the pet passes through it from below and from the sides, and lands on it from above.
 
@@ -688,8 +688,8 @@ Art: the sheet is one long platform with six stalls standing on it (closed → o
 - A branch growing from the left or right edge of the screen (the art mirrored for the right): a plain standard platform for landing, one-way collision and standing (§7.1), its bare end flush with the edge.
 - Landing on it may shake something loose: a falling leaf, a floating mote (each restores mana when touched, §8), or a little ultimate charge (+10, a glowing orb with the pet's ultimate icon that floats up to be caught). With nothing, "nothing here" shows under the platform and fades after 2 s. Once per landing.
 - **Temporary** chances (`SIDE_ANCHOR`, configurable): leaf 30%, mote 25%, ultimate charge 10% (owner: "just 10%, configurable"), else nothing.
-- Placed by hand (the toolbox's Side anchor goes to the nearer edge); the generator doesn't place them.
-- **On a wallbounce** (owner, 2026-10-28: "make the side anchor platform anchorable to wall bounce too"): a side anchor at a wallbounce's height on its side grows from the trunk's face instead of the edge, and follows the face when the trunk is moved, resized or removed (back to the edge). It can carry a bounce (owner, the same day), by hand; the generator places no side anchors, so none of its bounces stand on one (Open: whether it should).
+- Placed by hand (the toolbox's Side anchor goes to the nearer edge), and **generated** since 2026-10-28 (owner: "yes", the generator places side anchors, some with a bounce): an ordinary backbone floor that is a side anchor, flush with the edge nearer where the zig-zag puts it, from #40 (weight 0.5 against standard's 4), with a bounce from #120 (weight 0.25) (temporary); never falling or fading, never a wall pusher's platform. A stage's Platforms list names it (`side-anchor`); The Sprout Trail's five stages list it. About 70 per 999 floors, about 20 of them with a bounce.
+- **On a wallbounce** (owner, 2026-10-28: "make the side anchor platform anchorable to wall bounce too"): a side anchor at a wallbounce's height on its side grows from the trunk's face instead of the edge, and follows the face when the trunk is moved, resized or removed (back to the edge). It can carry a bounce (owner, the same day), by hand or generated (above). Generated side anchors grow from the edge only: the generator keeps floors out of a trunk's way, so none grows from a generated trunk.
 
 ## 8. World 1 — The Sprout Trail
 
@@ -920,7 +920,6 @@ Approved since the first draft: additional worlds beyond The Sprout Trail (owner
 Current temporary values for every item are in `TECH_STACK.md`.
 
 Run length and difficulty:
-- Whether the generator should place side anchors (and bounces on them, and on side anchors grown from wallbounces): today only by hand (owner, 2026-10-28: a bounce on side anchors "by hand or auto generated").
 - How long a typical run should last, and where a typical player should fall. This decides the size of a climb, its tiers, and the platform that unlocks the next world (§2).
 - Placement tuning (`placementConfig.ts`): rises, widths, sideways steps, type unlock floors, gate rates and wall layouts, and how strict "reachable" is; whether a world should get its own values.
 

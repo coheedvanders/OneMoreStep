@@ -37,9 +37,9 @@ export function behaviorChance(kind: PlatformBehavior, floor: number, chances: H
 }
 
 // A platform that can take a behaviour: a plain static standard one (no mover, no
-// mushroom, no store, no behaviour yet).
+// mushroom, no store, no side anchor, no behaviour yet).
 export function canTakeBehavior(p: ClimbPlatform): boolean {
-  return p.kind === 'standard' && !p.mover && !p.mushroom && !p.store && !p.behavior;
+  return p.kind === 'standard' && !p.mover && !p.mushroom && !p.store && !p.anchor && !p.behavior;
 }
 
 // A platform the pet can't stand on for long: a leaf, or a falling or fading one. After

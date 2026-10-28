@@ -178,6 +178,36 @@ test('the combinations (normal + double jump, + skill, + both) are gaps of their
   assert.ok(only.some((g) => g.gap) && only.every((g) => !g.gap || g.gap.startsWith('normal-')));
 });
 
+// Side anchors (owner, 2026-10-28: generated, some with a bounce): with the world's
+// side-anchor art they come from their unlock floor, flush with an edge, as normal hops;
+// those with a bounce later; never falling or fading; none where a stage's list leaves
+// them out.
+test('generated side anchors: flush with an edge, some with a bounce, normal hops, never falling or fading', () => {
+  const art = world.platforms.sideAnchor!;
+  const gap = (art.surfaceX[0] - art.bbox[0]) / (art.surfaceX[1] - art.surfaceX[0]);
+  const rules: PlacementRules = { ...RULES, sideAnchorGap: gap };
+  const from = (k: string) => RULES.unlocks.find((u) => u.kind === k)!.from;
+  for (const [reach, seed] of [[BOBA, 4], [CHOCO, 21]] as const) {
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, rules, reach);
+    const ps = climb.platforms;
+    const gates = new Set(generator.gates.map((g) => g.floor));
+    const anchors = ps.map((p, i) => ({ p, floor: i + 1 })).filter(({ p }) => p.anchor);
+    assert.ok(anchors.length >= 20, `seed ${seed}: ${anchors.length} side anchors`);
+    assert.ok(anchors.some(({ p }) => p.mushroom), `seed ${seed}: some with a bounce`);
+    for (const { p, floor } of anchors) {
+      assert.ok(floor >= from('anchor'), `seed ${seed}: #${floor} not before #${from('anchor')}`);
+      if (p.mushroom) assert.ok(floor >= from('anchorMushroom'), `seed ${seed}: bounce on #${floor}`);
+      const w = p.right - p.left;
+      const expected = p.anchor === 'left' ? Math.round(w * gap) : Math.round(720 - w * gap - w);
+      assert.ok(Math.abs(p.left - expected) <= 1, `seed ${seed}: #${floor} flush with the ${p.anchor} edge`);
+      assert.equal(p.behavior, undefined);
+      if (!gates.has(floor)) assert.ok(canHop(ps[floor - 2] ?? BASE_SURFACE, p, P).ok, `seed ${seed}: #${floor} a normal hop`);
+    }
+  }
+  const none = world.tiers.map((t) => ({ ...t, allow: { ...t.allow, platforms: (t.allow?.platforms ?? []).filter((k) => k !== 'side-anchor') } }));
+  assert.ok(!randomClimb(world.id, none, 4, rules, BOBA).climb.platforms.some((p) => p.anchor), 'none where the lists leave them out');
+});
+
 test('a normal jump never skips a floor: no higher platform sits in the arc of a normal hop', () => {
   for (const [reach, seed] of [[BOBA, 3], [CHOCO, 11]] as const) {
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, reach);

@@ -164,8 +164,8 @@ export interface WorldTier {
 }
 
 // The platform types and dangers a stage can list (generated ones only: standard
-// floors and stores always come; side anchors are placed by hand).
-export const STAGE_PLATFORMS = ['moving', 'bouncy', 'temporary', 'wallbounce', 'falling', 'fading'] as const;
+// floors and stores always come; side anchors are generated since 2026-10-28, owner).
+export const STAGE_PLATFORMS = ['moving', 'bouncy', 'temporary', 'wallbounce', 'falling', 'fading', 'side-anchor'] as const;
 export type StagePlatform = (typeof STAGE_PLATFORMS)[number];
 export const STAGE_DANGERS = ['punisher', 'chaser', 'pusher-blocker'] as const;
 export type StageDanger = (typeof STAGE_DANGERS)[number];

@@ -150,7 +150,8 @@
         "bouncy",
         "temporary",
         "wallbounce",
-        "falling"
+        "falling",
+        "side-anchor"
       ],
       "dangers": [],
       "gaps": [
@@ -170,7 +171,8 @@
         "bouncy",
         "temporary",
         "wallbounce",
-        "falling"
+        "falling",
+        "side-anchor"
       ],
       "dangers": [],
       "gaps": [
@@ -191,7 +193,8 @@
         "temporary",
         "wallbounce",
         "falling",
-        "fading"
+        "fading",
+        "side-anchor"
       ],
       "dangers": [],
       "gaps": [
@@ -212,7 +215,8 @@
         "temporary",
         "wallbounce",
         "falling",
-        "fading"
+        "fading",
+        "side-anchor"
       ],
       "dangers": [
         "punisher"
@@ -235,7 +239,8 @@
         "temporary",
         "wallbounce",
         "falling",
-        "fading"
+        "fading",
+        "side-anchor"
       ],
       "dangers": [
         "punisher",

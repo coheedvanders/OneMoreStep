@@ -55,7 +55,9 @@ export type { GateKind } from './climb.ts';
 //   mover (the pet would wait for it, and a leaf collapses about 1 s after landing).
 // Pure, no Phaser, so it can be unit-tested (tests/placement.test.ts).
 
-export type PlacementKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom';
+// `anchor`: a side anchor, a branch from the world's edge (owner, 2026-10-28: generated);
+// `anchorMushroom`: one carrying a bounce.
+export type PlacementKind = 'standard' | 'leaf' | 'moverX' | 'moverY' | 'mushroom' | 'moverMushroom' | 'anchor' | 'anchorMushroom';
 // The floor a stage-listable type first comes at by the usual rules: for movers and
 // mushrooms the earliest of their kinds' unlocks, gates for wallbounce, the hazards'
 // and pushers' first floors (levels/stageAllow.ts; the World Builder shows lists from it).
@@ -65,7 +67,9 @@ export function typeUsualStart(rules: PlacementRules, type: StagePlatform | 'pus
     case 'moving':
       return unlock('moverX', 'moverY', 'moverMushroom');
     case 'bouncy':
-      return unlock('mushroom', 'moverMushroom');
+      return unlock('mushroom', 'moverMushroom', 'anchorMushroom');
+    case 'side-anchor':
+      return unlock('anchor', 'anchorMushroom');
     case 'temporary':
       return unlock('leaf');
     case 'wallbounce':
@@ -86,6 +90,8 @@ const KIND_NEEDS: Record<PlacementKind, readonly StagePlatform[]> = {
   moverY: ['moving'],
   mushroom: ['bouncy'],
   moverMushroom: ['moving', 'bouncy'],
+  anchor: ['side-anchor'],
+  anchorMushroom: ['side-anchor', 'bouncy'],
 };
 // How the pet gets onto a generated trunk from its launch platform (owner, 2026-10-28: a
 // mix): a normal jump, or a jump that needs one of the stage's help gaps.
@@ -150,6 +156,10 @@ export interface PlacementRules {
     stackedMinRise: number; // px above the last floor when the two overlap sideways
   };
   ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
+  // A side anchor's bare end to its walkable surface, as a share of the surface's width
+  // (the world's side-anchor art; game/src/levels/reachConfig.ts placementRules). Left
+  // out (a world without the art): no side anchors are generated.
+  sideAnchorGap?: number;
   // The rise from a floor to the floor after next, px, by gap kind (owner, 2026-10-28).
   gaps: Record<'normal' | 'doubleJump' | 'skill' | 'normalDoubleJump' | 'normalSkill' | 'normalDoubleJumpSkill', [number, number]>;
   breather: { everyFloors: number; width: number };
@@ -439,7 +449,9 @@ export class PlatformGenerator {
       const needs = KIND_NEEDS[u.kind];
       return needs.length ? Math.max(...needs.map((need) => platformStart(stage, need, typeUsualStart(this.rules, need), u.from))) : u.from;
     };
-    const allowed = (k: PlacementKind) => !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom')) && !(afterLeafOrMover && k.startsWith('mover'));
+    const hasAnchors = this.rules.sideAnchorGap !== undefined;
+    const allowed = (k: PlacementKind) =>
+      !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom' || k === 'anchorMushroom')) && !(afterLeafOrMover && k.startsWith('mover')) && (hasAnchors || !k.startsWith('anchor'));
     const open = this.rules.unlocks.filter((u) => floor >= startOf(u) && u.weight > 0 && allowed(u.kind));
     const total = open.reduce((s, u) => s + u.weight, 0);
     let roll = this.rng() * total;
@@ -699,6 +711,16 @@ export class PlatformGenerator {
   }
 
   private make(kind: PlacementKind, center: number, width: number, h: number): ClimbPlatform {
+    // A side anchor (owner, 2026-10-28): on the edge nearer `center`, its bare end flush
+    // with it, as the editor and the game place one.
+    if ((kind === 'anchor' || kind === 'anchorMushroom') && this.rules.sideAnchorGap !== undefined) {
+      const side = center < WORLD_WIDTH / 2 ? 'left' : 'right';
+      const gap = width * this.rules.sideAnchorGap;
+      const left = Math.round(side === 'left' ? gap : WORLD_WIDTH - gap - width);
+      const p: ClimbPlatform = { kind: 'standard', left, right: left + width, h: Math.round(h), anchor: side };
+      if (kind === 'anchorMushroom') p.mushroom = { at: Math.round(this.between(0.35, 0.75) * 100) / 100 };
+      return p;
+    }
     const left = Math.round(center - width / 2);
     const p: ClimbPlatform = { kind: kind === 'leaf' ? 'leaf' : kind.startsWith('mover') ? 'mover' : 'standard', left, right: left + width, h: Math.round(h) };
     if (kind === 'moverX' || kind === 'moverMushroom') {

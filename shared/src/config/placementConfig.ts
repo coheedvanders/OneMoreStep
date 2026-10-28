@@ -43,6 +43,9 @@ export const PLACEMENT = {
       { kind: 'mushroom', from: 90, weight: 0.8 },
       { kind: 'moverY', from: 150, weight: 0.6 },
       { kind: 'moverMushroom', from: 250, weight: 0.4 },
+      // Side anchors (owner, 2026-10-28: generated, some with a bounce), TEMPORARY.
+      { kind: 'anchor', from: 40, weight: 0.5 },
+      { kind: 'anchorMushroom', from: 120, weight: 0.25 },
     ],
     moverRange: [80, 200],
     gates: {

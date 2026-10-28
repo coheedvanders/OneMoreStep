@@ -72,9 +72,14 @@ function skillRiseOf(skill: PetSkill, p: ReachParams): number {
 
 // The placement rules for a world (owner, 2026-10-28): its generated trunks' heights when
 // it sets them (world.json platform.wallbounce.generatedHeight), else the rules' own.
+// Its side-anchor art lets the generator place side anchors (owner, 2026-10-28).
 export function placementRules(world: WorldContent = currentWorld()): PlacementRules {
   const heights = world.platforms.wallbounce.generatedHeight;
-  if (!heights) return PLACEMENT.rules;
+  const anchor = world.platforms.sideAnchor;
   const { gates } = PLACEMENT.rules;
-  return { ...PLACEMENT.rules, gates: { ...gates, wall: { ...gates.wall, height: [heights[0], heights[1]] } } };
+  return {
+    ...PLACEMENT.rules,
+    ...(heights ? { gates: { ...gates, wall: { ...gates.wall, height: [heights[0], heights[1]] } } } : {}),
+    ...(anchor ? { sideAnchorGap: (anchor.surfaceX[0] - anchor.bbox[0]) / (anchor.surfaceX[1] - anchor.surfaceX[0]) } : {}),
+  };
 }

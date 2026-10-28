@@ -77,7 +77,7 @@ export function pusherFor(
   waitMs: number,
   offsetMs: number,
 ): ClimbPusher | null {
-  if (target.kind !== 'standard' || target.mover || target.mushroom || target.store || target.gate || target.behavior) return null;
+  if (target.kind !== 'standard' || target.mover || target.mushroom || target.store || target.gate || target.behavior || target.anchor) return null;
   if (!before || isTimeLimited(before)) return null;
   const side: -1 | 1 = (target.left + target.right) / 2 < WORLD_WIDTH / 2 ? -1 : 1;
   const reach = (side < 0 ? target.right : WORLD_WIDTH - target.left) + rules.margin;
