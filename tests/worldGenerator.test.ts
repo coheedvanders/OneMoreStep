@@ -4,15 +4,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { withSavedLayout } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
-import { defaultPlan, evenPlan, planLength, planProblems, progressForPlatform, storeEveryOf, tierOf } from '../shared/src/levels/climb.ts';
+import { climbStoreEvery, defaultPlan, evenPlan, planFromFloors, planLength, planProblems, progressForPlatform, storeEveryOf, tierOf } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, generateRange } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import { checkClimb, type ReachParams } from '../shared/src/levels/reach.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
-const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
+// The tiers with the stage sizes the saved climbs use (tests/savedLayout.ts).
+const TIERS = withSavedLayout(validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers);
 
 const P: ReachParams = {
   jumpVelocity: 1040,
@@ -93,4 +95,23 @@ test('Range generate carries on from the floor below, and past the end grows the
   assert.deepEqual(errors(grown, [...walls, ...more.walls]), []);
   const toStore = generateRange(grown, 1101, 1200, 4, RULES, CLIMB, 200, walls);
   assert.equal(toStore.platforms[99].store, true, '#1200 is a store');
+});
+
+// The World Generator's stage table (owner, 2026-10-27): each climb sets its own floors per
+// stage and its store spacing; every floor is generated.
+test('a climb\'s stage table makes its plan, all generated; 0 leaves a stage out', () => {
+  const plan = planFromFloors(TIERS, [50, 0, 120, 30]);
+  assert.deepEqual(plan.map((t) => [t.tier, t.from, t.to]), [[TIERS[0].id, 1, 50], [TIERS[2].id, 51, 170], [TIERS[3].id, 171, 200]]);
+  assert.ok(plan.every((t) => t.ranges.length === 1 && t.ranges[0].mode === 'auto'), 'no hand-made stretch');
+  assert.deepEqual(planProblems(plan), []);
+  assert.equal(planLength(plan), 200);
+  assert.equal(tierOf(plan, 201, TIERS), TIERS[TIERS.length - 1].id, 'the endless stage after the last floor');
+  const made = generateClimbPlatforms(plan, TIERS, 3, RULES, CLIMB, undefined, undefined, [], { storeEvery: 40, reference: plan });
+  assert.equal(made.platforms.length, 200);
+  assert.deepEqual(made.platforms.flatMap((p, i) => (p.store ? [i + 1] : [])), [40, 80, 120, 160, 200], 'a store every 40 floors');
+});
+
+test('a climb\'s own store spacing wins; without one, the old rule', () => {
+  assert.equal(climbStoreEvery({ plan: defaultPlan(TIERS), storeEvery: 75 }, TIERS, 200), 75);
+  assert.equal(climbStoreEvery({ plan: defaultPlan(TIERS) }, TIERS, 200), 200);
 });

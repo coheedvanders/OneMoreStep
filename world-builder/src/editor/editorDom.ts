@@ -42,6 +42,9 @@ const CSS = `
 .editor-card .issues div:hover { text-decoration: underline; }
 .editor-card .mode-manual { color: #a87b00; font-weight: 700; }
 .editor-card .mode-auto { color: #5f7384; font-weight: 700; }
+.editor-card table.stage-table { border-collapse: collapse; margin: 4px 0 6px; }
+.editor-card table.stage-table th { text-align: left; color: #7a6a55; font-size: 13px; padding: 2px 14px 4px 0; }
+.editor-card table.stage-table td { padding: 3px 14px 3px 0; }
 
 .editor-shade { position: fixed; inset: 0; background: rgba(29, 58, 43, 0.55); }
 .editor-card.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px));
@@ -85,6 +88,29 @@ export async function runBusy<T>(message: string, work: () => T): Promise<T> {
   } finally {
     shade.remove();
   }
+}
+
+// A yes/no question in the editor's own card (owner, 2026-10-27: Generate "did nothing";
+// the browser's confirm() box can be suppressed in an embedded browser, which answers
+// it with Cancel at once). Resolves true for `ok`, false for Cancel, ✕, Esc or the shade.
+export function askConfirm(title: string, message: string, ok: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let answered = false;
+    const answer = (yes: boolean) => {
+      if (answered) return;
+      answered = true;
+      modal.destroy();
+      resolve(yes);
+    };
+    const modal = new Modal('editor-confirm', () => answer(false), 70);
+    const yes = el('button', { textContent: ok });
+    yes.addEventListener('click', () => answer(true));
+    const no = el('button', { className: 'secondary', textContent: 'Cancel' });
+    no.addEventListener('click', () => answer(false));
+    modal.setContent(title, el('div', {}, message), el('div', { className: 'row' }, yes, no));
+    modal.open();
+    yes.focus();
+  });
 }
 
 // A short message at the top of the screen that fades by itself.

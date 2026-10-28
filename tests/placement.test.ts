@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { savedWorld } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { mulberry32, randomClimb } from '../shared/src/levels/generator.ts';
@@ -26,7 +27,8 @@ const BOBA = reachFor(900);
 const CHOCO = reachFor(1150);
 // The shipped rules.
 const RULES: PlacementRules = PLACEMENT.rules;
-const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+// The world with the stage sizes its saved climbs use (tests/savedLayout.ts).
+const world = savedWorld();
 
 test('assisted reach: a normal jump plus a double jump plus the skill; momentum: 1.5× height at run speed', () => {
   const pounce = riseFor(900, P);

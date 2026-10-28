@@ -381,7 +381,9 @@ export function worldAssetPaths(w: WorldContent): string[] {
 //   punisher: [{ main_asset, name, description }]                  (storm art)
 //   chaser: [{ main_asset, name, description }]                    (chaser art)
 //   atlas: atlas art
-//   stages: [{ id?, title, index, bg_asset, floors?, intro?, start?, platforms?, dangers? }]
+//   stages: [{ id?, title, index, bg_asset, start?, platforms?, dangers? }]
+//     (a stage's floors are set per climb in the World Generator since 2026-10-27; an old
+//     file's `floors` is only the default a new climb's table starts with, `intro` is ignored)
 //     (platforms / dangers: what may be generated there, STAGE_PLATFORMS / STAGE_DANGERS)
 //   tints?: the visual sub-stages (WorldStages)
 //   effects: { landing, landing-multiplier, running, walking }
@@ -419,7 +421,8 @@ export function normalizeWorld(raw: Obj): Obj {
     name: s.title,
     background: s.bg_asset,
     backgroundStart: isNum(s.start) ? s.start : i / Math.max(1, n),
-    ...(i < n - 1 ? { platforms: isNum(s.floors) ? s.floors : DEFAULT_STAGE_FLOORS, manualIntro: isNum(s.intro) ? s.intro : 0 } : { endless: true }),
+    // Every floor is generated (owner, 2026-10-27: no hand-made intro).
+    ...(i < n - 1 ? { platforms: isNum(s.floors) ? s.floors : DEFAULT_STAGE_FLOORS, manualIntro: 0 } : { endless: true }),
     ...(Array.isArray(s.platforms) || Array.isArray(s.dangers) ? { allow: { ...(Array.isArray(s.platforms) ? { platforms: s.platforms } : {}), ...(Array.isArray(s.dangers) ? { dangers: s.dangers } : {}) } } : {}),
   }));
   const pl: Obj = isObj(raw.platform) ? raw.platform : {};

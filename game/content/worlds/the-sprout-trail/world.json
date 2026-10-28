@@ -145,8 +145,6 @@
       "index": 1,
       "bg_asset": "world/the-sprout-trail/background/background-starting.jpg",
       "start": 0,
-      "floors": 100,
-      "intro": 20,
       "platforms": [
         "moving",
         "bouncy",
@@ -162,8 +160,6 @@
       "index": 2,
       "bg_asset": "world/the-sprout-trail/background/background-lower.jpg",
       "start": 0.15,
-      "floors": 200,
-      "intro": 15,
       "platforms": [
         "moving",
         "bouncy",
@@ -179,8 +175,6 @@
       "index": 3,
       "bg_asset": "world/the-sprout-trail/background/background-mid.jpg",
       "start": 0.35,
-      "floors": 300,
-      "intro": 15,
       "platforms": [
         "moving",
         "bouncy",
@@ -197,8 +191,6 @@
       "index": 4,
       "bg_asset": "world/the-sprout-trail/background/background-higher.jpg",
       "start": 0.55,
-      "floors": 399,
-      "intro": 20,
       "platforms": [
         "moving",
         "bouncy",

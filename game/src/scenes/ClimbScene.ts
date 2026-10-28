@@ -32,7 +32,7 @@ import { ensureHudFont, hudText } from '../ui/hudFont';
 import { DustTrail, type TrailLook } from '../effects/DustTrail';
 import { Pet } from '../entities/Pet';
 import { climbTypeOf, type ClimbType } from '../../../shared/src/levels/climb';
-import { centerOf, defaultPlan, progressForPlatform, storeEveryOf, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
+import { centerOf, climbStoreEvery, defaultPlan, progressForPlatform, tierIndexOf, tierOf, type Climb, type ClimbPlatform, type ClimbPusher, type ClimbWall } from '../../../shared/src/levels/climb';
 import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { canTarget, StormScheduler } from '../../../shared/src/levels/storm';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
@@ -1515,7 +1515,7 @@ export class ClimbScene extends Phaser.Scene {
       new PlatformGenerator(PLACEMENT.rules, placementReach(petContent(getSelectedPet()).skill), mulberry32(Math.floor(Math.random() * 2 ** 31)), {
         walls: this.climb.walls,
         // Stores carry on at the climb's spacing (a tier's share in an evenly split climb).
-        storeEvery: storeEveryOf(this.climb.plan, this.tiers, PLACEMENT.rules.stores.everyFloors),
+        storeEvery: climbStoreEvery(this.climb, this.tiers, PLACEMENT.rules.stores.everyFloors),
         stage: stageAt(this.climb.plan, this.tiers),
       });
     const gen = this.endlessGen;

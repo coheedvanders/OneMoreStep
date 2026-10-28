@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { withSavedLayout } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, evenPlan, type WorldTier } from '../shared/src/levels/climb.ts';
@@ -52,8 +53,8 @@ const REACH: PlacementReach = {
 };
 
 test('the saved world\'s stage lists generate the same climbs as the usual rules', () => {
-  const listed = validateWorld(saved(), WORLD_FILE).tiers;
-  const usual = validateWorld(raw(), WORLD_FILE).tiers;
+  const listed = withSavedLayout(validateWorld(saved(), WORLD_FILE).tiers);
+  const usual = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   assert.ok(listed.every((t) => t.allow?.platforms && t.allow.dangers), 'every stage has its lists');
   for (const plan of [defaultPlan(usual), evenPlan(usual, 1000)]) {
     for (const seed of [7, 99]) {
@@ -69,7 +70,7 @@ test('the saved world\'s stage lists generate the same climbs as the usual rules
 });
 
 test('a stage without lists allows everything (the usual rules)', () => {
-  const tiers = validateWorld(raw(), WORLD_FILE).tiers;
+  const tiers = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   assert.ok(tiers.every((t) => t.allow === undefined));
   const stage = stageAt(defaultPlan(tiers), tiers)(10);
   assert.equal(platformStart(stage, 'temporary', 30), 30, 'its usual floor');
@@ -96,7 +97,7 @@ test('stage lists are normalised onto the tiers, and wrong ones are rejected', (
 });
 
 test('a list keeps a type from its usual floor inside the stage, brings it from the stage start otherwise, or leaves it out', () => {
-  const base = validateWorld(raw(), WORLD_FILE).tiers;
+  const base = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   const last = base.length - 1;
   const tiers: WorldTier[] = base.map((t, i) => (i === 0 ? { ...t, allow: { platforms: ['temporary', 'fading'], dangers: ['punisher'] } } : i === last ? { ...t, allow: { dangers: ['chaser'] } } : t));
   const at = stageAt(defaultPlan(tiers), tiers);
@@ -126,7 +127,7 @@ test('the storm and the bees follow the run\'s rule when given one', () => {
 });
 
 test('the generator leaves out what a stage leaves out, and keeps the rest', () => {
-  const base = validateWorld(raw(), WORLD_FILE).tiers;
+  const base = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   const plan = defaultPlan(base);
   const none: WorldTier[] = base.map((t) => ({ ...t, allow: { platforms: [], dangers: [] } }));
   const strict = generateClimbPlatforms(plan, none, 7, PLACEMENT.rules, REACH);
@@ -153,7 +154,7 @@ test('the generator leaves out what a stage leaves out, and keeps the rest', () 
 });
 
 test('the random run and the Peak keep to the stages too (no pushers where the endless stage leaves them out)', () => {
-  const base = validateWorld(raw(), WORLD_FILE).tiers;
+  const base = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   const noPushers: WorldTier[] = base.map((t) => ({ ...t, allow: { dangers: ['punisher', 'chaser'] } }));
   const { climb, generator } = randomClimb('the-sprout-trail', noPushers, 3, PLACEMENT.rules, REACH);
   const more = generator.generate(climb.platforms, 600, climb.platforms.length + 1);

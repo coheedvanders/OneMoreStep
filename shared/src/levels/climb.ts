@@ -159,6 +159,9 @@ export interface Climb {
   punisher?: FloorRange[];
   chaser?: FloorRange[];
   texts?: ClimbText[];
+  // A store platform on every multiple of this floor, the endless part included (owner,
+  // 2026-10-27: set per climb in the World Generator). Missing: storeEveryOf's spacing.
+  storeEvery?: number;
 }
 
 export function climbTypeOf(climb: Pick<Climb, 'type'>): ClimbType {
@@ -239,6 +242,29 @@ export function storeEveryOf(plan: readonly TierPlan[], tiers: readonly WorldTie
   const endless = endlessTier(tiers).id;
   if (!plan.length || !plan.some((t) => t.tier === endless)) return fallback;
   return Math.max(1, plan[0].to - plan[0].from + 1);
+}
+
+// A climb's plan from the World Generator's stage table (owner, 2026-10-27: the floors
+// are set per climb, each stage its number, all of them generated): the world's stages
+// in order with their floors (one number per planned stage; 0 leaves a stage out), each
+// one generated range; the endless stage follows the last floor.
+export function planFromFloors(tiers: readonly WorldTier[], floors: readonly number[]): TierPlan[] {
+  const plan: TierPlan[] = [];
+  let next = 1;
+  plannedTiers(tiers).forEach((t, i) => {
+    const count = Math.max(0, Math.round(floors[i] ?? 0));
+    if (count === 0) return;
+    const from = next;
+    const to = next + count - 1;
+    plan.push({ tier: t.id, from, to, ranges: [{ from, to, mode: 'auto' }] });
+    next = to + 1;
+  });
+  return plan;
+}
+
+// The store spacing a climb uses: its own (set in the World Generator), else storeEveryOf.
+export function climbStoreEvery(climb: Pick<Climb, 'plan' | 'storeEvery'>, tiers: readonly WorldTier[], fallback: number): number {
+  return climb.storeEvery && climb.storeEvery >= 1 ? Math.round(climb.storeEvery) : storeEveryOf(climb.plan, tiers, fallback);
 }
 
 // Problems with a plan's numbers, or [] if it tiles 1…N with no gaps or overlaps.

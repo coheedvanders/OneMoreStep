@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { savedWorld } from './savedLayout.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, rangeOf, type ClimbPlatform } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, mulberry32 } from '../shared/src/levels/generator.ts';
@@ -159,7 +160,7 @@ test('store: the double-jump item adds whole double jumps (15 treats = 1 double 
 });
 
 test('every 200th floor is a store platform, a plain standard one', () => {
-  const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+  const world = savedWorld();
   const plan = defaultPlan(world.tiers);
   for (const seed of [1, 42, 977]) {
     const platforms = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT_RULES.rules, REACH).platforms;
@@ -209,7 +210,7 @@ test('treats go on standard and leaf platforms only, route ones just above, bonu
 });
 
 test('generated climbs get treats in auto ranges only, the same every time', () => {
-  const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+  const world = savedWorld();
   const plan = defaultPlan(world.tiers);
   const platforms = generateClimbPlatforms(plan, world.tiers, 42, PLACEMENT_RULES.rules, REACH).platforms;
   const a = generateClimbTreats(plan, platforms, 42, PLACEMENT, P);

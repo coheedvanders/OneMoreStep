@@ -1,6 +1,7 @@
 import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content/content';
 import { STAGE_DANGERS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
+import { DEFAULT_STAGE_FLOORS } from './editorModel';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { typeUsualStart } from '../../../shared/src/levels/placement';
@@ -305,11 +306,12 @@ export class WorldEditor {
 
   private stages(): Node[] {
     const stages = (this.w.stages as Obj[]).slice().sort((a, b) => (a.index as number) - (b.index as number));
-    // Each stage's floors by its default size (Generate may split a climb evenly instead).
+    // Each stage's floors as a new climb starts with them (DEFAULT_STAGE_FLOORS each; a
+    // climb sets its own), for the lists a stage without one starts from.
     let next = 1;
-    const bounds = stages.map((s, i) => {
+    const bounds = stages.map((_, i) => {
       const from = next;
-      const to = i === stages.length - 1 ? Infinity : from + (typeof s.floors === 'number' ? s.floors : 200) - 1;
+      const to = i === stages.length - 1 ? Infinity : from + DEFAULT_STAGE_FLOORS - 1;
       next = to + 1;
       return { from, to };
     });
@@ -326,9 +328,8 @@ export class WorldEditor {
         el('div', { className: 'row' }, el('strong', {}, `${i + 1}.`), this.text(s, 'title')),
         el('div', { className: 'row' }, 'Background', this.assetSelect(s, 'bg_asset', (p) => /\.(jpe?g|png|webp)$/.test(p) && /background/.test(p), false)),
         preview(s, 'bg_asset'),
-        last
-          ? el('div', { className: 'muted' }, 'The last stage is endless.')
-          : el('div', { className: 'row' }, 'Floors', this.num(s, 'floors', true), 'Hand-made intro', this.num(s, 'intro', true), 'Blend from', this.num(s, 'start', true)),
+        // A stage's floors are set per climb in the World Generator (owner, 2026-10-27).
+        last ? el('div', { className: 'muted' }, 'The last stage is endless.') : el('div', { className: 'row' }, 'Background blend from', this.num(s, 'start', true)),
         this.kindList(s, bounds[i], 'platforms', STAGE_PLATFORMS, (k) => this.platformLabel(k), 'Platforms'),
         this.kindList(s, bounds[i], 'dangers', STAGE_DANGERS, (k) => this.dangerLabel(k), 'Dangers'),
       );
@@ -340,13 +341,13 @@ export class WorldEditor {
       const last = stages[stages.length - 1];
       const n = stages.length + 1;
       const fresh: Obj = { id: `stage-${n}`, title: `Stage ${n}`, index: n, bg_asset: last.bg_asset };
-      // The new stage goes last (endless); the old last one gets a length.
-      this.w.stages = [...stages.map((s, i) => (i === stages.length - 1 ? { floors: 200, intro: 15, ...s } : s)), fresh];
+      // The new stage goes last (endless).
+      this.w.stages = [...stages, fresh];
       this.render();
     });
     return [
       el('h2', {}, 'Stages'),
-      el('div', { className: 'muted' }, "Saved climbs plan by stage: keep a stage's id when climbs use it."),
+      el('div', { className: 'muted' }, "How many floors each stage has is set per climb (the World Generator's Generate). Saved climbs plan by stage: keep a stage's id when climbs use it."),
       el('div', { className: 'muted' }, "Each stage lists the platforms and dangers auto generation may place in it: only those are generated there (standard floors and stores always are). The live editor's toolbox can still add any platform by hand. A climb's own Hazard ranges decide the storm and the bees by themselves."),
       ...rows,
       el('div', { className: 'row' }, add),
@@ -479,6 +480,11 @@ export class WorldEditor {
     const orders = [...allWorlds().filter((x) => x.id !== id), { id, order: w.order as number }];
     const start = orders.find((o) => o.id === GAME.startWorld);
     if (start && orders.some((o) => o.id !== start.id && o.order <= start.order)) return fail('The start world must keep the lowest order.');
+    // A stage's floors and hand-made intro aren't world settings any more (2026-10-27).
+    for (const s of (w.stages as Obj[]) ?? []) {
+      delete s.floors;
+      delete s.intro;
+    }
     try {
       validateWorld(structuredClone(w), `content/worlds/${id}/world.json`);
     } catch (e) {

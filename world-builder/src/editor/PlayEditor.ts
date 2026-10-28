@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { planLength, WORLD_WIDTH } from '../../../shared/src/levels/climb';
+import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 import { wallCoreWidth } from '../../../game/src/platforms/WallBounceSurface';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
-import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, worldPlan, type TypeName } from './editorModel';
+import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { HazardRangeModal } from './HazardRangeModal';
@@ -157,7 +157,7 @@ class PlayEditor {
         cheatsChanged: () => this.scene.setCheats(loadCheats()),
         // A new pet: the test-play starts again with it, from the floor the pet stands on.
         petChanged: () => this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(editorModel.climb), startAt: this.scene.standingFloor, cheats: loadCheats() }),
-        generate: () => this.generate(),
+        generate: (setup) => this.generate(setup),
       },
     );
     scene.openEditor = () => (this.panel.isOpen ? this.panel.close() : this.panel.open());
@@ -334,20 +334,20 @@ class PlayEditor {
   // there was no sign it had finished): a busy card while the climb is made, then the
   // test-play starts afresh on the new climb from the floor of the same number (a fresh
   // scene, so nothing of the old layout is left), and a prompt says it is done.
-  private async generate(): Promise<void> {
-    const total = planLength(worldPlan());
+  private async generate(setup: GenerateSetup): Promise<void> {
+    const total = setup.floors.reduce((a, b) => a + b, 0);
     this.restarting = true;
     try {
-      await runBusy(`Generating ${total} platforms…`, () => editorModel.generateFromWorld(true));
+      await runBusy(`Generating ${total} floors…`, () => editorModel.generateClimb(setup, true));
     } catch (error) {
       this.restarting = false;
-      showToast(`Generate failed: ${String(error)}`, true);
+      showToast(`Generate failed: ${error instanceof Error ? error.message : String(error)}`, true, 6000);
       return;
     }
     this.panel.close();
     const { climb } = editorModel;
     const startAt = Math.min(this.scene.standingFloor, climb.platforms.length);
-    showToast(`✓ Generated ${climb.platforms.length} platforms for ${climb.name} (seed ${climb.seed}). The preview shows them; they reach the repo when you press Save to repo.`, false, 6000);
+    showToast(`✓ Generated ${climb.platforms.length} floors for ${climb.name} (seed ${climb.seed}). The preview shows them; they reach the repo when you press Save to repo.`, false, 6000);
     this.scene.scene.restart({ ...this.scene.playData, climb: structuredClone(climb), startAt, cheats: loadCheats() });
   }
 

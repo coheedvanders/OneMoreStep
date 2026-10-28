@@ -1,5 +1,5 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
-import { climbFileId, CLIMBS_PER_WORLD, climbTypeOf, defaultPlan, planLength, planProblems, rangeOf, storeEveryOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
+import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type FloorRange, type TierPlan } from '../../../shared/src/levels/climb';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
@@ -119,11 +119,26 @@ export interface SaveResult {
   message: string;
 }
 
-// The plan Generate follows (owner, 2026-10-27): the world's stages as set in the world
-// editor, each its number of floors with its hand-made intro first; the last stage is
-// the endless part after them.
-export function worldPlan(): TierPlan[] {
-  return defaultPlan(editorWorld().tiers);
+// What Generate makes (owner, 2026-10-27: set per climb): the floors of each of the
+// world's stages before the endless one (0 leaves a stage out), and the store spacing.
+export interface GenerateSetup {
+  floors: number[];
+  storeEvery: number;
+}
+
+export const DEFAULT_STAGE_FLOORS = 200;
+
+// A climb's setup as its plan and store spacing say, or the defaults for a stage it
+// doesn't have (a new climb: every stage DEFAULT_STAGE_FLOORS, a store every 200 floors).
+export function setupOf(climb: Climb | null): GenerateSetup {
+  const tiers = editorWorld().tiers;
+  const planned = tiers.slice(0, -1);
+  const floors = planned.map((t) => {
+    if (!climb) return t.platforms ?? DEFAULT_STAGE_FLOORS;
+    const p = climb.plan.find((x) => x.tier === t.id);
+    return p ? p.to - p.from + 1 : 0;
+  });
+  return { floors, storeEvery: climb ? climbStoreEvery(climb, tiers, PLACEMENT.rules.stores.everyFloors) : PLACEMENT.rules.stores.everyFloors };
 }
 
 function randomSeed(): number {
@@ -145,7 +160,7 @@ export function blankClimb(type: ClimbType): Climb | null {
   const id = nextClimbId(type);
   if (!id) return null;
   const world = editorWorld();
-  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: worldPlan(), platforms: [], walls: [] };
+  return { version: 1, world: world.id, id, type, name: `${world.name} ${type} ${id.replace('climb', 'climb ')}`, seed: randomSeed(), plan: planFromFloors(world.tiers, setupOf(null).floors), platforms: [], walls: [] };
 }
 
 // What to show when nothing else is open: the world's first saved climb, else a new atlas one.
@@ -224,7 +239,7 @@ class EditorModel {
     this.climb = blank;
     this.selected = null;
     this.planIssues = planProblems(this.climb.plan);
-    this.generateFromWorld();
+    this.generateClimb(setupOf(null));
     return true;
   }
 
@@ -283,16 +298,18 @@ class EditorModel {
     this.changed();
   }
 
-  // Generate (owner, 2026-10-27; it was a typed number of platforms split evenly into the
-  // tiers, 2026-10-25): the whole climb made afresh from the world's stages (worldPlan),
-  // platforms, wallbounces, treats and pushers, a store every PLACEMENT.rules.stores
-  // floors; a new layout every time when `newSeed`. Only the draft changes: the repo
-  // file is written by Save to repo. Everything is editable afterwards.
-  generateFromWorld(newSeed = false): void {
+  // Generate (owner, 2026-10-27, set per climb: each stage's floors and the store
+  // spacing; every floor generated, no hand-made stretch): the whole climb made afresh,
+  // platforms, wallbounces, treats and pushers; a new layout every time when `newSeed`.
+  // Only the draft changes: the repo file is written by Save to repo. Everything is
+  // editable afterwards in the live editor.
+  generateClimb(setup: GenerateSetup, newSeed = false): void {
     if (newSeed) this.climb.seed = randomSeed();
     const tiers = editorWorld().tiers;
-    const plan = worldPlan();
-    const storeEvery = storeEveryOf(plan, tiers, PLACEMENT.rules.stores.everyFloors);
+    const plan = planFromFloors(tiers, setup.floors);
+    if (plan.length === 0) throw new Error('Give at least one stage some floors.');
+    const storeEvery = Math.max(1, Math.round(setup.storeEvery));
+    this.climb.storeEvery = storeEvery;
     const made = generateClimbPlatforms(plan, tiers, this.climb.seed, PLACEMENT.rules, climbReach(), undefined, undefined, [], { storeEvery, reference: plan });
     this.climb.plan = plan;
     this.climb.platforms = made.platforms;
@@ -323,7 +340,7 @@ class EditorModel {
     const oldTopH = lastOld >= from ? pl[lastOld - 1].h : belowH;
     const inBand = (h: number) => h > belowH && h <= oldTopH;
     const keptWalls = this.climb.walls.filter((w) => !inBand(w.bottomH));
-    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), storeEveryOf(this.climb.plan, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
+    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), PLACEMENT.rules, climbReach(), climbStoreEvery(this.climb, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
     const delta = (made.platforms.at(-1)?.h ?? oldTopH) - oldTopH;
     const above = pl.slice(lastOld).map((p) => ({ ...p, h: p.h + delta }));
     this.climb.platforms = [...pl.slice(0, from - 1), ...made.platforms, ...above];

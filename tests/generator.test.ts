@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { withSavedLayout } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, WORLD_WIDTH, type ClimbWall } from '../shared/src/levels/climb.ts';
@@ -13,7 +14,8 @@ import { checkClimb, trunkBox, type ReachParams } from '../shared/src/levels/rea
 
 // The real world's tiers (content/worlds/the-sprout-trail/world.json).
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
-const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
+// The tiers with the stage sizes the saved climbs use (tests/savedLayout.ts).
+const TIERS = withSavedLayout(validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers);
 
 const P: ReachParams = {
   jumpVelocity: 1040,

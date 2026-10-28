@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { withSavedLayout } from './savedLayout.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, planProblems, tierOf, type ClimbPlatform } from '../shared/src/levels/climb.ts';
 import { arcConflicts, canHop, checkClimb, jumpRise, launchRise, trunkBox, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The real world's tiers (content/worlds/the-sprout-trail/world.json).
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
-const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
+// The tiers with the stage sizes the saved climbs use (tests/savedLayout.ts).
+const TIERS = withSavedLayout(validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers);
 
 // The game's current values (petConfig MOVEMENT_DEFAULTS, PET_BODY, MUSHROOM).
 const P: ReachParams = {

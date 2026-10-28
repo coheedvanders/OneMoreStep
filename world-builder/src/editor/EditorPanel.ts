@@ -1,10 +1,8 @@
-import { planLength } from '../../../shared/src/levels/climb';
-import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { climbsFor } from '../../../game/src/levels/climbLibrary';
 import { CLIMBS_PER_WORLD } from '../../../shared/src/levels/climb';
-import { el, Modal, numberInput, runBusy, showToast } from './editorDom';
+import { askConfirm, el, Modal, numberInput, runBusy, showToast } from './editorDom';
 import { RangeModal } from './RangeModal';
-import { editorModel, editorWorld, worldPlan } from './editorModel';
+import { editorModel, editorWorld, setupOf, type GenerateSetup } from './editorModel';
 import { loadCheats, saveCheats } from './testCheats';
 import { allPets } from '../../../game/src/content/content';
 import { getSelectedPet, setSelectedPet } from '../../../game/src/state/petSelectionStore';
@@ -28,7 +26,7 @@ export interface PanelActions {
   petChanged?(): void;
   // Generate (owner, 2026-10-27: with a busy card and a prompt when it is done): over a
   // test-play the play editor runs it and rebuilds the preview.
-  generate?(): Promise<void>;
+  generate?(setup: GenerateSetup): Promise<void>;
 }
 
 // In the run menu's look (owner, 2026-10-24): a cream card with a green edge, brown ink,
@@ -149,40 +147,61 @@ export class EditorPanel {
     );
   }
 
-  // Generate (owner, 2026-10-27: the tiers come from the world's stages; it was a typed
-  // number of platforms split evenly, 2026-10-25). It shows the world's stages as Generate
-  // will lay them out, and a note when this climb was made with other tiers.
+  // Generate (owner, 2026-10-27): the climb's own setup, a table of the world's stages
+  // with the floors this climb gives each (0 leaves a stage out; the endless one follows
+  // the last floor), and how often a store comes. Every floor is generated; the live
+  // editor adjusts them by hand. The inputs start from the open climb.
   private renderPlan(): void {
     const world = editorWorld();
-    const plan = worldPlan();
-    const total = planLength(plan);
-    const name = (id: string) => world.tiers.find((w) => w.id === id)?.name ?? id;
-    const generate = el('button', { textContent: 'Generate' });
-    generate.title = "Make the whole climb afresh from the world's stages: platforms, wallbounces, treats (a new layout every time)";
-    generate.addEventListener('click', () => {
-      if (editorModel.climb.platforms.length && !confirm(`Generate ${total} platforms afresh from ${world.name}'s stages? Every edit to this climb is replaced. Nothing is saved to the repo until you press Save to repo.`)) return;
-      if (this.actions.generate) return void this.actions.generate();
-      void runBusy(`Generating ${total} platforms…`, () => editorModel.generateFromWorld(true)).then(() => {
-        this.setStatus(`Generated ${total} platforms (seed ${editorModel.climb.seed}).`);
-        showToast(`✓ Generated ${total} platforms for ${editorModel.climb.name}. Not saved to the repo yet: Save to repo writes it.`, false, 5000);
-      });
-    });
-    const stages = plan.map((t) => {
-      const manual = t.ranges.find((r) => r.mode === 'manual');
-      return `${name(t.tier)} #${t.from}–${t.to}${manual ? ` (hand-made intro #${manual.from}–${manual.to})` : ''}`;
-    });
+    const setup = setupOf(editorModel.climb.platforms.length ? editorModel.climb : null);
+    const planned = world.tiers.slice(0, -1);
     const endless = world.tiers[world.tiers.length - 1];
-    const current = editorModel.climb.plan;
-    const differs = JSON.stringify(current.map((t) => [t.tier, t.from, t.to])) !== JSON.stringify(plan.map((t) => [t.tier, t.from, t.to]));
+    const inputs = planned.map((_, i) => {
+      const input = el('input', { type: 'number', value: String(setup.floors[i] ?? 0), min: '0', step: '10' });
+      input.style.width = '90px';
+      return input;
+    });
+    const store = el('input', { type: 'number', value: String(setup.storeEvery), min: '1', step: '10' });
+    store.style.width = '90px';
+    const total = el('span', { className: 'muted' });
+    const read = (): GenerateSetup => ({ floors: inputs.map((x) => Math.max(0, Math.round(Number(x.value) || 0))), storeEvery: Math.max(1, Math.round(Number(store.value) || 1)) });
+    const showTotal = () => {
+      const n = read().floors.reduce((a, b) => a + b, 0);
+      total.textContent = `${n} floors, then ${endless.name} (endless) from #${n + 1}.`;
+    };
+    for (const x of inputs) x.addEventListener('input', showTotal);
+    showTotal();
+    const generate = el('button', { textContent: 'Generate' });
+    generate.title = 'Make the whole climb afresh from this table: every floor generated (a new layout every time)';
+    generate.addEventListener('click', async () => {
+      const chosen = read();
+      const floors = chosen.floors.reduce((a, b) => a + b, 0);
+      if (floors === 0) return showToast('Give at least one stage some floors.', true);
+      if (editorModel.climb.platforms.length) {
+        const sure = await askConfirm('Generate', `Make ${editorModel.climb.name} afresh: ${floors} floors, a store every ${chosen.storeEvery}? Every edit to this climb is replaced. Nothing is saved to the repo until you press Save to repo.`, 'Generate');
+        if (!sure) return;
+      }
+      // A new layout every time (owner, 2026-10-27); over a test-play the play editor runs
+      // it and restarts the preview on it.
+      if (this.actions.generate) return void this.actions.generate(chosen);
+      try {
+        await runBusy(`Generating ${floors} floors…`, () => editorModel.generateClimb(chosen, true));
+        showToast(`✓ Generated ${floors} floors for ${editorModel.climb.name}. Not saved to the repo yet: Save to repo writes it.`, false, 5000);
+      } catch (error) {
+        showToast(`Generate failed: ${error instanceof Error ? error.message : String(error)}`, true, 6000);
+      }
+    });
+    const table = el('table', { className: 'stage-table' });
+    table.append(el('tr', {}, el('th', {}, 'Stage'), el('th', {}, 'Floors')));
+    planned.forEach((t, i) => table.append(el('tr', {}, el('td', {}, t.name), el('td', {}, inputs[i]))));
+    table.append(el('tr', {}, el('td', {}, endless.name), el('td', { className: 'muted' }, 'endless')));
     this.sections.plan.replaceChildren(
       el('h2', {}, 'Generate'),
-      el('div', {}, `From ${world.name}'s ${world.tiers.length} stages (✎ Edit world to change them):`),
-      ...stages.map((line) => el('div', { className: 'muted' }, `• ${line}`)),
-      el('div', { className: 'muted' }, `• ${endless.name} #${total + 1}+ (endless, generated during each run)`),
-      el('div', { className: 'row' }, el('span', {}, `${total} platforms, a store every ${PLACEMENT.rules.stores.everyFloors} floors.`), generate),
-      ...(differs && current.length
-        ? [el('div', { className: 'warning' }, `This climb was laid out differently (${current.map((t) => `${name(t.tier)} #${t.from}–${t.to}`).join(' · ')}); Generate lays it out by the stages above.`)]
-        : []),
+      table,
+      total,
+      el('div', { className: 'row' }, 'Store every', store, 'floors'),
+      el('div', { className: 'row' }, generate),
+      el('div', { className: 'muted' }, "The stages are the world's (✎ Edit world: their names, backgrounds and what each may generate). Generate makes every floor; adjust them in the live editor. Nothing reaches the repo until Save to repo."),
       ...editorModel.planIssues.map((p) => el('div', { className: 'error', textContent: p })),
     );
   }
