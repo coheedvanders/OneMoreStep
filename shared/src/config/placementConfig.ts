@@ -26,7 +26,10 @@ export const PLACEMENT = {
     // jump can't skip a floor); a double-jump gap and a skill gap come now and then, at the
     // gates' rate, each needing more than a normal jump. Each stage turns them on or off
     // (world.json `gaps`).
-    gaps: { normal: [280, 293], doubleJump: [300, 460], skill: [400, 500] },
+    // The combinations (owner, the same day): a normal jump with a double jump 345–475, with
+    // the skill 310–510, with both 420–715 (the weakest pet reaches about 650 of that
+    // comfortably, so higher ones aren't made for saved climbs).
+    gaps: { normal: [280, 293], doubleJump: [300, 460], skill: [400, 500], normalDoubleJump: [345, 475], normalSkill: [310, 510], normalDoubleJumpSkill: [420, 715] },
     // Every 50th floor: a wide breather.
     breather: { everyFloors: 50, width: 420 },
     // Every 200th floor: a store platform (owner, 2026-10-24; it replaced one opening each

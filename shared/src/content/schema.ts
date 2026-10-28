@@ -171,10 +171,13 @@ export const STAGE_DANGERS = ['punisher', 'chaser', 'pusher-blocker'] as const;
 export type StageDanger = (typeof STAGE_DANGERS)[number];
 // The floor gaps a stage's generated floors may have (owner, 2026-10-28; world.json stage
 // `gaps`, levels/placement.ts): `normal`, the backbone, whose alternate floors (#n to #n+2)
-// rise a set band; `double-jump` and `skill`, the occasional gaps that need that help.
-// Left out: all three.
-export const STAGE_GAPS = ['normal', 'double-jump', 'skill'] as const;
+// rise a set band; `double-jump` and `skill`, the occasional gaps that need that help; and
+// the combinations (owner, the same day, "as new toggles"), occasional gaps of their own
+// that need a normal jump with a double jump, with the skill, or with both. Left out: the
+// first three (DEFAULT_STAGE_GAPS; the combinations are turned on by hand).
+export const STAGE_GAPS = ['normal', 'double-jump', 'skill', 'normal-double-jump', 'normal-skill', 'normal-double-jump-skill'] as const;
 export type StageGap = (typeof STAGE_GAPS)[number];
+export const DEFAULT_STAGE_GAPS: readonly StageGap[] = ['normal', 'double-jump', 'skill'];
 export interface StageAllow {
   platforms?: StagePlatform[];
   dangers?: StageDanger[];

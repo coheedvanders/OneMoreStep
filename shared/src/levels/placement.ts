@@ -144,7 +144,7 @@ export interface PlacementRules {
   };
   ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
   // The rise from a floor to the floor after next, px, by gap kind (owner, 2026-10-28).
-  gaps: { normal: [number, number]; doubleJump: [number, number]; skill: [number, number] };
+  gaps: Record<'normal' | 'doubleJump' | 'skill' | 'normalDoubleJump' | 'normalSkill' | 'normalDoubleJumpSkill', [number, number]>;
   breather: { everyFloors: number; width: number };
   stores: { everyFloors: number };
   // A kind appears from floor `from` with relative weight `weight`.
@@ -189,6 +189,18 @@ export interface ReachHelp {
   skillRise: number; // the pet's skill (0: none)
 }
 
+// The occasional gaps that need help (owner, 2026-10-28): each one's band in `rules.gaps`,
+// the gate it makes (a double-jump one keeps the double-jump gates' spacing), and its help:
+// a double jump alone, the weakest pet's skill, or a double jump with the skill.
+export type HelpGap = Exclude<StageGap, 'normal'>;
+export const HELP_GAPS: Record<HelpGap, { band: keyof PlacementRules['gaps']; gate: 'doubleJump' | 'skill'; help: 'doubleJumpOnly' | 'skill' | 'doubleJump' }> = {
+  'double-jump': { band: 'doubleJump', gate: 'doubleJump', help: 'doubleJumpOnly' },
+  'normal-double-jump': { band: 'normalDoubleJump', gate: 'doubleJump', help: 'doubleJumpOnly' },
+  'normal-double-jump-skill': { band: 'normalDoubleJumpSkill', gate: 'doubleJump', help: 'doubleJump' },
+  skill: { band: 'skill', gate: 'skill', help: 'skill' },
+  'normal-skill': { band: 'normalSkill', gate: 'skill', help: 'skill' },
+};
+
 const EDGE = 12; // keep platforms this far inside the world's sides
 const AFTER_MUSHROOM_SIDE: [number, number] = [130, 190]; // from the mushroom's cap
 const ATTEMPTS = 120;
@@ -219,6 +231,7 @@ export class PlatformGenerator {
   private lastGateAt = -Infinity; // floor of the last gate target
   private lastDoubleJumpGateAt = 0;
   private pendingGate: GateKind | null = null; // decided on the runway, placed next
+  private pendingGap: HelpGap | null = null; // which help gap a double-jump or skill gate is
   private dir: 1 | -1 = 1; // the zig-zag's direction
   // Trunks placed for wall-bounce gates (the climb's walls).
   readonly walls: ClimbWall[] = [];
@@ -226,7 +239,7 @@ export class PlatformGenerator {
   readonly pushers: ClimbPusher[] = [];
   private lastPusherAt = -Infinity;
   // Floors of each gate placed, for the stats and tests.
-  readonly gates: { floor: number; kind: GateKind; variant?: WallVariant }[] = [];
+  readonly gates: { floor: number; kind: GateKind; variant?: WallVariant; gap?: HelpGap }[] = [];
   // A wall-bounce gate planned on its runway, placed on the next floor.
   private pendingWall: { variant: WallVariant; s: 1 | -1; inner: number; bounces: number; rise: number; gap: number } | null = null;
 
@@ -316,7 +329,9 @@ export class PlatformGenerator {
     if (this.pendingGate) {
       const kind = this.pendingGate;
       this.pendingGate = null;
-      const gate = kind === 'wall' ? this.wallGate(all, floor) : this.gate(all, kind, floor);
+      const gap = this.pendingGap;
+      this.pendingGap = null;
+      const gate = kind === 'wall' ? this.wallGate(all, floor) : this.gate(all, kind, floor, gap ?? undefined);
       if (gate) return gate;
     }
     if (floor % r.breather.everyFloors === 0) {
@@ -328,8 +343,12 @@ export class PlatformGenerator {
     const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
     const gateFits = this.gatesOn && floor + 1 <= this.gateLimit;
     if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
-      const canDouble = this.gapOn(floor + 1, 'double-jump') && floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
+      const doubles = this.helpGapsOn(floor + 1, 'doubleJump');
+      const canDouble = doubles.length > 0 && floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
       this.pendingGate = canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate(floor + 1);
+      // Which of the stage's help gaps it is, at random among those turned on.
+      const family = this.pendingGate === 'doubleJump' ? doubles : this.pendingGate === 'skill' ? this.helpGapsOn(floor + 1, 'skill') : [];
+      this.pendingGap = family.length > 1 ? family[Math.floor(this.rng() * family.length)] : (family[0] ?? null);
       if (this.pendingGate !== 'wall') return this.backbone(all, floor, [g.runwayWidth, g.runwayWidth], () => 'standard') ?? this.fallback(all, g.runwayWidth);
       // A wall gate needs its runway in a set place; if that can't be reached, no gate.
       const last = all[all.length - 1];
@@ -350,7 +369,7 @@ export class PlatformGenerator {
   private pickGate(floor: number): GateKind {
     const w = { ...this.rules.gates.weights };
     if (floor < platformStart(this.stage?.(floor), 'wallbounce', 0)) w.wall = 0;
-    if (!this.gapOn(floor, 'skill')) w.skill = 0;
+    if (!this.helpGapsOn(floor, 'skill').length) w.skill = 0;
     let roll = this.rng() * (w.momentum + w.skill + w.wall);
     if ((roll -= w.momentum) < 0) return 'momentum';
     if ((roll -= w.skill) < 0) return 'skill';
@@ -360,6 +379,11 @@ export class PlatformGenerator {
   // Whether the floor's stage has this kind of gap (all of them without a list).
   private gapOn(floor: number, gap: StageGap): boolean {
     return gapAllowed(this.stage?.(floor), gap);
+  }
+
+  // The help gaps the floor's stage has that make this kind of gate.
+  private helpGapsOn(floor: number, gate: 'doubleJump' | 'skill'): HelpGap[] {
+    return (Object.keys(HELP_GAPS) as HelpGap[]).filter((gap) => HELP_GAPS[gap].gate === gate && this.gapOn(floor, gap));
   }
 
   // The heights the next backbone floor may take with the stage's normal gaps (null: the
@@ -500,16 +524,16 @@ export class PlatformGenerator {
 
   // A challenge hop: reachable with the gate's help, not without it. A plain standard
   // platform, so the hard part is the jump.
-  private gate(all: readonly ClimbPlatform[], kind: Exclude<GateKind, 'wall'>, floor: number): ClimbPlatform | undefined {
+  private gate(all: readonly ClimbPlatform[], kind: Exclude<GateKind, 'wall'>, floor: number, gap?: HelpGap): ClimbPlatform | undefined {
     const prev: ClimbPlatform | Surface = all.length ? all[all.length - 1] : BASE_SURFACE;
-    // A double-jump or skill gap (owner, 2026-10-28): its target `gaps.doubleJump` /
-    // `gaps.skill` above the floor before the runway, out of a normal jump's reach from the
-    // runway, within the help's (a double jump alone; the weakest pet's skill). A momentum
-    // gate: out of a normal jump's reach, within a full-momentum jump's.
-    const help = kind === 'doubleJump' ? this.doubleJumpOnly : this.reach[kind];
+    // A help gap (owner, 2026-10-28; HELP_GAPS): its target its band above the floor before
+    // the runway, out of a normal jump's reach from the runway, within its help's. A
+    // momentum gate: out of a normal jump's reach, within a full-momentum jump's.
+    const which = kind === 'momentum' ? null : HELP_GAPS[gap ?? (kind === 'doubleJump' ? 'double-jump' : 'skill')];
+    const help = !which ? this.reach.momentum : which.help === 'doubleJumpOnly' ? this.doubleJumpOnly : this.reach[which.help];
     const without = [this.reach.normal];
     const before: ClimbPlatform | Surface = all.length >= 2 ? all[all.length - 2] : BASE_SURFACE;
-    const band = kind === 'momentum' ? null : this.rules.gaps[kind];
+    const band = which ? this.rules.gaps[which.band] : null;
     const maxRise = jumpRise(help) * help.riseSafety;
     const minRise = this.riseAt(floor)[0];
     const width = this.widthAt(floor);
@@ -521,7 +545,7 @@ export class PlatformGenerator {
       if (canHop(prev, p, help).ok && !without.some((r) => canHop(prev, p, r).ok) && !inRecentArc(all, p, this.reach.normal) && this.clearOfTrunks(all, p)) {
         this.lastGateAt = floor;
         if (kind === 'doubleJump') this.lastDoubleJumpGateAt = floor;
-        this.gates.push({ floor, kind });
+        this.gates.push({ floor, kind, ...(which ? { gap: gap ?? (kind === 'doubleJump' ? 'double-jump' : 'skill') } : {}) });
         p.gate = kind;
         return p;
       }

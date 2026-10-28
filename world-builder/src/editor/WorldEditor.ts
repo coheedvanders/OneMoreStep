@@ -1,5 +1,5 @@
 import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content/content';
-import { STAGE_DANGERS, STAGE_GAPS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS, type StageGap } from '../../../shared/src/content/schema';
+import { DEFAULT_STAGE_GAPS, STAGE_DANGERS, STAGE_GAPS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS, type StageGap } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
 import { DEFAULT_STAGE_FLOORS } from './editorModel';
 import { platformSurface, sheetFrames, type Pixels } from './measure';
@@ -350,7 +350,7 @@ export class WorldEditor {
       el('h2', {}, 'Stages'),
       el('div', { className: 'muted' }, "How many floors each stage has is set per climb (the World Generator's Generate). Saved climbs plan by stage: keep a stage's id when climbs use it."),
       el('div', { className: 'muted' }, "Each stage lists the platforms and dangers auto generation may place in it: only those are generated there (standard floors and stores always are). The live editor's toolbox can still add any platform by hand. A climb's own Hazard ranges decide the storm and the bees by themselves."),
-      el('div', { className: 'muted' }, `Floor gaps, measured from a floor to the floor after next: Normal ${PLACEMENT.rules.gaps.normal.join('–')} px is the backbone; Double jump ${PLACEMENT.rules.gaps.doubleJump.join('–')} px and Skill ${PLACEMENT.rules.gaps.skill.join('–')} px come now and then. Momentum and wall-bounce gaps stay.`),
+      el('div', { className: 'muted' }, 'Floor gaps, measured from a floor to the floor after next (the vertical gap Shift + click shows): Normal is the backbone; the others come now and then, at the gates\' rate, picked at random among those turned on. Momentum and wall-bounce gaps stay.'),
       ...rows,
       el('div', { className: 'row' }, add),
     ];
@@ -392,15 +392,20 @@ export class WorldEditor {
   }
 
   // The floor gaps generated in this stage (owner, 2026-10-28; levels/placement.ts): a
-  // toggle each. A stage without the list in the file has all three, and is saved with it.
+  // toggle each. A stage without the list in the file has the first three (not the
+  // combinations), and is saved with them.
   private gapToggles(s: Obj): HTMLElement {
-    if (!Array.isArray(s.gaps)) s.gaps = [...STAGE_GAPS];
+    if (!Array.isArray(s.gaps)) s.gaps = [...DEFAULT_STAGE_GAPS];
     const on = s.gaps as StageGap[];
-    const { normal, doubleJump: double, skill } = PLACEMENT.rules.gaps;
+    const g = PLACEMENT.rules.gaps;
+    const band = (b: readonly [number, number]) => `${b[0]}–${b[1]} px from #n to #n+2`;
     const labels: Record<StageGap, [string, string]> = {
-      normal: ['Normal', `${normal[0]}–${normal[1]} px from #n to #n+2, the backbone (off: the older, closer spacing)`],
-      'double-jump': ['Double jump', `${double[0]}–${double[1]} px from #n to #n+2, now and then, needs a double jump`],
-      skill: ['Skill', `${skill[0]}–${skill[1]} px from #n to #n+2, now and then, needs the pet's skill`],
+      normal: ['Normal', `${band(g.normal)}, the backbone (off: the older, closer spacing)`],
+      'double-jump': ['Double jump', `${band(g.doubleJump)}, now and then, needs a double jump`],
+      skill: ['Skill', `${band(g.skill)}, now and then, needs the pet's skill`],
+      'normal-double-jump': ['Normal + double jump', `${band(g.normalDoubleJump)}, now and then, a jump and a double jump`],
+      'normal-skill': ['Normal + skill', `${band(g.normalSkill)}, now and then, a jump and the pet's skill`],
+      'normal-double-jump-skill': ['Normal + double jump + skill', `${band(g.normalDoubleJumpSkill)}, now and then, a jump, a double jump and the skill`],
     };
     const box = el('div', { className: 'kind-list gap-toggles' }, el('div', { className: 'row' }, el('strong', {}, 'Floor gaps')));
     for (const gap of STAGE_GAPS) {

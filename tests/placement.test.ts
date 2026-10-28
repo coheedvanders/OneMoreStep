@@ -8,7 +8,9 @@ import { savedWorld } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { mulberry32, randomClimb } from '../shared/src/levels/generator.ts';
-import { assistedReach, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
+import { assistedReach, HELP_GAPS, momentumReach, PlatformGenerator, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
+import { STAGE_GAPS } from '../shared/src/content/schema.ts';
+import type { ClimbPlatform } from '../shared/src/levels/climb.ts';
 import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The game's physics values (reachConfig.ts), without Phaser.
@@ -81,14 +83,8 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
             if (variant === 'side') assert.ok(edgeRoom < 3, `seed ${seed}: side trunk #${floor} against the edge (${edgeRoom} px)`);
             else assert.ok(edgeRoom >= 80, `seed ${seed}: gap trunk #${floor} free-standing (${edgeRoom} px)`);
           }
-        } else assert.ok(canHop(prev, pl, kind === 'doubleJump' ? assistedReach(P, { doubleJumps: 1, skillRise: 0 }) : reach[kind]).ok, `seed ${seed}: gate #${floor} reachable with ${kind}`);
-        // A double-jump or skill gap (owner, 2026-10-28): its target rises the gap kind's band
-        // above the floor before the runway.
-        if (kind === 'doubleJump' || kind === 'skill') {
-          const rise = pl.h - (i >= 2 ? ps[i - 2].h : 0);
-          const [lo, hi] = RULES.gaps[kind];
-          assert.ok(rise >= lo - 0.5 && rise <= hi + 0.5, `seed ${seed}: ${kind} gap #${floor - 2} → #${floor} rises ${rise}`);
-        }
+        } else if (kind === 'momentum') assert.ok(canHop(prev, pl, reach.momentum).ok, `seed ${seed}: gate #${floor} reachable with momentum`);
+        else assertHelpGap(ps, i, generator.gates.find((g) => g.floor === floor)!.gap!, reach, `seed ${seed}`);
         // The runway before a gate: a wide plain standard platform.
         const runway = ps[i - 1];
         assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? 160 : 220), `seed ${seed}: runway before #${floor}`);
@@ -117,6 +113,17 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
     }
     assert.deepEqual([...variants].sort(), ['gap', 'shaft', 'side'], 'all three wall layouts over the seeds');
   });
+}
+
+// A help gap (owner, 2026-10-28; HELP_GAPS): its target rises its band above the floor
+// before the runway, and its help reaches it from the runway.
+function assertHelpGap(ps: readonly ClimbPlatform[], i: number, gap: keyof typeof HELP_GAPS, reach: PlacementReach, label: string): void {
+  const { band, help } = HELP_GAPS[gap];
+  const rise = ps[i].h - (i >= 2 ? ps[i - 2].h : 0);
+  const [lo, hi] = RULES.gaps[band];
+  assert.ok(rise >= lo - 0.5 && rise <= hi + 0.5, `${label}: ${gap} gap #${i - 1} → #${i + 1} rises ${rise}`);
+  const helpReach = help === 'doubleJumpOnly' ? assistedReach(P, { doubleJumps: 1, skillRise: 0 }) : reach[help];
+  assert.ok(canHop(ps[i - 1], ps[i], helpReach).ok, `${label}: ${gap} gap #${i + 1} reachable with its help`);
 }
 
 // Normal gaps (owner, 2026-10-28): #n to #n+2 rises RULES.gaps.normal on the backbone.
@@ -153,6 +160,25 @@ test("a stage's gap toggles: without double-jump and skill gaps none come; witho
   const share = normalGapShare(old.climb.platforms, new Set(old.generator.gates.map((g) => g.floor)));
   assert.ok(share < 0.5, `${(share * 100).toFixed(1)}% in the band without normal gaps`);
   assert.ok(old.generator.gates.some((g) => g.kind === 'doubleJump') && old.generator.gates.some((g) => g.kind === 'skill'));
+});
+
+test('the combinations (normal + double jump, + skill, + both) are gaps of their own, each in its band, picked among those turned on', () => {
+  const allOn = world.tiers.map((t) => ({ ...t, allow: { ...t.allow, gaps: [...STAGE_GAPS] } }));
+  const seen = new Set<string>();
+  for (const [reach, seed] of [[BOBA, 1], [CHOCO, 77], [BOBA, 2026]] as const) {
+    const { climb, generator } = randomClimb(world.id, allOn, seed, RULES, reach);
+    for (const g of generator.gates) {
+      if (!g.gap) continue;
+      seen.add(g.gap);
+      assert.equal(HELP_GAPS[g.gap].gate, g.kind);
+      assertHelpGap(climb.platforms, g.floor - 1, g.gap, reach, `seed ${seed}`);
+    }
+  }
+  assert.deepEqual([...seen].sort(), STAGE_GAPS.filter((g) => g !== 'normal').sort(), 'every help gap comes');
+  // Only the combinations on: no plain double-jump or skill gaps.
+  const combos = world.tiers.map((t) => ({ ...t, allow: { ...t.allow, gaps: ['normal', 'normal-double-jump', 'normal-skill', 'normal-double-jump-skill'] as const } }));
+  const only = randomClimb(world.id, combos as unknown as typeof world.tiers, 9, RULES, BOBA).generator.gates;
+  assert.ok(only.some((g) => g.gap) && only.every((g) => !g.gap || g.gap.startsWith('normal-')));
 });
 
 test('a normal jump never skips a floor: no higher platform sits in the arc of a normal hop', () => {

@@ -102,7 +102,8 @@ test('stage lists are normalised onto the tiers, and wrong ones are rejected', (
   assert.deepEqual(gapTiers[2].allow, { gaps: ['normal', 'skill'] });
   assert.equal(gapAllowed({ allow: gapTiers[2].allow, from: 1, to: 2 }, 'double-jump'), false);
   assert.equal(gapAllowed({ allow: gapTiers[2].allow, from: 1, to: 2 }, 'skill'), true);
-  assert.equal(gapAllowed(undefined, 'double-jump'), true, 'no list: all three');
+  assert.equal(gapAllowed(undefined, 'double-jump'), true, 'no list: normal, double jump, skill');
+  assert.equal(gapAllowed(undefined, 'normal-skill'), false, 'no list: no combinations');
   for (const bad of [['jump'], ['normal', 'normal'], 'normal']) {
     const wrong = raw();
     wrong.stages[0].gaps = bad;
