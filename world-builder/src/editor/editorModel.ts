@@ -25,7 +25,9 @@ export function editorWorld() {
   return worldContent(editingWorldId);
 }
 
-export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text'; index: number } | null;
+// A bounce (the mushroom) is selected by its host platform's index (owner, 2026-10-28: an
+// object of its own, put on a platform).
+export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text' | 'bounce'; index: number } | null;
 
 // The toolbox (owner, 2026-10-22; named by type, 2026-10-25): types that can be added
 // anywhere, in the World Generator and while test-playing. A new mover moves sideways;
@@ -35,7 +37,7 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'standard', label: 'Standard', title: 'Standard platform' },
   { kind: 'mover', label: 'Mover', title: 'Moving platform (sideways; up and down in its properties)' },
   { kind: 'leaf', label: 'Temporary', title: 'Temporary leaf: collapses after landing' },
-  { kind: 'mushroom', label: 'Bounce', title: 'Bounce: a platform with a bouncy mushroom' },
+  { kind: 'mushroom', label: 'Bounce', title: 'Bounce: a bouncy mushroom; click a platform (standard or mover) to put it on' },
   { kind: 'trunk', label: 'Wallbounce', title: 'Wallbounce: grab it and jump off' },
   { kind: 'store', label: 'Store', title: "Store platform (the world's shop)" },
   { kind: 'anchor', label: 'Side anchor', title: 'Side anchor: a branch from the left or right edge (the side you click nearer)' },
@@ -57,29 +59,28 @@ function snapAnchor(p: ClimbPlatform): ClimbPlatform {
   return { ...p, left: Math.round(span.left), right: Math.round(span.right) };
 }
 
-// A platform's type by those names (the properties' Type).
-export type TypeName = 'standard' | 'mover' | 'temporary' | 'bounce' | 'store' | 'side anchor';
+// A platform's type by those names (the properties' Type). A bounce isn't one: it is an
+// object of its own on a standard platform or a mover (owner, 2026-10-28).
+export type TypeName = 'standard' | 'mover' | 'temporary' | 'store' | 'side anchor';
 export function typeNameOf(p: ClimbPlatform): TypeName {
   if (p.kind === 'leaf') return 'temporary';
   if (p.kind === 'mover') return 'mover';
-  if (p.mushroom) return 'bounce';
   if (p.anchor) return 'side anchor';
   return p.store ? 'store' : 'standard';
 }
 
 // The patch that turns platform p into a type, keeping its place (the properties' Type
-// and the live editor's Replace, owner 2026-10-27): bounce is a platform with a mushroom,
-// store a plain one with the shop, a side anchor a branch from the nearer edge.
+// and the live editor's Replace, owner 2026-10-27): store a plain one with the shop, a side
+// anchor a branch from the nearer edge. A bounce on it stays where a type can carry one
+// (standard, mover) and goes with a temporary leaf, a store or a side anchor.
 export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatform> {
   switch (type) {
     case 'standard':
-      return { kind: 'standard', mushroom: undefined, store: undefined, anchor: undefined };
+      return { kind: 'standard', store: undefined, anchor: undefined };
     case 'mover':
       return { kind: 'mover', store: undefined, anchor: undefined };
     case 'temporary':
       return { kind: 'leaf', mushroom: undefined, store: undefined, anchor: undefined };
-    case 'bounce':
-      return { kind: 'standard', mushroom: p.mushroom ?? { at: 0.5 }, store: undefined, behavior: undefined, anchor: undefined };
     case 'store':
       return { kind: 'standard', mushroom: undefined, store: true, behavior: undefined, anchor: undefined };
     case 'side anchor':
@@ -87,10 +88,15 @@ export function typePatch(p: ClimbPlatform, type: TypeName): Partial<ClimbPlatfo
   }
 }
 
-export const TYPE_NAMES: readonly TypeName[] = ['standard', 'mover', 'temporary', 'bounce', 'store', 'side anchor'];
+export const TYPE_NAMES: readonly TypeName[] = ['standard', 'mover', 'temporary', 'store', 'side anchor'];
+
+// A bounce's place along its host, kept 10–90% (as the properties keep it).
+export function bounceAt(at: number): number {
+  return Math.round(Math.min(0.9, Math.max(0.1, at)) * 100) / 100;
+}
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
-function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text'>, x: number, h: number): ClimbPlatform {
+function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text' | 'mushroom'>, x: number, h: number): ClimbPlatform {
   const at = (w: number) => {
     const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
     return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
@@ -105,8 +111,6 @@ function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text'>, x: nu
       const range = (s.left + s.right) / 2 < WORLD_WIDTH / 2 ? Math.min(160, WORLD_WIDTH - s.right) : -Math.min(160, s.left);
       return { kind: 'mover', ...s, mover: { axis: 'x', range: Math.round(range) } };
     }
-    case 'mushroom':
-      return { kind: 'standard', ...at(260), mushroom: { at: 0.5 } };
     case 'store':
       return { kind: 'standard', ...at(220), store: true };
     case 'anchor':
@@ -293,7 +297,7 @@ class EditorModel {
     if (this.selected?.type === 'wall') this.selected = null;
     this.climb.treats = [...handTreats, ...generateClimbTreats(this.climb.plan, this.climb.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig())];
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
-    if (this.selected?.type === 'platform' && this.selected.index >= this.climb.platforms.length) this.selected = null;
+    if ((this.selected?.type === 'platform' || this.selected?.type === 'bounce') && this.selected.index >= this.climb.platforms.length) this.selected = null;
     this.recheck();
     this.changed();
   }
@@ -385,8 +389,9 @@ class EditorModel {
     return index >= 0 && index < this.climb.platforms.length;
   }
 
-  updatePlatform(index: number, patch: Partial<ClimbPlatform>, recheck = true): void {
-    if (!this.isEditable(index)) return;
+  // Returns the platform's index afterwards (a height change can renumber it).
+  updatePlatform(index: number, patch: Partial<ClimbPlatform>, recheck = true): number {
+    if (!this.isEditable(index)) return index;
     let platform = { ...this.climb.platforms[index], ...patch };
     if (platform.kind === 'leaf') delete platform.mushroom;
     if (platform.kind !== 'mover') delete platform.mover;
@@ -400,9 +405,10 @@ class EditorModel {
     platform = snapAnchor(platform);
     this.climb.platforms[index] = platform;
     // A finished height change keeps the range ordered by height.
-    if (recheck && patch.h !== undefined) this.settle(index);
+    const at = recheck && patch.h !== undefined ? this.settle(index) : index;
     if (recheck) this.recheck();
     this.changed(recheck);
+    return at;
   }
 
   // Replace (owner, 2026-10-27): the platform becomes another type where it stands, so
@@ -460,6 +466,8 @@ class EditorModel {
       this.changed(false);
       return message;
     };
+    // A bounce goes on a platform (placeBounce), never on its own.
+    if (tool === 'mushroom') return fail('Click a platform (standard or mover) to put the bounce on.');
     if (!this.inSync()) return fail("Generate first: the platforms don't match the plan.");
     const range = this.rangeForHeight(h);
     if (!range) return fail('Generate first.');
@@ -497,6 +505,57 @@ class EditorModel {
     return null;
   }
 
+  // ---- The bounce, an object of its own (owner, 2026-10-28) ----
+  // It stands on a standard platform or a mover (GAME_DESIGN.md §7.2), one per platform,
+  // at a fraction along its surface (kept 10–90%, as in the properties).
+
+  // Why platform `index` can't carry a bounce, or null.
+  bounceHostProblem(index: number): string | null {
+    const p = this.climb.platforms[index];
+    if (!p) return 'No platform there.';
+    if (p.kind === 'leaf') return "A bounce can't go on a temporary leaf.";
+    if (p.store) return "A bounce can't go on a store.";
+    if (p.behavior) return `A bounce can't go on a ${p.behavior} platform.`;
+    if (p.anchor) return "A bounce can't go on a side anchor.";
+    return null;
+  }
+
+  // Put the bounce on platform `index` at `at` (its own bounce moves there).
+  placeBounce(index: number, at: number): string | null {
+    const problem = this.bounceHostProblem(index);
+    if (problem) return this.refuse(problem);
+    this.notice = '';
+    this.updatePlatform(index, { mushroom: { at: bounceAt(at) } });
+    this.selected = { type: 'bounce', index };
+    this.changed(false);
+    return null;
+  }
+
+  // Move platform `from`'s bounce onto platform `to` at `at`.
+  moveBounce(from: number, to: number, at: number): string | null {
+    if (from === to) return this.placeBounce(to, at);
+    if (!this.climb.platforms[from]?.mushroom) return this.refuse('No bounce there.');
+    if (this.climb.platforms[to]?.mushroom) return this.refuse(`#${to + 1} already has a bounce.`);
+    const problem = this.bounceHostProblem(to);
+    if (problem) return this.refuse(problem);
+    this.updatePlatform(from, { mushroom: undefined }, false);
+    return this.placeBounce(to, at);
+  }
+
+  removeBounce(index: number): void {
+    if (!this.climb.platforms[index]?.mushroom) return;
+    this.notice = '';
+    this.updatePlatform(index, { mushroom: undefined });
+    this.selected = { type: 'platform', index };
+    this.changed(false);
+  }
+
+  private refuse(message: string): string {
+    this.notice = message;
+    this.changed(false);
+    return message;
+  }
+
   removePlatform(index: number): void {
     const where = this.rangeAt(index);
     if (!where) return;
@@ -524,7 +583,7 @@ class EditorModel {
     const ordered = pl.slice(from - 1, to).sort((a, b) => a.h - b.h);
     pl.splice(from - 1, ordered.length, ...ordered);
     const next = pl.indexOf(moved);
-    if (this.selected?.type === 'platform' && this.selected.index === index) this.selected = { type: 'platform', index: next };
+    if ((this.selected?.type === 'platform' || this.selected?.type === 'bounce') && this.selected.index === index) this.selected = { type: this.selected.type, index: next };
     return next;
   }
 

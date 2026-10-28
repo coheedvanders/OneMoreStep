@@ -811,6 +811,15 @@ Owner, 2026-10-27: "during the edit I need to see the left and right edge … I 
 - [x] The jump log: per jump from the ground, from which floor to which, how high and how far across from the take-off, the momentum multiplier, the best so far; toggled with 📏 Jump log. *(Same check: "#0 → #2 (+2): up 142, across 369 ×1.50" and three "#2 → #2" hops logged.)*
 - [ ] Not verified: the owner's own browser; a touch screen (Shift + click needs a keyboard); the card's position on a narrow window (it sits under the FLOOR readout and can meet the toolbox below about 700 px wide).
 
+## Milestone 9z6 — Live Editor: Bounce Object, Ctrl-Held Pair, Following the Pet
+
+Owner, 2026-10-28: "the bounce platform must be an independent object that can be placed on top of a platform"; "while 2 platforms are selected (via shift) and then I press ctrl, it should hold or keep the selection while I adjust the platforms and realtime update the distance text"; "sometimes the camera is being left out, and the pet is not being followed during the live edit".
+
+- [x] Bounce placed on a platform (standard or mover), picked, dragged along or onto another platform, deleted on its own; no longer a platform type. *(World Builder dev server: placed on #3 at 29%, moved to #4, deleted with the platform kept; the notice on empty space; 148 tests pass; both builds pass.)*
+- [x] Ctrl (⌘) held keeps the measured pair while either platform or its ends are dragged; the numbers update during the drag and survive a renumbering. *(Same check: 71 → 104 px sideways mid-drag; "#1 → #3" after moving #2 above #3.)*
+- [x] The view keeps following the pet: a plain click on empty space no longer looks around; a jump while looking around follows the pet again. *(Same check: `isLooking` false after a click, true after a drag, false after a jump.)*
+- [ ] Not verified: the owner's own browser; ⌘ on a Mac; whether every "camera left behind" the owner saw came from the click on empty space (the cause I found and fixed; Go to #, the wheel and Back to pet unchanged).
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1047,6 +1056,7 @@ Most of these are implemented; later rows below revise some of them.
 | The atlas's Story opens the world's manga (world.json `atlas.story`, set in the world editor), read inside the game with a new-tab link (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z3). Reading it in a frame in the game, and the reader's look, are mine (temporary) |
 | Each climb sets its floors per stage (a stage | floors table) and its store spacing in the World Generator; every floor generated (no hand-made intro); stages in the world editor lose Floors and intro; Generate asks in the editor's own box, prompts when done and refreshes the preview; the repo is written only by Save to repo (owner, 2026-10-27; replaces the typed count split evenly, 2026-10-25, and the world's stage sizes of the same day) | Confirmed (owner); implemented (Milestone 9z4). Defaults (mine): 200 floors per stage, a store every 200; the next world unlocks at 1000 |
 | The live editor shows the playable area's edges and keeps drags inside them, measures between two platforms with Shift + click, and logs each jump's rise and reach (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z5). The look, the card's place, 8 lines, Shift no longer the skill key in the live editor, and the log on by default are mine (temporary) |
+| The bounce (mushroom) is an object of its own in the live editor, put on a platform; Ctrl keeps a measured pair while adjusting with live numbers; the view keeps following the pet (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z6). The climb format is unchanged; Bounce leaving the Type list, the 8 px pan start, and a jump bringing the view back are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

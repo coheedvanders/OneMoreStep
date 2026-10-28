@@ -62,6 +62,7 @@ export class PropertiesModal {
     if (sel.type === 'wall') return this.renderWall(sel.index);
     if (sel.type === 'treat') return this.renderTreat(sel.index);
     if (sel.type === 'text') return this.renderText(sel.index);
+    // A bounce's properties are its platform's (Bounce on it, Bounce at %).
     this.renderPlatform(sel.index);
   }
 
@@ -88,9 +89,11 @@ export class PropertiesModal {
       update({ left: Math.round(v - half), right: Math.round(v + half) });
     }, 5);
     const h = numberInput(p.h, (v) => update({ h: Math.round(v) }), 5);
-    // A mover can carry a bounce mushroom.
-    const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable });
-    mushroom.addEventListener('change', () => update({ mushroom: mushroom.checked ? { at: 0.65 } : undefined }));
+    // A standard platform or a mover can carry a bounce (owner, 2026-10-28: the bounce is an
+    // object of its own; the toolbox's Bounce puts it on a platform).
+    const canCarry = editorModel.bounceHostProblem(index) === null;
+    const mushroom = el('input', { type: 'checkbox', checked: !!p.mushroom, disabled: !editable || (!p.mushroom && !canCarry) });
+    mushroom.addEventListener('change', () => update({ mushroom: mushroom.checked ? { at: 0.5 } : undefined }));
     const at = numberInput((p.mushroom?.at ?? 0.65) * 100, (v) => update({ mushroom: { at: Math.min(0.9, Math.max(0.1, v / 100)) } }), 5);
     // Falling or fading (phase B): plain standard platforms only.
     const behavior = el('select', { disabled: !editable || p.kind !== 'standard' || !!p.mushroom || !!p.store || !!p.mover });
@@ -103,7 +106,7 @@ export class PropertiesModal {
       el('div', { className: 'row' }, 'Type', kind),
       el('div', { className: 'row' }, 'Centre x', x, 'Height', h),
       el('div', { className: 'row' }, 'Width', width, el('span', { className: 'muted' }, 'or drag its ends')),
-      ...(p.kind === 'mover' ? [el('label', { className: 'row' }, mushroom, 'Bounce on it')] : []),
+      ...(canCarry || p.mushroom ? [el('label', { className: 'row' }, mushroom, 'Bounce on it')] : []),
       ...(p.mushroom ? [el('div', { className: 'row' }, 'Bounce at %', at)] : []),
       el('div', { className: 'row', title: 'Falling: drops after you land. Fading: fades out and back in.' }, 'Behaviour', behavior),
     ];
