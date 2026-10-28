@@ -168,9 +168,11 @@ class PlayEditor {
   // Typing in a field: the game's keyboard is off, so letters (A, W, S, D, X…) reach the
   // field instead of moving the pet or being swallowed by the game's key capture.
   // Checked on focus changes and every frame (a field hidden with its modal may not blur).
+  // Also while an editor card is open (owner, 2026-10-28: the world editor "cannot scroll
+  // back down"): the game's keys (Space, Up) would take the keys that scroll the card.
   private readonly syncKeyboard = () => {
     const keyboard = this.scene.input.keyboard;
-    const typing = typingIn(document.activeElement);
+    const typing = typingIn(document.activeElement) || !!document.querySelector('.editor-card.modal.open');
     if (!keyboard || keyboard.manager.enabled !== typing) return;
     keyboard.manager.enabled = !typing;
     keyboard.resetKeys();

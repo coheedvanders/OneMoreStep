@@ -60,7 +60,13 @@ export const PLACEMENT = {
       // buried in the edge (TEMPORARY); its bottom 85–245 px above the launch platform and
       // its face 217–352 px across from it; the receiver 290–405 px above the trunk's bottom
       // and 211–311 px out from its face (the owner's measurements).
+      // Every stage gets one (owner, 2026-10-28: "ensure each stage generates a wall
+      // bounce"): if none came by the stage's middle, the next gate is one; the endless
+      // stage gets one at least every 150 floors (TEMPORARY). Two trunks never face each
+      // other at the same height (the old shaft's gate look).
       wall: {
+        owedFrom: 0.5,
+        endlessEvery: 150,
         height: [320, 560],
         bury: [0, 0.5],
         launch: { rise: [85, 245], gap: [217, 352] },

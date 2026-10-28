@@ -48,7 +48,8 @@ const CSS = `
 
 .editor-shade { position: fixed; inset: 0; background: rgba(29, 58, 43, 0.55); }
 .editor-card.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px); overflow-y: auto; padding: 14px 18px 22px; border: 6px solid #3f7a5a; border-radius: 28px;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  padding: 14px 18px 22px; border: 6px solid #3f7a5a; border-radius: 28px;
   box-shadow: 0 8px 0 rgba(63, 42, 26, 0.25); }
 .editor-shade:not(.open), .editor-card.modal:not(.open) { display: none; }
 .editor-card .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

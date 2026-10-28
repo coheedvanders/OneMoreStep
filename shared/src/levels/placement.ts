@@ -178,6 +178,10 @@ export interface PlacementRules {
     // the launch platform's near end; the receiver's top `receiver.rise` above the trunk's
     // bottom and its near end `receiver.gap` out from the face. All px.
     wall: {
+      // A stage owes a wall-bounce gate past this share of its floors if none came yet;
+      // the endless stage, when none came in this many floors.
+      owedFrom: number;
+      endlessEvery: number;
       height: [number, number];
       bury: [number, number];
       launch: { rise: [number, number]; gap: [number, number] };
@@ -246,6 +250,7 @@ export class PlatformGenerator {
   private readonly doubleJumpOnly: ReachParams;
   private readonly rng: () => number;
   private lastGateAt = -Infinity; // floor of the last gate target
+  private lastWallGateAt = -Infinity; // floor of the last wall-bounce gate's receiver
   private lastDoubleJumpGateAt = 0;
   private pendingGate: GateKind | null = null; // decided on the runway, placed next
   private pendingGap: HelpGap | null = null; // which help gap a double-jump or skill gate is
@@ -289,6 +294,12 @@ export class PlatformGenerator {
   // last one). `lastFloor`: the floor that ends a range followed by another, so a gate
   // never lands on it (a wall gate's trunk would poke into the next range).
   generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number, lastFloor = Infinity): ClimbPlatform[] {
+    // The last wall-bounce gate already in the climb (a stage owes one: wallOwed).
+    for (let back = 1; back <= existing.length; back++) {
+      if (existing[existing.length - back].gate !== 'wall') continue;
+      this.lastWallGateAt = Math.max(this.lastWallGateAt, firstFloor - back);
+      break;
+    }
     for (let back = 1; back <= existing.length && back <= 10; back++) {
       const gate = existing[existing.length - back].gate;
       if (!gate) continue;
@@ -360,10 +371,11 @@ export class PlatformGenerator {
     const g = r.gates;
     const nextIsBreather = (floor + 1) % r.breather.everyFloors === 0;
     const gateFits = this.gatesOn && floor + 1 <= this.gateLimit;
-    if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && this.rng() < g.chance) {
+    const owed = this.wallOwed(floor + 1);
+    if (gateFits && !nextIsBreather && floor + 1 >= g.fromFloor && floor + 1 - this.lastGateAt > g.minHopsBetween && (owed || this.rng() < g.chance)) {
       const doubles = this.helpGapsOn(floor + 1, 'doubleJump');
       const canDouble = doubles.length > 0 && floor + 1 - this.lastDoubleJumpGateAt >= g.doubleJump.minHops;
-      this.pendingGate = canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate(floor + 1);
+      this.pendingGate = owed ? 'wall' : canDouble && this.rng() < g.doubleJump.chance ? 'doubleJump' : this.pickGate(floor + 1);
       // Which of the stage's help gaps it is, at random among those turned on.
       const family = this.pendingGate === 'doubleJump' ? doubles : this.pendingGate === 'skill' ? this.helpGapsOn(floor + 1, 'skill') : [];
       this.pendingGap = family.length > 1 ? family[Math.floor(this.rng() * family.length)] : (family[0] ?? null);
@@ -380,6 +392,18 @@ export class PlatformGenerator {
     const p = this.backbone(all, floor, this.widthAt(floor), () => this.pickKind(floor, prev)) ?? this.fallback(all, this.widthAt(floor)[1]);
     this.assignBehavior(p, prev, floor);
     return p;
+  }
+
+  // Whether the floor's stage still owes a wall-bounce gate (owner, 2026-10-28: "ensure
+  // each stage generates a wall bounce"): none in it yet and past `wall.owedFrom` of its
+  // floors; in the endless stage, none in the last `wall.endlessEvery` floors. Only where
+  // the stage lets wallbounces come.
+  private wallOwed(floor: number): boolean {
+    const stage = this.stage?.(floor);
+    if (!this.gatesOn || !stage || floor < platformStart(stage, 'wallbounce', 0)) return false;
+    const wall = this.rules.gates.wall;
+    if (stage.to === Infinity) return floor - Math.max(this.lastWallGateAt, stage.from) >= wall.endlessEvery;
+    return this.lastWallGateAt < stage.from && floor - stage.from >= (stage.to - stage.from) * wall.owedFrom;
   }
 
   // Momentum, skill or wall gate, by their weights (no wall gate where its stage has no
@@ -639,6 +663,7 @@ export class PlatformGenerator {
         if (!target || !this.trunkFits(all, wall)) continue;
         this.walls.push(wall);
         this.lastGateAt = floor;
+        this.lastWallGateAt = floor;
         this.gates.push({ floor, kind: 'wall', approach });
         target.gate = 'wall';
         return target;
@@ -673,10 +698,13 @@ export class PlatformGenerator {
   private trunkFits(all: readonly ClimbPlatform[], wall: ClimbWall): boolean {
     const p = this.reach.normal;
     const box = trunkBox(wall, p);
-    // Not on top of another trunk (a hand-placed one, or an earlier gate's).
+    // Not on top of another trunk (a hand-placed one, or an earlier gate's), and never
+    // facing one across the playable area at the same height (owner, 2026-10-28: no
+    // gate-like pair, a floor between two trunks).
     for (const other of [...this.known, ...this.walls.slice(-6)]) {
       const o = trunkBox(other, p);
       if (o.right > box.left - 60 && o.left < box.right + 60 && o.h > box.bottomH - 150 && o.bottomH < box.h + 150) return false;
+      if (other.faceDir !== wall.faceDir && other.bottomH < wall.topH + 150 && other.topH > wall.bottomH - 150) return false;
     }
     for (let j = Math.max(0, all.length - 8); j < all.length; j++) {
       const pl = all[j];
@@ -763,6 +791,19 @@ export class PlatformGenerator {
         const overlaps = p.left < prevSpan[1] && p.right > prevSpan[0];
         if (overlaps && (rise < this.rules.backbone.stackedMinRise || (isPlatform(prev) && prev.store))) continue;
         if (acceptable(all, prev, p, normal) && this.clearOfTrunks(all, p)) {
+          this.dir = c > prevCenter ? -1 : 1;
+          return p;
+        }
+      }
+    }
+    // Still nothing: a floor a normal jump makes, even if a recent hop's arc could catch it
+    // (a floor skipped by luck beats one out of reach; found in testing after a gate).
+    for (let rise = this.rules.backbone.rise[0]; rise <= most; rise += 10) {
+      for (const c of centers) {
+        const p = this.make('standard', c, width, prevTop + rise);
+        const overlaps = p.left < prevSpan[1] && p.right > prevSpan[0];
+        if (overlaps && (rise < this.rules.backbone.stackedMinRise || (isPlatform(prev) && prev.store))) continue;
+        if (canHop(prev, p, normal).ok && this.clearOfTrunks(all, p)) {
           this.dir = c > prevCenter ? -1 : 1;
           return p;
         }

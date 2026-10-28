@@ -850,6 +850,9 @@ Owner, 2026-10-28: "during the casting of skill and double jump add a fading tex
 
 - [x] "Double jump!" and the skill's name ("Pawquake!", "Carrot!") rise and fade where they were cast, inside the playable width. *(Game dev server, both pets: the texts over the pet at the cast; 158 tests pass; both builds pass.)*
 - [ ] Not verified: a phone; how it reads at full speed during play.
+- [x] The world editor and the other cards scroll both ways by keys (Space and Up were the game's), stay in their card, pan by touch, fit phones (owner, 2026-10-28: "cannot scroll back down"). *(Browser: Space and Up scroll now; the game's keys come back when the card closes. Touch not checkable here.)*
+- [x] Every stage gets a wall-bounce gate (the endless one at least every 150 floors); two trunks never face each other at the same height (owner, 2026-10-28). *(Five seeds and a 300-floor Generate: every stage ≥ 1, no pairs; `tests/wallAnchor.test.ts`; 159 tests pass; both builds pass.)*
+- [ ] Owner: the saved climbs still hold the old trunks (atlas climb 1: 9 facing pairs; endless climb 1: 12) until Generate is pressed for them.
 - [x] The world editor's stage lists offer every type in every dropdown ("(listed)" ones disabled), named by type with the art's name (owner, 2026-10-28: "it should list all the platforms"). *(Browser: six rows, seven options each.)*
 
 ## Milestone 10 — Opening Experience and Pet Selection
@@ -1095,6 +1098,7 @@ Most of these are implemented; later rows below revise some of them.
 | Wallbounces always on a side (face automatic, randomly buried, random size within the world's Generated size); generated with a launch platform (85–245 up, 217–352 across) and a receiver (290–405 up, 211–311 out) and a mix of approach jumps; side anchors grow from a trunk's face; bounces on side anchors (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8), replacing the three layouts of 2026-10-23. Bury 0–50% generated / 0–80% by hand, 320–560 px, the approach mix (equal among normal and the stage's help gaps) and the trunk-reach model are mine (temporary). Open: generated side anchors |
 | The generator places side anchors, some with a bounce (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z8). From #40 / bounces from #120, weights 0.5 / 0.25, never falling, fading or a pusher's platform, edge only (not from trunks) are mine (temporary) |
 | A cast's name where it was cast: "Double jump!" and the skill's name (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z9). Colours, size, 1.2 s hold-then-fade and the names' wording ("Pawquake!", "Carrot!") are mine (temporary) |
+| Every stage generates a wall-bounce gate; no gate-like pair of facing trunks; the editor's cards scroll both ways (owner, 2026-10-28) | Confirmed (owner); implemented (Milestone 9z9). Owed from a stage's middle, every 150 floors in the endless stage, 150 px apart, and the game's keys off while a card is open are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

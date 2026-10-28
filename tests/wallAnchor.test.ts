@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { savedWorld } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
-import { randomClimb } from '../shared/src/levels/generator.ts';
+import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { anchorSpan } from '../shared/src/levels/sideAnchor.ts';
@@ -69,5 +69,24 @@ test('world.json platform.wallbounce.generatedHeight: [least, most], at least 15
     const w = raw();
     w.platform.wallbounce.generatedHeight = bad;
     assert.throws(() => validateWorld(w, file), /generatedHeight/);
+  }
+});
+
+// Owner, 2026-10-28: "ensure each stage generates a wall bounce", and no gate-like pair
+// of trunks facing each other with a floor between them.
+test('every stage gets a wall-bounce gate, the endless one at least every 150 floors; no two trunks face each other', () => {
+  const world = savedWorld();
+  for (const seed of [1, 5, 2026, 9, 31]) {
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, REACH);
+    for (const t of climb.plan) {
+      const n = generator.gates.filter((g) => g.kind === 'wall' && g.floor >= t.from && g.floor <= t.to).length;
+      assert.ok(n >= 1, `seed ${seed}: stage ${t.tier} (#${t.from}–#${t.to}) has ${n} wall gates`);
+    }
+    const all = [...climb.platforms];
+    for (let k = 0; k < 12; k++) all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1));
+    const peak = [999, ...generator.gates.filter((g) => g.kind === 'wall' && g.floor > 999).map((g) => g.floor), all.length];
+    for (let k = 1; k < peak.length; k++) assert.ok(peak[k] - peak[k - 1] <= 150 + 30, `seed ${seed}: Peak wall gates #${peak[k - 1]} → #${peak[k]}`);
+    const ws = climb.walls;
+    ws.forEach((a, i) => ws.slice(i + 1).forEach((b) => assert.ok(a.faceDir === b.faceDir || a.bottomH >= b.topH + 150 || b.bottomH >= a.topH + 150, `seed ${seed}: trunks facing each other at ${a.bottomH}–${a.topH} and ${b.bottomH}–${b.topH}`)));
   }
 });
