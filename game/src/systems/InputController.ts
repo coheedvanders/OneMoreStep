@@ -94,6 +94,12 @@ export class InputController {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
   }
 
+  // The World Builder's live editor uses Shift to pick a second platform (owner,
+  // 2026-10-27), so there it isn't the skill key (X still is).
+  setShiftIsSkill(on: boolean): void {
+    if (this.keys) this.keys.shift.enabled = on;
+  }
+
   update(): MoveIntent {
     const touched: Record<TouchButtonId, boolean> = { left: false, right: false, jump: false, skill: false, ultimate: false };
     this.releaseLostTouches();

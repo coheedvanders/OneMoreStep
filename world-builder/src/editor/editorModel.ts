@@ -479,7 +479,7 @@ class EditorModel {
       return null;
     }
     if (tool === 'trunk') {
-      const wall: ClimbWall = { faceX: Math.round(x), faceDir: x > WORLD_WIDTH / 2 ? -1 : 1, bottomH: Math.round(h - 100), topH: Math.round(h + 500) };
+      const wall: ClimbWall = { faceX: Math.round(Math.min(WORLD_WIDTH, Math.max(0, x))), faceDir: x > WORLD_WIDTH / 2 ? -1 : 1, bottomH: Math.round(h - 100), topH: Math.round(h + 500) };
       this.climb.walls.push(wall);
       this.selected = { type: 'wall', index: this.climb.walls.length - 1 };
     } else {

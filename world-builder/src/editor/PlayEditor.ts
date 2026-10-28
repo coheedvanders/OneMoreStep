@@ -6,6 +6,7 @@ import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
+import { JumpLog } from './JumpLog';
 import { editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
@@ -49,6 +50,12 @@ const CSS = `
 
 const SNAP = 5;
 const OPEN_KEY = 'one-more-step:play-editor-open';
+const LOG_KEY = 'one-more-step:play-editor-jump-log';
+// The playable area's edges (owner, 2026-10-27: "I need to see the left and right edge"):
+// a line on each and a shade over what lies outside, where nothing can be placed.
+const EDGE = { line: 0xff6b5a, lineWidth: 4, shade: 0x1d3a2b, shadeAlpha: 0.35 };
+// Shift + click measures between two platforms (owner, 2026-10-27).
+const MEASURE = { color: 0xf6c945 };
 // The floor readout while scrolling: shown this long after the last scroll, then fading.
 const FLOORS_READOUT = { size: 64, holdMs: 900, fadeMs: 500 };
 const PLATFORM_HIT_ABOVE = 24; // px above a platform's surface that still selects it
@@ -67,12 +74,31 @@ function typingIn(target: EventTarget | null): boolean {
   return !!node && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT' || node.isContentEditable);
 }
 
-function loadOpen(): boolean {
+function loadOpen(key = OPEN_KEY): boolean {
   try {
-    return localStorage.getItem(OPEN_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
+}
+
+function saveOpen(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    // Blocked storage: the choice lasts this page.
+  }
+}
+
+// How far apart two platforms are (their walkable tops as saved: a mover's at the start
+// of its path): the sideways gap between their nearest ends (negative: they overlap by
+// that much), the rise from the first's top to the second's, and the straight line from
+// top centre to top centre.
+export function platformDistance(a: { left: number; right: number; h: number }, b: { left: number; right: number; h: number }): { gap: number; rise: number; centres: number } {
+  const gap = Math.max(b.left - a.right, a.left - b.right);
+  const rise = b.h - a.h;
+  const centres = Math.hypot((b.left + b.right) / 2 - (a.left + a.right) / 2, rise);
+  return { gap: Math.round(gap), rise: Math.round(rise), centres: Math.round(centres) };
 }
 
 type Drag =
@@ -112,6 +138,12 @@ class PlayEditor {
   private built = { climb: editorModel.climb, platforms: editorModel.climb.platforms, walls: editorModel.climb.walls };
   // The Replace row is open for the selected platform (owner, 2026-10-27).
   private replacing = false;
+  // Shift + click: a second platform measured against the selected one (owner, 2026-10-27).
+  private second: number | null = null;
+  private measureLabels: Phaser.GameObjects.Text[] = [];
+  // The jump log (owner, 2026-10-27), shown or hidden (remembered).
+  private readonly jumpLog: JumpLog;
+  private logOpen = loadOpen(LOG_KEY);
   // A Generate is about to restart the test-play (the old level isn't rebuilt first).
   private restarting = false;
   // Typing in a field: the game's keyboard is off, so letters (A, W, S, D, X…) reach the
@@ -172,6 +204,10 @@ class PlayEditor {
     scene.input.keyboard?.on('keydown-BACKSPACE', this.removeSelected, this);
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.draw, this);
     this.unsubscribe = editorModel.subscribe(() => this.onModel());
+    this.jumpLog = new JumpLog(scene);
+    this.jumpLog.setVisible(this.logOpen);
+    // Shift picks the second platform here, so it isn't the skill key (X still is).
+    scene.setShiftIsSkill(false);
     document.addEventListener('focusin', this.syncKeyboard);
     document.addEventListener('focusout', this.syncKeyboard);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
@@ -183,6 +219,7 @@ class PlayEditor {
     document.removeEventListener('focusin', this.syncKeyboard);
     document.removeEventListener('focusout', this.syncKeyboard);
     if (this.scene.input.keyboard) this.scene.input.keyboard.manager.enabled = true;
+    this.jumpLog.destroy();
     this.props.destroy();
     this.panel.destroy();
     this.range.destroy();
@@ -252,6 +289,7 @@ class PlayEditor {
       }),
       button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
       button('⚡ Hazard ranges', () => this.hazards.open(), 'secondary', 'Where the storm cloud and the chaser bees come'),
+      button('📏 Jump log', () => this.toggleLog(), this.logOpen ? 'armed' : 'secondary', 'Show or hide the log of each jump: from which floor, how high and how far across'),
     );
     const sel = editorModel.selected;
     const remove = button('Delete', () => this.removeSelected(), 'danger');
@@ -273,6 +311,7 @@ class PlayEditor {
       row(remove, replace, jump, this.backButton),
       line(editorModel.tool ? 'Click where it goes; click the type again to stop.' : 'Pick a type, then click where it goes.'),
       line(this.selectionText()),
+      line(this.measureText(), this.second !== null ? 'warning' : 'muted'),
     ];
     if (platform && sel?.type === 'platform' && this.replacing) {
       const current = typeNameOf(platform);
@@ -291,6 +330,31 @@ class PlayEditor {
     // Nothing reaches the repo until Save to repo (owner, 2026-10-27).
     if (editorModel.unsaved) children.push(line('● Not saved to the repo yet: ☰ MENU › Save to repo.', 'warning'));
     this.bar.replaceChildren(...children);
+  }
+
+  // The measurement between the selected platform and the second one, or how to make one.
+  private measureText(): string {
+    const pair = this.pair();
+    if (!pair) return 'Shift + click a second platform to measure between them.';
+    const [i, j] = pair;
+    const d = platformDistance(editorModel.climb.platforms[i], editorModel.climb.platforms[j]);
+    const sideways = d.gap >= 0 ? `${d.gap} px apart sideways` : `overlapping ${-d.gap} px sideways`;
+    return `#${i + 1} → #${j + 1}: ${sideways}, ${d.rise >= 0 ? `${d.rise} px up` : `${-d.rise} px down`}, ${d.centres} px centre to centre.`;
+  }
+
+  // The two platforms measured (the selected one first), when both still exist.
+  private pair(): [number, number] | null {
+    const sel = editorModel.selected;
+    const n = editorModel.climb.platforms.length;
+    if (this.second === null || sel?.type !== 'platform' || sel.index === this.second || this.second >= n || sel.index >= n) return null;
+    return [sel.index, this.second];
+  }
+
+  private toggleLog(): void {
+    this.logOpen = !this.logOpen;
+    saveOpen(LOG_KEY, this.logOpen);
+    this.jumpLog.setVisible(this.logOpen);
+    this.render();
   }
 
   private selectionText(): string {
@@ -496,10 +560,20 @@ class PlayEditor {
     const double = !!target && key === this.lastPress.key && pointer.downTime - this.lastPress.at < DOUBLE_CLICK_MS;
     this.lastPress = { at: target && !double ? pointer.downTime : -Infinity, key };
     if (target && double) {
+      this.second = null;
       editorModel.select(target);
       this.props.open();
       return;
     }
+    // Shift + click on another platform: measure it against the selected one (two at most;
+    // a new one replaces the second).
+    const shift = !!(pointer.event as MouseEvent | undefined)?.shiftKey;
+    if (shift && target?.type === 'platform' && editorModel.selected?.type === 'platform' && editorModel.selected.index !== target.index) {
+      this.second = target.index;
+      this.render();
+      return;
+    }
+    this.second = null;
     if (!target && editorModel.tool) {
       const tool = editorModel.tool;
       this.live(() => {
@@ -561,11 +635,17 @@ class PlayEditor {
     } else if (drag.type === 'wallResize') {
       if (drag.end === 'top') drag.top = Math.max(snap(h), drag.bottom + MIN_WALL_HEIGHT);
       else drag.bottom = Math.min(snap(h), drag.top - MIN_WALL_HEIGHT);
-    } else if (drag.type === 'platform' || drag.type === 'text' || drag.type === 'treat') {
-      drag.x = snap(x - drag.dx);
+    } else if (drag.type === 'platform') {
+      // Kept inside the playable area (owner, 2026-10-27: it could be dragged outside).
+      const p = editorModel.climb.platforms[drag.index];
+      const half = (p.right - p.left) / 2;
+      drag.x = Math.min(WORLD_WIDTH - half, Math.max(half, snap(x - drag.dx)));
+      drag.h = snap(h - drag.dy);
+    } else if (drag.type === 'text' || drag.type === 'treat') {
+      drag.x = Math.min(WORLD_WIDTH - 20, Math.max(20, snap(x - drag.dx)));
       drag.h = snap(h - drag.dy);
     } else {
-      drag.x = snap(x - drag.dx);
+      drag.x = Math.min(WORLD_WIDTH, Math.max(0, snap(x - drag.dx)));
       drag.bottom = snap(h - drag.dy);
     }
   }
@@ -604,6 +684,50 @@ class PlayEditor {
     this.reload();
   }
 
+  // The playable area's left and right edges, with the outside shaded.
+  private drawEdges(): void {
+    const g = this.g;
+    const view = this.scene.cameras.main.worldView;
+    const top = view.y - 200;
+    const height = view.height + 400;
+    g.fillStyle(EDGE.shade, EDGE.shadeAlpha);
+    if (view.x < 0) g.fillRect(view.x - 10, top, -view.x + 10, height);
+    if (view.right > WORLD_WIDTH) g.fillRect(WORLD_WIDTH, top, view.right - WORLD_WIDTH + 10, height);
+    g.lineStyle(EDGE.lineWidth, EDGE.line, 0.9);
+    g.lineBetween(EDGE.lineWidth / 2, top, EDGE.lineWidth / 2, top + height);
+    g.lineBetween(WORLD_WIDTH - EDGE.lineWidth / 2, top, WORLD_WIDTH - EDGE.lineWidth / 2, top + height);
+  }
+
+  // Shift + click's measurement in the world: the second platform outlined, a line from top
+  // centre to top centre, and the sideways gap and the rise drawn as an L with their numbers.
+  private drawMeasure(): void {
+    const pair = this.pair();
+    if (!pair) {
+      for (const t of this.measureLabels) t.setVisible(false);
+      return;
+    }
+    const g = this.g;
+    const baseY = this.scene.baseY;
+    const a = editorModel.climb.platforms[pair[0]];
+    const b = editorModel.climb.platforms[pair[1]];
+    const d = platformDistance(a, b);
+    g.lineStyle(4, MEASURE.color, 1).strokeRect(b.left - 6, baseY - b.h - 6, b.right - b.left + 12, 28);
+    const ax = (a.left + a.right) / 2;
+    const bx = (b.left + b.right) / 2;
+    g.lineStyle(2, MEASURE.color, 0.9).lineBetween(ax, baseY - a.h, bx, baseY - b.h);
+    // The L: across at the first's height between their nearest ends, then up to the second.
+    const fromX = b.left >= a.right ? a.right : b.right <= a.left ? a.left : bx;
+    const toX = b.left >= a.right ? b.left : b.right <= a.left ? b.right : bx;
+    g.lineStyle(3, MEASURE.color, 1).lineBetween(fromX, baseY - a.h, toX, baseY - a.h).lineBetween(toX, baseY - a.h, toX, baseY - b.h);
+    if (this.measureLabels.length === 0) {
+      const style = { fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: '22px', color: '#3f2a1a', backgroundColor: 'rgba(246, 201, 69, 0.95)', padding: { x: 6, y: 3 } };
+      this.measureLabels = [this.scene.add.text(0, 0, '', style).setDepth(8).setOrigin(0.5), this.scene.add.text(0, 0, '', style).setDepth(8).setOrigin(0, 0.5)];
+    }
+    const [across, up] = this.measureLabels;
+    across.setVisible(true).setText(d.gap >= 0 ? `↔ ${d.gap}` : `overlap ${-d.gap}`).setPosition((fromX + toX) / 2, baseY - a.h + 22);
+    up.setVisible(true).setText(`↕ ${d.rise}`).setPosition(toX + 10, baseY - (a.h + b.h) / 2);
+  }
+
   // Scrolling looks around while the run carries on (Back to pet follows it again).
   private onWheel(_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number): void {
     if (!this.scene.isLooking) {
@@ -627,8 +751,11 @@ class PlayEditor {
   // The selection, its resize handles, and where a dragged thing will land.
   private draw(): void {
     this.syncKeyboard();
+    this.jumpLog.update();
     const g = this.g;
     g.clear();
+    this.drawEdges();
+    this.drawMeasure();
     // The floor readout fades out a moment after the last scroll.
     const since = this.scene.time.now - this.floorsAt;
     this.floorsText.setAlpha(since < FLOORS_READOUT.holdMs ? 1 : Math.max(0, 1 - (since - FLOORS_READOUT.holdMs) / FLOORS_READOUT.fadeMs));

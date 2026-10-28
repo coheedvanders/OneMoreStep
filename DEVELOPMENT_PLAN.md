@@ -802,6 +802,15 @@ Owner, 2026-10-27: Generate first laid a climb out by the world's stage sizes; t
 - [ ] Not verified: the owner's own browser (the confirm box being the cause of "nothing happened" is my inference: in this sandbox Generate always ran).
 - [ ] Owner: the default 200 floors per stage for a new climb, a run without a saved climb and the random run; the next world's default unlock kept at platform 1000.
 
+## Milestone 9z5 — Live Editor: Edges, Measuring, Jump Log
+
+Owner, 2026-10-27: "during the edit I need to see the left and right edge … I can drag a platform outside the playable area. Add a shift to select multiple platforms and display their distance (max 2 selection) … also during the live preview add the max distance reached per jump from the floor I started as a log I can see on the screen."
+
+- [x] The playable area's edges drawn with the outside shaded; drags and resizes kept inside (platforms, treats, texts, wallbounces; a new wallbounce placed inside). *(World Builder dev server, 1280 × 900: lines at both edges, outside about 30% darker; a platform dragged far right stopped at [589, 720], far left at [0, 131].)*
+- [x] Shift + click a second platform: gap sideways, rise and centre distance in the toolbox and drawn in the view; Shift isn't the skill key in the live editor. *(Same check: "#1 → #2: 71 px apart sideways, 120 px up, 275 px centre to centre", ↔ 71 and ↕ 120 labels, the Shift key disabled while held; 148 tests pass; both builds pass.)*
+- [x] The jump log: per jump from the ground, from which floor to which, how high and how far across from the take-off, the momentum multiplier, the best so far; toggled with 📏 Jump log. *(Same check: "#0 → #2 (+2): up 142, across 369 ×1.50" and three "#2 → #2" hops logged.)*
+- [ ] Not verified: the owner's own browser; a touch screen (Shift + click needs a keyboard); the card's position on a narrow window (it sits under the FLOOR readout and can meet the toolbox below about 700 px wide).
+
 ## Milestone 10 — Opening Experience and Pet Selection
 
 Assets: `assets/welcome/welcome-splash.jpg`, `assets/welcome/welcome-home.jpg`
@@ -1037,6 +1046,7 @@ Most of these are implemented; later rows below revise some of them.
 | Game-over screen (owner, 2026-10-27; the matrix of the same day withdrawn): only the floor and time, a floor count-up, a near-miss line, ONE MORE STEP! instead of TAP TO RETRY, and a new-best celebration (gold count, NEW BEST! ribbon, pastel confetti, treats, sun rays, the pet's celebration) in the game's art style | Confirmed (owner); implemented (Milestone 9z2). Look, words and timing temporary (`RUN.gameOver`, `RUN.copy.over`) |
 | The atlas's Story opens the world's manga (world.json `atlas.story`, set in the world editor), read inside the game with a new-tab link (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z3). Reading it in a frame in the game, and the reader's look, are mine (temporary) |
 | Each climb sets its floors per stage (a stage | floors table) and its store spacing in the World Generator; every floor generated (no hand-made intro); stages in the world editor lose Floors and intro; Generate asks in the editor's own box, prompts when done and refreshes the preview; the repo is written only by Save to repo (owner, 2026-10-27; replaces the typed count split evenly, 2026-10-25, and the world's stage sizes of the same day) | Confirmed (owner); implemented (Milestone 9z4). Defaults (mine): 200 floors per stage, a store every 200; the next world unlocks at 1000 |
+| The live editor shows the playable area's edges and keeps drags inside them, measures between two platforms with Shift + click, and logs each jump's rise and reach (owner, 2026-10-27) | Confirmed (owner); implemented (Milestone 9z5). The look, the card's place, 8 lines, Shift no longer the skill key in the live editor, and the log on by default are mine (temporary) |
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |

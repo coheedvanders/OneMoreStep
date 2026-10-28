@@ -566,6 +566,16 @@ export class ClimbScene extends Phaser.Scene {
     return this.editing;
   }
 
+  // The pet, read by the play editor's jump log (World Builder, dev only).
+  get playPet(): Pet {
+    return this.pet;
+  }
+
+  // Shift picks a second platform in the play editor, so it isn't the skill key there.
+  setShiftIsSkill(on: boolean): void {
+    this.controls.setShiftIsSkill(on);
+  }
+
   // The platform the pet last stood on (the play editor's "back to pet").
   get standingFloor(): number {
     return this.standing;
