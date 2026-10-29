@@ -10,7 +10,7 @@ Mobile-first 2D vertical platform-climbing game (World 1: The Sprout Trail). Thi
 2. **Inspect before editing.** Read the relevant code, docs, and `ASSET_INVENTORY.md` before changing anything. Never infer frame layouts from filenames or the design brief; use the measured data.
 3. **No unapproved features.** Build only what the docs mark Confirmed or what the owner approves in chat. No invented menus, screens, settings, mechanics, or uses for the `tricks` animations.
 4. **Do not resolve Open decisions.** If a milestone is blocked, use a clearly labelled, reversible temporary default, document it as temporary, and ask.
-5. **Docs move with decisions and code.** Update `GAME_DESIGN.md`, `TECH_STACK.md`, `DEVELOPMENT_PLAN.md`, and/or `ASSET_INVENTORY.md` in the same task as the decision or code change.
+5. **Docs move with decisions and code.** Update `GAME_DESIGN.md`, `TECH_STACK.md`, `DEVELOPMENT_PLAN.md`, and/or `ASSET_INVENTORY.md` in the same task as the decision or code change. Keep them short, current-state summaries (owner, 2026-10-29): rewrite the affected text rather than appending history; move superseded text, long evidence and rationale to `docs/archive/` (see below).
 6. **Separate visuals from physics, collision, and state.** Sprite animation never drives physics. Collision geometry is defined in game logic and aligned to measured surfaces, never derived from backgrounds or full transparent canvases. Timers and platform state machines live apart from sprite animation.
 7. **Small, verifiable steps.** One milestone item at a time; build and test after each. Do not start later mechanics until the current milestone's acceptance criteria are met.
 8. **Report what changed and what was tested.** End every task with the files created or changed, what was verified and how, what was not verified, and any open questions.
@@ -54,13 +54,19 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 
 ## Where things are written
 
-The three main docs are long, so they are not loaded every session (owner, 2026-10-27). Before working on something, read the sections it touches (find them by their `##` headings) and follow them as if they were written here:
-- `GAME_DESIGN.md`: what the game is and what is decided, with each decision's status. §1 content files, worlds, atlas and endless climbs; §2 core loop, combo, ultimate, treats, warnings, tips; §3 pets, skills, ultimates, mana; §4 controls; §5 movement, momentum, double jump; §6 climbs and the World Builder; §7 platform types; §8 World 1, high-floor hazards, ambient objects; §10 opening screens and menus; §13 out of scope; §14 decisions still open.
-- `TECH_STACK.md`: how it is built. §3 commands, project layout, every temporary value in use and how it was checked; §7 runtime responsibilities, the World Builder, the run loop.
-- `DEVELOPMENT_PLAN.md`: milestones with their checkboxes and evidence, then the dated decision log at the end. Add new work as a milestone and a log row.
-- `ASSET_INVENTORY.md`: art measurements and discrepancies.
+The main docs are short summaries of the current state (owner, 2026-10-29); they are not loaded every session. Before working on something, read the sections it touches (find them by their `##` headings) and follow them as if they were written here:
+- `GAME_DESIGN.md`: what the game is and what is decided, with each decision's status. §1 content files, worlds, atlas and endless climbs; §2 core loop, combo, ultimate, treats, warnings, tips; §3 pets, skills, ultimates, mana; §4 controls; §5 movement, momentum, double jump; §6 climbs, the World Builder and the placement rules; §7 platform types; §8 World 1, high-floor hazards and dangers, ambient objects; §10 opening screens and menus; §13 out of scope; §14 decisions still open.
+- `TECH_STACK.md`: how it is built. §3 commands, layout, storage keys and the temporary values in use (by config object); §7 the climb format, generator, dangers, World Builder internals and run loop.
+- `DEVELOPMENT_PLAN.md`: milestones done (one row each), what is still open, Milestones 11–12, and the decision log (current decisions only). New work: a milestone with one-line evidence per checkbox, and a log row.
+- `ASSET_INVENTORY.md`: art measurements and discrepancies (kept in full: the game's data depends on it).
 
 Always read a decision's current status in `GAME_DESIGN.md` §14 and the decision log before implementing or changing a mechanic.
+
+### The archive (`docs/archive/`)
+
+The history behind the summaries: `GAME_DESIGN.md`, `TECH_STACK.md` and `DEVELOPMENT_PLAN.md` as they were on 2026-10-29, word for word (owner quotes, earlier versions, rationale, research, every verification note and measurement), with later superseded text appended at the end under dated headings.
+- Read it only when the owner asks to look back, or when a summary doesn't say enough to act (then say you checked it). It is history, not the current rule: where it and a summary disagree, the summary wins.
+- When a summary loses text (a rule replaced, a milestone collapsed, evidence trimmed), append that text to the matching archive file under `## Superseded YYYY-MM-DD: <topic>`. Never edit earlier archive text.
 
 ## graphify
 
