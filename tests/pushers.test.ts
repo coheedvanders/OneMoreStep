@@ -65,8 +65,9 @@ test('a pusher guards a plain platform near a wall, with a take-off to wait on a
 
 test('the generator places them from #1000 only, like a gate, and leaves lower floors unchanged', () => {
   // How many come is chance (about one in three of the platforms that fit): over 40 seeds
-  // 11–28 in 601 Peak floors, 18.7 on average (2026-10-28). So: a few in every climb, and
-  // about 15 or more on average.
+  // 5–21 in 601 Peak floors, 12.6 on average (2026-10-30; 18.7 before the smart floors
+  // made more leaves, falling and fading platforms, which pushers skip). So: a few in every
+  // climb, and about 10 or more on average.
   const counts: number[] = [];
   for (const seed of [3, 41, 2026, 7, 8, 9, 10, 11]) {
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, REACH);
@@ -106,5 +107,5 @@ test('the generator places them from #1000 only, like a gate, and leaves lower f
     assert.deepEqual(plain.platforms, climb.platforms);
   }
   const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
-  assert.ok(mean >= 15, `${mean.toFixed(1)} pushers per 601 Peak floors on average (${counts.join(', ')})`);
+  assert.ok(mean >= 10, `${mean.toFixed(1)} pushers per 601 Peak floors on average (${counts.join(', ')})`);
 });

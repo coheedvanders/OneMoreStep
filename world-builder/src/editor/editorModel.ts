@@ -346,7 +346,7 @@ class EditorModel {
     const previous = resetManual ? undefined : { plan: this.lastGeneratedPlan ?? this.climb.plan, platforms: this.climb.platforms };
     const moves: { oldBelowH: number; oldAboveH: number; delta: number }[] = [];
     const handWalls = this.climb.walls.filter((w) => !w.generated);
-    const made = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), previous, (m) => moves.push(m), handWalls);
+    const made = generateClimbPlatforms(this.climb.plan, editorWorld().tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), previous, (m) => moves.push(m), handWalls, { type: climbTypeOf(this.climb) });
     this.climb.platforms = made.platforms;
     for (const m of moves) {
       for (const w of handWalls) {
@@ -380,7 +380,7 @@ class EditorModel {
     if (plan.length === 0) throw new Error('Give at least one stage some floors.');
     const storeEvery = Math.max(1, Math.round(setup.storeEvery));
     this.climb.storeEvery = storeEvery;
-    const made = generateClimbPlatforms(plan, tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), undefined, undefined, [], { storeEvery, reference: plan });
+    const made = generateClimbPlatforms(plan, tiers, this.climb.seed, placementRules(editorWorld()), climbReach(), undefined, undefined, [], { storeEvery, reference: plan, type: climbTypeOf(this.climb) });
     this.climb.plan = plan;
     this.climb.platforms = made.platforms;
     this.climb.walls = made.walls;
@@ -411,7 +411,7 @@ class EditorModel {
     const oldTopH = lastOld >= from ? pl[lastOld - 1].h : belowH;
     const inBand = (h: number) => h > belowH && h <= oldTopH;
     const keptWalls = this.climb.walls.filter((w) => !inBand(w.bottomH));
-    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), placementRules(editorWorld()), climbReach(), climbStoreEvery(this.climb, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers));
+    const made = generateRange(pl.slice(0, from - 1), from, to, randomSeed(), placementRules(editorWorld()), climbReach(), climbStoreEvery(this.climb, tiers, PLACEMENT.rules.stores.everyFloors), keptWalls, stageAt(this.climb.plan, tiers), climbTypeOf(this.climb));
     const delta = (made.platforms.at(-1)?.h ?? oldTopH) - oldTopH;
     const above = pl.slice(lastOld).map((p) => ({ ...p, h: p.h + delta }));
     this.climb.platforms = [...pl.slice(0, from - 1), ...made.platforms, ...above];

@@ -15,11 +15,17 @@ export const PLACEMENT = {
   rules: {
     // Easy hops: under a normal jump's 199 px, so a momentum jump can skip floors. Floors
     // zig-zag 120–260 px sideways (30% of the time the same way again); a floor that
-    // still overlaps the last one sideways is at least 140 px higher.
-    backbone: { rise: [110, 160], side: [120, 260], width: [130, 240], keepDirection: 0.3, stackedMinRise: 140 },
-    // Every 100 floors: 10 px narrower and 3 px taller hops, at most 8 times (rises never
-    // past a comfortable normal jump).
-    ramp: { everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 },
+    // still overlaps the last one sideways is at least 140 px higher. Rise and width are
+    // the easy end of the difficulty (below); no platform is narrower than minWidth.
+    backbone: { rise: [110, 160], side: [120, 260], width: [130, 240], keepDirection: 0.3, stackedMinRise: 140, minWidth: 90 },
+    // Smart platform floors (owner, 2026-10-30; levels/difficulty.ts; it replaced the
+    // 100-floor ramp): a difficulty 0–1 from the floor alone, full at #1000 in endless
+    // climbs; atlas climbs feel 0.3 of it (the owner's values). From difficulty 0 to 1 the
+    // normal gap grows 280–293 → 315–330 px (the owner's; hops then up to ~165 px, the most a
+    // comfortable normal jump allows), rises without normal gaps 110–160 → 134–184 px (still
+    // capped at a comfortable normal jump) and widths 130–240 → 90–160 px (the old ramp's
+    // limit). Chances rise with it too (`full` weights, hazards, DANGERS.generate).
+    difficulty: { fullAt: 1000, scale: { atlas: 0.3, endless: 1 }, hard: { normalGap: [315, 330], rise: [134, 184], width: [90, 160] } },
     // Floor gaps (owner, 2026-10-28): the rise from a floor to the floor after next (#n to
     // #n+2, the vertical gap Shift + click shows in the World Builder). Normal gaps make the
     // backbone (each hop then about 140–147 px, under a normal jump's 199 px, so a normal
@@ -35,10 +41,11 @@ export const PLACEMENT = {
     // Every 200th floor: a store platform (owner, 2026-10-24; it replaced one opening each
     // tier), in saved climbs, the Peak and the random run alike.
     stores: { everyFloors: 200 },
-    // Types phase in with height, Doodle Jump style.
+    // Types phase in with height, Doodle Jump style. `full`: the weight at full difficulty
+    // (leaves come more often higher up, owner 2026-10-30; 1 → 2 TEMPORARY).
     unlocks: [
       { kind: 'standard', from: 1, weight: 4 },
-      { kind: 'leaf', from: 30, weight: 1 },
+      { kind: 'leaf', from: 30, weight: 1, full: 2 },
       { kind: 'moverX', from: 60, weight: 1 },
       { kind: 'mushroom', from: 90, weight: 0.8 },
       { kind: 'moverY', from: 150, weight: 0.6 },
@@ -86,8 +93,9 @@ export const PLACEMENT = {
     },
     // Falling platforms from #100 and fading ones from #500 (owner, 2026-10-24): the chance
     // an eligible platform (plain static standard, not a runway, store, breather or gate)
-    // gets the behaviour, by floor ([floor, chance] points, linear between). Fading is 10%
-    // at #500 (owner). A fading platform never follows a leaf, a falling or a fading one,
+    // gets the behaviour, [on its first floor, at full difficulty] (owner, 2026-10-30:
+    // rising with the difficulty; it replaced the per-floor curves). Fading is 10% at #500
+    // (owner); the rest TEMPORARY. A fading platform never follows a leaf, a falling or a fading one,
     // and no mover follows any of them (levels/hazards.ts).
     // Wall pushers from #1000 (owner, 2026-10-24; levels/pushers.ts): on about one in
     // three plain platforms near a wall (with a clear band), at least 5 floors apart; the
@@ -95,8 +103,8 @@ export const PLACEMENT = {
     // 16–100 px above its top (the standing pet's body).
     pushers: { from: 1000, chance: 0.3, minHopsBetween: 5, maxReach: 340, margin: 12, centreAbove: 58, halfBand: 42, waitMs: [1500, 2500] },
     hazards: {
-      falling: { from: 100, chance: [[100, 0.08], [500, 0.14], [1000, 0.2], [2000, 0.25]] },
-      fading: { from: 500, chance: [[500, 0.1], [800, 0.14], [1000, 0.18], [2000, 0.22]] },
+      falling: { from: 100, chance: [0.08, 0.25] },
+      fading: { from: 500, chance: [0.1, 0.22] },
     },
   } as PlacementRules,
 };

@@ -19,9 +19,12 @@ export const DANGERS = {
   },
   visibleSeconds: [1, 3] as [number, number],
   // The generator: from which floor (unless a stage's list brings it earlier), the chance
-  // per eligible platform, and the floors between two of the same kind.
+  // per eligible platform [on its first floor, at full difficulty] (owner, 2026-10-30:
+  // rising with the difficulty, levels/difficulty.ts), and the floors between two of the
+  // same kind. Bees come only where a stage lists them, except in endless climbs, where
+  // they come from `endlessFrom` even unlisted (owner, 2026-10-30; #800 TEMPORARY).
   generate: {
-    punisher: { from: 800, chance: 0.06, minHopsBetween: 6 },
-    chaser: { from: Infinity, chance: 0.05, minHopsBetween: 6 },
+    punisher: { from: 800, chance: [0.06, 0.12] as [number, number], minHopsBetween: 6, endlessFrom: undefined as number | undefined },
+    chaser: { from: Infinity, chance: [0.05, 0.1] as [number, number], minHopsBetween: 6, endlessFrom: 800 as number | undefined },
   },
 };

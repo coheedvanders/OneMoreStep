@@ -131,7 +131,7 @@ function pickClimb(type: ClimbType): Climb {
   if (saved.length) return saved[Math.floor(Math.random() * saved.length)];
   const seed = Math.floor(Math.random() * 1_000_000_000);
   const plan = defaultPlan(world.tiers);
-  const { platforms, walls, dangers } = generateClimbPlatforms(plan, world.tiers, seed, placementRules(world), climbReach());
+  const { platforms, walls, dangers } = generateClimbPlatforms(plan, world.tiers, seed, placementRules(world), climbReach(), undefined, undefined, [], { type });
   return { version: 1, world: world.id, id: 'generated', type, name: 'Generated climb', seed, plan, platforms, walls, dangers };
 }
 

@@ -11,7 +11,8 @@ import { mulberry32, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, HELP_GAPS, momentumReach, PlatformGenerator, reachesTrunk, riseFor, type PlacementReach, type PlacementRules } from '../shared/src/levels/placement.ts';
 import { wallBury } from '../shared/src/levels/wallAnchor.ts';
 import { STAGE_GAPS } from '../shared/src/content/schema.ts';
-import type { ClimbPlatform } from '../shared/src/levels/climb.ts';
+import type { ClimbPlatform, ClimbType } from '../shared/src/levels/climb.ts';
+import { difficultyAt, easeBand } from '../shared/src/levels/difficulty.ts';
 import { arcConflicts, BASE_SURFACE, canHop, jumpRise, trunkConflicts, type ReachParams } from '../shared/src/levels/reach.ts';
 
 // The game's physics values (reachConfig.ts), without Phaser.
@@ -84,7 +85,7 @@ for (const [pet, reach] of [['Boba', BOBA], ['Choco', CHOCO]] as const) {
         else assertHelpGap(ps, i, generator.gates.find((g) => g.floor === floor)!.gap!, reach, `seed ${seed}`);
         // The runway before a gate: a wide plain standard platform.
         const runway = ps[i - 1];
-        assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? RULES.ramp.minWidth : 220), `seed ${seed}: runway before #${floor}`);
+        assert.ok(runway.kind === 'standard' && !runway.mover && !runway.mushroom && runway.right - runway.left >= (kind === 'wall' ? RULES.backbone.minWidth : 220), `seed ${seed}: runway before #${floor}`);
         assert.ok(floor >= RULES.gates.fromFloor, `seed ${seed}: no gate before #${RULES.gates.fromFloor}`);
       });
       const gates = generator.gates;
@@ -123,10 +124,11 @@ function assertHelpGap(ps: readonly ClimbPlatform[], i: number, gap: keyof typeo
   assert.ok(canHop(ps[i - 1], ps[i], helpReach).ok, `${label}: ${gap} gap #${i + 1} reachable with its help`);
 }
 
-// Normal gaps (owner, 2026-10-28): #n to #n+2 rises RULES.gaps.normal on the backbone.
+// Normal gaps (owner, 2026-10-28): #n to #n+2 rises RULES.gaps.normal on the backbone,
+// widened with the floor's difficulty (owner, 2026-10-30; the random run is endless).
 // Not around a gate (its own gap), and not where an up-and-down mover or a mushroom sits
 // one or two floors back (the next floor clears the mover's peak or the launch's arc).
-function normalGapShare(ps: readonly { h: number; mover?: { axis: string }; mushroom?: unknown }[], gates: ReadonlySet<number>): number {
+function normalGapShare(ps: readonly { h: number; mover?: { axis: string }; mushroom?: unknown }[], gates: ReadonlySet<number>, type: ClimbType = 'endless'): number {
   let inBand = 0;
   let n = 0;
   for (let i = 2; i < ps.length; i++) {
@@ -135,12 +137,13 @@ function normalGapShare(ps: readonly { h: number; mover?: { axis: string }; mush
     if ([ps[i - 1], ps[i - 2]].some((q) => q.mover?.axis === 'y' || q.mushroom)) continue;
     n++;
     const rise = ps[i].h - ps[i - 2].h;
-    if (rise >= RULES.gaps.normal[0] - 0.5 && rise <= RULES.gaps.normal[1] + 0.5) inBand++;
+    const [lo, hi] = easeBand(RULES.gaps.normal, RULES.difficulty.hard.normalGap, difficultyAt(floor, type, RULES.difficulty));
+    if (rise >= lo - 0.5 && rise <= hi + 0.5) inBand++;
   }
   return inBand / n;
 }
 
-test('normal gaps: alternate floors (#n to #n+2) rise 280–293 px on the backbone', () => {
+test('normal gaps: alternate floors (#n to #n+2) rise 280–293 px on the backbone (growing with the floor)', () => {
   for (const [reach, seed] of [[BOBA, 1], [CHOCO, 77], [BOBA, 2026]] as const) {
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, reach);
     const share = normalGapShare(climb.platforms, new Set(generator.gates.map((g) => g.floor)));

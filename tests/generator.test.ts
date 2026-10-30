@@ -214,6 +214,6 @@ test('falling platforms from #100 and fading from #500, on plain floors only, by
 test('below #100 the climb is unchanged by the behaviours (no dice rolled there)', () => {
   const plan = defaultPlan(TIERS);
   const withHazards = generateClimbPlatforms(plan, TIERS, 31, RULES, CLIMB).platforms.slice(0, 99);
-  const without = generateClimbPlatforms(plan, TIERS, 31, { ...RULES, hazards: { falling: { from: 99999, chance: [[0, 0]] }, fading: { from: 99999, chance: [[0, 0]] } } }, CLIMB).platforms.slice(0, 99);
+  const without = generateClimbPlatforms(plan, TIERS, 31, { ...RULES, hazards: { falling: { from: 99999, chance: [0, 0] }, fading: { from: 99999, chance: [0, 0] } } }, CLIMB).platforms.slice(0, 99);
   assert.deepEqual(withHazards, without);
 });

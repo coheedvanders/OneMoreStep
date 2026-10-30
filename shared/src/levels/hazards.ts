@@ -7,6 +7,7 @@
 // are in platformConfig.ts (timing) and placementConfig.ts (how often).
 
 import type { ClimbPlatform, PlatformBehavior } from './climb.ts';
+import { risingChance } from './difficulty.ts';
 
 // A value that changes with the floor: [floor, value] points, rising floors; linear in
 // between, held flat before the first and after the last.
@@ -25,15 +26,19 @@ export function curveAt(floor: number, points: Curve): number {
   return points[points.length - 1][1];
 }
 
-// How often each behaviour is given to an eligible platform, from its first floor on.
+// How often each behaviour is given to an eligible platform, from its first floor on:
+// `chance[0]` there, rising with the difficulty to `chance[1]` at full difficulty (owner,
+// 2026-10-30; levels/difficulty.ts).
 export interface HazardChances {
-  falling: { from: number; chance: Curve };
-  fading: { from: number; chance: Curve };
+  falling: { from: number; chance: [number, number] };
+  fading: { from: number; chance: [number, number] };
 }
 
-export function behaviorChance(kind: PlatformBehavior, floor: number, chances: HazardChances): number {
-  const c = chances[kind];
-  return floor < c.from ? 0 : Math.max(0, Math.min(1, curveAt(floor, c.chance)));
+// `difficulty`: the climb's difficulty by floor; `from`: the kind's first floor (a stage
+// list may bring it earlier).
+export function behaviorChance(kind: PlatformBehavior, floor: number, chances: HazardChances, difficulty: (floor: number) => number, from = chances[kind].from): number {
+  if (floor < from) return 0;
+  return Math.max(0, Math.min(1, risingChance(chances[kind].chance, difficulty(floor), difficulty(from))));
 }
 
 // A platform that can take a behaviour: a plain static standard one (no mover, no

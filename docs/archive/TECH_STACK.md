@@ -818,3 +818,12 @@ The summary's text before the owner's 2026-10-30 requests:
 - Bees (`CHASER`): "sting within 26 px (1 s stun keeping momentum, −15 mana), flee 420 px/s; drawn 70 px wide." (flicker every 80 ms; every stun paused the combo window).
 - Wall gates: "`wallOwed(floor)`: with a stage count N, due at `from + (done + ½) × len / N`, sides alternating; else from a stage's middle, endless every 150."
 - Run loop: "combo via `FloorCombo.land`." (the window ran only on the ground; `castPop` 34 px, rising 60 px).
+
+## Superseded 2026-10-30: smart platform floors (the ramp, fixed chances)
+
+The summary's text before Milestone 9z12 (the ramp was `PLACEMENT.rules.ramp` `{ everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 }`: every 100 floors 10 px narrower and 3 px taller hops, at most 8 times):
+
+- Generator: "Backbone: rise 110–160 px per hop, or the **normal gap band** 280–293 px from #n to #n+2 (`normalBand`) where the stage has `normal`;"
+- Types: "storm 800 (`DANGERS.generate`); bees never unless listed."
+- Dangers: "else on a `canTarget` platform a storm (6%) or bees (5%), ≥ 6 floors apart,"
+- Temporary defaults: "How often (`PLACEMENT.rules.hazards`): falling from #100 at 8% → 14% (#500) → 20% (#1000) → 25% (#2000); fading from #500 at 10% → 14% (#800) → 18% (#1000) → 22% (#2000)."

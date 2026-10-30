@@ -1,4 +1,4 @@
-import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
+import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbType, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
 import type { ClimbDanger } from './dangers.ts';
 import { mulberry32, PlatformGenerator, type PlacementReach, type PlacementRules } from './placement.ts';
 import { stageAt, type StageAt, type StageLookup } from './stageAllow.ts';
@@ -44,6 +44,8 @@ export interface GenerateOptions {
   // The plan whose tier starts the rules count floors from; default the world's default
   // plan (an evenly split plan passes itself, so its floors count as they are).
   reference?: readonly TierPlan[];
+  // The climb's type, for its difficulty (owner, 2026-10-30); default endless.
+  type?: ClimbType;
 }
 
 // Fill a plan: auto ranges are generated, with gates; manual ranges keep the platforms
@@ -94,6 +96,7 @@ export function generateClimbPlatforms(
         walls: [...handWalls, ...walls],
         storeEvery: options.storeEvery,
         stage: () => stage,
+        type: options.type,
       });
       const first = range.from + offset;
       const last = range.to < length ? range.to + offset : Infinity;
@@ -119,8 +122,9 @@ export function generateRange(
   storeEvery: number,
   walls: readonly ClimbWall[] = [],
   stage?: StageLookup,
+  type?: ClimbType,
 ): GeneratedClimb {
-  const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery, stage });
+  const gen = new PlatformGenerator(rules, reach, mulberry32(seed >>> 0), { walls, storeEvery, stage, type });
   const platforms = gen.generate(below, Math.max(0, to - from + 1), from);
   return { platforms, walls: gen.walls.map((w) => ({ ...w, generated: true as const })), dangers: gen.dangers };
 }

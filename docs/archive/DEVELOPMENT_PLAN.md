@@ -1121,3 +1121,12 @@ Most of these are implemented; later rows below revise some of them.
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |
+
+## Superseded 2026-10-30: smart platform floors
+
+The plan's text before Milestone 9z12:
+
+- Still open: "Requested 2026-10-30, not built yet (each its own session): **Falling start / Falling stop** World Builder lines (assumed to start and pause the collapse wave; to confirm) and **smart difficulty generation** (gap, widths, leaves, fading, bees, storms rising with floor × stage, light in atlas, full in endless; the "from" gap to confirm)."
+- Log, placement rules: "comfortable backbone (a normal jump never skips a floor), occasional gates after a runway, ramp every 100, breather every 50, types unlock by floor, stores (2026-10-23)"
+- Log, 9z10: "Spots, chances (6%/5%, 6 apart), trigger weights,"
+- Log, 9z7: "Floor gaps #n → #n+2 per stage: normal 280–293, double jump 300–460, …"

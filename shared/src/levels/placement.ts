@@ -1,4 +1,5 @@
-import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbWall, type GateKind } from './climb.ts';
+import { centerOf, isPlatform, WORLD_WIDTH, type ClimbPlatform, type ClimbType, type ClimbWall, type GateKind } from './climb.ts';
+import { difficultyAt, easeBand, risingChance, type DifficultyRules } from './difficulty.ts';
 import { behaviorChance, canTakeBehavior, isTimeLimited, type HazardChances } from './hazards.ts';
 import { pusherFor, type PusherRules } from './pushers.ts';
 import { gapAllowed, platformStart, typeStart, type StageLookup } from './stageAllow.ts';
@@ -51,8 +52,10 @@ export type { GateKind } from './climb.ts';
 //   runway, out of a normal jump's reach from the runway and within that help's. Each
 //   stage turns them on or off (world.json `gaps`); momentum and wall-bounce gates stay.
 //   After a gate the backbone first gets back into the normal band.
-// - A ramp (Icy Tower): every 100 floors platforms get a little narrower and hops a
-//   little taller, up to a limit; every 50th floor is a wide breather.
+// - Smart platform floors (owner, 2026-10-30; it replaced the Icy Tower ramp of every 100
+//   floors): a difficulty 0–1 by floor and climb type (levels/difficulty.ts) widens the
+//   normal gap, narrows platforms and raises the chances of leaves, falling and fading
+//   platforms, storms and bees; every 50th floor is a wide breather.
 // - Types unlock with height, each with its own weight (Doodle Jump's score-gated
 //   platform types). No two mushrooms in a row, and no mover right after a leaf or a
 //   mover (the pet would wait for it, and a leaf collapses about 1 s after landing).
@@ -157,8 +160,11 @@ export interface PlacementRules {
     width: [number, number]; // walkable width, px
     keepDirection: number; // chance the zig-zag keeps going the same way
     stackedMinRise: number; // px above the last floor when the two overlap sideways
+    minWidth: number; // no platform narrower, px
   };
-  ramp: { everyFloors: number; widthShrink: number; riseGrow: number; maxSteps: number; minWidth: number };
+  // Smart platform floors (owner, 2026-10-30): how the backbone and the chances get
+  // harder with the floor.
+  difficulty: DifficultyRules;
   // A side anchor's bare end to its walkable surface, as a share of the surface's width
   // (the world's side-anchor art; game/src/levels/reachConfig.ts placementRules). Left
   // out (a world without the art): no side anchors are generated.
@@ -167,8 +173,9 @@ export interface PlacementRules {
   gaps: Record<'normal' | 'doubleJump' | 'skill' | 'normalDoubleJump' | 'normalSkill' | 'normalDoubleJumpSkill', [number, number]>;
   breather: { everyFloors: number; width: number };
   stores: { everyFloors: number };
-  // A kind appears from floor `from` with relative weight `weight`.
-  unlocks: { kind: PlacementKind; from: number; weight: number }[];
+  // A kind appears from floor `from` with relative weight `weight`, rising to `full` (if
+  // set) at full difficulty.
+  unlocks: { kind: PlacementKind; from: number; weight: number; full?: number }[];
   moverRange: [number, number];
   gates: {
     fromFloor: number; // no gates before this floor
@@ -295,11 +302,15 @@ export class PlatformGenerator {
   private gateLimit = Infinity;
   // Each floor's stage and its list (owner, 2026-10-27; levels/stageAllow.ts).
   private readonly stage: StageLookup | undefined;
+  // The climb's type, for its difficulty (owner, 2026-10-30): atlas climbs barely feel it.
+  private readonly type: ClimbType;
 
   // `gates: false` makes backbone hops only, no gates or trunks (a manual range's first
-  // draft). `walls`: trunks already in the climb, which new floors keep out of.
-  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[]; storeEvery?: number; stage?: StageLookup } = {}) {
+  // draft). `walls`: trunks already in the climb, which new floors keep out of. `type`:
+  // the climb's (default endless, as for a climb without one, the Peak and the random run).
+  constructor(rules: PlacementRules, reach: PlacementReach, rng: () => number, options: { gates?: boolean; walls?: readonly ClimbWall[]; storeEvery?: number; stage?: StageLookup; type?: ClimbType } = {}) {
     this.stage = options.stage;
+    this.type = options.type ?? 'endless';
     this.rules = rules;
     this.storeEvery = options.storeEvery ?? rules.stores.everyFloors;
     this.reach = reach;
@@ -368,7 +379,8 @@ export class PlatformGenerator {
   // brings it, apart from the last of its kind, with a trigger and side at random (owner,
   // 2026-10-28: "include them as well in the generation as randomly placed"). Never on a
   // gate's runway. The dice are only rolled where a kind may come, so lower floors stay
-  // as they were.
+  // as they were. Chances rise with the difficulty; in endless climbs bees come from
+  // their `endlessFrom` even where no stage lists them (owner, 2026-10-30).
   private maybeDangers(all: readonly ClimbPlatform[], after: ClimbPlatform, floor: number): void {
     const target = all[all.length - 1];
     if (!this.gatesOn || !target || after.gate) return;
@@ -388,8 +400,10 @@ export class PlatformGenerator {
     if (!canTarget(all, all.length)) return;
     for (const kind of ['punisher', 'chaser'] as const) {
       const g = DANGERS.generate[kind];
-      if (floor < typeStart(stage, kind, g.from, 'dangers') || floor - this.lastDangerAt[kind] < g.minHopsBetween) continue;
-      if (this.rng() >= g.chance) continue;
+      const listed = typeStart(stage, kind, g.from, 'dangers');
+      const from = this.type === 'endless' && g.endlessFrom !== undefined ? Math.min(listed, g.endlessFrom) : listed;
+      if (floor < from || floor - this.lastDangerAt[kind] < g.minHopsBetween) continue;
+      if (this.rng() >= risingChance(g.chance, this.difficulty(floor), this.difficulty(from))) continue;
       const sides = sidesFor(kind);
       this.dangers.push({ kind, platform: floor, side: sides[Math.floor(this.rng() * sides.length)], trigger: this.dangerTrigger(kind), generated: true });
       this.lastDangerAt[kind] = floor;
@@ -519,13 +533,13 @@ export class PlatformGenerator {
   // usual rise band): two floors up from the floor before the last, `gaps.normal`; a
   // comfortable normal jump from the last floor; and low enough to let the floor after do
   // the same. Where that can't be (after a gate or a lifting mover) the last two only, so
-  // the floor after gets back into the band.
+  // the floor after gets back into the band. The gap grows with the difficulty.
   // `loose`: the last two only (a wall gate's runway, which must also stand in a set place).
   private normalBand(all: readonly ClimbPlatform[], floor: number, loose = false): [number, number] | null {
     if (!all.length || !this.gapOn(floor, 'normal')) return null;
     const prev = all[all.length - 1];
     const before: ClimbPlatform | Surface = all.length >= 2 ? all[all.length - 2] : BASE_SURFACE;
-    const [a0, a1] = this.rules.gaps.normal;
+    const [a0, a1] = easeBand(this.rules.gaps.normal, this.rules.difficulty.hard.normalGap, this.difficulty(floor));
     const lo = this.rules.backbone.rise[0];
     const most = jumpRise(this.reach.normal) * this.reach.normal.riseSafety - 4;
     const reachable: [number, number] = [topOf(prev) + lo, topOf(prev) + most];
@@ -534,21 +548,23 @@ export class PlatformGenerator {
     return (inBand && overlap(inBand, next)) ?? overlap(reachable, next);
   }
 
-  private step(floor: number): number {
-    return Math.min(this.rules.ramp.maxSteps, Math.floor(Math.max(0, floor) / this.rules.ramp.everyFloors));
+  // The floor's difficulty in this climb, 0–1 (levels/difficulty.ts).
+  difficulty(floor: number): number {
+    return difficultyAt(floor, this.type, this.rules.difficulty);
   }
 
+  // The width band, narrowed with the difficulty.
   private widthAt(floor: number): [number, number] {
-    const { ramp, backbone } = this.rules;
-    const shrink = ramp.widthShrink * this.step(floor);
-    return [Math.max(ramp.minWidth, backbone.width[0] - shrink), Math.max(ramp.minWidth, backbone.width[1] - shrink)];
+    const { difficulty, backbone } = this.rules;
+    const [lo, hi] = easeBand(backbone.width, difficulty.hard.width, this.difficulty(floor));
+    return [Math.max(backbone.minWidth, lo), Math.max(backbone.minWidth, hi)];
   }
 
-  // The rise band, grown by the ramp but kept inside a comfortable normal jump.
+  // The rise band, grown with the difficulty but kept inside a comfortable normal jump.
   private riseAt(floor: number): [number, number] {
-    const grow = this.rules.ramp.riseGrow * this.step(floor);
+    const [lo, hi] = easeBand(this.rules.backbone.rise, this.rules.difficulty.hard.rise, this.difficulty(floor));
     const most = jumpRise(this.reach.normal) * this.reach.normal.riseSafety - 4;
-    return [Math.min(most, this.rules.backbone.rise[0] + grow), Math.min(most, this.rules.backbone.rise[1] + grow)];
+    return [Math.min(most, lo), Math.min(most, hi)];
   }
 
   private pickKind(floor: number, prev?: ClimbPlatform): PlacementKind {
@@ -564,16 +580,19 @@ export class PlatformGenerator {
     const allowed = (k: PlacementKind) =>
       !(afterMushroom && (k === 'mushroom' || k === 'moverMushroom' || k === 'anchorMushroom')) && !(afterLeafOrMover && k.startsWith('mover')) && (hasAnchors || !k.startsWith('anchor'));
     const open = this.rules.unlocks.filter((u) => floor >= startOf(u) && u.weight > 0 && allowed(u.kind));
-    const total = open.reduce((s, u) => s + u.weight, 0);
+    // A `full` weight rises with the difficulty from the kind's first floor.
+    const weightOf = (u: (typeof open)[number]) => (u.full === undefined ? u.weight : risingChance([u.weight, u.full], this.difficulty(floor), this.difficulty(startOf(u))));
+    const total = open.reduce((s, u) => s + weightOf(u), 0);
     let roll = this.rng() * total;
     for (const u of open) {
-      roll -= u.weight;
+      roll -= weightOf(u);
       if (roll < 0) return u.kind;
     }
     return 'standard';
   }
 
-  // Falling (from #100) or fading (from #500), by the floor's chances (levels/hazards.ts),
+  // Falling (from #100) or fading (from #500), by the floor's chances (levels/hazards.ts;
+  // rising with the difficulty),
   // on an ordinary backbone floor only (gates, runways, breathers and stores return
   // before this). A fading one never follows a leaf, a falling or a fading one: the pet
   // must be able to wait for it to come back. The dice are only rolled where a chance
@@ -581,9 +600,9 @@ export class PlatformGenerator {
   private assignBehavior(p: ClimbPlatform, prev: ClimbPlatform | undefined, floor: number): void {
     if (!canTakeBehavior(p)) return;
     const chances = this.rules.hazards;
-    // From its floor, or where the stage's list says, at the chance of its first floor.
+    // From its floor, or where the stage's list says, rising from its first floor.
     const stage = this.stage?.(floor);
-    const chanceOf = (kind: 'falling' | 'fading') => (floor < platformStart(stage, kind, chances[kind].from) ? 0 : behaviorChance(kind, Math.max(floor, chances[kind].from), chances));
+    const chanceOf = (kind: 'falling' | 'fading') => behaviorChance(kind, floor, chances, (f) => this.difficulty(f), platformStart(stage, kind, chances[kind].from));
     const fading = isTimeLimited(prev) ? 0 : chanceOf('fading');
     if (fading > 0 && this.rng() < fading) {
       p.behavior = 'fading';
@@ -776,7 +795,7 @@ export class PlatformGenerator {
       const near = wall.faceX + wall.faceDir * gap;
       const room = wall.faceDir > 0 ? WORLD_WIDTH - EDGE - near : near - EDGE;
       const w = Math.round(Math.min(room, this.between(width[0], width[1])));
-      if (w < this.rules.ramp.minWidth) continue;
+      if (w < this.rules.backbone.minWidth) continue;
       const center = near + (wall.faceDir * w) / 2;
       const target = this.make('standard', center, w, wall.bottomH + this.between(cfg.rise[0], cfg.rise[1]));
       if (canHop(launch, target, this.reach.normal).ok || canHop(launch, target, this.reach.momentum).ok) continue;

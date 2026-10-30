@@ -1025,3 +1025,13 @@ Replaced by the owner's 2026-10-30 requests (air drain at half speed, cast names
 - §7.5: "Can't re-grab the same wall before landing, but can grab another."
 - §8 Chaser bees: "a sting = 1 s freeze and −15 mana, then it flies off." (the sting also paused the combo window, as every stun did).
 - §14 Dangers: "the Wallbounces default (one per 50 floors, ≥ 2), spread and left-first order".
+
+## Superseded 2026-10-30: smart platform floors (the ramp, fixed chances, bees only where listed)
+
+Replaced by the owner's 2026-10-30 "Smart Platform Floors Generation" (Milestone 9z12). The summary's text before:
+
+- §6 Stage lists: "Only listed types are generated there (Generate, Range generate, the Peak, the random run); standard floors and stores always come;"
+- §6 Floor gaps: "**Normal 280–293 px** (each hop ~140–147 px; a normal jump never reaches #n+2; skipping needs momentum)."
+- §6 Placement rules: "**Ramp:** every 100 floors a little narrower and taller (to a limit); every 50th floor a wide breather."
+- §8 Placed dangers: "(temporary 6% / 5%, ≥ 6 floors apart; storm from #800 by default, bees only where listed)"
+- §14 Run length and difficulty: "placement tuning (rises, widths, steps, unlock floors, gate rates, wall layouts, strictness; per-world values?)."

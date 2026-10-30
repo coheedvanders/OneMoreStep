@@ -9,7 +9,7 @@ import { DANGERS } from '../../../shared/src/config/dangerConfig';
 
 // The floor each listable type starts at by the usual rules (placement.ts
 // typeUsualStart; the storm's and the bees' DANGERS.generate, the bees only where a
-// stage lists them):
+// stage lists them, except in endless climbs, which bring them from their endlessFrom):
 // a stage without a list starts from what these bring into it.
 function usualStart(kind: string): number {
   if (kind === 'punisher' || kind === 'chaser') return DANGERS.generate[kind].from;

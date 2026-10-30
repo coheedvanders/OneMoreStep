@@ -4,9 +4,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FADING_PLATFORM, FALLING_PLATFORM } from '../game/src/config/platformConfig.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { difficultyAt } from '../shared/src/levels/difficulty.ts';
 import { behaviorChance, canTakeBehavior, curveAt, fadingCycleMs, fadingOffsetMs, fadingState, fallingPhase, fallingWarnMs, isTimeLimited } from '../shared/src/levels/hazards.ts';
 
 const CHANCES = PLACEMENT.rules.hazards;
+// The difficulty by floor in an endless climb (levels/difficulty.ts).
+const ENDLESS = (floor: number) => difficultyAt(floor, 'endless', PLACEMENT.rules.difficulty);
 
 test('curves: linear between points, flat outside them', () => {
   const c = [[100, 1200], [1000, 600]] as const;
@@ -18,10 +21,10 @@ test('curves: linear between points, flat outside them', () => {
 });
 
 test('falling: none before #100; the warning shortens with height, never below the last point', () => {
-  assert.equal(behaviorChance('falling', 99, CHANCES), 0);
-  assert.ok(behaviorChance('falling', 100, CHANCES) > 0);
-  assert.ok(behaviorChance('falling', 900, CHANCES) > behaviorChance('falling', 100, CHANCES), 'more often higher up');
-  assert.ok(behaviorChance('falling', 5000, CHANCES) < 0.5, 'never most platforms');
+  assert.equal(behaviorChance('falling', 99, CHANCES, ENDLESS), 0);
+  assert.ok(behaviorChance('falling', 100, CHANCES, ENDLESS) > 0);
+  assert.ok(behaviorChance('falling', 900, CHANCES, ENDLESS) > behaviorChance('falling', 100, CHANCES, ENDLESS), 'more often higher up');
+  assert.ok(behaviorChance('falling', 5000, CHANCES, ENDLESS) < 0.5, 'never most platforms');
   const at100 = fallingWarnMs(100, FALLING_PLATFORM);
   const at1000 = fallingWarnMs(1000, FALLING_PLATFORM);
   assert.equal(at100, 1200);
@@ -40,11 +43,11 @@ test('falling: ready and solid until landed on, solid while shaking, not solid o
 });
 
 test('fading: none before #500, 10% of eligible platforms at #500, rising gently, configurable', () => {
-  assert.equal(behaviorChance('fading', 499, CHANCES), 0);
-  assert.equal(behaviorChance('fading', 500, CHANCES), 0.1);
-  assert.ok(behaviorChance('fading', 1000, CHANCES) > 0.1);
-  assert.ok(behaviorChance('fading', 5000, CHANCES) <= 0.3);
-  assert.equal(behaviorChance('fading', 500, { ...CHANCES, fading: { from: 500, chance: [[500, 0.4]] } }), 0.4);
+  assert.equal(behaviorChance('fading', 499, CHANCES, ENDLESS), 0);
+  assert.equal(behaviorChance('fading', 500, CHANCES, ENDLESS), 0.1);
+  assert.ok(behaviorChance('fading', 1000, CHANCES, ENDLESS) > 0.1);
+  assert.ok(behaviorChance('fading', 5000, CHANCES, ENDLESS) <= 0.3);
+  assert.equal(behaviorChance('fading', 500, { ...CHANCES, fading: { from: 500, chance: [0.4, 0.5] } }, ENDLESS), 0.4);
 });
 
 test('fading: solid exactly while fully there; flickers before going; a faint ghost while gone', () => {

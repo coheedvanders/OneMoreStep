@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { withSavedLayout } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
+import { DANGERS } from '../shared/src/config/dangerConfig.ts';
 import { validateWorld } from '../shared/src/content/schema.ts';
 import { defaultPlan, evenPlan, type WorldTier } from '../shared/src/levels/climb.ts';
 import { generateClimbPlatforms, randomClimb } from '../shared/src/levels/generator.ts';
@@ -128,13 +129,15 @@ test('a list keeps a type from its usual floor inside the stage, brings it from 
 
 // Placed dangers (owner, 2026-10-28): the generator puts storm clouds and bees by platforms
 // only where a stage lists them, the storm from #800 by the usual rule, the bees only where
-// listed; each with a trigger and a side its kind can take.
+// listed; each with a trigger and a side its kind can take. In endless climbs the bees
+// also come unlisted from their endlessFrom (owner, 2026-10-30).
 test('generated storms and bees keep to the stage lists, each with a trigger and a side', () => {
   const base = withSavedLayout(validateWorld(raw(), WORLD_FILE).tiers);
   const plan = defaultPlan(base);
   const first = plan[0];
   const tiers: WorldTier[] = base.map((t, i) => ({ ...t, allow: { dangers: i === 0 ? ['chaser'] : [] } }));
-  const made = generateClimbPlatforms(plan, tiers, 4, PLACEMENT.rules, REACH);
+  const atlas = { type: 'atlas' } as const;
+  const made = generateClimbPlatforms(plan, tiers, 4, PLACEMENT.rules, REACH, undefined, undefined, [], atlas);
   assert.ok(made.dangers.length > 0, 'bees in stage 1');
   for (const d of made.dangers) {
     assert.equal(d.kind, 'chaser');
@@ -143,10 +146,14 @@ test('generated storms and bees keep to the stage lists, each with a trigger and
     assert.equal(d.generated, true);
   }
   // Without lists: the storm from #800, no bees (they come only where listed).
-  const climb = generateClimbPlatforms(plan, base, 4, PLACEMENT.rules, REACH);
+  const climb = generateClimbPlatforms(plan, base, 4, PLACEMENT.rules, REACH, undefined, undefined, [], atlas);
   const usual = climb.dangers;
   assert.ok(usual.some((d) => d.kind === 'punisher'));
   assert.ok(usual.every((d) => d.kind !== 'chaser' && (d.kind !== 'punisher' || d.platform >= 800)));
+  // An endless climb: bees too, unlisted, from #800 (DANGERS.generate.chaser.endlessFrom).
+  const endless = generateClimbPlatforms(plan, tiers.map((t) => ({ ...t, allow: { dangers: [] } })), 4, PLACEMENT.rules, REACH, undefined, undefined, [], { type: 'endless' }).dangers;
+  assert.ok(endless.some((d) => d.kind === 'chaser'), 'bees in an endless climb');
+  assert.ok(endless.every((d) => d.kind === 'chaser' && d.platform >= DANGERS.generate.chaser.endlessFrom!), 'unlisted bees from #800 only');
   // A storm only by a plain platform whose take-off can be waited on.
   for (const d of usual) if (d.kind === 'punisher') assert.ok(canTarget(climb.platforms, d.platform), `storm by #${d.platform}`);
 });
