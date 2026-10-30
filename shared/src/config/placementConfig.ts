@@ -21,21 +21,24 @@ export const PLACEMENT = {
     // Smart platform floors (owner, 2026-10-30; levels/difficulty.ts; it replaced the
     // 100-floor ramp): a difficulty 0–1 from the floor alone, full at #1000 in endless
     // climbs; atlas climbs feel 0.3 of it (the owner's values). From difficulty 0 to 1 the
-    // normal gap grows 280–293 → 315–330 px (the owner's; hops then up to ~165 px, the most a
+    // normal gap grows 240–255 → 315–330 px (the top the owner's; hops then up to ~165 px, the most a
     // comfortable normal jump allows), rises without normal gaps 110–160 → 134–184 px (still
     // capped at a comfortable normal jump) and widths 130–240 → 90–160 px (the old ramp's
     // limit). Chances rise with it too (`full` weights, hazards, DANGERS.generate).
     difficulty: { fullAt: 1000, scale: { atlas: 0.3, endless: 1 }, hard: { normalGap: [315, 330], rise: [134, 184], width: [90, 160] } },
     // Floor gaps (owner, 2026-10-28): the rise from a floor to the floor after next (#n to
     // #n+2, the vertical gap Shift + click shows in the World Builder). Normal gaps make the
-    // backbone (each hop then about 140–147 px, under a normal jump's 199 px, so a normal
-    // jump can't skip a floor); a double-jump gap and a skill gap come now and then, at the
+    // backbone (each hop then about 120–165 px, under a normal jump's 199 px, while #n+2 stays
+    // out of its reach, so a normal jump can't skip a floor); a double-jump gap and a skill gap come now and then, at the
     // gates' rate, each needing more than a normal jump. Each stage turns them on or off
     // (world.json `gaps`).
     // The combinations (owner, the same day): a normal jump with a double jump 345–475, with
     // the skill 310–510, with both 420–715 (the weakest pet reaches about 650 of that
     // comfortably, so higher ones aren't made for saved climbs).
-    gaps: { normal: [280, 293], doubleJump: [300, 460], skill: [400, 500], normalDoubleJump: [345, 475], normalSkill: [310, 510], normalDoubleJumpSkill: [420, 715] },
+    // `normal` is the easy end (difficulty 0; owner, 2026-10-30: "lower floors ... should
+    // be at least smaller gaps easier to jump then its scaling up to max gradually"): 240–255
+    // (TEMPORARY; was the fixed 280–293), growing to `difficulty.hard.normalGap`.
+    gaps: { normal: [240, 255], doubleJump: [300, 460], skill: [400, 500], normalDoubleJump: [345, 475], normalSkill: [310, 510], normalDoubleJumpSkill: [420, 715] },
     // Every 50th floor: a wide breather.
     breather: { everyFloors: 50, width: 420 },
     // Every 200th floor: a store platform (owner, 2026-10-24; it replaced one opening each

@@ -833,3 +833,7 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 - Types: "storm 800 (`DANGERS.generate`); bees never unless listed."
 - Dangers: "else on a `canTarget` platform a storm (6%) or bees (5%), ≥ 6 floors apart,"
 - Temporary defaults: "How often (`PLACEMENT.rules.hazards`): falling from #100 at 8% → 14% (#500) → 20% (#1000) → 25% (#2000); fading from #500 at 10% → 14% (#800) → 18% (#1000) → 22% (#2000)."
+
+## Superseded 2026-10-30: the normal gap's easy end (280–293)
+
+- Generator, backbone: "or the **normal gap band** 280–293 px (growing with the difficulty)"

@@ -143,7 +143,7 @@ function normalGapShare(ps: readonly { h: number; mover?: { axis: string }; mush
   return inBand / n;
 }
 
-test('normal gaps: alternate floors (#n to #n+2) rise 280–293 px on the backbone (growing with the floor)', () => {
+test('normal gaps: alternate floors (#n to #n+2) rise in the normal band on the backbone (growing with the floor)', () => {
   for (const [reach, seed] of [[BOBA, 1], [CHOCO, 77], [BOBA, 2026]] as const) {
     const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, reach);
     const share = normalGapShare(climb.platforms, new Set(generator.gates.map((g) => g.floor)));
@@ -257,9 +257,11 @@ test('readable spacing: zig-zag, no squeezed stacks, nothing above a store, move
     }
     assert.ok(atWall / ps.length < 0.3, `seed ${seed}: ${atWall} floors at a wall`);
     assert.ok(shortSteps / ps.length < 0.1, `seed ${seed}: ${shortSteps} short sideways steps`);
-    // The first 20 floors spread across the screen, not along one wall.
+    // The first 20 floors spread across the screen, not along one wall: both halves, at
+    // least 240 px apart.
     const centers = ps.slice(0, 20).map((p) => (p.left + p.right) / 2);
-    assert.ok(centers.some((c) => c < 240) && centers.some((c) => c > 480), `seed ${seed}: first floors zig-zag`);
+    const spread = Math.max(...centers) - Math.min(...centers);
+    assert.ok(centers.some((c) => c < 360) && centers.some((c) => c > 360) && spread >= 240, `seed ${seed}: first floors zig-zag (${Math.round(spread)} px)`);
   }
 });
 

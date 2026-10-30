@@ -1136,3 +1136,8 @@ The plan's text before Milestone 9z13:
 - Log, placement rules: "comfortable backbone (a normal jump never skips a floor), occasional gates after a runway, ramp every 100, breather every 50, types unlock by floor, stores (2026-10-23)"
 - Log, 9z10: "Spots, chances (6%/5%, 6 apart), trigger weights,"
 - Log, 9z7: "Floor gaps #n → #n+2 per stage: normal 280–293, double jump 300–460, …"
+
+## Superseded 2026-10-30: the normal gap's easy end (280–293)
+
+- Milestone 9z13: "Normal gap 280–293 → 315–330, widths 130–240 → 90–160: generated endless climbs over three seeds have a median gap of 290 → 311 px and a median width of 178 → 146 px (#1–200 → #601–800)."
+- Log, smart floors: "widens the normal gap to 315–330, narrows platforms"; log, floor gaps: "normal 280–293 (growing to 315–330 with the floor since 9z13)"

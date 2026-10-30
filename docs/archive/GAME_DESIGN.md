@@ -1041,3 +1041,10 @@ Replaced by the owner's 2026-10-30 "Smart Platform Floors Generation" (Milestone
 - §6 Placement rules: "**Ramp:** every 100 floors a little narrower and taller (to a limit); every 50th floor a wide breather."
 - §8 Placed dangers: "(temporary 6% / 5%, ≥ 6 floors apart; storm from #800 by default, bees only where listed)"
 - §14 Run length and difficulty: "placement tuning (rises, widths, steps, unlock floors, gate rates, wall layouts, strictness; per-world values?)."
+
+## Superseded 2026-10-30: the normal gap's easy end (280–293)
+
+The owner reported low floors "still getting the max alternate distance": the smart floors started from the old fixed band. The summary's text before:
+
+- §6 Floor gaps: "**Normal 280–293 px**, growing with the difficulty to **315–330 px** (smart floors, below) (each hop ~140–165 px;"
+- §6 Smart platform floors: "As it rises: the normal gap grows 280–293 → 315–330 px (the most a comfortable normal jump allows)"

@@ -44,8 +44,9 @@ test('difficulty: from the floor alone, full at #1000 in endless climbs, 0.3 of 
   }
 });
 
-test('the bands ease from easy to hard: the normal gap 280–293 → 315–330, widths 130–240 → 90–160', () => {
-  assert.deepEqual(easeBand(RULES.gaps.normal, D.hard.normalGap, 0), [280, 293]);
+test('the bands ease from easy to hard: the normal gap 240–255 → 315–330, widths 130–240 → 90–160', () => {
+  assert.deepEqual(easeBand(RULES.gaps.normal, D.hard.normalGap, 0), [240, 255]);
+  assert.deepEqual(easeBand(RULES.gaps.normal, D.hard.normalGap, 0.5), [277.5, 292.5]);
   assert.deepEqual(easeBand(RULES.gaps.normal, D.hard.normalGap, 1), [315, 330]);
   assert.deepEqual(easeBand(RULES.backbone.width, D.hard.width, 1), [90, 160]);
   // Two hops of at most a comfortable normal jump (199 × 0.85 − 4 px) still make the hardest gap.
@@ -100,10 +101,24 @@ test('generated endless climbs: gaps grow, widths shrink, leaves and falling/fad
   assert.ok(high.timed > low.timed * 2, `falling/fading ${(low.timed * 100).toFixed(1)}% → ${(high.timed * 100).toFixed(1)}%`);
 });
 
+// The owner's bug report (2026-10-30): "lower floors still getting the max alternate
+// distance". The actual #n → #n+2 gaps of a generated endless climb: small and easy at the
+// bottom (the easy band, hops ~120–128 px), growing step by step to the hard band at the top.
+test('generated endless climbs: low floors get small gaps, growing gradually to the max higher up', () => {
+  const ranges = [[1, 50], [51, 200], [201, 400], [401, 600], [601, 800]] as const;
+  const medians = ranges.map(([a, b]) => stats('endless', a, b).gap);
+  const [lo, hi] = RULES.gaps.normal;
+  assert.ok(medians[0] >= lo - 1 && medians[0] <= hi + 3, `#1–50 median ${medians[0]} px, in the easy band ${lo}–${hi}`);
+  assert.ok(medians[0] <= D.hard.normalGap[0] - 50, `#1–50 well under the max (${medians[0]} px)`);
+  for (let k = 1; k < medians.length; k++) assert.ok(medians[k] > medians[k - 1], `medians rise range by range: ${medians.join(' → ')} px`);
+  assert.ok(medians[medians.length - 1] >= 295, `#601–800 median ${medians[medians.length - 1]} px, near the max`);
+});
+
 test('generated atlas climbs stay light: high floors close to the easy values, easier than endless', () => {
+  // Atlas climb 1 is 442 floors: its bottom and its top 200.
   const low = stats('atlas', 1, 200);
-  const high = stats('atlas', 601, 800);
-  const endless = stats('endless', 601, 800);
+  const high = stats('atlas', 243, 442);
+  const endless = stats('endless', 243, 442);
   assert.ok(high.gap - low.gap <= 10, `atlas gap median ${low.gap} → ${high.gap} px`);
   assert.ok(low.width - high.width <= 15, `atlas width median ${low.width} → ${high.width} px`);
   assert.ok(high.gap < endless.gap && high.width > endless.width, 'easier than endless at the same floors');
