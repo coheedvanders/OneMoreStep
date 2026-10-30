@@ -37,6 +37,7 @@ import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { StormScheduler } from '../../../shared/src/levels/storm';
 import type { ClimbDanger } from '../../../shared/src/levels/dangers';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
+import { fallStretches, startsPassed, waveTakes, type FallStretch } from '../../../shared/src/levels/fallLines';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
@@ -244,6 +245,12 @@ export class ClimbScene extends Phaser.Scene {
   private lastGroundFloor: number | null = null;
   // The platforms behind the pet collapse one after another from #300 (levels/collapse.ts).
   private collapseWave = new CollapseWave(COLLAPSE_WAVE);
+  // The climb's Falling start / Falling stop lines (owner, 2026-10-30; levels/fallLines.ts):
+  // their stretches, the lines as last built (an edit that moves them rewinds the wave),
+  // and the highest the pet's feet have been this run (passing a start line shows its text once).
+  private fallStretches: FallStretch[] = [];
+  private fallLinesBuilt = '';
+  private fallTopH = 0;
   // How long (run time) the pet has stood on `standing`, for the collapse wave's grace.
   private standingMs = 0;
   private standingSeen = -1;
@@ -356,7 +363,10 @@ export class ClimbScene extends Phaser.Scene {
     this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery, RUN.combo.airRate);
     this.comboFloorsShown = 0;
     this.lastGroundFloor = startAt;
-    this.collapseWave = new CollapseWave(COLLAPSE_WAVE, startAt);
+    this.collapseWave = new CollapseWave(COLLAPSE_WAVE, startAt, (n) => this.waveTakes(n));
+    this.setFallLines();
+    // A start line below where the run starts was passed already: no text for it.
+    this.fallTopH = start?.h ?? 0;
     this.runStartedAt = null;
     this.runTimeMs = 0;
     this.shownTenths = -1;
@@ -501,6 +511,7 @@ export class ClimbScene extends Phaser.Scene {
       this.standingMs = 0;
     } else this.standingMs += delta;
     const noCollapse = !!(this.data_.playtest && this.data_.cheats?.noCollapse);
+    this.passFallLines(noCollapse);
     const collapse = noCollapse ? null : this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
     this.updateDangers(delta, view);
@@ -688,6 +699,34 @@ export class ClimbScene extends Phaser.Scene {
     return true;
   }
 
+  // The climb's falling lines as stretches; true if they changed since last built.
+  private setFallLines(): boolean {
+    const lines = this.climb.fallLines ?? [];
+    const key = JSON.stringify(lines);
+    if (key === this.fallLinesBuilt) return false;
+    this.fallLinesBuilt = key;
+    this.fallStretches = fallStretches(lines);
+    return true;
+  }
+
+  // Whether the collapse wave takes platform n: by the climb's falling lines, else (and on
+  // the endless random floors) from COLLAPSE_WAVE.from.
+  private waveTakes(n: number): boolean {
+    const p = this.stream.platforms[n - 1];
+    if (!p) return n >= COLLAPSE_WAVE.from;
+    return waveTakes(n, p.h, this.climb.platforms.length, this.climb.fallLines ?? [], this.fallStretches, COLLAPSE_WAVE.from);
+  }
+
+  // The pet's feet rising past a Falling start line shows its text (owner, 2026-10-30:
+  // "Platforms starting falling. . ."), once a run; none with the No collapse wave helper.
+  private passFallLines(noCollapse: boolean): void {
+    const feetH = BASE_Y - this.pet.body.bottom;
+    if (feetH <= this.fallTopH) return;
+    const passed = startsPassed(this.climb.fallLines ?? [], this.fallTopH, feetH);
+    this.fallTopH = feetH;
+    if (passed.length && !noCollapse) this.run.hud.showNotice(RUN.copy.fallStart);
+  }
+
   // Rebuild the level from an edited climb around the paused pet. Retries use it too.
   reloadClimb(climb: Climb): void {
     this.stormCloud?.clear();
@@ -706,6 +745,9 @@ export class ClimbScene extends Phaser.Scene {
     this.treats = new TreatField(this, climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.updateTreats(this.time.now, this.cameras.main.worldView);
     this.buildTexts();
+    // Moved or new lines: the wave looks again from the bottom (the rebuilt level has its
+    // collapsed platforms back).
+    if (this.setFallLines()) this.collapseWave.rewind(1);
     this.streamToView();
     this.stream.syncArt();
     this.exposeForChecks();

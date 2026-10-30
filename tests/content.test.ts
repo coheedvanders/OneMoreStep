@@ -14,6 +14,7 @@ import {
   type Rect,
   type WorldContent,
 } from '../shared/src/content/schema.ts';
+import { fallLineProblems } from '../shared/src/levels/fallLines.ts';
 import { CLIMB_TYPES, climbFileName, climbTypeOf, CLIMBS_PER_WORLD, planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 
 // Every content file (content/**), checked the way the game loads it, plus what only
@@ -108,6 +109,7 @@ test('saved climbs belong to their world, use its tiers, are named by type, and 
       assert.deepEqual(planProblems(climb.plan), [], where);
       assert.equal(climb.platforms.length, planLength(climb.plan), `${where}: platform count should match the plan`);
       for (const [i, p] of climb.platforms.entries()) if (p.store) assert.ok(p.kind === 'standard' && !p.mover && !p.mushroom, `${where}: store platform #${i + 1} should be a plain standard platform`);
+      assert.deepEqual(fallLineProblems(climb.fallLines ?? []), [], `${where}: falling lines`);
       for (const [i, t] of (climb.treats ?? []).entries()) assert.ok(Number.isFinite(t.x) && t.x >= 0 && t.x <= 720 && Number.isFinite(t.h), `${where}: treats[${i}] should have x in 0–720 and a height`);
     }
   }

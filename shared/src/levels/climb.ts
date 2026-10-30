@@ -8,6 +8,7 @@
 // ground at h = 0), positive upward. The art is drawn from these surfaces.
 // No runtime imports, so the logic can be unit-tested outside the game.
 import type { ClimbDanger } from './dangers.ts';
+import type { FallLine } from './fallLines.ts';
 //
 // Tiers belong to the world (content/worlds/<world>/world.json, owner 2026-10-22): an
 // ordered list whose last tier is endless (generated during play, never planned).
@@ -166,6 +167,9 @@ export interface Climb {
   // older files may still carry and nothing reads. Optional.
   dangers?: ClimbDanger[];
   texts?: ClimbText[];
+  // The Falling start / Falling stop lines (owner, 2026-10-30; levels/fallLines.ts): where
+  // the collapse wave starts and stops. Optional; none = its automatic start (#300).
+  fallLines?: FallLine[];
   // A store platform on every multiple of this floor, the endless part included (owner,
   // 2026-10-27: set per climb in the World Generator). Missing: storeEveryOf's spacing.
   storeEvery?: number;

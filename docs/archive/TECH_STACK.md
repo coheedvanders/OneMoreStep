@@ -818,3 +818,9 @@ The summary's text before the owner's 2026-10-30 requests:
 - Bees (`CHASER`): "sting within 26 px (1 s stun keeping momentum, −15 mana), flee 420 px/s; drawn 70 px wide." (flicker every 80 ms; every stun paused the combo window).
 - Wall gates: "`wallOwed(floor)`: with a stage count N, due at `from + (done + ½) × len / N`, sides alternating; else from a stage's middle, endless every 150."
 - Run loop: "combo via `FloorCombo.land`." (the window ran only on the ground; `castPop` 34 px, rising 60 px).
+
+## Superseded 2026-10-30: the collapse wave's start (Falling start / Falling stop lines)
+
+TECH_STACK.md §3, before Milestone 9z12:
+
+  - Collapse wave (`COLLAPSE_WAVE`, `levels/collapse.ts`): from #300, up to and including the platform stood on after `standGraceMs` (800 → 300 ms by #2000) or a store's `storeStayMs` 6000; on screen only; pace and sink by floor (see GAME_DESIGN §8). `CollapseWave.step` runs after the camera, so it pauses with the store, notes and edits.

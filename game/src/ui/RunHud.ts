@@ -35,6 +35,8 @@ function textStyle(size: number, color: string = OPENING.text.promptColor): Phas
 
 export class RunHud {
   private readonly banner: Phaser.GameObjects.Text;
+  // A notice under the banner (the Falling start line's text; RUN.fallNotice).
+  private readonly notice: Phaser.GameObjects.Text;
   // The floor counter: a small FLOOR label over a big number (2026-10-23 feedback: the
   // small "FLOOR 12" line went unnoticed), and a big centre banner every 100 floors.
   // Everything that changes during play is in the HUD font (hudFont.ts): changing a
@@ -69,6 +71,7 @@ export class RunHud {
     const fixed = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T) => o.setScrollFactor(0).setDepth(DEPTH);
     this.banner = fixed(scene.add.text(0, 0, '', textStyle(BANNER_SIZE, OPENING.text.titleColor)).setOrigin(0.5).setAlpha(0));
     this.banner.setStroke(OPENING.text.titleStroke, Math.round(BANNER_SIZE * 0.18));
+    this.notice = fixed(scene.add.text(0, 0, '', textStyle(RUN.fallNotice.size, RUN.fallNotice.color)).setOrigin(0.5).setAlpha(0));
     ensureHudFont(scene);
     this.floorLabel = fixed(hudText(scene, RUN.copy.floor, 22, '#fff6e6').setOrigin(0, 0.5));
     this.floor = fixed(hudText(scene, '0', RUN.floorCounterSize, '#fff6e6').setOrigin(0, 0.5));
@@ -295,11 +298,27 @@ export class RunHud {
     });
   }
 
+  showNotice(text: string): void {
+    const { scene, notice } = this;
+    const n = RUN.fallNotice;
+    scene.tweens.killTweensOf(notice);
+    notice.setText(text).setAlpha(0);
+    scene.tweens.chain({
+      targets: notice,
+      tweens: [
+        { alpha: 1, duration: n.fadeMs },
+        { alpha: 1, duration: n.holdMs },
+        { alpha: 0, duration: n.fadeMs },
+      ],
+    });
+  }
+
   // `top`: the first free row under the device's safe area.
   layout(width: number, height: number, top: number): void {
     this.width = width;
     this.height = height;
     this.banner.setPosition(width / 2, height * 0.22);
+    this.notice.setPosition(width / 2, height * RUN.fallNotice.at).setWordWrapWidth(width - 40);
     this.floorLabel.setPosition(20, top + 22);
     this.floor.setPosition(20, top + 62);
     this.floorMilestone.setPosition(width / 2, height * 0.34);

@@ -1025,3 +1025,9 @@ Replaced by the owner's 2026-10-30 requests (air drain at half speed, cast names
 - §7.5: "Can't re-grab the same wall before landing, but can grab another."
 - §8 Chaser bees: "a sting = 1 s freeze and −15 mana, then it flies off." (the sting also paused the combo window, as every stun did).
 - §14 Dangers: "the Wallbounces default (one per 50 floors, ≥ 2), spread and left-first order".
+
+## Superseded 2026-10-30: the collapse wave's start (Falling start / Falling stop lines)
+
+GAME_DESIGN.md §8, before the World Builder's falling lines (Milestone 9z12):
+
+- **Collapse wave from #300** (inspired by Icy Castle): platforms below collapse in order like overlapping dominoes (shake, then sink slowly then faster; several at once), on screen only, up to and including the one stood on after a grace (temporary 0.8 s at #300 → 0.3 s by #2000). A store doesn't shake while stood on, for up to 6 s (temporary). Things on a platform go with it; trunks stay; a sinking mushroom still launches; a sinking platform still holds the pet. Faster with height (temporary: #300 0.6 s shake, ~4 s to leave, one per 0.7 s; #1000 0.3 s, ~2 s, one per 0.3 s; #2000+ one per 0.15 s). Pauses with the run.

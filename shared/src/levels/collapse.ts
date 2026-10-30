@@ -7,6 +7,8 @@
 // last stood on (owner, 2026-10-24): that one waits a grace after the landing (shorter
 // higher up), and a store waits while the pet shops, up to a stay limit, so nobody
 // stays there for good. Higher floors shake shorter, drop faster and start sooner.
+// Which platforms it takes: from `from` up, or, in a climb with Falling start / Falling
+// stop lines (owner, 2026-10-30; fallLines.ts), those its `falls` predicate names.
 // Pure, no Phaser (tests/collapse.test.ts); the values are COLLAPSE_WAVE in
 // platformConfig.ts.
 
@@ -45,11 +47,21 @@ export class CollapseWave {
   private front: number; // the next platform number to consider
   private wait = 0;
   private readonly timing: CollapseTiming;
+  private readonly falls: (n: number) => boolean;
 
-  // `startFloor`: where the run starts (a test-play may start above `from`).
-  constructor(timing: CollapseTiming, startFloor = 0) {
+  // `startFloor`: where the run starts (a test-play may start above `from`); `falls(n)`:
+  // whether platform n is one the wave takes (left out: from `from` up). Platforms it
+  // doesn't take are passed over.
+  constructor(timing: CollapseTiming, startFloor = 0, falls?: (n: number) => boolean) {
     this.timing = timing;
-    this.front = Math.max(timing.from, startFloor);
+    this.falls = falls ?? ((n) => n >= timing.from);
+    this.front = Math.max(1, startFloor);
+  }
+
+  // Consider the platforms from n again (an edit moved the lines in a test-play; the
+  // rebuilt level has its collapsed platforms back).
+  rewind(n: number): void {
+    this.front = Math.min(this.front, Math.max(1, n));
   }
 
   get next(): number {
@@ -66,6 +78,10 @@ export class CollapseWave {
     if (this.wait > 0) return null;
     while (this.front <= standing) {
       const n = this.front;
+      if (!this.falls(n)) {
+        this.front++;
+        continue;
+      }
       if (n === standing && standingMs < (isStore(n) ? this.timing.storeStayMs : collapseGraceMs(n, this.timing))) return null;
       this.front++;
       if (!onScreen(n)) continue;

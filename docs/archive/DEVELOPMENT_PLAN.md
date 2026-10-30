@@ -1121,3 +1121,9 @@ Most of these are implemented; later rows below revise some of them.
 | Sprite-sheet frame rates | Open |
 | Background tiers follow world-space level progress; initial ranges 0–15–35–55–80–100%, blend before boundary, hysteresis (2026-10-21) | Confirmed (ranges are tuning values) |
 | Background blend length, hysteresis, easing, parallax amount | Tuning; temporary: blend 6%, hysteresis 3%, ease 3/s, 12% drift |
+
+## Superseded 2026-10-30: Falling start / Falling stop request (built as Milestone 9z12)
+
+DEVELOPMENT_PLAN.md "Still open", before Milestone 9z12:
+
+- Requested 2026-10-30, not built yet (each its own session): **Falling start / Falling stop** World Builder lines (assumed to start and pause the collapse wave; to confirm) and **smart difficulty generation** (gap, widths, leaves, fading, bees, storms rising with floor × stage, light in atlas, full in endless; the "from" gap to confirm).
