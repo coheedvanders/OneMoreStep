@@ -389,9 +389,9 @@ export class PlatformGenerator {
     if (floor >= typeStart(stage, 'pusher-blocker', r.from, 'dangers') && floor - this.lastPusherAt >= r.minHopsBetween) {
       const others = [...all.slice(-10, -1), after];
       const walls = [...this.known, ...this.walls.slice(-6)];
-      const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, floor, 0, 0);
+      const fits = pusherFor(target, all[all.length - 2], others, walls, r, this.reach.normal.bodyHeight, 0, 0);
       if (fits && this.rng() < r.chance) {
-        this.dangers.push({ kind: 'pusher-blocker', platform: floor, side: fits.side < 0 ? 'left' : 'right', trigger: this.dangerTrigger('pusher-blocker'), generated: true });
+        this.dangers.push({ kind: 'pusher-blocker', h: fits.h, side: fits.side < 0 ? 'left' : 'right', trigger: this.dangerTrigger('pusher-blocker'), generated: true });
         this.lastPusherAt = floor;
         return;
       }

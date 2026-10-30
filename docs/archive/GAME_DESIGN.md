@@ -1048,3 +1048,15 @@ The owner reported low floors "still getting the max alternate distance": the sm
 
 - §6 Floor gaps: "**Normal 280–293 px**, growing with the difficulty to **315–330 px** (smart floors, below) (each hop ~140–165 px;"
 - §6 Smart platform floors: "As it rises: the normal gap grows 280–293 → 315–330 px (the most a comfortable normal jump allows)"
+
+## Superseded 2026-10-31: playtest round 6 (Milestone 9z14)
+
+- §1 Atlas: "Reaching it ends the climb: the pet celebrates (`-celebration`), the book flies to it, "You obtained The Sprout Trail Atlas!" with OPEN / CLOSE; CLOSE returns to world selection." Look and wording: "(`RUN.atlas`, `RUN.copy.atlas`)".
+- §2 Floor combo: "a 1 s window (configurable) to land higher again, draining on the ground and at half speed in the air (owner, 2026-10-30; it can run out mid-air)."
+- §5 Charges: "Earned only by a jump from the ground landing on a different, higher platform (tier reward: 1 charge, counted when the feet end ≥ 8 px higher). Nothing else earns them; stores sell them." Use: "holding or sliding on a trunk for 1 s gives the used one back".
+- §6 Dangers: "Storm, Bees or Pusher armed, click a platform: the danger waits by it on the side nearer the click (above, left or right end; the pusher only left/right, in that wall). Selected = outlined with a line to its platform; drag to another platform/side; Delete. … New ones start on Platform touched (temporary)."
+- §7.5: "Resting 1 s on one gives back a used double jump (§5)."
+- §8 Collapse wave: "platforms from a stop line up stay (nothing shows there)."
+- §8 Placed dangers: "every danger waits idle by a platform (a small bobbing cloud, a hovering bee, the pusher's base in its wall with the arm in; …)"; "random side and trigger (weights; 1–3 s for Time visible)."
+- §8 Wall pushers: "once triggered, an arm slides out of a wall at the standing pet's body height, past the platform's far edge, and back on a cycle"; "The generator places one like a gate: the hop beside works with the arm in, …".
+- §14: "Falling lines: the notice's look and timing (temporary 36 px, 1.5 s)."; dangers "the default Platform touched", "the 1 s wall rest"; worlds "the atlas book's look".

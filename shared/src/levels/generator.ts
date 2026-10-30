@@ -1,5 +1,5 @@
 import { defaultPlan, planLength, type Climb, type ClimbPlatform, type ClimbType, type ClimbWall, type TierPlan, type WorldTier } from './climb.ts';
-import type { ClimbDanger } from './dangers.ts';
+import { isPusher, type ClimbDanger } from './dangers.ts';
 import { mulberry32, PlatformGenerator, type PlacementReach, type PlacementRules } from './placement.ts';
 import { stageAt, type StageAt, type StageLookup } from './stageAllow.ts';
 
@@ -106,7 +106,9 @@ export function generateClimbPlatforms(
       dangers.push(...gen.dangers);
     });
   });
-  return { platforms: platforms.slice(0, length), walls, dangers: dangers.filter((d) => d.platform <= length) };
+  // Dangers by the climb's floors (a pusher by the floor it guards, its arm over that floor's top).
+  const topH = (platforms[length - 1]?.h ?? 0) + rules.pushers.centreAbove;
+  return { platforms: platforms.slice(0, length), walls, dangers: dangers.filter((d) => (isPusher(d) ? d.h <= topH : d.platform <= length)) };
 }
 
 // Floors from..to generated afresh, carrying on from the platforms below them (the World

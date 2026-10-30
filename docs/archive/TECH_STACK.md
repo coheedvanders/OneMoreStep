@@ -837,3 +837,12 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 ## Superseded 2026-10-30: the normal gap's easy end (280–293)
 
 - Generator, backbone: "or the **normal gap band** 280–293 px (growing with the difficulty)"
+
+## Superseded 2026-10-31: playtest round 6 (Milestone 9z14)
+
+- Smart floors' effect: "Peak pushers ~13 per 601 floors (5–21 over 40 seeds; ~19 before)."
+- Wall bounce: "`restMs` 1000: held that long, a used double jump comes back once per grab".
+- Wall pusher placement: "`pusherFor` (plain static target near a wall, take-off not time-limited, arm reaching 12 px past the far edge within 340 px, band 16–100 px above the top clear of standing room and trunks)"; the arm's reach was the platform's far edge + 12 px (up to the world's width), so with the drawn arm shorter it could float off the wall.
+- Dangers: "`ClimbDanger { kind: 'punisher'|'chaser'|'pusher-blocker', platform (1-based), side: 'above'|'left'|'right', trigger: {on:'visible',seconds}|{on:'passed'}|{on:'touched'}|{on:'collision'}, generated? }`"; "`pusherArm`, `triggerFires`, `pickTrigger`, `renumberDangers`."; "random side, trigger by weights (`DANGERS.triggers`), seconds 1–3." (pusher weights visible 3, passed 0, touched 2, collision 1; the editor's new dangers all Platform touched).
+- Run side: "shows `RunHud.showNotice` for each start line passed (`startsPassed`)".
+- `RUN`: "combo via `FloorCombo.land` and `update(dt, grounded)` (window 1000 ms, `airRate` 0.5 in the air; …)".

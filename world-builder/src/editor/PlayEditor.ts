@@ -6,10 +6,9 @@ import type { ClimbWall } from '../../../shared/src/levels/climb';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
-import { reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
+import { placementRules, reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
 import { mushroomHeight, mushroomWidth } from '../../../shared/src/levels/reach';
-import { dangerBox, type ClimbDanger, type DangerKind, type DangerSide } from '../../../shared/src/levels/dangers';
-import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import { dangerBox, isPusher, type ClimbDanger, type DangerKind, type DangerSide, type PlatformDangerKind, type PusherDanger } from '../../../shared/src/levels/dangers';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
@@ -344,7 +343,7 @@ class PlayEditor {
             ? 'Click the height where the line goes (across the whole width); click the type again to stop.'
             : editorModel.tool && editorModel.tool in DANGER_TOOLS
               ? editorModel.tool === 'pusher'
-                ? "Click a platform's left or right half: the pusher comes out of that wall."
+                ? 'Click anywhere: the pusher goes in the nearer wall at that height.'
                 : 'Click a platform: near its left or right end puts the danger beside that end, the middle above it.'
               : editorModel.tool
                 ? 'Click where it goes; click the type again to stop.'
@@ -445,6 +444,10 @@ class PlayEditor {
     if (sel.type === 'danger') {
       const d = editorModel.climb.dangers?.[sel.index];
       if (!d) return 'Nothing selected.';
+      if (isPusher(d)) {
+        const trigger = d.trigger.on === 'visible' ? `${d.trigger.seconds} s on screen` : d.trigger.on === 'passed' ? 'passed' : d.trigger.on === 'touched' ? 'a platform under its arm touched' : 'its base touched';
+        return `${DANGER_NAMES[d.kind]} in the ${d.side} wall at height ${d.h}; triggered when ${trigger} (double-click to change; drag it up, down or to the other wall).`;
+      }
       const trigger = d.trigger.on === 'visible' ? `${d.trigger.seconds} s on screen` : d.trigger.on === 'passed' ? 'passed' : d.trigger.on === 'touched' ? 'its platform touched' : 'touched while on its platform';
       return `${DANGER_NAMES[d.kind]} by #${d.platform}, ${d.side === 'above' ? 'above it' : `on its ${d.side}`}; triggered when ${trigger} (double-click to change; drag it to another platform or side).`;
     }
@@ -616,8 +619,20 @@ class PlayEditor {
 
   // A danger's idle box (as the game places it), by its place in the list.
   private dangerBoxOf(d: ClimbDanger): { left: number; right: number; bottomH: number; topH: number } | null {
-    const p = editorModel.climb.platforms[d.platform - 1];
-    return p ? dangerBox(d, p, PLACEMENT.rules.pushers) : null;
+    return dangerBox(d, isPusher(d) ? undefined : editorModel.climb.platforms[d.platform - 1]);
+  }
+
+  // Where a pusher dragged to (x, h) would go: the nearer wall, at that height (snapped).
+  private pusherAt(d: PusherDanger, x: number, h: number): PusherDanger {
+    return { ...d, side: x < WORLD_WIDTH / 2 ? 'left' : 'right', h: Math.round(h / SNAP) * SNAP };
+  }
+
+  // A pusher's arm fully out (its own length, owner 2026-10-31), drawn faintly.
+  private drawPusherReach(g: Phaser.GameObjects.Graphics, d: PusherDanger, baseY: number, color: number): void {
+    const r = placementRules(editorWorld()).pushers;
+    const left = d.side === 'left' ? 0 : WORLD_WIDTH - r.armLength;
+    g.fillStyle(color, 0.18).fillRect(left, baseY - d.h - r.halfBand, r.armLength, r.halfBand * 2);
+    g.lineStyle(2, color, 0.7).strokeRect(left, baseY - d.h - r.halfBand, r.armLength, r.halfBand * 2);
   }
 
   // The platform a danger dropped (or placed) at (x, h) waits by: the one under the
@@ -639,11 +654,10 @@ class PlayEditor {
     return best;
   }
 
-  // The side of platform p a danger at x takes: a pusher the wall on that half; the others
-  // beside an end when near it, else above.
+  // The side of platform p a cloud or bees at x take: beside an end when near it, else above.
   private dangerSideAt(kind: DangerKind, p: { left: number; right: number }, x: number): DangerSide {
     const w = p.right - p.left;
-    if (kind === 'pusher-blocker') return x < (p.left + p.right) / 2 ? 'left' : 'right';
+    if (kind === 'pusher-blocker') return x < WORLD_WIDTH / 2 ? 'left' : 'right';
     return x < p.left + w * 0.2 ? 'left' : x > p.right - w * 0.2 ? 'right' : 'above';
   }
 
@@ -731,16 +745,25 @@ class PlayEditor {
     const { x, h } = this.worldAt(pointer);
     const event = pointer.event as MouseEvent | undefined;
     const ctrl = !!(event?.ctrlKey || event?.metaKey);
-    // A danger (owner, 2026-10-28): by the platform clicked, on the side clicked.
+    // A pusher (owner, 2026-10-31): anywhere, in the nearer wall at the height clicked.
     const tool = editorModel.tool;
-    if (tool === 'storm' || tool === 'bees' || tool === 'pusher') {
+    if (tool === 'pusher') {
+      this.second = null;
+      this.live(() => {
+        editorModel.addAt(tool, x, Math.round(h / SNAP) * SNAP);
+        this.reload();
+      });
+      return;
+    }
+    // A cloud or bees (owner, 2026-10-28): by the platform clicked, on the side clicked.
+    if (tool === 'storm' || tool === 'bees') {
       const host = this.dangerHostAt(x, h);
       if (host === null) {
         editorModel.addAt(tool, x, h);
         this.render();
         return;
       }
-      const kind = DANGER_TOOLS[tool];
+      const kind = DANGER_TOOLS[tool] as PlatformDangerKind;
       this.second = null;
       this.live(() => {
         editorModel.placeDanger(kind, host, this.dangerSideAt(kind, editorModel.climb.platforms[host], x));
@@ -952,7 +975,10 @@ class PlayEditor {
       // By the platform nearest the drop, on the side it was dropped.
       const d = editorModel.climb.dangers?.[drag.index];
       const host = this.dangerHostAt(drag.x, drag.h);
-      if (d && host !== null) editorModel.updateDanger(drag.index, { platform: host + 1, side: this.dangerSideAt(d.kind, editorModel.climb.platforms[host], drag.x) });
+      if (d && isPusher(d)) {
+        const to = this.pusherAt(d, drag.x, drag.h);
+        editorModel.updateDanger(drag.index, { h: to.h, side: to.side });
+      } else if (d && host !== null) editorModel.updateDanger(drag.index, { platform: host + 1, side: this.dangerSideAt(d.kind, editorModel.climb.platforms[host], drag.x) });
     } else if (drag.type === 'bounceResize') {
       editorModel.resizeBounce(drag.index, drag.width);
     } else if (drag.type === 'fallLine') {
@@ -1141,8 +1167,11 @@ class PlayEditor {
     } else if (sel?.type === 'danger') {
       const d = editorModel.climb.dangers?.[sel.index];
       const b = d && this.dangerBoxOf(d);
-      const p = d && editorModel.climb.platforms[d.platform - 1];
-      if (b && p) {
+      const p = d && !isPusher(d) ? editorModel.climb.platforms[d.platform - 1] : undefined;
+      if (b && d && isPusher(d)) {
+        g.lineStyle(4, 0xffffff, 1).strokeRect(b.left - 4, baseY - b.topH - 4, b.right - b.left + 8, b.topH - b.bottomH + 8);
+        this.drawPusherReach(g, d, baseY, 0xffffff);
+      } else if (b && p) {
         g.lineStyle(4, 0xffffff, 1).strokeRect(b.left - 4, baseY - b.topH - 4, b.right - b.left + 8, b.topH - b.bottomH + 8);
         g.lineStyle(2, 0xffffff, 0.8).lineBetween((b.left + b.right) / 2, baseY - (b.topH + b.bottomH) / 2, (p.left + p.right) / 2, baseY - p.h);
       }
@@ -1194,8 +1223,15 @@ class PlayEditor {
       const d = editorModel.climb.dangers?.[drag.index];
       const host = this.dangerHostAt(drag.x, drag.h);
       const p = host === null ? null : editorModel.climb.platforms[host];
-      if (d && p) {
-        const b = dangerBox({ kind: d.kind, side: this.dangerSideAt(d.kind, p, drag.x) }, p, PLACEMENT.rules.pushers);
+      if (d && isPusher(d)) {
+        // In the nearer wall at the pointer's height.
+        const to = this.pusherAt(d, drag.x, drag.h);
+        const b = dangerBox(to, undefined)!;
+        g.fillStyle(0xf6c945, 0.35).fillRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
+        g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
+        this.drawPusherReach(g, to, baseY, 0xf6c945);
+      } else if (d && p) {
+        const b = dangerBox({ ...d, side: this.dangerSideAt(d.kind, p, drag.x) }, p)!;
         g.fillStyle(0xf6c945, 0.35).fillRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
         g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
         g.lineStyle(3, 0xf6c945, 1).strokeRect(p.left - 6, baseY - p.h - 6, p.right - p.left + 12, 28);

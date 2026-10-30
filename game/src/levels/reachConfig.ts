@@ -9,6 +9,7 @@ import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../.
 import type { ReachParams } from '../../../shared/src/levels/reach';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import type { PlacementRules } from '../../../shared/src/levels/placement';
+import { pusherRulesFor } from '../../../shared/src/levels/pushers';
 import type { WorldContent } from '../../../shared/src/content/schema';
 import { currentWorld } from '../content/content';
 
@@ -72,7 +73,8 @@ function skillRiseOf(skill: PetSkill, p: ReachParams): number {
 
 // The placement rules for a world (owner, 2026-10-28): its generated trunks' heights when
 // it sets them (world.json platform.wallbounce.generatedHeight), else the rules' own.
-// Its side-anchor art lets the generator place side anchors (owner, 2026-10-28).
+// Its side-anchor art lets the generator place side anchors (owner, 2026-10-28); its
+// pusher arm's length limits the arm (owner, 2026-10-31).
 export function placementRules(world: WorldContent = currentWorld()): PlacementRules {
   const heights = world.platforms.wallbounce.generatedHeight;
   const anchor = world.platforms.sideAnchor;
@@ -81,5 +83,7 @@ export function placementRules(world: WorldContent = currentWorld()): PlacementR
     ...PLACEMENT.rules,
     ...(heights ? { gates: { ...gates, wall: { ...gates.wall, height: [heights[0], heights[1]] } } } : {}),
     ...(anchor ? { sideAnchorGap: (anchor.surfaceX[0] - anchor.bbox[0]) / (anchor.surfaceX[1] - anchor.surfaceX[0]) } : {}),
+    // The wall pusher's arm, fully out, is its art's own length (owner, 2026-10-31).
+    pushers: pusherRulesFor(PLACEMENT.rules.pushers, world.pusher),
   };
 }

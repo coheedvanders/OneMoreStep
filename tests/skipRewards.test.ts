@@ -2,7 +2,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SKIP_REWARDS } from '../game/src/config/abilityConfig.ts';
-import { skipRewards } from '../game/src/state/skipRewards.ts';
+import { RUN } from '../game/src/config/runConfig.ts';
+import { bigJump, skipRewards } from '../game/src/state/skipRewards.ts';
+
+test('a big jump: the landing 6 m or more above the take-off (owner, 2026-10-31)', () => {
+  const rule = { metres: RUN.jumpReward.metres, pxPerMetre: RUN.jumpMeter.pxPerMetre };
+  assert.deepEqual([RUN.jumpReward.metres, RUN.jumpReward.charges, RUN.jumpReward.mana], [6, 3, 4], "the owner's values");
+  assert.equal(bigJump(599, rule), false);
+  assert.equal(bigJump(600, rule), true, 'exactly 6.0 m counts');
+  assert.equal(bigJump(940, rule), true);
+  assert.equal(bigJump(0, rule), false, 'back onto the same platform');
+  assert.equal(bigJump(-300, rule), false, 'landed lower');
+});
 
 test('a treat from +4, mana from +5 (3, then 1 more per floor)', () => {
   const at = (n: number) => skipRewards(n, SKIP_REWARDS);

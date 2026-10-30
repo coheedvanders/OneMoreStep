@@ -98,16 +98,15 @@ export interface ClimbWall {
   generated?: true;
 }
 
-// A wall pusher (owner, 2026-10-24; from #1000, levels/pushers.ts): an arm sliding out
-// from the left (side -1) or right (1) screen edge across platform `floor`, its centre
-// at height `h` above the base, reaching `reach` px from the edge when fully out. Its
-// cycle: `waitMs` in the wall, then out, hold and back (PUSHER), shifted by `offsetMs`.
-// Generated in the endless part (and the random run), never in saved climbs.
+// A wall pusher's arm in the run (owner, 2026-10-24; levels/pushers.ts, placed as a
+// danger since 2026-10-28, levels/dangers.ts): sliding out from the left (side -1) or
+// right (1) screen edge, its centre at height `h` above the base, reaching `reach` px
+// from the edge when fully out (its own length, 2026-10-31). Its cycle: `waitMs` in the
+// wall, then out, hold and back (PUSHER), shifted by `offsetMs`.
 export interface ClimbPusher {
   side: -1 | 1;
   h: number;
   reach: number;
-  floor: number;
   waitMs: number;
   offsetMs: number;
 }

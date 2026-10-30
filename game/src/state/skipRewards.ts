@@ -11,6 +11,14 @@ export interface SkipRewardRules {
   manaPerExtra: number; // and per floor past it
 }
 
+// A big jump (owner, 2026-10-31: "jumped 6+ metres and landed on a platform"): a jump
+// from the ground whose landing, on a numbered platform, is at least `metres` above its
+// take-off, as the jump meter shows it (`pxPerMetre`). The landing's height counts, not
+// the peak, so a high jump back onto the same platform earns nothing. RUN.jumpReward.
+export function bigJump(landedRisePx: number, r: { metres: number; pxPerMetre: number }): boolean {
+  return landedRisePx / r.pxPerMetre >= r.metres;
+}
+
 export function skipRewards(floors: number, r: SkipRewardRules): { mana: number; treats: number } {
   const treats = floors >= r.treatFrom ? r.treats : 0;
   const mana = floors >= r.manaFrom ? r.manaBase + (floors - r.manaFrom) * r.manaPerExtra : 0;

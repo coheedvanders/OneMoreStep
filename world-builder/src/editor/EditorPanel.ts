@@ -242,7 +242,7 @@ export class EditorPanel {
     this.sections.summary.replaceChildren(
       el('h2', {}, 'Climb'),
       el('div', {}, `${climb.platforms.length} platforms, ${Math.round(top)} px tall · ${climb.walls.length} wallbounces · ${climb.texts?.length ?? 0} texts`),
-      el('div', { className: 'muted' }, `Dangers: ${(['punisher', 'chaser', 'pusher-blocker'] as const).map((k) => `${(climb.dangers ?? []).filter((d) => d.kind === k).length} ${DANGER_NAMES[k].toLowerCase()}`).join(' · ')} (placed by platforms; their triggers in their properties)`),
+      el('div', { className: 'muted' }, `Dangers: ${(['punisher', 'chaser', 'pusher-blocker'] as const).map((k) => `${(climb.dangers ?? []).filter((d) => d.kind === k).length} ${DANGER_NAMES[k].toLowerCase()}`).join(' · ')} (clouds and bees by platforms, pushers in a wall; their triggers in their properties)`),
       el('div', { className: 'row' }, go, goInput),
       el('div', { className: 'row' }, ...this.playButtons()),
       el('div', { className: 'muted' }, 'Double-click a platform, wallbounce, treat or text for its properties; drag its ends to resize.'),

@@ -4,6 +4,7 @@ import { RUN } from '../config/runConfig';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import { formatRunTime } from '../state/runRecordsStore';
+import { Celebration } from './celebration';
 import { colorOf, ensureHudFont, hudText } from './hudFont';
 import type { ItemArt } from './itemArt';
 
@@ -22,12 +23,11 @@ import type { ItemArt } from './itemArt';
 //   straight lines (a burst reads cleanly that way), treats (the game's own art) fly out
 //   spinning, soft sun rays turn behind the card, and the pet stands on the card playing
 //   its celebration. Then: "Can you climb even higher?"
-// Everything is drawn from the game's art and the HUD font, in its pastel colours.
+// Everything is drawn from the game's art and the HUD font, in its pastel colours (the
+// celebration's pieces in ui/celebration.ts, shared with the atlas found card).
 // Values: RUN.gameOver; words: RUN.copy.over.
 
 const DEPTH = 300;
-
-type Placed = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.AlphaSingle;
 
 export interface GameOverInfo {
   platform: number;
@@ -39,29 +39,14 @@ export interface GameOverInfo {
   treat: ItemArt['treat'];
 }
 
-interface Particle {
-  o: Placed;
-  vx: number;
-  vy: number;
-  spin: number;
-  gravity: number;
-  age: number;
-  life: number;
-}
-
 export class GameOverPanel {
   private readonly root: Phaser.GameObjects.Container;
-  private readonly particles: Particle[] = [];
   private readonly celebrate: boolean;
-  private card!: Phaser.GameObjects.Container;
-  private readonly onUpdate = (_t: number, delta: number) => this.step(delta);
+  private readonly fx: Celebration;
   // When a tap may start the next run (a new best's stamp is seen first).
   readonly readyInMs: number;
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly info: GameOverInfo,
-  ) {
+  constructor(scene: Phaser.Scene, info: GameOverInfo) {
     const cfg = RUN.gameOver;
     const copy = RUN.copy.over;
     ensureHudFont(scene);
@@ -79,21 +64,11 @@ export class GameOverPanel {
     root.add(shade);
     scene.tweens.add({ targets: shade, alpha: 1, duration: 250 });
 
-    // Sun rays behind the card (a new best only), turning slowly.
-    let rays: Phaser.GameObjects.Graphics | null = null;
-    if (this.celebrate) {
-      rays = scene.add.graphics().setScale(0);
-      const n = cfg.rays.count;
-      for (let i = 0; i < n; i++) {
-        const a0 = (i / n) * Math.PI * 2;
-        const a1 = a0 + Math.PI / n;
-        rays.fillStyle(cfg.colors.rays, cfg.rays.alpha).slice(0, 0, cfg.rays.radius, a0, a1, false).fillPath();
-      }
-      root.add(rays);
-    }
-
-    const card = (this.card = scene.add.container(0, 0));
+    const card = scene.add.container(0, 0);
     root.add(card);
+    this.fx = new Celebration(scene, root, card, info.treat, -h / 2);
+    // Sun rays behind the card (a new best only), turning slowly.
+    if (this.celebrate) this.fx.addRays();
     const box = scene.add.graphics();
     box.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-w / 2, -h / 2, w, h, r);
     box.lineStyle(7, 0x3f7a5a, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
@@ -163,104 +138,13 @@ export class GameOverPanel {
         scene.tweens.add({ targets: time, alpha: 1, y: { from: 92, to: 70 }, duration: 260, ease: 'Quad.Out' });
         scene.tweens.add({ targets: [pill, subline], alpha: 1, duration: 260, delay: 120 });
         scene.tweens.add({ targets: pill, scale: 1.06, duration: 620, delay: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-        if (this.celebrate) this.celebrateBest(card, rays, headline);
+        // The new best's moment: the ribbon stamps NEW BEST! on where the headline is.
+        if (this.celebrate) this.fx.stamp(headline.y, RUN.copy.newBest);
       },
     });
 
-    scene.events.on(Phaser.Scenes.Events.UPDATE, this.onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
     this.layout(scene.scale.width, scene.scale.height);
-  }
-
-  // The new best's moment: the ribbon stamps on with a jolt, confetti and treats burst
-  // from it, and the rays open behind the card.
-  private celebrateBest(card: Phaser.GameObjects.Container, rays: Phaser.GameObjects.Graphics | null, headline: Phaser.GameObjects.BitmapText): void {
-    const { scene } = this;
-    const cfg = RUN.gameOver;
-    const y = headline.y;
-    const ribbon = scene.add.container(0, y);
-    const g = scene.add.graphics();
-    // Swallow tails behind, the band in front.
-    g.fillStyle(cfg.colors.ribbonTail, 1);
-    g.fillTriangle(-250, -30, -190, -30, -190, 30).fillTriangle(-250, 30, -190, 30, -220, 0);
-    g.fillTriangle(250, -30, 190, -30, 190, 30).fillTriangle(250, 30, 190, 30, 220, 0);
-    g.fillStyle(cfg.colors.ribbon, 1).fillRoundedRect(-200, -40, 400, 80, 22);
-    g.lineStyle(5, 0xfff6e6, 1).strokeRoundedRect(-200, -40, 400, 80, 22);
-    ribbon.add([g, hudText(scene, RUN.copy.newBest, 56, '#ffffff').setOrigin(0.5)]);
-    ribbon.setScale(2.4).setAlpha(0).setAngle(-12);
-    card.add(ribbon);
-    scene.tweens.add({
-      targets: ribbon,
-      scale: 1,
-      alpha: 1,
-      angle: -4,
-      duration: 340,
-      ease: 'Back.Out',
-      onComplete: () => {
-        // The jolt as it lands, then a gentle sway.
-        scene.tweens.add({ targets: card, x: { from: -10, to: 10 }, duration: 45, yoyo: true, repeat: 3, onComplete: () => card.setX(0) });
-        scene.tweens.add({ targets: ribbon, angle: 2, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-        this.burst(y);
-      },
-    });
-    if (rays) {
-      scene.tweens.add({ targets: rays, scale: 1, duration: 600, ease: 'Back.Out' });
-      scene.tweens.add({ targets: rays, angle: 360, duration: cfg.rays.turnMs, repeat: -1 });
-    }
-  }
-
-  // Pastel confetti straight out from the ribbon, and treats flying up in arcs.
-  private burst(y: number): void {
-    const { scene } = this;
-    const cfg = RUN.gameOver;
-    const rand = (a: number, b: number) => a + Math.random() * (b - a);
-    const c = cfg.confetti;
-    for (let i = 0; i < c.count; i++) {
-      const color = cfg.colors.confetti[i % cfg.colors.confetti.length];
-      const size = rand(c.size[0], c.size[1]);
-      const piece = i % 3 === 0 ? scene.add.circle(0, y, size / 2, color) : scene.add.rectangle(0, y, size * 0.7, size * 1.3, color);
-      const a = (i / c.count) * Math.PI * 2 + rand(-0.1, 0.1);
-      const speed = rand(c.speed[0], c.speed[1]);
-      this.add(piece, Math.cos(a) * speed, Math.sin(a) * speed - 200, rand(-8, 8), c.gravity, c.lifeMs);
-    }
-    // Treats pop out from behind the card's top edge, fanning up and out, so they never
-    // cover NEW BEST!.
-    const t = cfg.treats;
-    const top = -cfg.card.height / 2 + 30;
-    for (let i = 0; i < t.count; i++) {
-      const art = this.info.treat;
-      const sprite = scene.add.sprite(rand(-200, 200), top, art.key, art.frames[0]).setScale(t.size / art.width);
-      sprite.play(art.anim);
-      const a = -Math.PI / 2 + rand(-0.9, 0.9);
-      const speed = rand(t.speed[0], t.speed[1]);
-      this.add(sprite, Math.cos(a) * speed, Math.sin(a) * speed, rand(-3, 3), t.gravity, t.lifeMs, true);
-    }
-  }
-
-  private add(o: Placed, vx: number, vy: number, spin: number, gravity: number, life: number, behindCard = false): void {
-    if (behindCard) this.root.addAt(o, this.root.getIndex(this.card));
-    else this.root.add(o);
-    this.particles.push({ o, vx, vy, spin, gravity, age: 0, life });
-  }
-
-  // The particles fly on (the run is over, so the scene's own update does nothing).
-  private step(deltaMs: number): void {
-    const dt = Math.min(0.05, deltaMs / 1000);
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.age += deltaMs;
-      p.vy += p.gravity * dt;
-      p.vx *= 0.985;
-      p.o.x += p.vx * dt;
-      p.o.y += p.vy * dt;
-      p.o.rotation += p.spin * dt;
-      const fade = p.life * 0.65;
-      if (p.age > fade) p.o.setAlpha(Math.max(0, 1 - (p.age - fade) / (p.life - fade)));
-      if (p.age >= p.life) {
-        p.o.destroy();
-        this.particles.splice(i, 1);
-      }
-    }
   }
 
   layout(width: number, height: number): void {
@@ -270,8 +154,7 @@ export class GameOverPanel {
   }
 
   destroy(): void {
-    this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.onUpdate);
-    this.particles.length = 0;
+    this.fx.destroy();
     if (this.root.active) this.root.destroy();
   }
 }

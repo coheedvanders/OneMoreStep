@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMBO_FEEDBACK } from '../game/src/config/effectsConfig.ts';
+import { RUN } from '../game/src/config/runConfig.ts';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../game/src/state/floorCombo.ts';
 import { formatRunTime, loadRunRecord, parseRunRecords, recordRun, RUN_RECORDS_KEY, serializeRunRecords } from '../game/src/state/runRecordsStore.ts';
 
@@ -48,6 +49,16 @@ test('combo: the window runs on the ground, and at half speed in the air (2026-1
   still.land(2, 1);
   assert.equal(still.update(5000, false), null);
   assert.equal(still.windowLeft, 1);
+});
+
+test('combo: the configured air rate is 90% slower than the ground (owner, 2026-10-31)', () => {
+  assert.equal(RUN.combo.airRate, 0.1);
+  const c = new FloorCombo(1000, 50, RUN.combo.airRate);
+  c.land(2, 1);
+  // 5 s in the air uses 0.5 s of the 1 s window; another 5.1 s runs it out mid-air.
+  assert.equal(c.update(5000, false), null);
+  assert.ok(Math.abs(c.windowLeft - 0.5) < 1e-9);
+  assert.deepEqual(c.update(5100, false), { type: 'end', floors: 1 });
 });
 
 test('combo: every 50 floors in one combo earns a reward, several at once if a landing passes them', () => {

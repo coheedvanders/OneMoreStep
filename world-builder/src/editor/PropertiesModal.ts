@@ -4,7 +4,7 @@ import { BOUNCE_WIDTH, DANGER_NAMES, FALL_LINE_NAMES, WALL_BURY, editorModel, ed
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
-import { DANGER_TRIGGERS, sidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
+import { DANGER_TRIGGERS, isPusher, sidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
@@ -259,8 +259,11 @@ export class PropertiesModal {
     for (const k of ['punisher', 'chaser', 'pusher-blocker'] as DangerKind[]) kind.append(el('option', { value: k, textContent: DANGER_NAMES[k], selected: k === d.kind }));
     kind.addEventListener('change', () => update({ kind: kind.value as DangerKind }));
     const side = el('select');
-    for (const s of sidesFor(d.kind)) side.append(el('option', { value: s, textContent: s === 'above' ? 'above it' : `${s} side`, selected: s === d.side }));
+    const pusher = isPusher(d);
+    for (const s of sidesFor(d.kind)) side.append(el('option', { value: s, textContent: s === 'above' ? 'above it' : pusher ? `${s} wall` : `${s} side`, selected: s === d.side }));
     side.addEventListener('change', () => update({ side: side.value as DangerSide }));
+    // A pusher's height (owner, 2026-10-31: placeable anywhere, like a side anchor).
+    const height = pusher ? numberInput(d.h, (v) => update({ h: Math.round(v) }), 5) : null;
     const names: Record<DangerTriggerOn, string> = { visible: 'time visible', passed: 'passed through', touched: 'platform touched', collision: 'collision' };
     const trigger = el('select');
     for (const t of DANGER_TRIGGERS) trigger.append(el('option', { value: t, textContent: names[t], selected: t === d.trigger.on }));
@@ -270,12 +273,19 @@ export class PropertiesModal {
     });
     const seconds = d.trigger.on === 'visible' ? numberInput(d.trigger.seconds, (v) => update({ trigger: { on: 'visible', seconds: Math.max(0, Math.round(v * 10) / 10) } }), 0.5) : null;
     if (seconds) seconds.step = '0.5';
-    const help: Record<DangerTriggerOn, string> = {
-      visible: 'once it has been on screen this many seconds',
-      passed: 'once the pet stands on a floor above its platform',
-      touched: 'once the pet lands on its platform',
-      collision: 'once the pet, on its platform, touches it',
-    };
+    const help: Record<DangerTriggerOn, string> = pusher
+      ? {
+          visible: 'once it has been on screen this many seconds',
+          passed: "once the pet's feet are above its base",
+          touched: 'once the pet lands on a platform its arm sweeps',
+          collision: 'once the pet touches its base',
+        }
+      : {
+          visible: 'once it has been on screen this many seconds',
+          passed: 'once the pet stands on a floor above its platform',
+          touched: 'once the pet lands on its platform',
+          collision: 'once the pet, on its platform, touches it',
+        };
     const remove = el('button', { className: 'danger', textContent: `Delete ${DANGER_NAMES[d.kind].toLowerCase()}` });
     remove.addEventListener('click', () => {
       editorModel.removeDanger(index);
@@ -283,8 +293,8 @@ export class PropertiesModal {
       this.modal.close();
     });
     this.modal.setContent(
-      `${DANGER_NAMES[d.kind]} by #${d.platform}`,
-      el('div', { className: 'row' }, 'Danger', kind, 'Waits', side),
+      pusher ? `${DANGER_NAMES[d.kind]} in the ${d.side} wall` : `${DANGER_NAMES[d.kind]} by #${d.platform}`,
+      el('div', { className: 'row' }, 'Danger', kind, 'Waits', side, ...(height ? ['Height', height] : [])),
       el('div', { className: 'row' }, 'Trigger', trigger, ...(seconds ? [seconds, 'sec'] : [])),
       el('div', { className: 'muted' }, `Sets off ${help[d.trigger.on]}. Then: ${d.kind === 'punisher' ? 'the cloud gathers over its platform and strikes it once (a trap for a few seconds)' : d.kind === 'chaser' ? 'a bee flies out and chases the pet once' : 'its arm comes out of the wall and keeps pushing'}.`),
       ...(d.generated ? [el('div', { className: 'muted' }, 'Generated: changing it makes it hand-placed.')] : []),

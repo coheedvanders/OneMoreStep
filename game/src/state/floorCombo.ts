@@ -3,8 +3,8 @@
 // combo's value is the floors climbed since it started (Icy Tower style: #12 → #15 →
 // #19 is a combo of 7). After each qualifying landing the player has `windowMs` to land
 // higher again; the clock runs on the ground and at `airRate` of its speed in the air
-// (owner, 2026-10-30: "while midair, still reduce the combo timer but slower by 50%"; it
-// stopped in the air before), so a combo can also run out mid-air. The starting ground
+// (owner, 2026-10-30: "while midair, still reduce the combo timer"; 2026-10-31: 90%
+// slower, RUN.combo.airRate), so a combo can also run out mid-air. The starting ground
 // is floor 0. Landing on the same or a lower
 // floor, on no floor (a trunk top), or standing too long ends it. Every `rewardEvery`
 // floors within one combo earns a reward (owner, 2026-10-23: 1 treat per 50); a

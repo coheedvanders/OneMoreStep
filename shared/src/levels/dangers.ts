@@ -1,49 +1,76 @@
 import { DANGERS } from '../config/dangerConfig.ts';
-import type { StageDanger } from '../content/schema.ts';
-import { WORLD_WIDTH, type ClimbPlatform, type ClimbPusher } from './climb.ts';
-import type { PusherRules } from './pushers.ts';
+import type { Rect, StageDanger } from '../content/schema.ts';
+import { surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbPusher } from './climb.ts';
 
-// Dangers as objects placed by a platform (owner, 2026-10-28: "change the behavior of the
-// dangers into something like a platform that can be manually placed"). A danger is
-// anchored to a platform (its floor number) on one of its sides, waits there idle, and
-// acts once its trigger fires:
+// Dangers as objects placed in a climb (owner, 2026-10-28: "change the behavior of the
+// dangers into something like a platform that can be manually placed"). The storm cloud
+// and the bees are anchored to a platform (its floor number) on one of its sides; the
+// wall pusher sits in a side wall at a height of its own, placeable anywhere like a side
+// anchor (owner, 2026-10-31). Each waits there idle, and acts once its trigger fires:
 // - `visible` (seconds): once it has been on screen that long in all;
-// - `passed`: once the pet stands on a floor above its platform;
-// - `touched`: once the pet lands on its platform;
-// - `collision`: once the pet, standing on its platform, touches it.
+// - `passed`: once the pet stands on a floor above its platform (a pusher: once the pet's
+//   feet are above its base);
+// - `touched`: once the pet lands on its platform (a pusher: on a platform its arm sweeps);
+// - `collision`: once the pet, standing on its platform, touches it (a pusher: once the
+//   pet touches its base).
 // What it does then is its own (owner: "it depends on the behavior of the danger"): the
 // storm cloud gathers over the platform and strikes it once; the bees fly out and chase
-// the pet once; the wall pusher's arm starts and keeps pushing (it repeats). They replace
-// the storm that came by itself from #800, the bees of a climb's ranges, and the pushers
-// placed as their own list. Pure, no Phaser (tests/dangers.test.ts).
+// the pet once; the wall pusher's arm starts and keeps pushing (it repeats). Pure, no
+// Phaser (tests/dangers.test.ts).
 
 export type DangerKind = StageDanger;
+export type PlatformDangerKind = Exclude<DangerKind, 'pusher-blocker'>;
 export type DangerSide = 'above' | 'left' | 'right';
+export type PusherSide = 'left' | 'right';
 export type DangerTrigger = { on: 'visible'; seconds: number } | { on: 'passed' } | { on: 'touched' } | { on: 'collision' };
 export type DangerTriggerOn = DangerTrigger['on'];
 export const DANGER_TRIGGERS: readonly DangerTriggerOn[] = ['visible', 'passed', 'touched', 'collision'];
 
-export interface ClimbDanger {
-  kind: DangerKind;
-  platform: number; // its platform's floor number (1 = the first platform)
-  side: DangerSide;
+interface DangerBase {
   trigger: DangerTrigger;
   // Placed by the generator (Generate and Range generate redo these).
   generated?: true;
 }
 
-// The sides a kind can take: the pusher comes out of the wall on its platform's left or
-// right; the cloud and the bees also above it.
+// A storm cloud or bees, by a platform.
+export interface PlatformDanger extends DangerBase {
+  kind: PlatformDangerKind;
+  platform: number; // its platform's floor number (1 = the first platform)
+  side: DangerSide;
+}
+
+// A wall pusher (owner, 2026-10-31: "like a side anchor"): in the left or right wall,
+// its arm's centre `h` px above the base.
+export interface PusherDanger extends DangerBase {
+  kind: 'pusher-blocker';
+  h: number;
+  side: PusherSide;
+}
+
+export type ClimbDanger = PlatformDanger | PusherDanger;
+
+export function isPusher(d: Pick<ClimbDanger, 'kind'>): d is PusherDanger {
+  return d.kind === 'pusher-blocker';
+}
+
+// The sides a kind can take: the pusher is in the left or right wall; the cloud and the
+// bees also above their platform.
 export function sidesFor(kind: DangerKind): readonly DangerSide[] {
   return kind === 'pusher-blocker' ? ['left', 'right'] : ['above', 'left', 'right'];
 }
 
-// Where a danger sits idle, its centre (x across, h above the base), and its box.
-export function dangerSpot(d: Pick<ClimbDanger, 'kind' | 'side'>, p: Pick<ClimbPlatform, 'left' | 'right' | 'h'>, pushers: Pick<PusherRules, 'centreAbove'>): { x: number; h: number; width: number; height: number } {
-  if (d.kind === 'pusher-blocker') {
+type Spot = { x: number; h: number; width: number; height: number };
+type Box = { left: number; right: number; bottomH: number; topH: number };
+type At = Pick<ClimbPlatform, 'left' | 'right' | 'h'>;
+
+// Where a danger sits idle, its centre (x across, h above the base), and its size: a
+// pusher's base in its wall; the others by `p`, their platform (null without one).
+export function dangerSpot(d: ClimbDanger, p: At | undefined): Spot | null {
+  if (isPusher(d)) {
     const s = DANGERS.spot['pusher-blocker'];
-    return { x: d.side === 'left' ? s.width / 2 : WORLD_WIDTH - s.width / 2, h: p.h + pushers.centreAbove, width: s.width, height: s.height };
+    return { x: d.side === 'left' ? s.width / 2 : WORLD_WIDTH - s.width / 2, h: d.h, width: s.width, height: s.height };
   }
+  if (!p) return null;
   const s = DANGERS.spot[d.kind];
   const keep = (x: number) => Math.min(WORLD_WIDTH - DANGERS.edge, Math.max(DANGERS.edge, x));
   if (d.side === 'above') return { x: keep((p.left + p.right) / 2), h: p.h + s.above, width: s.width, height: s.height };
@@ -51,19 +78,31 @@ export function dangerSpot(d: Pick<ClimbDanger, 'kind' | 'side'>, p: Pick<ClimbP
 }
 
 // Its idle box (the collision trigger and the editor's picking).
-export function dangerBox(d: Pick<ClimbDanger, 'kind' | 'side'>, p: Pick<ClimbPlatform, 'left' | 'right' | 'h'>, pushers: Pick<PusherRules, 'centreAbove'>): { left: number; right: number; bottomH: number; topH: number } {
-  const s = dangerSpot(d, p, pushers);
-  return { left: s.x - s.width / 2, right: s.x + s.width / 2, bottomH: s.h - s.height / 2, topH: s.h + s.height / 2 };
+export function dangerBox(d: ClimbDanger, p: At | undefined): Box | null {
+  const s = dangerSpot(d, p);
+  return s && { left: s.x - s.width / 2, right: s.x + s.width / 2, bottomH: s.h - s.height / 2, topH: s.h + s.height / 2 };
 }
 
-// A pusher danger's arm: out of the wall on its side, level with the standing pet's body,
-// reaching just past its platform's far edge (owner: "placed at any side", so as far as
-// the world is wide). `waitMs` between strokes; it starts when triggered (offset by the
+// The arm's own length (owner, 2026-10-31: "the extension limit should be its own tail
+// end"): its art's visible box drawn `2 × halfBand` tall, so fully out its tail is still
+// at the wall and it never stretches past itself.
+export function pusherArmLength(box: Rect, halfBand: number): number {
+  return Math.round(((box[2] - box[0]) * 2 * halfBand) / (box[3] - box[1]));
+}
+
+// A pusher danger's arm: out of its wall at its height, fully out exactly `armLength`
+// (pusherArmLength). `waitMs` between strokes; it starts when triggered (offset by the
 // run's clock then).
-export function pusherArm(d: Pick<ClimbDanger, 'side' | 'platform'>, p: Pick<ClimbPlatform, 'left' | 'right' | 'h'>, rules: Pick<PusherRules, 'centreAbove' | 'margin'>, waitMs: number): ClimbPusher {
-  const side: -1 | 1 = d.side === 'left' ? -1 : 1;
-  const reach = Math.min(WORLD_WIDTH, (side < 0 ? p.right : WORLD_WIDTH - p.left) + rules.margin);
-  return { side, h: p.h + rules.centreAbove, reach, floor: d.platform, waitMs, offsetMs: 0 };
+export function pusherArm(d: Pick<PusherDanger, 'side' | 'h'>, armLength: number, waitMs: number): ClimbPusher {
+  return { side: d.side === 'left' ? -1 : 1, h: d.h, reach: armLength, waitMs, offsetMs: 0 };
+}
+
+// Whether the arm, fully out, sweeps the standing room of platform `p` (a pet standing
+// there is in its band): the pusher's Platform touched trigger.
+export function pusherSweeps(arm: ClimbPusher, p: ClimbPlatform, halfBand: number, bodyHeight: number): boolean {
+  const left = arm.side < 0 ? 0 : WORLD_WIDTH - arm.reach;
+  const right = arm.side < 0 ? arm.reach : WORLD_WIDTH;
+  return surfacePositions(p).some((s) => s.right > left && s.left < right && s.h < arm.h + halfBand && s.h + bodyHeight > arm.h - halfBand);
 }
 
 // What the run saw this frame, for one danger.
@@ -72,22 +111,23 @@ export interface DangerFrame {
   visible: boolean; // its idle spot is on screen
   standing: number; // the floor the pet last stood on
   landedOn: number | null; // the floor the pet landed on this frame, if any
-  onPlatform: boolean; // the pet stands on the danger's platform now
+  onPlatform: boolean; // the pet stands on the danger's platform now (a pusher: on one its arm sweeps)
   touching: boolean; // the pet's body overlaps the danger's idle box
+  feetH: number; // the pet's feet, px above the base
 }
 
 // Whether a danger's trigger fires this frame; `seenMs` is how long it has been on screen
 // before this frame (the caller keeps it, adding `dtMs` while visible).
-export function triggerFires(d: Pick<ClimbDanger, 'trigger' | 'platform'>, seenMs: number, f: DangerFrame): boolean {
+export function triggerFires(d: ClimbDanger, seenMs: number, f: DangerFrame): boolean {
   switch (d.trigger.on) {
     case 'visible':
       return f.visible && seenMs + f.dtMs >= d.trigger.seconds * 1000;
     case 'passed':
-      return f.standing > d.platform;
+      return isPusher(d) ? f.feetH > d.h + DANGERS.spot['pusher-blocker'].height / 2 : f.standing > d.platform;
     case 'touched':
-      return f.landedOn === d.platform || (f.onPlatform && f.standing === d.platform);
+      return isPusher(d) ? f.onPlatform : f.landedOn === d.platform || (f.onPlatform && f.standing === d.platform);
     case 'collision':
-      return f.onPlatform && f.touching;
+      return isPusher(d) ? f.touching : f.onPlatform && f.touching;
   }
 }
 
@@ -104,10 +144,26 @@ export function pickTrigger(weights: Readonly<Record<DangerTriggerOn, number>>, 
 
 // The danger list kept in step when platforms are renumbered (the editor: a platform
 // added, removed or moved past another). `map` gives a floor's new number, or null if its
-// platform went; dangers on a platform that went go too.
+// platform went; dangers on a platform that went go too. Pushers have no platform.
 export function renumberDangers(dangers: readonly ClimbDanger[], map: (floor: number) => number | null): ClimbDanger[] {
-  return dangers.flatMap((d) => {
+  return dangers.flatMap((d): ClimbDanger[] => {
+    if (isPusher(d)) return [d];
     const to = map(d.platform);
     return to === null ? [] : [{ ...d, platform: to }];
+  });
+}
+
+// A climb's dangers as they load: a pusher saved by a platform (before 2026-10-31) goes
+// in its wall at the height its arm had there (`centreAbove` over that platform's top),
+// on the side it had; one whose platform is gone is dropped.
+export function upgradeDangers(climb: Pick<Climb, 'platforms' | 'dangers'>, centreAbove: number): ClimbDanger[] | undefined {
+  if (!climb.dangers) return undefined;
+  return climb.dangers.flatMap((d): ClimbDanger[] => {
+    const old = d as PusherDanger & { platform?: number };
+    if (!isPusher(d) || typeof old.h === 'number') return [d as ClimbDanger];
+    const p = old.platform === undefined ? undefined : climb.platforms[old.platform - 1];
+    if (!p) return [];
+    const { platform: _platform, ...rest } = old;
+    return [{ ...rest, kind: 'pusher-blocker', h: p.h + centreAbove, side: d.side === 'right' ? 'right' : 'left' }];
   });
 }

@@ -137,8 +137,9 @@ export const WALL_BOUNCE = {
   // air, so the pet may be able to come back"): the cooldown alone spaces the grabs.
   sameWallNeedsReset: false,
   // Resting on a wall (owner, 2026-10-30): holding or sliding on one this long gives back
-  // the double jump already used in this air time ("Rested"), once per grab. TEMPORARY 1 s.
-  restMs: 1000,
+  // the double jump already used in this air time ("Rested"), once per grab (owner,
+  // 2026-10-31: 0.6 s, was 1 s).
+  restMs: 600,
   // How close (px) the body must be to the face to count as touching it.
   contactTolerance: 3,
 };

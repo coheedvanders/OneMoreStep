@@ -10,8 +10,8 @@ import { surfacePositions, WORLD_WIDTH, type ClimbPlatform, type ClimbPusher } f
 import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
 import { isTimeLimited } from '../shared/src/levels/hazards.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
-import { pusherCycleMs, pusherExtension, pusherFor, pusherZone } from '../shared/src/levels/pushers.ts';
-import { pusherArm } from '../shared/src/levels/dangers.ts';
+import { pusherCycleMs, pusherExtension, pusherFor, pusherRulesFor, pusherZone } from '../shared/src/levels/pushers.ts';
+import { isPusher, pusherArm, pusherArmLength } from '../shared/src/levels/dangers.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 
 const P: ReachParams = {
@@ -25,11 +25,13 @@ const REACH: PlacementReach = {
   skill: assistedReach(P, { doubleJumps: 0, skillRise: riseFor(1150, P) }),
   doubleJump: assistedReach(P, { doubleJumps: 1, skillRise: riseFor(1150, P) }),
 };
-const R = PLACEMENT.rules.pushers;
 const world = validateWorld(JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/world.json', import.meta.url), 'utf8')), 'world.json');
+// The world's rules: the arm fully out is its own length (owner, 2026-10-31).
+const R = pusherRulesFor(PLACEMENT.rules.pushers, world.pusher);
+const RULES = { ...PLACEMENT.rules, pushers: R };
 
 test('the arm: in the wall, out over 0.5 s, holds 1.2 s, back over 0.5 s', () => {
-  const p: ClimbPusher = { side: -1, h: 1000, reach: 300, floor: 1000, waitMs: 2000, offsetMs: 0 };
+  const p: ClimbPusher = { side: -1, h: 1000, reach: 300, waitMs: 2000, offsetMs: 0 };
   assert.equal(pusherCycleMs(p, PUSHER), 2000 + 500 + 1200 + 500);
   assert.equal(pusherExtension(1999, p, PUSHER), 0);
   assert.ok(pusherExtension(2250, p, PUSHER) > 0.5, 'eases out: past half way at half time');
@@ -44,23 +46,25 @@ test('the arm: in the wall, out over 0.5 s, holds 1.2 s, back over 0.5 s', () =>
 });
 
 test('a pusher guards a plain platform near a wall, with a take-off to wait on and a clear band', () => {
-  const take: ClimbPlatform = { kind: 'standard', left: 300, right: 450, h: 870 };
+  const take: ClimbPlatform = { kind: 'standard', left: 420, right: 560, h: 870 };
   const target: ClimbPlatform = { kind: 'standard', left: 30, right: 200, h: 1000 };
-  const above: ClimbPlatform = { kind: 'standard', left: 250, right: 400, h: 1130 };
-  const fit = pusherFor(target, take, [take, above], [], R, 116, 1000, 2000, 0);
+  const above: ClimbPlatform = { kind: 'standard', left: 400, right: 560, h: 1130 };
+  assert.equal(R.armLength, pusherArmLength(world.pusher!.arm.box, R.halfBand), "the world's arm length");
+  const fit = pusherFor(target, take, [take, above], [], R, 116, 2000, 0);
   assert.ok(fit);
   assert.equal(fit.side, -1);
-  assert.equal(fit.reach, 200 + R.margin);
+  assert.equal(fit.reach, R.armLength, 'fully out: its own length');
   assert.equal(fit.h, 1000 + R.centreAbove);
-  assert.equal(pusherFor({ ...target, left: 300, right: 450 }, take, [take, above], [], R, 116, 1000, 2000, 0), null, 'too far from a wall');
-  assert.equal(pusherFor({ ...target, store: true }, take, [], [], R, 116, 1000, 0, 0), null, 'not on a store');
-  assert.equal(pusherFor(target, { ...take, kind: 'leaf' }, [], [], R, 116, 1000, 0, 0), null, 'the take-off must be one to wait on');
-  assert.equal(pusherFor(target, take, [take, { ...above, left: 0, h: 1050 }], [], R, 116, 1000, 0, 0), null, 'another platform in its band');
-  assert.equal(pusherFor(target, take, [take, above], [{ faceX: 260, faceDir: -1, bottomH: 900, topH: 1200 }], R, 116, 1000, 0, 0), null, 'a trunk by its band');
+  assert.equal(pusherFor({ ...target, left: 300, right: R.armLength - R.margin + 1 }, take, [take, above], [], R, 116, 2000, 0), null, 'its far edge past the arm');
+  assert.ok(pusherFor({ ...target, left: 300, right: R.armLength - R.margin }, take, [take, above], [], R, 116, 2000, 0), 'its far edge just within the arm');
+  assert.equal(pusherFor({ ...target, store: true }, take, [], [], R, 116, 0, 0), null, 'not on a store');
+  assert.equal(pusherFor(target, { ...take, kind: 'leaf' }, [], [], R, 116, 0, 0), null, 'the take-off must be one to wait on');
+  assert.equal(pusherFor(target, take, [take, { ...above, left: 250, h: 1050 }], [], R, 116, 0, 0), null, 'another platform in its band, within its length');
+  assert.equal(pusherFor(target, take, [take, above], [{ faceX: 260, faceDir: -1, bottomH: 900, topH: 1200 }], R, 116, 0, 0), null, 'a trunk by its band');
   // The right wall, mirrored.
-  const right = pusherFor({ ...target, left: 540, right: 700 }, take, [take, above], [], R, 116, 1000, 0, 0);
+  const right = pusherFor({ ...target, left: 540, right: 700 }, { ...take, left: 160, right: 300 }, [take, { ...above, left: 160, right: 300 }], [], R, 116, 0, 0);
   assert.equal(right?.side, 1);
-  assert.equal(right?.reach, WORLD_WIDTH - 540 + R.margin);
+  assert.equal(right?.reach, R.armLength);
 });
 
 test('the generator places them from #1000 only, like a gate, and leaves lower floors unchanged', () => {
@@ -70,40 +74,40 @@ test('the generator places them from #1000 only, like a gate, and leaves lower f
   // climb, and about 10 or more on average.
   const counts: number[] = [];
   for (const seed of [3, 41, 2026, 7, 8, 9, 10, 11]) {
-    const { climb, generator } = randomClimb(world.id, world.tiers, seed, PLACEMENT.rules, REACH);
-    const pushersOf = () => generator.dangers.filter((d) => d.kind === 'pusher-blocker');
+    const { climb, generator } = randomClimb(world.id, world.tiers, seed, RULES, REACH);
+    const pushersOf = () => generator.dangers.filter(isPusher);
     assert.equal(pushersOf().length, 0, `seed ${seed}: none in the first 999`);
     const all = [...climb.platforms];
     for (let k = 0; k < 16; k++) all.push(...endlessChunk(generator, all.slice(-20), 50, all.length + 1));
-    // Placed by platforms since 2026-10-28 (levels/dangers.ts), each with a trigger.
-    const pushers = pushersOf().map((d) => pusherArm(d, all[d.platform - 1], R, R.waitMs[0]));
-    assert.ok(pushersOf().every((d) => d.generated && ['visible', 'touched', 'collision'].includes(d.trigger.on)), 'generated, with a trigger');
+    // In a wall at the height of the floor it guards (owner, 2026-10-31), always Time visible.
+    assert.ok(pushersOf().every((d) => d.generated && d.trigger.on === 'visible'), 'generated, Time visible');
+    const pushers = pushersOf().map((d) => ({ arm: pusherArm(d, R.armLength, R.waitMs[0]), floor: all.findIndex((p) => p.h + R.centreAbove === d.h) + 1 }));
     counts.push(pushers.length);
-    assert.ok(pushers.length >= 5, `seed ${seed}: ${pushers.length} pushers over ${all.length - 999} Peak floors`);
+    assert.ok(pushers.length >= 3, `seed ${seed}: ${pushers.length} pushers over ${all.length - 999} Peak floors`);
     let last = -Infinity;
-    for (const pu of pushers) {
-      assert.ok(pu.floor >= R.from);
-      assert.ok(pu.floor - last >= R.minHopsBetween, `#${pu.floor} too close to #${last}`);
-      last = pu.floor;
-      const target = all[pu.floor - 1];
-      const before = all[pu.floor - 2];
-      assert.ok(target.kind === 'standard' && !target.mover && !target.mushroom && !target.store && !target.gate && !target.behavior, `#${pu.floor} plain`);
-      assert.ok(!isTimeLimited(before), `#${pu.floor}'s take-off can be waited on`);
-      assert.ok(!all[pu.floor].gate, `#${pu.floor} is not a gate's runway`);
-      assert.ok(pu.reach <= R.maxReach);
+    for (const { arm: pu, floor } of pushers) {
+      assert.ok(floor >= R.from, `a pusher over floor #${floor}`);
+      assert.ok(floor - last >= R.minHopsBetween, `#${floor} too close to #${last}`);
+      last = floor;
+      const target = all[floor - 1];
+      const before = all[floor - 2];
+      assert.ok(target.kind === 'standard' && !target.mover && !target.mushroom && !target.store && !target.gate && !target.behavior, `#${floor} plain`);
+      assert.ok(!isTimeLimited(before), `#${floor}'s take-off can be waited on`);
+      assert.ok(!all[floor].gate, `#${floor} is not a gate's runway`);
+      assert.equal(pu.reach, R.armLength, 'its own length');
       // The arm, fully out, covers the target's far edge and stays clear of the
       // neighbours' standing room.
       const zone = pusherZone(pu, 1, R.halfBand);
       assert.ok(pu.side < 0 ? zone.right > target.right : zone.left < target.left);
-      for (const n of [pu.floor - 1, pu.floor + 1]) {
+      for (const n of [floor - 1, floor + 1]) {
         for (const s of surfacePositions(all[n - 1])) {
           const hit = s.right > zone.left && s.left < zone.right && s.h < zone.topH && s.h + P.bodyHeight > zone.bottomH;
-          assert.ok(!hit, `#${n} sits in #${pu.floor}'s arm`);
+          assert.ok(!hit, `#${n} sits in #${floor}'s arm`);
         }
       }
     }
     // No pushers rule → the same first 999 floors (dice are only rolled from #1000).
-    const plain = randomClimb(world.id, world.tiers, seed, { ...PLACEMENT.rules, pushers: { ...R, from: Infinity } }, REACH).climb;
+    const plain = randomClimb(world.id, world.tiers, seed, { ...RULES, pushers: { ...R, from: Infinity } }, REACH).climb;
     assert.deepEqual(plain.platforms, climb.platforms);
   }
   const mean = counts.reduce((a, b) => a + b, 0) / counts.length;

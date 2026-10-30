@@ -3,7 +3,12 @@ import type { PetUltimate, WorldContent } from '../../../shared/src/content/sche
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 import { currentWorld, loadImage, textureKey } from '../content/content';
+import { getPetVisual, petAnimKey } from '../pets/petAtlas';
+import type { PetId } from '../pets/petIds';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
+import { Celebration } from './celebration';
+import { ensureHudFont } from './hudFont';
+import type { ItemArt } from './itemArt';
 import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
 import { drawUltimateIcon } from './ultimateIcons';
 import { StoryReader } from './StoryReader';
@@ -103,30 +108,116 @@ class Layer {
   }
 }
 
-// "You obtained {world} Atlas!" with OPEN and CLOSE, after the pet finds it.
-export class AtlasFoundPanel {
-  private readonly layer: Layer;
+export interface AtlasFoundInfo {
+  pet: PetId;
+  treat: ItemArt['treat'];
+  // The first time: the whole moment. Shown again (after the book): settled at once.
+  celebrate: boolean;
+}
 
-  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, handlers: { open(): void; close(): void }) {
-    this.layer = new Layer(scene);
+// "You obtained {world} Atlas!" with OPEN and CLOSE, after the pet finds it. Finding the
+// atlas is a moment like a new best (owner, 2026-10-31: "worth it, like the new best"):
+// the card pops in with the pet celebrating on it, the book spins in over a soft golden
+// glow, an ATLAS FOUND! ribbon stamps on with a jolt, confetti and treats burst out and
+// sun rays turn behind the card (ui/celebration.ts, the new best's own pieces); then the
+// words and the buttons come in, OPEN breathing. Values RUN.atlas.found and the new
+// best's RUN.gameOver; words RUN.copy.atlas.
+export class AtlasFoundPanel {
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly fx: Celebration;
+  private ready = false; // the buttons answer once they are shown
+
+  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, info: AtlasFoundInfo, handlers: { open(): void; close(): void }) {
+    const cfg = RUN.atlas.found;
     const copy = RUN.copy.atlas;
-    const l = this.layer;
-    l.add(scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.55).setInteractive(), 0, 0);
-    l.box(40, 460);
-    if (art) l.add(scene.add.image(0, 0, art.key, art.frames[(world.atlas?.display ?? 1) - 1]).setScale(RUN.atlas.panelBookHeight / art.height), 0, -140);
-    const title = l.add(scene.add.text(0, 0, copy.found(world.name), textStyle(40, OPENING.text.titleColor, true, BOX_W - 80)).setOrigin(0.5).setAlign('center'), 0, 40);
+    ensureHudFont(scene);
+    const { width: w, height: h, radius: r } = cfg.card;
+    const root = (this.root = scene.add.container(0, 0).setScrollFactor(0).setDepth(DEPTH));
+    const shade = scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.55).setScrollFactor(0).setInteractive();
+    root.add(shade);
+    const card = scene.add.container(0, 0);
+    root.add(card);
+    this.fx = new Celebration(scene, root, card, info.treat, -h / 2);
+    if (info.celebrate) this.fx.addRays();
+    const box = scene.add.graphics();
+    box.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+    box.lineStyle(7, COLORS.primary, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+    card.add(box);
+
+    // The pet stands on the card's top edge, celebrating.
+    const visual = getPetVisual(scene, info.pet);
+    const celebrateKey = petAnimKey(info.pet, 'celebrate');
+    const useCelebrate = !!visual.extra && scene.anims.exists(celebrateKey);
+    const pv = useCelebrate ? visual.extra! : visual;
+    const pet = scene.add.sprite(0, -h / 2 + 6, pv.textureKey).setOrigin(pv.originX, pv.originY).setScale(pv.spriteScale * RUN.gameOver.petScale);
+    if (useCelebrate) pet.play({ key: celebrateKey, repeat: -1, repeatDelay: 500 });
+    else pet.play(petAnimKey(info.pet, 'idle'));
+    card.add(pet);
+
+    // The book over a soft golden glow that breathes.
+    const glow = scene.add.circle(0, cfg.bookDy, RUN.atlas.panelBookHeight * cfg.glowScale, RUN.gameOver.colors.rays, cfg.glowAlpha);
+    scene.tweens.add({ targets: glow, scale: 1.12, alpha: cfg.glowAlpha * 0.6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    card.add(glow);
+    const book = art ? scene.add.image(0, cfg.bookDy, art.key, art.frames[(world.atlas?.display ?? 1) - 1]).setScale(RUN.atlas.panelBookHeight / art.height) : null;
+    if (book) card.add(book);
+
+    const title = scene.add.text(0, cfg.titleDy, copy.found(world.name), textStyle(38, OPENING.text.titleColor, true, w - 80)).setOrigin(0.5).setAlign('center');
     title.setStroke(OPENING.text.titleStroke, 7);
-    l.add(scene.add.text(0, 0, copy.unlocked, textStyle(24, COLORS.ink, false)).setOrigin(0.5), 0, 120);
-    l.button(copy.open, COLORS.primary, -130, 200, 220, handlers.open);
-    l.button(copy.close, COLORS.plain, 130, 200, 220, handlers.close);
+    const unlocked = scene.add.text(0, cfg.unlockedDy, copy.unlocked, textStyle(24, COLORS.ink, false)).setOrigin(0.5);
+    const open = this.button(scene, copy.open, COLORS.primary, -130, cfg.buttonsDy, handlers.open);
+    const close = this.button(scene, copy.close, COLORS.plain, 130, cfg.buttonsDy, handlers.close);
+    card.add([title, unlocked, open, close]);
+
+    const ribbonY = -h / 2 + cfg.ribbonBelowTop;
+    if (!info.celebrate) {
+      this.fx.stamp(ribbonY, copy.foundRibbon, undefined, true);
+      this.ready = true;
+      this.layout(scene.scale.width, scene.scale.height);
+      return;
+    }
+    // The moment: the card pops in, the book spins in, the ribbon stamps, then the words.
+    card.setScale(0.6).setAlpha(0);
+    scene.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 360, ease: 'Back.Out' });
+    for (const o of [title, unlocked, open, close]) o.setAlpha(0);
+    if (book) {
+      const scale = book.scale;
+      book.setScale(0).setAngle(-25);
+      scene.tweens.add({ targets: book, scale, angle: 0, delay: cfg.bookDelayMs, duration: cfg.bookMs, ease: 'Back.Out' });
+    }
+    scene.time.delayedCall(cfg.stampAtMs, () =>
+      this.fx.stamp(ribbonY, copy.foundRibbon, () => {
+        const m = cfg.revealMs;
+        scene.tweens.add({ targets: title, alpha: 1, y: { from: cfg.titleDy + 22, to: cfg.titleDy }, duration: m, ease: 'Quad.Out' });
+        scene.tweens.add({ targets: unlocked, alpha: 1, duration: m, delay: 120 });
+        scene.tweens.add({ targets: [open, close], alpha: 1, duration: m, delay: 240, onComplete: () => (this.ready = true) });
+        scene.tweens.add({ targets: open, scale: 1.06, duration: 620, delay: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      }),
+    );
+    this.layout(scene.scale.width, scene.scale.height);
+  }
+
+  // A rounded button; it answers only once the card has settled.
+  private button(scene: Phaser.Scene, label: string, color: number, x: number, y: number, onPress: () => void): Phaser.GameObjects.Container {
+    const w = 220;
+    const h = 64;
+    const g = scene.add.graphics();
+    g.fillStyle(color, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 24);
+    g.lineStyle(4, 0xfff6e6, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
+    const zone = scene.add.zone(0, 0, w, h).setScrollFactor(0).setInteractive({ useHandCursor: true });
+    zone.on(Phaser.Input.Events.POINTER_DOWN, () => this.ready && onPress());
+    return scene.add.container(x, y, [g, scene.add.text(0, 0, label, textStyle(28, '#ffffff')).setOrigin(0.5), zone]);
   }
 
   layout(width: number, height: number): void {
-    this.layer.layout(width, height);
+    // Shrunk to fit a short or narrow screen, centred a little high (the pet stands on top).
+    const { width: w, height: h } = RUN.atlas.found.card;
+    const s = Math.min(1, (width - 40) / w, (height - 160) / (h + 140));
+    this.root.setScale(s).setPosition(width / 2, height * 0.5 + 30 * s);
   }
 
   destroy(): void {
-    this.layer.clear();
+    this.fx.destroy();
+    if (this.root.active) this.root.destroy();
   }
 }
 

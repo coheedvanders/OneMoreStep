@@ -31,8 +31,8 @@ export const RUN = {
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
   bannerHoldMs: 1400,
-  // The Falling start line's notice (owner, 2026-10-30): text size, its height on the
-  // screen (share of it, under the tier banner), colour, fade and hold. TEMPORARY look.
+  // The Falling start and stop lines' notice (owner, 2026-10-30/31): text size, its height
+  // on the screen (share of it, under the tier banner), colour, fade and hold. TEMPORARY look.
   fallNotice: { size: 36, at: 0.3, color: '#ffd9a0', fadeMs: 250, holdMs: 1500 },
   // The floor counter's number size, and the banner every `every` floors (2026-10-23
   // feedback: reaching a hundred floors went unnoticed). TEMPORARY.
@@ -59,7 +59,14 @@ export const RUN = {
   atlas: { bakeHeight: 360, bookHeight: 200, bookDy: -500, pagesDy: -370, pagesHeight: 940, panelBookHeight: 170, displayHeight: 96, hoverPx: 90, bobPx: 10, bobMs: 1400, pickupPx: 70, celebrateMs: 1600,
     // Each entry's picture on its page (owner, 2026-10-27; ui/atlasPreviews.ts): baked
     // previewBakeHeight px tall, drawn in a previewW × previewH slot left of its words.
-    previewBakeHeight: 160, previewW: 120, previewH: 84 },
+    previewBakeHeight: 160, previewW: 120, previewH: 84,
+    // The found card (owner, 2026-10-31: "worth it, like the new best"; ui/AtlasBook.ts
+    // AtlasFoundPanel, with the new best's confetti, treats, rays and ribbon from
+    // RUN.gameOver): its size; the ribbon's centre below its top; the book's centre (from
+    // the card's centre), its glow (× the book's height, alpha), when it spins in and for
+    // how long; when the ribbon stamps; the title, the unlocked line and the buttons
+    // (from the card's centre); how long the words take to come in. TEMPORARY look.
+    found: { card: { width: 600, height: 600, radius: 40 }, ribbonBelowTop: 78, bookDy: -60, glowScale: 0.62, glowAlpha: 0.45, bookDelayMs: 150, bookMs: 520, stampAtMs: 750, titleDy: 92, unlockedDy: 168, buttonsDy: 240, revealMs: 260 } },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
@@ -77,15 +84,19 @@ export const RUN = {
   shopButtonAboveBottom: 330,
   // The floor combo (owner, 2026-10-23): after each qualifying landing the player has
   // `windowMs` to land higher again (TEMPORARY 1 s), spent at full speed on the ground and
-  // at `airRate` in the air (owner, 2026-10-30: half). The combo shows from
+  // at `airRate` in the air (owner, 2026-10-31: 90% slower, so 0.1; was half). The combo shows from
   // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it. Every
   // `treatEvery` floors within one combo earn `treats` treats (owner, 2026-10-23).
-  combo: { windowMs: 1000, airRate: 0.5, showFrom: 2, treatEvery: 50, treats: 1 },
+  combo: { windowMs: 1000, airRate: 0.1, showFrom: 2, treatEvery: 50, treats: 1 },
   // The jump meter above the combo (owner, 2026-10-30: "jump distance meter from the launch
   // platform"): from a jump off the ground, the pet's height above the platform it left,
   // live in the air; on landing it shows the landing's height for `holdMs`, then hides.
   // In metres of `pxPerMetre`; `abovePx` over the COMBO label. TEMPORARY unit and look.
   jumpMeter: { pxPerMetre: 100, holdMs: 1000, size: 30, abovePx: 44, color: '#cfeee0' },
+  // A big jump (owner, 2026-10-31; state/skipRewards.ts bigJump): landing on a platform at
+  // least `metres` above the take-off (in the jump meter's metres) gives `charges`
+  // double-jump charges and `mana` mana, within their caps (the owner's values).
+  jumpReward: { metres: 6, charges: 3, mana: 4 },
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
@@ -113,8 +124,10 @@ export const RUN = {
     doubleJumpMax: 'MAX',
     doubleJumpCast: 'Double jump!',
     rested: 'Rested',
-    // Passing a Falling start line (owner, 2026-10-30, the owner's words).
+    // Passing a Falling start line (owner, 2026-10-30, the owner's words), and a Falling
+    // stop line (owner, 2026-10-31; TEMPORARY wording).
     fallStart: 'Platforms starting falling. . .',
+    fallStop: 'Platforms stopped falling. . .',
     skillCast: { carrot: 'Carrot!', pawquake: 'Pawquake!' } as Record<string, string>,
     noMana: 'OUT OF MANA',
     manaSpent: (cost: number) => `−${cost}`,
@@ -159,12 +172,16 @@ export const RUN = {
     stung: (mana: number) => `STUNG! -${mana} mana`,
     // A bee outrun (owner, 2026-10-30), and the charges it gave by the double-jump counter.
     outran: 'OUTRAN!',
+    // A big jump's reward (owner, 2026-10-31; TEMPORARY wording).
+    bigJump: 'BIG JUMP!',
     chargesGained: (n: number) => `+${n}`,
     ultimateGained: (n: number) => `+${n} ultimate`,
     nothingHere: 'nothing here',
     // The atlas (owner, 2026-10-26).
     atlas: {
       found: (world: string) => `You obtained ${world} Atlas!`,
+      // The ribbon stamped on the found card (owner, 2026-10-31; TEMPORARY wording).
+      foundRibbon: 'ATLAS FOUND!',
       unlocked: 'Endless climbs are now open in this world.',
       open: 'OPEN',
       close: 'CLOSE',

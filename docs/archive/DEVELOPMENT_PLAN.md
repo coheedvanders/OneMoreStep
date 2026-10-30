@@ -1141,3 +1141,10 @@ The plan's text before Milestone 9z13:
 
 - Milestone 9z13: "Normal gap 280–293 → 315–330, widths 130–240 → 90–160: generated endless climbs over three seeds have a median gap of 290 → 311 px and a median width of 178 → 146 px (#1–200 → #601–800)."
 - Log, smart floors: "widens the normal gap to 315–330, narrows platforms"; log, floor gaps: "normal 280–293 (growing to 315–330 with the floor since 9z13)"
+
+## Superseded 2026-10-31: playtest round 6 (Milestone 9z14)
+
+- Status: "Status (2026-10-30): Milestones 0–10c (with 9b–9z13) are built."
+- Log, 9z12: ""Platforms starting falling. . ." when passing a start, nothing at a stop (2026-10-30)".
+- Log, 9z11: "combo window at half speed in the air; sleeping z's on idle dangers; same wall re-grabbable; 1 s wall rest gives back the double jump ("Rested"); …" and "metres (100 px), 1 s hold: mine (temporary)".
+- Log, 9z10: "Dangers placed by platforms with a trigger (time visible, passed through, platform touched, collision) and a side; …" and "default Platform touched".

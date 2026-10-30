@@ -8,18 +8,26 @@
 // has no body). Pure, no Phaser (tests/pushers.test.ts); the placement values are
 // PLACEMENT.rules.pushers, the timing and push PUSHER in platformConfig.ts.
 
+import type { PusherArt } from '../content/schema.ts';
 import { WORLD_WIDTH, surfacePositions, type ClimbPlatform, type ClimbPusher, type ClimbWall } from './climb.ts';
+import { pusherArmLength } from './dangers.ts';
 import { isTimeLimited } from './hazards.ts';
 
 export interface PusherRules {
   from: number; // first floor a pusher may guard
   chance: number; // per eligible platform
   minHopsBetween: number;
-  maxReach: number; // px from the wall to the head's tip, fully out
+  armLength: number; // px from the wall to the head's tip, fully out: the arm's own length (placementRules sets the world's)
   margin: number; // the tip this far past the platform's far edge
   centreAbove: number; // the arm's centre above the platform's top (the body's middle)
   halfBand: number; // half the arm's height
   waitMs: readonly [number, number]; // in the wall between strokes, per pusher
+}
+
+// The pusher rules for a world: the arm fully out is its art's own length (owner,
+// 2026-10-31). A world without pusher art keeps the rules as they are (it has no pushers).
+export function pusherRulesFor(rules: PusherRules, art: PusherArt | undefined): PusherRules {
+  return art ? { ...rules, armLength: pusherArmLength(art.arm.box, rules.halfBand) } : rules;
 }
 
 export interface PusherTiming {
@@ -62,10 +70,10 @@ export function pusherZone(p: ClimbPusher, ext: number, halfBand: number): { lef
 }
 
 // The pusher that would guard `target` (with `before`, its take-off), or null when none
-// fits: a plain static standard target near a wall (the arm reaches past its far edge
-// within maxReach), a take-off the pet can wait on, and the arm's band clear of the
-// standing room of every platform in `others` and of trunks. `waitMs` and `offsetMs`
-// are the pusher's own (the caller draws them).
+// fits: a plain static standard target near a wall (its far edge, plus the margin, within
+// the arm's length), a take-off the pet can wait on, and the arm's band, fully out at its
+// own length, clear of the standing room of every platform in `others` and of trunks.
+// `waitMs` and `offsetMs` are the pusher's own (the caller draws them).
 export function pusherFor(
   target: ClimbPlatform,
   before: ClimbPlatform | undefined,
@@ -73,16 +81,15 @@ export function pusherFor(
   walls: readonly ClimbWall[],
   rules: PusherRules,
   bodyHeight: number,
-  floor: number,
   waitMs: number,
   offsetMs: number,
 ): ClimbPusher | null {
   if (target.kind !== 'standard' || target.mover || target.mushroom || target.store || target.gate || target.behavior || target.anchor) return null;
   if (!before || isTimeLimited(before)) return null;
   const side: -1 | 1 = (target.left + target.right) / 2 < WORLD_WIDTH / 2 ? -1 : 1;
-  const reach = (side < 0 ? target.right : WORLD_WIDTH - target.left) + rules.margin;
-  if (reach > rules.maxReach) return null;
-  const pusher: ClimbPusher = { side, h: target.h + rules.centreAbove, reach, floor, waitMs, offsetMs };
+  const needs = (side < 0 ? target.right : WORLD_WIDTH - target.left) + rules.margin;
+  if (needs > rules.armLength) return null;
+  const pusher: ClimbPusher = { side, h: target.h + rules.centreAbove, reach: rules.armLength, waitMs, offsetMs };
   const zone = pusherZone(pusher, 1, rules.halfBand);
   for (const q of others) {
     if (q === target) continue;

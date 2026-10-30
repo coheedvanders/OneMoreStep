@@ -65,7 +65,15 @@ export function waveTakes(n: number, h: number, handFloors: number, lines: reado
   return inFallStretch(h, stretches);
 }
 
-// The start lines a rise from `belowH` (exclusive) to `toH` passes, lowest first.
-export function startsPassed(lines: readonly FallLine[], belowH: number, toH: number): FallLine[] {
-  return sortedLines(lines).filter((l) => l.kind === 'start' && l.h > belowH && l.h <= toH);
+// The lines a rise from `belowH` (exclusive) to `toH` passes, lowest first.
+export function linesPassed(lines: readonly FallLine[], belowH: number, toH: number): FallLine[] {
+  return sortedLines(lines).filter((l) => l.h > belowH && l.h <= toH);
+}
+
+// The notice a rise shows: a start line's ("Platforms starting falling. . .") or a stop
+// line's (owner, 2026-10-31: show that platform falling has stopped); passing several at
+// once shows the highest one's, the state the pet is in now. Null when it passes none.
+export function noticePassed(lines: readonly FallLine[], belowH: number, toH: number): FallLineKind | null {
+  const passed = linesPassed(lines, belowH, toH);
+  return passed.length ? passed[passed.length - 1].kind : null;
 }

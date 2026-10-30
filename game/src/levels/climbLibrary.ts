@@ -1,4 +1,6 @@
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { climbTypeOf, type Climb, type ClimbType } from '../../../shared/src/levels/climb';
+import { upgradeDangers } from '../../../shared/src/levels/dangers';
 
 // Every saved climb, from content/worlds/<world>/climb/<world>-<type>-climbNN.json
 // (written by the World Builder through its dev server). Bundled with the game.
@@ -8,6 +10,8 @@ function collect(source: Record<string, { default: Climb }>): Climb[] {
   return Object.values(source)
     .map((m) => m.default)
     .filter((c) => c && c.version === 1)
+    // A pusher saved by a platform (before 2026-10-31) goes in its wall at that height.
+    .map((c) => (c.dangers ? { ...c, dangers: upgradeDangers(c, PLACEMENT.rules.pushers.centreAbove) } : c))
     .sort((a, b) => a.world.localeCompare(b.world) || climbTypeOf(a).localeCompare(climbTypeOf(b)) || a.id.localeCompare(b.id));
 }
 

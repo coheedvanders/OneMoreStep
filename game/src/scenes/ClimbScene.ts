@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE } from '../config/abilityConfig';
-import { skipRewards } from '../state/skipRewards';
+import { bigJump, skipRewards } from '../state/skipRewards';
 import { PLACEMENT, RANDOM_RUN } from '../../../shared/src/config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
@@ -37,7 +37,7 @@ import { mix, stageTints } from '../../../shared/src/levels/stages';
 import { StormScheduler } from '../../../shared/src/levels/storm';
 import type { ClimbDanger } from '../../../shared/src/levels/dangers';
 import { CollapseWave, collapseGravity, collapseShakeMs } from '../../../shared/src/levels/collapse';
-import { fallStretches, startsPassed, waveTakes, type FallStretch } from '../../../shared/src/levels/fallLines';
+import { fallStretches, noticePassed, waveTakes, type FallStretch } from '../../../shared/src/levels/fallLines';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { CHASER, COLLAPSE_WAVE, SIDE_ANCHOR, STORM_CLOUD } from '../config/platformConfig';
 import { climbsFor } from '../levels/climbLibrary';
@@ -718,13 +718,14 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   // The pet's feet rising past a Falling start line shows its text (owner, 2026-10-30:
-  // "Platforms starting falling. . ."), once a run; none with the No collapse wave helper.
+  // "Platforms starting falling. . ."), and past a Falling stop line the stop's (owner,
+  // 2026-10-31), each once a run; none with the No collapse wave helper.
   private passFallLines(noCollapse: boolean): void {
     const feetH = BASE_Y - this.pet.body.bottom;
     if (feetH <= this.fallTopH) return;
-    const passed = startsPassed(this.climb.fallLines ?? [], this.fallTopH, feetH);
+    const passed = noticePassed(this.climb.fallLines ?? [], this.fallTopH, feetH);
     this.fallTopH = feetH;
-    if (passed.length && !noCollapse) this.run.hud.showNotice(RUN.copy.fallStart);
+    if (passed && !noCollapse) this.run.hud.showNotice(passed === 'start' ? RUN.copy.fallStart : RUN.copy.fallStop);
   }
 
   // Rebuild the level from an edited climb around the paused pet. Retries use it too.
@@ -837,13 +838,23 @@ export class ClimbScene extends Phaser.Scene {
 
   // A bee outrun: its mana and charges (within their caps), shown by the counters.
   private outranBee(): void {
-    const o = CHASER.outrun;
-    const mana = this.mana.restore(o.mana);
-    const charges = this.charges.restore(o.charges, this.doubleJumpRules());
+    this.giveManaAndCharges(CHASER.outrun.mana, CHASER.outrun.charges, RUN.copy.outran);
+  }
+
+  // A big jump (owner, 2026-10-31; RUN.jumpReward): landed 6 m or more above its take-off.
+  private bigJumpReward(): void {
+    this.giveManaAndCharges(RUN.jumpReward.mana, RUN.jumpReward.charges, RUN.copy.bigJump);
+  }
+
+  // Mana and double-jump charges (within their caps), `label` at the pet and what was given
+  // by the counters.
+  private giveManaAndCharges(manaAmount: number, chargeAmount: number, label: string): void {
+    const mana = this.mana.restore(manaAmount);
+    const charges = this.charges.restore(chargeAmount, this.doubleJumpRules());
     this.abilityHud.setMana(this.mana.value);
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
     const b = this.pet.body;
-    this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.outran, '#9be3c4', false);
+    this.abilityHud.pop(b.center.x, b.top - 20, label, '#9be3c4', false);
     const at = this.abilityHud.manaAnchor;
     if (mana > 0) this.abilityHud.pop(at.x, at.y, RUN.copy.manaGained(mana), '#9fd0ff', true);
     const dj = this.abilityHud.doubleJumpAnchor;
@@ -927,6 +938,7 @@ export class ClimbScene extends Phaser.Scene {
         this.jumpLanded = BASE_Y - b.bottom - this.jumpFromH;
         this.jumpShownUntil = now + RUN.jumpMeter.holdMs;
         this.jumpFromH = null;
+        if (this.stream.standingNumber() !== null && bigJump(this.jumpLanded, { metres: RUN.jumpReward.metres, pxPerMetre: RUN.jumpMeter.pxPerMetre })) this.bigJumpReward();
       }
       const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
       this.takeoff = null;
@@ -1402,13 +1414,15 @@ export class ClimbScene extends Phaser.Scene {
     this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
   }
 
-  private showFoundPanel(): void {
+  // The found card: the whole moment the first time (owner, 2026-10-31), settled when it
+  // comes back after the book.
+  private showFoundPanel(celebrate = true): void {
     this.foundPanel?.destroy();
-    this.foundPanel = new AtlasFoundPanel(this, currentWorld(), this.atlasArt, {
+    this.foundPanel = new AtlasFoundPanel(this, currentWorld(), this.atlasArt, { pet: this.pet.petId, treat: this.itemArt.treat, celebrate }, {
       open: () => {
         this.foundPanel?.destroy();
         this.foundPanel = undefined;
-        this.openAtlasBook(() => this.showFoundPanel());
+        this.openAtlasBook(() => this.showFoundPanel(false));
       },
       close: () => this.leaveAtlasRun(),
     });

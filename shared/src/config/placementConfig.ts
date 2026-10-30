@@ -102,9 +102,12 @@ export const PLACEMENT = {
     // and no mover follows any of them (levels/hazards.ts).
     // Wall pushers from #1000 (owner, 2026-10-24; levels/pushers.ts): on about one in
     // three plain platforms near a wall (with a clear band), at least 5 floors apart; the
-    // arm reaches 12 px past the platform's far edge, at most 340 px out, across the band
-    // 16–100 px above its top (the standing pet's body).
-    pushers: { from: 1000, chance: 0.3, minHopsBetween: 5, maxReach: 340, margin: 12, centreAbove: 58, halfBand: 42, waitMs: [1500, 2500] },
+    // platform's far edge within the arm's length less 12 px; the arm across the band
+    // 16–100 px above its top (the standing pet's body). Fully out the arm is its own
+    // length (owner, 2026-10-31): pusherRulesFor sets it from the world's arm art
+    // (pusherArmLength); `armLength` here (the earlier 340 px limit) is only for rules
+    // used without a world's art.
+    pushers: { from: 1000, chance: 0.3, minHopsBetween: 5, armLength: 340, margin: 12, centreAbove: 58, halfBand: 42, waitMs: [1500, 2500] },
     hazards: {
       falling: { from: 100, chance: [0.08, 0.25] },
       fading: { from: 500, chance: [0.1, 0.22] },

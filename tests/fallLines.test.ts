@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COLLAPSE_WAVE } from '../game/src/config/platformConfig.ts';
 import { CollapseWave, collapseIntervalMs } from '../shared/src/levels/collapse.ts';
-import { fallLineProblems, fallStretches, inFallStretch, startsPassed, waveTakes, type FallLine } from '../shared/src/levels/fallLines.ts';
+import { fallLineProblems, fallStretches, inFallStretch, linesPassed, noticePassed, waveTakes, type FallLine } from '../shared/src/levels/fallLines.ts';
 
 const start = (h: number): FallLine => ({ kind: 'start', h });
 const stop = (h: number): FallLine => ({ kind: 'stop', h });
@@ -74,10 +74,14 @@ test('rewind lets moved lines take platforms the wave had passed over', () => {
   assert.equal(wave.step(16, 8, 99999, () => true), 5);
 });
 
-test('a start line shows its text once, when the feet rise past it', () => {
+test('a start or stop line shows its text once, when the feet rise past it (stop: 2026-10-31)', () => {
   const lines = [start(400), stop(800), start(1200)];
-  assert.deepEqual(startsPassed(lines, 0, 399), []);
-  assert.deepEqual(startsPassed(lines, 0, 400), [start(400)], 'standing on the line counts');
-  assert.deepEqual(startsPassed(lines, 400, 1100), [], 'already passed; a stop shows nothing');
-  assert.deepEqual(startsPassed(lines, 300, 1300), [start(400), start(1200)]);
+  assert.equal(noticePassed(lines, 0, 399), null);
+  assert.equal(noticePassed(lines, 0, 400), 'start', 'standing on the line counts');
+  assert.equal(noticePassed(lines, 400, 799), null, 'already passed');
+  assert.equal(noticePassed(lines, 400, 1100), 'stop', 'the stop line shows its own text');
+  assert.equal(noticePassed(lines, 800, 1100), null);
+  assert.equal(noticePassed(lines, 300, 1000), 'stop', 'a start and its stop at once: the higher one');
+  assert.equal(noticePassed(lines, 300, 1300), 'start');
+  assert.deepEqual(linesPassed(lines, 300, 1300), [start(400), stop(800), start(1200)]);
 });

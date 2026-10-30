@@ -1,3 +1,6 @@
+import type { StageDanger } from '../content/schema.ts';
+import type { DangerTrigger } from '../levels/dangers.ts';
+
 // Placed dangers (owner, 2026-10-28; levels/dangers.ts): where each sits idle by its
 // platform, how big its idle hit box is (the collision trigger, the editor's picking),
 // and how the generator places them. TEMPORARY values, to tune by playing.
@@ -15,9 +18,17 @@ export const DANGERS = {
   triggers: {
     punisher: { visible: 2, passed: 1, touched: 2, collision: 0 },
     chaser: { visible: 2, passed: 2, touched: 1, collision: 1 },
-    'pusher-blocker': { visible: 3, passed: 0, touched: 2, collision: 1 },
+    // Generated pushers are always Time visible (owner, 2026-10-31).
+    'pusher-blocker': { visible: 1, passed: 0, touched: 0, collision: 0 },
   },
   visibleSeconds: [1, 3] as [number, number],
+  // A danger placed in the World Builder starts on this trigger: a pusher Time visible
+  // (owner, 2026-10-31; its seconds TEMPORARY), the others Platform touched (TEMPORARY).
+  placedTrigger: {
+    punisher: { on: 'touched' },
+    chaser: { on: 'touched' },
+    'pusher-blocker': { on: 'visible', seconds: 2 },
+  } as Record<StageDanger, DangerTrigger>,
   // The generator: from which floor (unless a stage's list brings it earlier), the chance
   // per eligible platform [on its first floor, at full difficulty] (owner, 2026-10-30:
   // rising with the difficulty, levels/difficulty.ts), and the floors between two of the

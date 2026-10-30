@@ -1,7 +1,8 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb';
 import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from '../../../shared/src/levels/fallLines';
-import { renumberDangers, sidesFor, type ClimbDanger, type DangerKind, type DangerSide } from '../../../shared/src/levels/dangers';
+import { isPusher, renumberDangers, sidesFor, upgradeDangers, type ClimbDanger, type DangerKind, type DangerSide, type DangerTrigger, type PlatformDangerKind, type PusherSide } from '../../../shared/src/levels/dangers';
+import { DANGERS } from '../../../shared/src/config/dangerConfig';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
@@ -60,7 +61,7 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'text', label: 'Text', title: 'Free text: any spot, size, angle, font and colour (double-click to edit)' },
   { kind: 'storm', label: 'Storm', title: 'Storm cloud: click a platform where it waits (above it, or beside an end); once triggered it strikes the platform once' },
   { kind: 'bees', label: 'Bees', title: 'Bees: click a platform where they wait (above it, or beside an end); once triggered a bee chases the pet once' },
-  { kind: 'pusher', label: 'Pusher', title: "Wall pusher: click a platform's left or right half (the wall it comes out of); once triggered it keeps pushing" },
+  { kind: 'pusher', label: 'Pusher', title: 'Wall pusher: click anywhere (it goes in the nearer wall at that height); once triggered it keeps pushing' },
   { kind: 'fallStart', label: 'Falling start', title: 'Falling start: a line across; once the pet passes it, the platforms from it up fall away behind the pet (the collapse wave)' },
   { kind: 'fallStop', label: 'Falling stop', title: 'Falling stop: a line above a Falling start; the platforms from it up stop falling (a breathing room). Needs a Falling start first' },
 ];
@@ -366,8 +367,8 @@ class EditorModel {
       for (const t of handTreats) if (t.h > m.oldBelowH && t.h < m.oldAboveH + 400) t.h += m.delta;
     }
     this.climb.walls = [...handWalls, ...made.walls];
-    // Hand-placed dangers stay on their floors; generated ones are redone.
-    this.climb.dangers = [...(this.climb.dangers ?? []).filter((d) => !d.generated && d.platform <= made.platforms.length), ...made.dangers];
+    // Hand-placed dangers stay on their floors (pushers at their heights); generated ones are redone.
+    this.climb.dangers = [...(this.climb.dangers ?? []).filter((d) => !d.generated && (isPusher(d) || d.platform <= made.platforms.length)), ...made.dangers];
     if (this.selected?.type === 'wall') this.selected = null;
     this.climb.treats = [...handTreats, ...generateClimbTreats(this.climb.plan, this.climb.platforms, this.climb.seed, TREATS.placement, reachParamsFromConfig())];
     this.lastGeneratedPlan = structuredClone(this.climb.plan);
@@ -429,12 +430,13 @@ class EditorModel {
     const added = placeTreats(this.climb.platforms, from - 1, to, TREATS.placement, mulberry32(randomSeed()), reachParamsFromConfig());
     this.climb.treats = [...treats, ...added];
     // Dangers on the replaced floors go (the range's own come with it); those above shift
-    // with their floors' new numbers.
+    // with their floors' new numbers. Pushers go by the floor they guard (their arm's
+    // height less centreAbove): generated ones on the replaced floors go, hand-placed
+    // ones stay, and those above move up or down with the floors.
     const grown = made.platforms.length - Math.max(0, lastOld - from + 1);
-    this.climb.dangers = [
-      ...renumberDangers(this.climb.dangers ?? [], (n) => (n < from ? n : n > lastOld ? n + grown : null)),
-      ...made.dangers,
-    ];
+    const guards = (h: number) => h - PLACEMENT.rules.pushers.centreAbove;
+    const dangers = (this.climb.dangers ?? []).filter((d) => !(isPusher(d) && d.generated && inBand(guards(d.h)))).map((d) => (isPusher(d) && guards(d.h) > oldTopH ? { ...d, h: d.h + delta } : d));
+    this.climb.dangers = [...renumberDangers(dangers, (n) => (n < from ? n : n > lastOld ? n + grown : null)), ...made.dangers];
     // Past the end: the last tier (and its last range) grows to the new length.
     const length = this.climb.platforms.length;
     const last = this.climb.plan.at(-1);
@@ -550,7 +552,12 @@ class EditorModel {
     };
     // A bounce or a danger goes by a platform (placeBounce, placeDanger), never on its own.
     if (tool === 'mushroom') return fail('Click a platform (standard or mover) to put the bounce on.');
-    if (tool === 'storm' || tool === 'bees' || tool === 'pusher') return fail('Click a platform for the danger to wait by.');
+    if (tool === 'storm' || tool === 'bees') return fail('Click a platform for the danger to wait by.');
+    // A pusher goes anywhere (owner, 2026-10-31): in the nearer wall at the height clicked.
+    if (tool === 'pusher') {
+      this.placePusher(h, x < WORLD_WIDTH / 2 ? 'left' : 'right');
+      return null;
+    }
     // A falling line needs no platforms (a whole-width line at the height clicked).
     if (tool === 'fallStart' || tool === 'fallStop') return this.placeFallLine(FALL_TOOLS[tool], h);
     if (!this.inSync()) return fail("Generate first: the platforms don't match the plan.");
@@ -697,34 +704,66 @@ class EditorModel {
   }
 
   // ---- Dangers (owner, 2026-10-28) ----
-  // Each waits by a platform on a side and acts once its trigger fires (levels/dangers.ts).
+  // A storm cloud or bees wait by a platform on a side, a pusher in a wall at its own
+  // height (owner, 2026-10-31); each acts once its trigger fires (levels/dangers.ts).
 
   private renumber(map: (floor: number) => number | null): void {
     if (this.climb.dangers?.length) this.climb.dangers = renumberDangers(this.climb.dangers, map);
   }
 
-  // A danger by platform `index` on `side` (one the kind can take: else its first).
-  placeDanger(kind: DangerKind, index: number, side: DangerSide): void {
+  // A storm cloud or bees by platform `index` on `side` (one the kind can take: else its
+  // first), starting on the kind's placed trigger (DANGERS.placedTrigger).
+  placeDanger(kind: PlatformDangerKind, index: number, side: DangerSide): void {
     if (!this.climb.platforms[index]) return;
     const sides = sidesFor(kind);
-    const danger: ClimbDanger = { kind, platform: index + 1, side: sides.includes(side) ? side : sides[0], trigger: { on: 'touched' } };
+    this.addDanger({ kind, platform: index + 1, side: sides.includes(side) ? side : sides[0], trigger: { ...DANGERS.placedTrigger[kind] } });
+  }
+
+  // A pusher in the `side` wall, its arm's centre at height `h` (owner, 2026-10-31),
+  // starting Time visible (DANGERS.placedTrigger).
+  placePusher(h: number, side: PusherSide): void {
+    this.addDanger({ kind: 'pusher-blocker', h: Math.round(h), side, trigger: { ...DANGERS.placedTrigger['pusher-blocker'] } });
+  }
+
+  private addDanger(danger: ClimbDanger): void {
     (this.climb.dangers ??= []).push(danger);
     this.notice = '';
     this.selected = { type: 'danger', index: this.climb.dangers.length - 1 };
     this.changed();
   }
 
-  // A change to danger i (its kind, side, trigger, or platform `platform` as a floor).
-  updateDanger(i: number, patch: Partial<ClimbDanger>): void {
+  // A change to danger i: its kind, side, trigger, platform (a floor) or height (a
+  // pusher). Changed between a pusher and a cloud or bees it stays where it was: a pusher
+  // takes its platform's arm height; a cloud or bees wait by the platform the pusher's
+  // arm was over (the nearest by height).
+  updateDanger(i: number, patch: { kind?: DangerKind; side?: DangerSide; trigger?: DangerTrigger; platform?: number; h?: number }): void {
     const d = this.climb.dangers?.[i];
     if (!d) return;
-    const next: ClimbDanger = { ...d, ...patch };
-    const sides = sidesFor(next.kind);
-    if (!sides.includes(next.side)) next.side = sides[0];
-    delete next.generated;
+    const kind = patch.kind ?? d.kind;
+    const trigger = patch.trigger ?? d.trigger;
+    const side = patch.side ?? d.side;
+    const centreAbove = PLACEMENT.rules.pushers.centreAbove;
+    let next: ClimbDanger;
+    if (kind === 'pusher-blocker') {
+      const h = patch.h ?? (isPusher(d) ? d.h : (this.climb.platforms[d.platform - 1]?.h ?? 0) + centreAbove);
+      next = { kind, h: Math.round(h), side: side === 'right' ? 'right' : 'left', trigger };
+    } else {
+      const platform = patch.platform ?? (isPusher(d) ? this.nearestFloor(d.h - centreAbove) : d.platform);
+      const sides = sidesFor(kind);
+      next = { kind, platform, side: sides.includes(side) ? side : sides[0], trigger };
+    }
     this.climb.dangers![i] = next;
     this.selected = { type: 'danger', index: i };
     this.changed();
+  }
+
+  // The floor whose top is nearest height h (1 without platforms).
+  private nearestFloor(h: number): number {
+    let best = 0;
+    this.climb.platforms.forEach((p, i) => {
+      if (Math.abs(p.h - h) < Math.abs(this.climb.platforms[best].h - h)) best = i;
+    });
+    return best + 1;
   }
 
   removeDanger(i: number): void {
@@ -944,6 +983,8 @@ class EditorModel {
       this.unsaved = draft.unsaved !== false;
       if (typeof draft.viewH === 'number') this.viewH = draft.viewH;
       if (typeof draft.zoom === 'number') this.zoom = draft.zoom;
+      // A pusher saved by a platform (before 2026-10-31) goes in its wall at that height.
+      if (draft.climb.dangers) draft.climb.dangers = upgradeDangers(draft.climb, PLACEMENT.rules.pushers.centreAbove);
       return draft.climb;
     } catch {
       return null;
