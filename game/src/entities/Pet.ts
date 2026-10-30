@@ -75,7 +75,13 @@ export class Pet {
   private stunKeepsMomentum = false;
   private stunTint: number | null = null;
   private stunFlickerMs = 0;
+  // A hurt blink (a bee's sting): the stun's length, how many times the pet fades out and
+  // back in over it, and how far it fades; and whether the stun pauses the combo window.
+  private stunMs = 0;
+  private stunBlink: { count: number; alpha: number } | null = null;
+  private stunPausesCombo = true;
   private tinted = false;
+  private blinking = false;
   private momentumDir: 1 | -1 | 0 = 0;
   private keepUntil = 0;
   private wasGrounded = true;
@@ -251,15 +257,25 @@ export class Pet {
   // Caught by a storm trap (high-floor progression, phase C): no moving, jumping or skill
   // for `ms` (the scene clears the intent while `stunned`). A lightning freeze keeps the
   // momentum and its chain through it, so a quick jump afterwards is still boosted.
-  stun(ms: number, opts: { keepMomentum: boolean; tint: number | null; flickerMs?: number }): void {
+  // `blink`: the pet fades out and in `count` times over the stun (hurt, owner 2026-10-30);
+  // `pausesCombo`: false when the combo window keeps running through it (a sting).
+  stun(ms: number, opts: { keepMomentum: boolean; tint: number | null; flickerMs?: number; blink?: { count: number; alpha: number }; pausesCombo?: boolean }): void {
     this.stunLeftMs = Math.max(this.stunLeftMs, ms);
+    this.stunMs = this.stunLeftMs;
     this.stunKeepsMomentum = opts.keepMomentum;
     this.stunTint = opts.tint;
     this.stunFlickerMs = opts.flickerMs ?? 0;
+    this.stunBlink = opts.blink ?? null;
+    this.stunPausesCombo = opts.pausesCombo ?? true;
   }
 
   get stunned(): boolean {
     return this.stunLeftMs > 0;
+  }
+
+  // Stunned in a way that pauses the combo window (a storm trap; a sting doesn't).
+  get comboPaused(): boolean {
+    return this.stunLeftMs > 0 && this.stunPausesCombo;
   }
 
   // Exhausted after an ultimate (owner, 2026-10-24): run speed and jump height scaled
@@ -565,6 +581,17 @@ export class Pet {
     } else if (this.tinted) {
       this.sprite.clearTint();
       this.tinted = false;
+    }
+    // A hurt blink: smooth fades out and back in, `count` of them over the stun.
+    const base = this.wind ? this.wind.alpha : 1;
+    if (this.stunLeftMs > 0 && this.stunBlink) {
+      const t = 1 - this.stunLeftMs / Math.max(1, this.stunMs);
+      const k = 0.5 - 0.5 * Math.cos(t * this.stunBlink.count * Math.PI * 2);
+      this.sprite.setAlpha(base * (1 - (1 - this.stunBlink.alpha) * k));
+      this.blinking = true;
+    } else if (this.blinking) {
+      this.sprite.setAlpha(base);
+      this.blinking = false;
     }
 
     // Holding a wall: face the wall (the art faces right, so mirror for a wall on the

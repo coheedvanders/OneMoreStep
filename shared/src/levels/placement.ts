@@ -185,6 +185,12 @@ export interface PlacementRules {
       // the endless stage, when none came in this many floors.
       owedFrom: number;
       endlessEvery: number;
+      // With a stage's count: where in its slice of the stage each trunk may come (shares).
+      slotJitter: [number, number];
+      // Sides: at most this many in a row on one side, and one side at most this many
+      // ahead of the other within a stage.
+      maxSameSide: number;
+      maxSideLead: number;
       height: [number, number];
       bury: [number, number];
       launch: { rise: [number, number]; gap: [number, number] };
@@ -257,6 +263,10 @@ export class PlatformGenerator {
   // Every wall-bounce gate's receiver floor so far (the climb's before this range too), for
   // a stage's count (StageAt.walls).
   private readonly wallFloors: number[] = [];
+  // Where each of a stage's counted trunks is due (its slice's random floor), by
+  // "stage start:index"; and every trunk this generator placed, with its side (wallSide).
+  private readonly wallDue = new Map<string, number>();
+  private readonly wallLog: { floor: number; side: WallSide }[] = [];
   private lastDoubleJumpGateAt = 0;
   private pendingGate: GateKind | null = null; // decided on the runway, placed next
   private pendingGap: HelpGap | null = null; // which help gap a double-jump or skill gate is
@@ -304,13 +314,19 @@ export class PlatformGenerator {
   // last one). `lastFloor`: the floor that ends a range followed by another, so a gate
   // never lands on it (a wall gate's trunk would poke into the next range).
   generate(existing: readonly ClimbPlatform[], count: number, firstFloor: number, lastFloor = Infinity): ClimbPlatform[] {
-    // The wall-bounce gates already in the climb (a stage owes one, or its count: wallOwed).
+    // The wall-bounce gates already in the climb (a stage owes one, or its count: wallOwed),
+    // with their trunks' sides (the known trunk just below each receiver) for wallSide.
+    const before: { floor: number; side: WallSide }[] = [];
     for (let back = 1; back <= existing.length; back++) {
-      if (existing[existing.length - back].gate !== 'wall') continue;
+      const recv = existing[existing.length - back];
+      if (recv.gate !== 'wall') continue;
       const floor = firstFloor - back;
       this.lastWallGateAt = Math.max(this.lastWallGateAt, floor);
       if (!this.wallFloors.includes(floor)) this.wallFloors.push(floor);
+      const trunk = this.known.filter((w) => w.bottomH < recv.h).reduce<ClimbWall | null>((best, w) => (!best || w.bottomH > best.bottomH ? w : best), null);
+      if (trunk && !this.wallLog.some((w) => w.floor === floor)) before.unshift({ floor, side: trunk.faceDir === 1 ? 'left' : 'right' });
     }
+    this.wallLog.unshift(...before);
     for (let back = 1; back <= existing.length && back <= 10; back++) {
       const gate = existing[existing.length - back].gate;
       if (!gate) continue;
@@ -432,8 +448,11 @@ export class PlatformGenerator {
   // floors; in the endless stage, none in the last `wall.endlessEvery` floors. Only where
   // the stage lets wallbounces come.
   // With a count for the stage (owner, 2026-10-28: "generate a wallbounce more frequently
-  // per stage, both sides", set per climb), exactly that many, spread evenly through it,
-  // alternating left and right; then none come by chance there. Returns the side owed
+  // per stage, both sides", set per climb), exactly that many; then none come by chance
+  // there. They are no longer evenly spaced and strictly alternating (owner, 2026-10-30:
+  // "its like alternate which is very predictable"): the stage is cut into one slice per
+  // trunk and each comes at a random floor inside its slice (`wall.slotJitter`), so the
+  // gaps between them vary; the side follows the route (wallSide). Returns the side owed
   // (or 'any'), or null when none is owed.
   private wallOwed(floor: number): WallSide | 'any' | null {
     const stage = this.stage?.(floor);
@@ -442,11 +461,33 @@ export class PlatformGenerator {
     if (stage.walls !== undefined && stage.to !== Infinity) {
       const done = this.wallFloors.filter((f) => f >= stage.from && f <= stage.to).length;
       if (done >= stage.walls) return null;
-      const due = stage.from + ((done + 0.5) * (stage.to - stage.from + 1)) / stage.walls;
-      return floor >= due ? (done % 2 === 0 ? 'left' : 'right') : null;
+      const slice = (stage.to - stage.from + 1) / stage.walls;
+      const key = `${stage.from}:${done}`;
+      let at = this.wallDue.get(key);
+      if (at === undefined) {
+        const [lo, hi] = wall.slotJitter;
+        at = stage.from + (done + this.between(lo, hi)) * slice;
+        this.wallDue.set(key, at);
+      }
+      return floor >= at ? this.wallSide(stage.from, stage.to) : null;
     }
-    if (stage.to === Infinity) return floor - Math.max(this.lastWallGateAt, stage.from) >= wall.endlessEvery ? 'any' : null;
-    return this.lastWallGateAt < stage.from && floor - stage.from >= (stage.to - stage.from) * wall.owedFrom ? 'any' : null;
+    if (stage.to === Infinity) return floor - Math.max(this.lastWallGateAt, stage.from) >= wall.endlessEvery ? this.wallSide(stage.from, Infinity) : null;
+    return this.lastWallGateAt < stage.from && floor - stage.from >= (stage.to - stage.from) * wall.owedFrom ? this.wallSide(stage.from, stage.to) : null;
+  }
+
+  // The side for the next wall-bounce gate (owner, 2026-10-30: less predictable): 'any'
+  // lets the route decide (planWall puts the trunk on the side away from the floor before,
+  // and the floors zig-zag at random), except that never more than `wall.maxSameSide` in a
+  // row are on one side, and within a stage one side is never `wall.maxSideLead` ahead.
+  private wallSide(from: number, to: number): WallSide | 'any' {
+    const wall = this.rules.gates.wall;
+    const recent = this.wallLog.slice(-wall.maxSameSide);
+    if (recent.length === wall.maxSameSide && recent.every((w) => w.side === recent[0].side)) return recent[0].side === 'left' ? 'right' : 'left';
+    const inStage = this.wallLog.filter((w) => w.floor >= from && w.floor <= to);
+    const lead = inStage.filter((w) => w.side === 'left').length - inStage.filter((w) => w.side === 'right').length;
+    if (lead >= wall.maxSideLead) return 'right';
+    if (-lead >= wall.maxSideLead) return 'left';
+    return 'any';
   }
 
   // Momentum, skill or wall gate, by their weights (no wall gate where its stage has no
@@ -649,15 +690,17 @@ export class PlatformGenerator {
   // `launch.gap` from the face. How the pet gets onto the trunk is picked here too: a
   // normal jump or one of the stage's help gaps (`floor`: the launch platform's floor).
   // Returns where the launch platform should go, or null.
-  // `side`: the side owed (a stage's count alternates them).
+  // `side`: the side owed (wallSide), or 'any' for the route's side.
   private planWall(from: number, floor: number, side?: WallSide | 'any'): { center: number; width: number } | null {
     const cfg = this.rules.gates.wall;
     const corePer = this.reach.normal.trunkCorePerHeight;
     const height = Math.round(this.between(cfg.height[0], cfg.height[1]));
     const core = corePer * height;
     const width = Math.round(this.between(this.widthAt(floor)[0], this.widthAt(floor)[1]));
-    const preferred: WallSide = side && side !== 'any' ? side : from < WORLD_WIDTH / 2 ? 'right' : 'left';
-    for (const side of [preferred, preferred === 'left' ? 'right' : 'left'] as WallSide[]) {
+    const forced = side && side !== 'any';
+    const preferred: WallSide = forced ? side : from < WORLD_WIDTH / 2 ? 'right' : 'left';
+    // A side owed is kept (the gate waits for a floor where it fits); otherwise either.
+    for (const side of (forced ? [preferred] : [preferred, preferred === 'left' ? 'right' : 'left']) as WallSide[]) {
       const face = anchoredFace(side, core, this.between(cfg.bury[0], cfg.bury[1]));
       const visible = side === 'left' ? face.faceX : WORLD_WIDTH - face.faceX;
       // The most the gap can be with the launch platform still inside the world.
@@ -712,6 +755,7 @@ export class PlatformGenerator {
         this.lastGateAt = floor;
         this.lastWallGateAt = floor;
         this.wallFloors.push(floor);
+        this.wallLog.push({ floor, side: plan.side });
         this.gates.push({ floor, kind: 'wall', approach });
         target.gate = 'wall';
         return target;

@@ -1012,3 +1012,16 @@ Technical:
 - Keep tuning values configurable and document meaningful decisions.
 - Do not add features outside the agreed MVP or overwrite existing assets.
 
+
+## Superseded 2026-10-30: combo in the air, cast names, wall re-grab, wall-bounce spread
+
+Replaced by the owner's 2026-10-30 requests (air drain at half speed, cast names fixed and smaller, re-grabbing a wall and resting on it, less predictable wall-bounce gates). The summary's text before:
+
+- §2 Floor combo: "consecutive landings each higher than the one left and than the combo's last floor; value = floors climbed since it began; 1 s (configurable) on the ground to take off again (the clock stops in the air). Same/lower floor, a trunk top, or standing too long ends it."
+- §5 Use: "**One per air time** (owner, 2026-10-27); the next after landing on a real platform (not the carrot)."
+- §5 Cast names: "a double jump shows **Double jump!**, a skill its name (**Pawquake!**, **Carrot!**) above the pet where cast; it stays in the world, rises, holds, fades (1.2 s), inside the playable width."
+- §6 Wallbounces per stage: "exactly that many wall-bounce gates, evenly spread, alternating left/right (left first), where the stage lists wallbounce."
+- §6 Wall-bounce gates: "or exactly the stage's Wallbounces count (above), alternating sides; chance-made wall gates are off where a count is set."
+- §7.5: "Can't re-grab the same wall before landing, but can grab another."
+- §8 Chaser bees: "a sting = 1 s freeze and −15 mana, then it flies off." (the sting also paused the combo window, as every stun did).
+- §14 Dangers: "the Wallbounces default (one per 50 floors, ≥ 2), spread and left-first order".

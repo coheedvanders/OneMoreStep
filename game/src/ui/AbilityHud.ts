@@ -136,8 +136,8 @@ export class AbilityHud {
   // A message that rises and fades: in the world (scrolls with it) or on the screen.
   // `keepWithin`: the x range the whole text stays inside (a cast's name near an edge);
   // `ms` and `fadeEase`: how long it takes, and how its fade goes (a cast's name holds,
-  // then fades: 'Quad.In').
-  pop(x: number, y: number, text: string, color: string, onScreen: boolean, size = 30, options: { keepWithin?: [number, number]; ms?: number; fadeEase?: string } = {}): void {
+  // then fades: 'Quad.In'); `rise`: how far it drifts up (a cast's name stays put: 0).
+  pop(x: number, y: number, text: string, color: string, onScreen: boolean, size = 30, options: { keepWithin?: [number, number]; ms?: number; fadeEase?: string; rise?: number } = {}): void {
     const t = this.popPool.pop() ?? hudText(this.scene, '', size).setOrigin(0.5).setDepth(DEPTH + 1);
     t.setText(text).setFontSize(size).setTint(colorOf(color)).setPosition(x, y).setAlpha(1).setScale(1).setVisible(true).setScrollFactor(onScreen ? 0 : 1);
     const within = options.keepWithin;
@@ -146,7 +146,7 @@ export class AbilityHud {
     this.scene.tweens.add({ targets: t, alpha: 0, duration: ms, ease: options.fadeEase ?? 'Sine.Out' });
     this.scene.tweens.add({
       targets: t,
-      y: y - (onScreen ? 40 : 60),
+      y: y - (options.rise ?? (onScreen ? 40 : 60)),
       duration: ms,
       ease: 'Sine.Out',
       onComplete: () => {

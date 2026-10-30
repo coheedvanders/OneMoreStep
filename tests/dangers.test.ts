@@ -71,24 +71,35 @@ test('a trigger by its weights; dangers keep to their platforms when floors are 
   assert.deepEqual(renumberDangers(list, (n) => (n === 10 ? null : n > 10 ? n - 1 : n)).map((d) => d.platform), [11, 3]);
 });
 
-test('a stage with a wall-bounce count gets that many, spread through it, left and right in turn', () => {
+test('a stage with a wall-bounce count gets that many, spread through it at varied gaps, on both sides but not strictly in turn', () => {
   const world = savedWorld();
   const plan = planFromFloors(world.tiers, [200, 200, 0, 0], undefined, [6, 3]);
-  const made = generateClimbPlatforms(plan, world.tiers, 12, PLACEMENT.rules, REACH, undefined, undefined, [], { reference: plan });
-  const gates = (from: number, to: number) => made.platforms.map((p, i) => ({ p, floor: i + 1 })).filter(({ p, floor }) => p.gate === 'wall' && floor >= from && floor <= to);
-  const first = gates(1, 200);
-  const second = gates(201, 400);
-  assert.equal(first.length, 6, 'stage 1: 6');
-  assert.equal(second.length, 3, 'stage 2: 3');
-  // Their trunks: both sides in each stage.
-  const sideOf = (floor: number) => {
-    const recv = made.platforms[floor - 1];
-    const w = made.walls.find((w) => w.bottomH < recv.h && recv.h - w.bottomH <= 410 && w.bottomH > recv.h - 410);
-    return w!.faceDir === 1 ? 'left' : 'right';
-  };
-  for (const stage of [first, second]) assert.deepEqual([...new Set(stage.map(({ floor }) => sideOf(floor)))].sort(), ['left', 'right']);
-  // Spread through the stage (none in its first tenth all bunched).
-  assert.ok(first[first.length - 1].floor > 150, 'the last one late in the stage');
+  let alternatesOnly = true;
+  const gapSpreads: number[] = [];
+  for (const seed of [12, 13, 14, 15, 16, 17]) {
+    const made = generateClimbPlatforms(plan, world.tiers, seed, PLACEMENT.rules, REACH, undefined, undefined, [], { reference: plan });
+    const gates = (from: number, to: number) => made.platforms.map((p, i) => ({ p, floor: i + 1 })).filter(({ p, floor }) => p.gate === 'wall' && floor >= from && floor <= to);
+    const first = gates(1, 200);
+    const second = gates(201, 400);
+    assert.equal(first.length, 6, 'stage 1: 6');
+    assert.equal(second.length, 3, 'stage 2: 3');
+    // Their trunks: both sides in each stage, never three in a row on one side.
+    const sideOf = (floor: number) => {
+      const recv = made.platforms[floor - 1];
+      const w = made.walls.find((w) => w.bottomH < recv.h && recv.h - w.bottomH <= 410 && w.bottomH > recv.h - 410);
+      return w!.faceDir === 1 ? 'left' : 'right';
+    };
+    const sides = [...first, ...second].map(({ floor }) => sideOf(floor));
+    for (const stage of [first, second]) assert.deepEqual([...new Set(stage.map(({ floor }) => sideOf(floor)))].sort(), ['left', 'right']);
+    for (let i = 2; i < sides.length; i++) assert.ok(!(sides[i] === sides[i - 1] && sides[i] === sides[i - 2]), `seed ${seed}: three in a row on the ${sides[i]}`);
+    if (sides.some((s, i) => i > 0 && s === sides[i - 1])) alternatesOnly = false;
+    // Spread through the stage: the last one late in it.
+    assert.ok(first[first.length - 1].floor > 150, 'the last one late in the stage');
+    const gaps = first.slice(1).map((g, i) => g.floor - first[i].floor);
+    gapSpreads.push(Math.max(...gaps) - Math.min(...gaps));
+  }
+  assert.ok(!alternatesOnly, 'not strictly left, right, left… in every climb');
+  assert.ok(Math.max(...gapSpreads) >= 15, `the gaps between trunks vary (spreads ${gapSpreads.join(', ')})`);
   // Without a count: by chance, at least one a stage (as before).
   const usual = generateClimbPlatforms(defaultPlan(world.tiers), world.tiers, 12, PLACEMENT.rules, REACH);
   assert.ok(usual.platforms.some((p) => p.gate === 'wall'));

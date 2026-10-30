@@ -51,6 +51,9 @@ export class RunHud {
   // The big finish when a combo ends.
   private readonly comboFinish: Phaser.GameObjects.BitmapText;
   private readonly comboBar: Phaser.GameObjects.Graphics;
+  // The jump meter above the combo (owner, 2026-10-30): how high the pet is above the
+  // platform it jumped from.
+  private readonly jumpMeter: Phaser.GameObjects.BitmapText;
   private width = 0;
   private height = 0;
   private comboShown = 0;
@@ -77,6 +80,7 @@ export class RunHud {
     this.comboStageLabel = fixed(hudText(scene, '', 32).setOrigin(0, 0.5).setAlpha(0));
     this.comboFinish = fixed(hudText(scene, '', COMBO_FEEDBACK.finish.size, COMBO_FEEDBACK.counter.colors.max).setOrigin(0.5).setAlpha(0)).setDepth(DEPTH + 1);
     this.comboBar = fixed(scene.add.graphics());
+    this.jumpMeter = fixed(hudText(scene, '', RUN.jumpMeter.size, RUN.jumpMeter.color).setOrigin(0, 0.5).setVisible(false));
     this.setFloor(0);
   }
 
@@ -111,6 +115,12 @@ export class RunHud {
 
   setTime(ms: number): void {
     this.timer.setText(formatRunTime(ms));
+  }
+
+  // The jump meter's text, or null to hide it.
+  setJumpMeter(text: string | null): void {
+    if (text === null) this.jumpMeter.setVisible(false);
+    else if (!this.jumpMeter.visible || this.jumpMeter.text !== text) this.jumpMeter.setText(text).setVisible(true);
   }
 
   // The combo going now (floors), the share of its window left, and its aura stage;
@@ -256,7 +266,7 @@ export class RunHud {
   setComboSide(right: boolean): void {
     this.comboSide = right ? -1 : 1;
     const ox = right ? 1 : 0;
-    for (const t of [this.comboLabel, this.comboCount, this.comboStageLabel]) t.setOrigin(ox, 0.5);
+    for (const t of [this.comboLabel, this.comboCount, this.comboStageLabel, this.jumpMeter]) t.setOrigin(ox, 0.5);
   }
 
   // A dashed line across the world at the record platform's height (world y), labelled BEST.
@@ -297,6 +307,7 @@ export class RunHud {
     this.timer.setPosition(width - 20 - RUN.menu.buttonSize - 14, top + 30);
     this.comboX = this.comboSide > 0 ? 20 : width - 20;
     this.comboLabel.setPosition(this.comboX, height * 0.3);
+    this.jumpMeter.setPosition(this.comboX, height * 0.3 - RUN.jumpMeter.abovePx);
     this.comboShake?.stop();
     this.comboCount.setPosition(this.comboX, height * 0.3 + 52);
     this.comboGlow.setPosition(this.comboX, height * 0.3 + 52);

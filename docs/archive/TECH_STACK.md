@@ -809,3 +809,12 @@ Record these in the repository documentation once agreed:
 8. Keep collision and gameplay state separate from decorative sprite animation.
 9. Build and test after each milestone.
 10. Do not silently add unapproved mechanics or change the chosen technology.
+
+## Superseded 2026-10-30: wall re-grab, bee sting, wall gate spread, combo clock
+
+The summary's text before the owner's 2026-10-30 requests:
+
+- Wall bounce (`WALL_BOUNCE`): "contact tolerance 3 px; no re-grab of the same wall before landing."
+- Bees (`CHASER`): "sting within 26 px (1 s stun keeping momentum, −15 mana), flee 420 px/s; drawn 70 px wide." (flicker every 80 ms; every stun paused the combo window).
+- Wall gates: "`wallOwed(floor)`: with a stage count N, due at `from + (done + ½) × len / N`, sides alternating; else from a stage's middle, endless every 150."
+- Run loop: "combo via `FloorCombo.land`." (the window ran only on the ground; `castPop` 34 px, rising 60 px).

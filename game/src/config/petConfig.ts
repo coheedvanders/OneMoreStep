@@ -132,8 +132,13 @@ export const WALL_BOUNCE = {
   // wall doesn't cancel the push-off straight away.
   controlLockMs: 180,
   cooldownMs: 250,
-  // Grab the same wall again only after landing or touching another wall.
-  sameWallNeedsReset: true,
+  // Grab the same wall again only after landing or touching another wall. Off since the
+  // owner's 2026-10-30 request ("should be able to be grabbed multiple times while mid
+  // air, so the pet may be able to come back"): the cooldown alone spaces the grabs.
+  sameWallNeedsReset: false,
+  // Resting on a wall (owner, 2026-10-30): holding or sliding on one this long gives back
+  // the double jump already used in this air time ("Rested"), once per grab. TEMPORARY 1 s.
+  restMs: 1000,
   // How close (px) the body must be to the face to count as touching it.
   contactTolerance: 3,
 };

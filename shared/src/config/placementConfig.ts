@@ -64,9 +64,16 @@ export const PLACEMENT = {
       // bounce"): if none came by the stage's middle, the next gate is one; the endless
       // stage gets one at least every 150 floors (TEMPORARY). Two trunks never face each
       // other at the same height (the old shaft's gate look).
+      // A stage's Wallbounces count (owner, 2026-10-30: alternating was "very predictable"):
+      // each trunk at a random floor in the 15–85% of its own slice of the stage; the side
+      // follows the route, but never 3 in a row on one side, and neither side more than 2
+      // ahead in a stage (TEMPORARY).
       wall: {
         owedFrom: 0.5,
         endlessEvery: 150,
+        slotJitter: [0.15, 0.85],
+        maxSameSide: 2,
+        maxSideLead: 2,
         height: [320, 560],
         bury: [0, 0.5],
         launch: { rise: [85, 245], gap: [217, 352] },

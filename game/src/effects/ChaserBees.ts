@@ -7,7 +7,7 @@ import { bakeFrames, type BakedFrames } from '../ui/bakeFrames';
 // flies in from the left or right side of the view at the pet's height and homes in on
 // it, turning at CHASER.turnPerSecond at its floor's speed. Reaching the pet it stings
 // once (the scene freezes the pet and takes mana) and flies off; it also gives up after
-// a while. The art is the world's chaser sheet (world.json `chaser`), baked small once;
+// a while. A chasing bee that leaves the screen is outrun (the scene rewards it). The art is the world's chaser sheet (world.json `chaser`), baked small once;
 // it faces right, so it is mirrored when flying left. No physics body.
 
 interface Bee {
@@ -18,6 +18,7 @@ interface Bee {
   speed: number;
   age: number;
   fleeing: boolean;
+  seen: boolean; // has been on screen while chasing
 }
 
 function bakedKey(): string {
@@ -61,7 +62,7 @@ export class ChaserBees {
     const y = Phaser.Math.Clamp(petY + Phaser.Math.Between(-160, 80), view.top + 60, view.bottom - 60);
     const sprite = this.scene.add.sprite(x, y, this.art.key, this.art.frames[0]).setDepth(CHASER.depth).setScale(CHASER.width / this.art.width);
     sprite.play(this.anim);
-    this.bees.push({ sprite, x, y, angle: fromLeft ? 0 : Math.PI, speed, age: 0, fleeing: false });
+    this.bees.push({ sprite, x, y, angle: fromLeft ? 0 : Math.PI, speed, age: 0, fleeing: false, seen: false });
   }
 
   // A bee waiting by its platform (a placed danger, owner 2026-10-28): it hovers there,
@@ -79,13 +80,17 @@ export class ChaserBees {
     if (!this.art) return;
     const sprite = this.scene.add.sprite(x, y, this.art.key, this.art.frames[0]).setDepth(CHASER.depth).setScale(CHASER.width / this.art.width);
     sprite.play(this.anim);
-    this.bees.push({ sprite, x, y, angle: petX >= x ? 0 : Math.PI, speed, age: 0, fleeing: false });
+    this.bees.push({ sprite, x, y, angle: petX >= x ? 0 : Math.PI, speed, age: 0, fleeing: false, seen: false });
   }
 
-  // Run time passing; returns how many bees reached the pet this frame (they sting).
-  update(dtMs: number, body: Phaser.Physics.Arcade.Body, view: Phaser.Geom.Rectangle, canSting: boolean): number {
+  // Run time passing; returns how many bees reached the pet this frame (they sting) and
+  // how many were outrun: still chasing, seen on screen, and now wholly off it (owner,
+  // 2026-10-30: "when the chasers are no longer visible in the screen"); those go at once.
+  update(dtMs: number, body: Phaser.Physics.Arcade.Body, view: Phaser.Geom.Rectangle, canSting: boolean): { stings: number; outrun: number } {
     const dt = dtMs / 1000;
     let stings = 0;
+    let outrun = 0;
+    const half = CHASER.width / 2;
     for (let i = this.bees.length - 1; i >= 0; i--) {
       const b = this.bees[i];
       b.age += dtMs;
@@ -111,12 +116,20 @@ export class ChaserBees {
           b.angle = -Math.PI / 2 + (b.x < body.center.x ? -0.6 : 0.6); // off and up
         }
       }
+      const onScreen = b.x + half > view.left && b.x - half < view.right && b.y + half > view.top && b.y - half < view.bottom;
+      if (!b.fleeing && onScreen) b.seen = true;
+      if (!b.fleeing && b.seen && !onScreen) {
+        outrun++;
+        b.sprite.destroy();
+        this.bees.splice(i, 1);
+        continue;
+      }
       const out = b.x < view.left - 200 || b.x > view.right + 200 || b.y < view.top - 300 || b.y > view.bottom + 300;
       if (b.fleeing && out) {
         b.sprite.destroy();
         this.bees.splice(i, 1);
       }
     }
-    return stings;
+    return { stings, outrun };
   }
 }

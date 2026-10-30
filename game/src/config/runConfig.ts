@@ -62,8 +62,10 @@ export const RUN = {
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.
   popMs: 900,
   // A cast's name where it was cast (owner, 2026-10-28): the skill's name or "Double
-  // jump!", rising and fading from just above the pet's head, in the world. TEMPORARY look.
-  castPop: { size: 34, above: 24, ms: 1200, edge: 8, skillColor: '#9fd0ff', doubleJumpColor: '#ffd34d' },
+  // jump!", just above the pet's head, in the world; it stays where it was cast (no rise)
+  // and fades (owner, 2026-10-30: "fixed to that location, smaller"). TEMPORARY look.
+  // "Rested" (a double jump back after resting on a wall, owner 2026-10-30) shows the same way.
+  castPop: { size: 24, above: 24, rise: 0, ms: 1200, edge: 8, skillColor: '#9fd0ff', doubleJumpColor: '#ffd34d', restedColor: '#9be3c4' },
   // TEMPORARY: after the store closes, jump and skill presses are ignored this long,
   // so the tap that closed it can't fire one.
   storeResumeGuardMs: 150,
@@ -71,10 +73,16 @@ export const RUN = {
   // double-jump and mana counters over the control row).
   shopButtonAboveBottom: 330,
   // The floor combo (owner, 2026-10-23): after each qualifying landing the player has
-  // `windowMs` on the ground to take off again (TEMPORARY 1 s). The combo shows from
+  // `windowMs` to land higher again (TEMPORARY 1 s), spent at full speed on the ground and
+  // at `airRate` in the air (owner, 2026-10-30: half). The combo shows from
   // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it. Every
   // `treatEvery` floors within one combo earn `treats` treats (owner, 2026-10-23).
-  combo: { windowMs: 1000, showFrom: 2, treatEvery: 50, treats: 1 },
+  combo: { windowMs: 1000, airRate: 0.5, showFrom: 2, treatEvery: 50, treats: 1 },
+  // The jump meter above the combo (owner, 2026-10-30: "jump distance meter from the launch
+  // platform"): from a jump off the ground, the pet's height above the platform it left,
+  // live in the air; on landing it shows the landing's height for `holdMs`, then hides.
+  // In metres of `pxPerMetre`; `abovePx` over the COMBO label. TEMPORARY unit and look.
+  jumpMeter: { pxPerMetre: 100, holdMs: 1000, size: 30, abovePx: 44, color: '#cfeee0' },
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
@@ -101,6 +109,7 @@ export const RUN = {
     chargePlus: '+1',
     doubleJumpMax: 'MAX',
     doubleJumpCast: 'Double jump!',
+    rested: 'Rested',
     skillCast: { carrot: 'Carrot!', pawquake: 'Pawquake!' } as Record<string, string>,
     noMana: 'OUT OF MANA',
     manaSpent: (cost: number) => `−${cost}`,
@@ -109,6 +118,7 @@ export const RUN = {
     storm: { hold: 'HOLD', lightning: 'ZAP', held: 'HELD!', zapped: (mana: number) => (mana > 0 ? `ZAP! -${mana} mana` : 'ZAP!') },
     floor: 'FLOOR',
     combo: 'COMBO',
+    jumpMeter: (metres: number) => `${metres.toFixed(1)} m`,
     comboEnded: (floors: number) => `${floors}!`,
     // Shown once when a combo reaches each aura stage (COMBO_FEEDBACK.stageFrom).
     comboStage: { min: 'NICE!', mid: 'MOMENTUM!', max: 'SKY HIGH!' },
@@ -142,6 +152,9 @@ export const RUN = {
     // A chaser bee's sting, a side anchor's ultimate charge, and an empty side anchor
     // (owner, 2026-10-26; the HUD font).
     stung: (mana: number) => `STUNG! -${mana} mana`,
+    // A bee outrun (owner, 2026-10-30), and the charges it gave by the double-jump counter.
+    outran: 'OUTRAN!',
+    chargesGained: (n: number) => `+${n}`,
     ultimateGained: (n: number) => `+${n} ultimate`,
     nothingHere: 'nothing here',
     // The atlas (owner, 2026-10-26).

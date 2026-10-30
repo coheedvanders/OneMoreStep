@@ -1,9 +1,11 @@
 // The floor combo (owner, 2026-10-23): continuous landings, each on a higher floor
 // (platform number) than the one it left and higher than the combo's last floor. The
 // combo's value is the floors climbed since it started (Icy Tower style: #12 → #15 →
-// #19 is a combo of 7). After each qualifying landing the player has `windowMs` on the
-// ground to take off again; the clock stops in the air, so the combo lives until the
-// next landing. The starting ground is floor 0. Landing on the same or a lower
+// #19 is a combo of 7). After each qualifying landing the player has `windowMs` to land
+// higher again; the clock runs on the ground and at `airRate` of its speed in the air
+// (owner, 2026-10-30: "while midair, still reduce the combo timer but slower by 50%"; it
+// stopped in the air before), so a combo can also run out mid-air. The starting ground
+// is floor 0. Landing on the same or a lower
 // floor, on no floor (a trunk top), or standing too long ends it. Every `rewardEvery`
 // floors within one combo earns a reward (owner, 2026-10-23: 1 treat per 50); a
 // landing that passes several marks earns them all. Pure, no Phaser, so it can be
@@ -34,17 +36,19 @@ export type ComboEvent = { type: 'extend'; floors: number; rewards: number } | {
 export class FloorCombo {
   readonly windowMs: number;
   readonly rewardEvery: number;
+  readonly airRate: number;
   // The run's best combo (floors).
   best = 0;
   private startFloor = 0;
   private lastFloor = 0;
-  private groundMs = 0; // time on the ground since the last qualifying landing
+  private spentMs = 0; // window used since the last qualifying landing
   private active = false;
   private rewarded = 0; // rewards already given in this combo
 
-  constructor(windowMs: number, rewardEvery: number) {
+  constructor(windowMs: number, rewardEvery: number, airRate = 0) {
     this.windowMs = windowMs;
     this.rewardEvery = Math.max(1, Math.floor(rewardEvery));
+    this.airRate = airRate;
   }
 
   // Floors climbed in the current combo (0 when none is going).
@@ -56,10 +60,10 @@ export class FloorCombo {
     return this.active;
   }
 
-  // Share of the window left (1 = just landed, 0 = about to end); frozen in the air.
+  // Share of the window left (1 = just landed, 0 = about to end).
   get windowLeft(): number {
     if (!this.active) return 0;
-    return Math.max(0, Math.min(1, 1 - this.groundMs / this.windowMs));
+    return Math.max(0, Math.min(1, 1 - this.spentMs / this.windowMs));
   }
 
   // A landing on `floor` after leaving `from` (null: not a numbered floor).
@@ -72,7 +76,7 @@ export class FloorCombo {
       this.rewarded = 0;
     }
     this.lastFloor = floor!;
-    this.groundMs = 0;
+    this.spentMs = 0;
     this.best = Math.max(this.best, this.floors);
     const marks = Math.floor(this.floors / this.rewardEvery);
     const rewards = marks - this.rewarded;
@@ -80,12 +84,12 @@ export class FloorCombo {
     return { type: 'extend', floors: this.floors, rewards };
   }
 
-  // Each frame: time on the ground counts towards the window; in the air the clock
-  // stops and the next landing decides. Past the window, the combo ends.
+  // Each frame: time on the ground counts towards the window, time in the air at
+  // `airRate`. Past the window, the combo ends (in the air too).
   update(dtMs: number, grounded: boolean): ComboEvent {
-    if (!this.active || !grounded) return null;
-    this.groundMs += dtMs;
-    return this.groundMs > this.windowMs ? this.end() : null;
+    if (!this.active) return null;
+    this.spentMs += grounded ? dtMs : dtMs * this.airRate;
+    return this.spentMs > this.windowMs ? this.end() : null;
   }
 
   end(): ComboEvent {

@@ -196,6 +196,12 @@ export const WIND_FX = {
 // The dizzy stars after any pet's ultimate (effects/DizzyStars.ts). TEMPORARY look.
 export const DIZZY_FX = { stars: 3, radiusX: 40, radiusY: 11, abovePx: 24, spinPerSecond: 1.4, starSize: 15, color: 0xffd34d, edge: 0x6a4a10, bar: { width: 76, height: 10, gapPx: 12, fill: 0xffd34d, back: 0x1d3a2b, backAlpha: 0.75 } } as const;
 
+// Sleeping z's over an idle storm cloud or bee (owner, 2026-10-30: "when the punisher/
+// chaser is inactive, add sleeping text like zZzzZz"; effects/SleepZs.ts): a z every
+// `everyMs`, alternating small and big, rising `risePx` while drifting `driftPx` sideways
+// and fading over `lifeMs`, from `abovePx` over the danger's spot. TEMPORARY look.
+export const SLEEP_ZS = { everyMs: 520, lifeMs: 1700, risePx: 56, driftPx: 18, abovePx: 20, sizes: [18, 26], color: '#e8f1ff', alpha: 0.9 } as const;
+
 // Ambient objects (AmbientLife): decorative only, no physics, no gameplay effect.
 export interface AmbientKindConfig {
   intervalMs: readonly [number, number]; // random gap between spawns

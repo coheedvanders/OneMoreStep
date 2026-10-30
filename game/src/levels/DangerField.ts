@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Pet } from '../entities/Pet';
+import { SleepZs } from '../effects/SleepZs';
 import { WallPusher, type PusherArt } from '../platforms/WallPusher';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { DANGERS } from '../../../shared/src/config/dangerConfig';
@@ -38,6 +39,7 @@ export interface DangerRunFrame {
 interface Live {
   idle?: Phaser.GameObjects.GameObject & { destroy(): void };
   pusher?: WallPusher;
+  sleep?: SleepZs; // z's over a cloud or bee while it waits
 }
 
 export class DangerField {
@@ -84,6 +86,7 @@ export class DangerField {
       const d = this.list[i];
       const p = this.platforms[d.platform - 1];
       live.pusher?.update(this.clock, f.pet);
+      live.sleep?.update(f.dtMs);
       if (!p || this.fired.has(i)) continue;
       const spot = dangerSpot(d, p, PLACEMENT.rules.pushers);
       const box = dangerBox(d, p, PLACEMENT.rules.pushers);
@@ -109,6 +112,8 @@ export class DangerField {
     }
     live.idle?.destroy();
     live.idle = undefined;
+    live.sleep?.destroy();
+    live.sleep = undefined;
     if (d.kind === 'punisher') this.actions.storm(d.platform);
     else this.actions.bees(x, y);
   }
@@ -128,6 +133,8 @@ export class DangerField {
       }
     } else if (!this.fired.has(i)) {
       live.idle = (d.kind === 'punisher' ? this.looks.cloud?.(spot.x, y, DANGERS.spot.punisher.width) : this.looks.bee?.(spot.x, y)) ?? undefined;
+      // Asleep until its trigger fires (owner, 2026-10-30).
+      if (live.idle) live.sleep = new SleepZs(this.scene, spot.x, y - spot.height / 2);
     }
     this.live.set(i, live);
   }
@@ -136,6 +143,7 @@ export class DangerField {
     const live = this.live.get(i);
     live?.idle?.destroy();
     live?.pusher?.destroy();
+    live?.sleep?.destroy();
     this.live.delete(i);
   }
 }

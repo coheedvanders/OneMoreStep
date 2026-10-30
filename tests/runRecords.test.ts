@@ -27,20 +27,27 @@ test('combo: a lower landing, no floor, or a landing not above the last combo fl
   assert.equal(c.land(5, null), null, 'no combo going: nothing to end');
 });
 
-test('combo: the window runs only on the ground', () => {
-  const c = new FloorCombo(1000, 50);
+test('combo: the window runs on the ground, and at half speed in the air (2026-10-30)', () => {
+  const c = new FloorCombo(1000, 50, 0.5);
   c.land(2, 1);
   assert.equal(c.update(600, true), null);
   assert.equal(c.update(400, true), null, 'exactly at the window still holds');
   assert.deepEqual(c.update(1, true), { type: 'end', floors: 1 }, 'standing too long ends it');
   c.land(3, 2);
-  assert.equal(c.update(900, true), null);
-  // Took off with 0.1 s left: the air time (here 3 s) doesn't count, and the bar stays put.
-  assert.equal(c.update(3000, false), null);
-  assert.ok(Math.abs(c.windowLeft - 0.1) < 1e-9);
-  assert.deepEqual(c.land(4, 3), { type: 'extend', floors: 2, rewards: 0 });
+  assert.equal(c.update(400, true), null);
+  // Took off with 0.6 s left: 0.8 s in the air uses 0.4 s of it.
+  assert.equal(c.update(800, false), null);
+  assert.ok(Math.abs(c.windowLeft - 0.2) < 1e-9);
+  assert.deepEqual(c.land(4, 3), { type: 'extend', floors: 2, rewards: 0 }, 'a landing in time refills it');
   c.update(500, true);
   assert.equal(c.windowLeft, 0.5);
+  // Too long in the air: the combo ends mid-air.
+  assert.deepEqual(c.update(1100, false), { type: 'end', floors: 2 });
+  // airRate 0 (the old rule): the air time doesn't count.
+  const still = new FloorCombo(1000, 50);
+  still.land(2, 1);
+  assert.equal(still.update(5000, false), null);
+  assert.equal(still.windowLeft, 1);
 });
 
 test('combo: every 50 floors in one combo earns a reward, several at once if a landing passes them', () => {

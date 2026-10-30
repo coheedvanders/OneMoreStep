@@ -6,7 +6,7 @@ import { DEV_FLAGS } from '../config/devFlags';
 import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
-import { COMBO_AIR_TURN, MOVEMENT } from '../config/petConfig';
+import { COMBO_AIR_TURN, MOVEMENT, WALL_BOUNCE } from '../config/petConfig';
 import { RUN } from '../config/runConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { currentWorld, GAME, petContent, setActiveWorld } from '../content/content';
@@ -158,8 +158,15 @@ export class ClimbScene extends Phaser.Scene {
   private lastGround: { key: string; feetH: number } | null = null;
   private mana!: ManaPool;
   // One double jump per air time (owner, 2026-10-27); several only in a test-play with
-  // the unlimited double jumps helper. Cleared by a real landing.
+  // the unlimited double jumps helper. Cleared by a real landing, or by resting on a wall
+  // (owner, 2026-10-30; once per grab: the grab that last gave it back).
   private doubleJumpedThisAir = false;
+  private restedGrab = -1;
+  // The jump meter (RUN.jumpMeter): the feet's height when the pet jumped off the ground
+  // (null when not in a jump), and the landing's height shown until `jumpShownUntil`.
+  private jumpFromH: number | null = null;
+  private jumpLanded = 0;
+  private jumpShownUntil = 0;
   private abilityHud!: AbilityHud;
   private itemArt!: ItemArt;
   private stallArt: StallArt | null = null;
@@ -341,9 +348,12 @@ export class ClimbScene extends Phaser.Scene {
     this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
     this.mana = new ManaPool(MANA.start, MANA.max);
     this.doubleJumpedThisAir = false;
+    this.restedGrab = -1;
+    this.jumpFromH = null;
+    this.jumpShownUntil = 0;
     this.takeoff = null;
     this.lastGround = null;
-    this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery);
+    this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery, RUN.combo.airRate);
     this.comboFloorsShown = 0;
     this.lastGroundFloor = startAt;
     this.collapseWave = new CollapseWave(COLLAPSE_WAVE, startAt);
@@ -471,7 +481,7 @@ export class ClimbScene extends Phaser.Scene {
     const support = this.stream.updatePlatforms(intent, now, dt);
     this.pet.setComboTurn(comboTurnMultiplier(this.combo.floors, COMBO_AIR_TURN));
     this.pet.move(intent, dt);
-    this.applyAbilities(intent.jumpPressed);
+    this.applyAbilities(intent.jumpPressed, now);
     for (const id of this.warnings.update(this.pet.petSkill ? this.mana.canAfford(this.skillCost()) : null, this.charges.jumps)) this.showWarning(id);
     this.pet.syncVisual();
     this.stream.syncArt();
@@ -520,9 +530,9 @@ export class ClimbScene extends Phaser.Scene {
         this.nextFloorMilestone = hundred + RUN.floorMilestone.every;
       }
     }
-    // A storm trap pauses the combo's window while it holds the pet; on a perch (Boba's
-    // carrot) it waits too, as in the air.
-    this.showCombo(this.combo.update(this.pet.stunned ? 0 : delta, this.pet.grounded && !this.pet.perched));
+    // A storm trap pauses the combo's window while it holds the pet (a bee's sting
+    // doesn't); on a perch (Boba's carrot) it runs as in the air.
+    this.showCombo(this.combo.update(this.pet.comboPaused ? 0 : delta, this.pet.grounded && !this.pet.perched));
     this.aura?.update(comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom), this.pet.body.center.x, this.pet.body.center.y, now, delta);
     const b = this.pet.body;
     this.trail.update(now, b.center.x, b.bottom, b.velocity.x, b.velocity.y, delta, this.trailLook());
@@ -768,17 +778,34 @@ export class ClimbScene extends Phaser.Scene {
 
   // The chaser bees (owner, 2026-10-26; placed by platforms since 2026-10-28): a bee whose
   // trigger fired flies out at its floor's speed; reaching the pet it stings: a freeze
-  // that keeps momentum, and mana lost. They pause with the run (this runs after the
-  // update's early return).
+  // that keeps momentum, and mana lost. A chasing bee left off the screen is outrun:
+  // mana and double-jump charges (owner, 2026-10-30; CHASER.outrun). They pause with the
+  // run (this runs after the update's early return).
   private updateChasers(dtMs: number, view: Phaser.Geom.Rectangle): void {
     if (!this.bees.available) return;
     const b = this.pet.body;
-    const stings = this.bees.update(dtMs, b, view, !this.pet.stunned);
+    const { stings, outrun } = this.bees.update(dtMs, b, view, !this.pet.stunned);
+    for (let i = 0; i < outrun; i++) this.outranBee();
     if (stings === 0) return;
     const taken = this.mana.drain(CHASER.manaLoss);
     this.abilityHud.setMana(this.mana.value);
-    this.pet.stun(CHASER.stingMs, { keepMomentum: true, tint: CHASER.petTint, flickerMs: CHASER.flickerMs });
+    this.pet.stun(CHASER.stingMs, { keepMomentum: true, tint: CHASER.petTint, blink: CHASER.blink, pausesCombo: false });
     this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.stung(taken), '#ffd34d', false);
+  }
+
+  // A bee outrun: its mana and charges (within their caps), shown by the counters.
+  private outranBee(): void {
+    const o = CHASER.outrun;
+    const mana = this.mana.restore(o.mana);
+    const charges = this.charges.restore(o.charges, this.doubleJumpRules());
+    this.abilityHud.setMana(this.mana.value);
+    this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
+    const b = this.pet.body;
+    this.abilityHud.pop(b.center.x, b.top - 20, RUN.copy.outran, '#9be3c4', false);
+    const at = this.abilityHud.manaAnchor;
+    if (mana > 0) this.abilityHud.pop(at.x, at.y, RUN.copy.manaGained(mana), '#9fd0ff', true);
+    const dj = this.abilityHud.doubleJumpAnchor;
+    this.abilityHud.pop(dj.x, dj.y, charges > 0 ? RUN.copy.chargesGained(charges) : RUN.copy.doubleJumpMax, '#ffd34d', true);
   }
 
   // The first landing on a side anchor (owner, 2026-10-26) may shake something loose:
@@ -837,14 +864,28 @@ export class ClimbScene extends Phaser.Scene {
   // frame: a jump from the ground that landed on a different, higher platform earns
   // its reward, then the new jump starts a new sequence. JUMP in midair is the double
   // jump, when one is ready. A skill that fired is paid for in mana.
-  private applyAbilities(jumpPressed: boolean): void {
+  private applyAbilities(jumpPressed: boolean, now: number): void {
     const pet = this.pet;
     const b = pet.body;
     const { landed, jumped, skill } = pet.events;
     if (pet.grounded && !pet.perched) this.doubleJumpedThisAir = false;
+    // Resting on a wall (owner, 2026-10-30): after holding or sliding on one for
+    // WALL_BOUNCE.restMs, the double jump used in this air time comes back, once per grab;
+    // "Rested" shows where the pet is when a double jump is there to use.
+    const wall = this.stream.wallBounce;
+    if (this.doubleJumpedThisAir && wall.clinging && wall.grabId !== this.restedGrab && wall.heldMs(now) >= WALL_BOUNCE.restMs) {
+      this.restedGrab = wall.grabId;
+      this.doubleJumpedThisAir = false;
+      if (this.charges.jumps > 0) this.castPop(RUN.copy.rested, RUN.castPop.restedColor);
+    }
     // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
     // leaves the charges, the combo and the take-off as they were.
     if (landed && !landed.perch) {
+      if (this.jumpFromH !== null) {
+        this.jumpLanded = BASE_Y - b.bottom - this.jumpFromH;
+        this.jumpShownUntil = now + RUN.jumpMeter.holdMs;
+        this.jumpFromH = null;
+      }
       const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
       this.takeoff = null;
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
@@ -861,7 +902,9 @@ export class ClimbScene extends Phaser.Scene {
     if (jumped && !jumped.perch) {
       this.charges.groundJump();
       this.takeoff = this.lastGround;
+      this.jumpFromH = this.lastGround?.feetH ?? null;
     }
+    this.updateJumpMeter(now);
     if (skill && this.mana.spend(this.skillCost())) {
       const at = this.abilityHud.manaAnchor;
       this.abilityHud.pop(at.x, at.y, RUN.copy.manaSpent(this.skillCost()), '#9fd0ff', true);
@@ -889,12 +932,20 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud.setMana(this.mana.value);
   }
 
-  // A cast's name rising from just above the pet's head, where it was cast, inside the
-  // playable width, holding a moment and then fading.
+  // The jump meter above the combo (owner, 2026-10-30): in a jump, the feet's height above
+  // the platform it left, live; after landing, the landing's height for a moment.
+  private updateJumpMeter(now: number): void {
+    const m = RUN.jumpMeter;
+    const px = this.jumpFromH !== null ? BASE_Y - this.pet.body.bottom - this.jumpFromH : now < this.jumpShownUntil ? this.jumpLanded : null;
+    this.run.hud.setJumpMeter(px === null ? null : RUN.copy.jumpMeter(Math.max(0, px) / m.pxPerMetre));
+  }
+
+  // A cast's name just above the pet's head, fixed where it was cast, inside the playable
+  // width, holding a moment and then fading.
   private castPop(text: string, color: string): void {
     const b = this.pet.body;
     const c = RUN.castPop;
-    this.abilityHud.pop(b.center.x, b.top - c.above, text, color, false, c.size, { keepWithin: [c.edge, WORLD_WIDTH - c.edge], ms: c.ms, fadeEase: 'Quad.In' });
+    this.abilityHud.pop(b.center.x, b.top - c.above, text, color, false, c.size, { keepWithin: [c.edge, WORLD_WIDTH - c.edge], ms: c.ms, fadeEase: 'Quad.In', rise: c.rise });
   }
 
   // A double jump is ready, the pet is in the air for it, and none was used in this air

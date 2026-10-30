@@ -203,7 +203,12 @@ export const CHASER = {
   fleeSpeed: 420,
   depth: 5.4, // in front of the pet
   petTint: 0xffe08a,
-  flickerMs: 80,
+  // A sting's hurt blink (owner, 2026-10-30): the pet fades to `alpha` and back `count`
+  // times over the sting. TEMPORARY.
+  blink: { count: 4, alpha: 0.25 },
+  // Outrunning a bee (owner, 2026-10-30: a chasing bee no longer on screen): +2 mana and
+  // +2 double-jump charges (the owner's values), within their caps.
+  outrun: { mana: 2, charges: 2 },
 } as const;
 
 // The side anchor (owner, 2026-10-26; levels/sideAnchor.ts): what landing on a branch
