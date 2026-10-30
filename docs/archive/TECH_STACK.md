@@ -819,9 +819,15 @@ The summary's text before the owner's 2026-10-30 requests:
 - Wall gates: "`wallOwed(floor)`: with a stage count N, due at `from + (done + ½) × len / N`, sides alternating; else from a stage's middle, endless every 150."
 - Run loop: "combo via `FloorCombo.land`." (the window ran only on the ground; `castPop` 34 px, rising 60 px).
 
+## Superseded 2026-10-30: the collapse wave's start (Falling start / Falling stop lines)
+
+TECH_STACK.md §3, before Milestone 9z12:
+
+  - Collapse wave (`COLLAPSE_WAVE`, `levels/collapse.ts`): from #300, up to and including the platform stood on after `standGraceMs` (800 → 300 ms by #2000) or a store's `storeStayMs` 6000; on screen only; pace and sink by floor (see GAME_DESIGN §8). `CollapseWave.step` runs after the camera, so it pauses with the store, notes and edits.
+
 ## Superseded 2026-10-30: smart platform floors (the ramp, fixed chances)
 
-The summary's text before Milestone 9z12 (the ramp was `PLACEMENT.rules.ramp` `{ everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 }`: every 100 floors 10 px narrower and 3 px taller hops, at most 8 times):
+The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{ everyFloors: 100, widthShrink: 10, riseGrow: 3, maxSteps: 8, minWidth: 90 }`: every 100 floors 10 px narrower and 3 px taller hops, at most 8 times):
 
 - Generator: "Backbone: rise 110–160 px per hop, or the **normal gap band** 280–293 px from #n to #n+2 (`normalBand`) where the stage has `normal`;"
 - Types: "storm 800 (`DANGERS.generate`); bees never unless listed."

@@ -2,6 +2,7 @@ import { access, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { fallLineProblems } from '../shared/src/levels/fallLines.ts';
 
 // The World Builder (a development tool, never published with the game): the World
 // Generator and the live builder. Its output is the game's content: climbs are saved
@@ -41,9 +42,12 @@ function climbSaver(): Plugin {
             res.end(JSON.stringify({ ok: false, message }));
           };
           try {
-            const climb = JSON.parse(body) as { version?: unknown; world?: unknown; id?: unknown; type?: unknown; platforms?: unknown };
+            const climb = JSON.parse(body) as { version?: unknown; world?: unknown; id?: unknown; type?: unknown; platforms?: unknown; fallLines?: unknown };
             if (climb.version !== 1 || typeof climb.world !== 'string' || typeof climb.id !== 'string' || !Array.isArray(climb.platforms)) {
               return fail(400, 'not a climb');
+            }
+            if (climb.fallLines !== undefined && (!Array.isArray(climb.fallLines) || fallLineProblems(climb.fallLines).length)) {
+              return fail(400, `falling lines: ${Array.isArray(climb.fallLines) ? fallLineProblems(climb.fallLines).join('; ') : 'should be a list'}`);
             }
             if (!SAFE_NAME.test(climb.world) || !SAFE_NAME.test(climb.id)) return fail(400, 'world and id must be lowercase letters, digits, and dashes');
             const type = climb.type ?? 'endless';

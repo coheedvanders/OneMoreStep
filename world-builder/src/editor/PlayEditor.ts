@@ -13,7 +13,7 @@ import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
-import { bounceAt, BOUNCE_WIDTH, DANGER_NAMES, DANGER_TOOLS, WALL_BURY, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
+import { bounceAt, BOUNCE_WIDTH, DANGER_NAMES, DANGER_TOOLS, FALL_LINE_NAMES, FALL_TOOLS, WALL_BURY, editorModel, editorWorld, TOOLS, TYPE_NAMES, typeNameOf, type GenerateSetup, type TypeName } from './editorModel';
 import { PropertiesModal } from './PropertiesModal';
 import { RangeModal } from './RangeModal';
 import { loadCheats } from './testCheats';
@@ -72,6 +72,9 @@ const DOUBLE_CLICK_MS = 350;
 const TREAT_HIT = TREATS.size / 2 + 6; // px from a treat's centre that selects it
 const PAN_START = 8; // screen px a press on empty space must move before it looks around
 const BOUNCE_DROP = 40; // px above or below a platform's top that still drops a bounce on it
+// The falling lines (owner, 2026-10-30): drawn across the whole width, dashed, with a label at
+// the left; a click this close to one (px up or down) picks it.
+const FALL_LINE = { start: 0xff6b5a, stop: 0x6fcf73, width: 5, dash: 28, gap: 14, hit: 14, labelSize: 22 };
 // The Replace button's names for the platform types (as the toolbox names them).
 const REPLACE_LABELS: Record<TypeName, string> = { standard: 'Standard', mover: 'Mover', temporary: 'Temporary', store: 'Store', 'side anchor': 'Side anchor' };
 
@@ -120,6 +123,7 @@ type Drag =
   | { type: 'bounce'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'bounceResize'; index: number; width: number; moved: boolean }
   | { type: 'danger'; index: number; x: number; h: number; moved: boolean }
+  | { type: 'fallLine'; index: number; dy: number; h: number; moved: boolean }
   | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
   | { type: 'wall'; index: number; dx: number; dy: number; x: number; bottom: number; moved: boolean }
@@ -158,6 +162,8 @@ class PlayEditor {
   // selected one (owner, 2026-10-27).
   private second: Measured | null = null;
   private measureLabels: Phaser.GameObjects.Text[] = [];
+  // The falling lines' labels (FALLING START / FALLING STOP), reused.
+  private fallLabels: Phaser.GameObjects.Text[] = [];
   // The toolbox's measurement line, kept so a drag updates it live (owner, 2026-10-28).
   private measureLine: HTMLElement | null = null;
   // The jump log (owner, 2026-10-27), shown or hidden (remembered).
@@ -305,7 +311,10 @@ class PlayEditor {
     const tools = row(
       ...TOOLS.map((t) => {
         const armed = editorModel.tool === t.kind;
-        return button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
+        const b = button(t.label, () => editorModel.setTool(armed ? null : t.kind), armed ? 'armed' : '', t.title);
+        // Falling stop only once a Falling start is placed (owner, 2026-10-30).
+        if (t.kind === 'fallStop' && !editorModel.hasFallStart) b.disabled = true;
+        return b;
       }),
       button('⇅ Range generate', () => this.range.open(), 'secondary', 'Generate a range of floors afresh (past the end, the climb grows)'),
       button('📏 Jump log', () => this.toggleLog(), this.logOpen ? 'armed' : 'secondary', 'Show or hide the log of each jump: from which floor, how high and how far across'),
@@ -331,13 +340,15 @@ class PlayEditor {
       line(
         editorModel.tool === 'mushroom'
           ? 'Click a platform (standard or mover) to put the bounce on; click Bounce again to stop.'
-          : editorModel.tool && editorModel.tool in DANGER_TOOLS
-            ? editorModel.tool === 'pusher'
-              ? "Click a platform's left or right half: the pusher comes out of that wall."
-              : 'Click a platform: near its left or right end puts the danger beside that end, the middle above it.'
-            : editorModel.tool
-              ? 'Click where it goes; click the type again to stop.'
-              : 'Pick a type, then click where it goes.',
+          : editorModel.tool === 'fallStart' || editorModel.tool === 'fallStop'
+            ? 'Click the height where the line goes (across the whole width); click the type again to stop.'
+            : editorModel.tool && editorModel.tool in DANGER_TOOLS
+              ? editorModel.tool === 'pusher'
+                ? "Click a platform's left or right half: the pusher comes out of that wall."
+                : 'Click a platform: near its left or right end puts the danger beside that end, the middle above it.'
+              : editorModel.tool
+                ? 'Click where it goes; click the type again to stop.'
+                : 'Pick a type, then click where it goes.',
       ),
       line(this.selectionText()),
       (this.measureLine = line(this.measureText(), this.second ? 'warning' : 'muted')),
@@ -423,7 +434,11 @@ class PlayEditor {
 
   private selectionText(): string {
     const sel = editorModel.selected;
-    if (!sel) return 'Nothing selected (click a platform, treat, text or wallbounce).';
+    if (!sel) return 'Nothing selected (click a platform, treat, text, wallbounce or falling line).';
+    if (sel.type === 'fallLine') {
+      const l = editorModel.climb.fallLines?.[sel.index];
+      return l ? `${FALL_LINE_NAMES[l.kind]} line at height ${l.h} (drag it up or down; double-click for its properties).` : 'Nothing selected.';
+    }
     if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
     if (sel.type === 'treat') return 'Treat selected.';
     if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
@@ -532,12 +547,13 @@ class PlayEditor {
     // Backspace while typing in a modal edits the field, not the climb.
     if ((document.activeElement as HTMLElement | null)?.closest?.('.editor-card')) return;
     const sel = editorModel.selected;
-    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'bounce' || sel?.type === 'danger' || sel?.type === 'wall' || sel?.type === 'text' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
+    const canRemove = sel?.type === 'platform' ? editorModel.isEditable(sel.index) : sel?.type === 'bounce' || sel?.type === 'danger' || sel?.type === 'fallLine' || sel?.type === 'wall' || sel?.type === 'text' || (sel?.type === 'treat' && editorModel.isTreatEditable(sel.index));
     if (!sel || !canRemove) return;
     this.live(() => {
       if (sel.type === 'platform') editorModel.removePlatform(sel.index);
       else if (sel.type === 'bounce') editorModel.removeBounce(sel.index);
       else if (sel.type === 'danger') editorModel.removeDanger(sel.index);
+      else if (sel.type === 'fallLine') editorModel.removeFallLine(sel.index);
       else if (sel.type === 'wall') editorModel.removeWall(sel.index);
       else if (sel.type === 'text') editorModel.removeText(sel.index);
       else editorModel.removeTreat(sel.index);
@@ -631,7 +647,7 @@ class PlayEditor {
     return x < p.left + w * 0.2 ? 'left' : x > p.right - w * 0.2 ? 'right' : 'above';
   }
 
-  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text' | 'treat' | 'bounce' | 'danger'; index: number } | null {
+  private hit(x: number, h: number): { type: 'platform' | 'wall' | 'text' | 'treat' | 'bounce' | 'danger' | 'fallLine'; index: number } | null {
     const { climb } = editorModel;
     // Dangers first: they wait over and beside platforms (owner, 2026-10-28).
     const dangers = climb.dangers ?? [];
@@ -665,6 +681,9 @@ class PlayEditor {
       const left = w.faceDir === 1 ? w.faceX - core : w.faceX;
       if (x >= left && x <= left + core && h >= w.bottomH && h <= w.topH) return { type: 'wall', index: i };
     }
+    // The falling lines last: they cross everything, so whatever sits on one is picked first.
+    const lines = climb.fallLines ?? [];
+    for (let i = 0; i < lines.length; i++) if (Math.abs(h - lines[i].h) <= FALL_LINE.hit) return { type: 'fallLine', index: i };
     return null;
   }
 
@@ -726,6 +745,14 @@ class PlayEditor {
       this.live(() => {
         editorModel.placeDanger(kind, host, this.dangerSideAt(kind, editorModel.climb.platforms[host], x));
         this.reload();
+      });
+      return;
+    }
+    // A falling line (owner, 2026-10-30): across the whole width at the height clicked.
+    if (tool === 'fallStart' || tool === 'fallStop') {
+      this.second = null;
+      this.live(() => {
+        if (editorModel.placeFallLine(FALL_TOOLS[tool], Math.round(h / SNAP) * SNAP) === null) this.reload();
       });
       return;
     }
@@ -813,6 +840,12 @@ class PlayEditor {
       this.drag = { type: 'danger', index: target.index, x, h, moved: false };
       return;
     }
+    if (target.type === 'fallLine') {
+      const l = editorModel.climb.fallLines![target.index];
+      this.freezeForDrag();
+      this.drag = { type: 'fallLine', index: target.index, dy: h - l.h, h: l.h, moved: false };
+      return;
+    }
     if (target.type === 'bounce') {
       const p = editorModel.climb.platforms[target.index];
       const bx = p.left + (p.mushroom?.at ?? 0.5) * (p.right - p.left);
@@ -886,6 +919,8 @@ class PlayEditor {
     } else if (drag.type === 'danger') {
       drag.x = Math.round(x);
       drag.h = Math.round(h);
+    } else if (drag.type === 'fallLine') {
+      drag.h = snap(h - drag.dy);
     } else if (drag.type === 'bounce') {
       drag.x = Math.min(WORLD_WIDTH, Math.max(0, Math.round(x - drag.dx)));
       drag.h = Math.round(h - drag.dy);
@@ -920,6 +955,9 @@ class PlayEditor {
       if (d && host !== null) editorModel.updateDanger(drag.index, { platform: host + 1, side: this.dangerSideAt(d.kind, editorModel.climb.platforms[host], drag.x) });
     } else if (drag.type === 'bounceResize') {
       editorModel.resizeBounce(drag.index, drag.width);
+    } else if (drag.type === 'fallLine') {
+      // Refused (it stays) where it would break the start, stop order.
+      editorModel.updateFallLine(drag.index, drag.h);
     } else if (drag.type === 'bounce') {
       // Onto the platform under it (its own or another); anywhere else it stays put.
       const host = this.bounceHostAt(drag.x, drag.h);
@@ -970,6 +1008,40 @@ class PlayEditor {
     g.lineStyle(EDGE.lineWidth, EDGE.line, 0.9);
     g.lineBetween(EDGE.lineWidth / 2, top, EDGE.lineWidth / 2, top + height);
     g.lineBetween(WORLD_WIDTH - EDGE.lineWidth / 2, top, WORLD_WIDTH - EDGE.lineWidth / 2, top + height);
+  }
+
+  // The falling lines (owner, 2026-10-30): dashed across the playable area, red for a start,
+  // green for a stop, named at the left (the toolbox sits at the right); the selected one outlined, a dragged one where it
+  // will go (grey if the order would refuse it).
+  private drawFallLines(): void {
+    const g = this.g;
+    const baseY = this.scene.baseY;
+    const view = this.scene.cameras.main.worldView;
+    const lines = editorModel.climb.fallLines ?? [];
+    const sel = editorModel.selected;
+    const dashed = (y: number, color: number, width: number) => {
+      g.lineStyle(width, color, 1);
+      for (let x = 0; x < WORLD_WIDTH; x += FALL_LINE.dash + FALL_LINE.gap) g.lineBetween(x, y, Math.min(WORLD_WIDTH, x + FALL_LINE.dash), y);
+    };
+    lines.forEach((l, i) => {
+      const y = baseY - l.h;
+      let label = this.fallLabels[i];
+      if (!label) {
+        label = this.scene.add.text(0, 0, '', { fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: `${FALL_LINE.labelSize}px`, color: '#fff6e6', padding: { x: 6, y: 3 } }).setDepth(8).setOrigin(0, 1);
+        this.fallLabels[i] = label;
+      }
+      const color = FALL_LINE[l.kind];
+      label.setVisible(y > view.y - 40 && y < view.bottom + 40).setText(FALL_LINE_NAMES[l.kind].toUpperCase()).setBackgroundColor(`#${color.toString(16).padStart(6, '0')}`).setPosition(10, y - 6);
+      if (!label.visible) return;
+      if (sel?.type === 'fallLine' && sel.index === i) g.fillStyle(0xffffff, 0.35).fillRect(0, y - FALL_LINE.hit, WORLD_WIDTH, FALL_LINE.hit * 2);
+      dashed(y, color, FALL_LINE.width);
+    });
+    for (let i = lines.length; i < this.fallLabels.length; i++) this.fallLabels[i].setVisible(false);
+    const drag = this.drag;
+    if (drag?.type === 'fallLine' && drag.moved && lines[drag.index]) {
+      const moved = lines.map((l, i) => (i === drag.index ? { ...l, h: drag.h } : l));
+      dashed(baseY - drag.h, editorModel.fallLinesProblem(moved) ? 0x8a8a8a : 0xf6c945, 3);
+    }
   }
 
   // Shift + click's measurement in the world: the second platform outlined, a line from top
@@ -1043,6 +1115,7 @@ class PlayEditor {
     const g = this.g;
     g.clear();
     this.drawEdges();
+    this.drawFallLines();
     this.drawMeasure();
     // The floor readout fades out a moment after the last scroll.
     const since = this.scene.time.now - this.floorsAt;

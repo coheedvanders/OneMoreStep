@@ -1,6 +1,6 @@
 import { endlessTier, type GateKind, type PlatformBehavior } from '../../../shared/src/levels/climb';
 import { el, Modal, numberInput } from './editorDom';
-import { BOUNCE_WIDTH, DANGER_NAMES, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
+import { BOUNCE_WIDTH, DANGER_NAMES, FALL_LINE_NAMES, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
@@ -67,6 +67,7 @@ export class PropertiesModal {
     if (sel.type === 'treat') return this.renderTreat(sel.index);
     if (sel.type === 'text') return this.renderText(sel.index);
     if (sel.type === 'danger') return this.renderDanger(sel.index);
+    if (sel.type === 'fallLine') return this.renderFallLine(sel.index);
     // A bounce's properties are its platform's (Bounce on it, Bounce at %).
     this.renderPlatform(sel.index);
   }
@@ -195,6 +196,30 @@ export class PropertiesModal {
       el('div', { className: 'row' }, 'Size', numberInput(t.size, (v) => update({ size: v }), 2), 'Angle °', numberInput(t.angle, (v) => update({ angle: v }), 5)),
       el('div', { className: 'row' }, 'x', numberInput(t.x, (v) => update({ x: v }), 5), 'height', numberInput(t.h, (v) => update({ h: v }), 5)),
       el('div', { className: 'muted' }, 'Drag the text to move it.'),
+      el('div', { className: 'row' }, remove),
+    );
+  }
+
+  // A falling line (owner, 2026-10-30): its height; what it does.
+  private renderFallLine(index: number): void {
+    const l = editorModel.climb.fallLines?.[index];
+    if (!l) return this.modal.close();
+    const remove = el('button', { className: 'danger', textContent: `Delete ${FALL_LINE_NAMES[l.kind].toLowerCase()}` });
+    remove.addEventListener('click', () => {
+      editorModel.removeFallLine(index);
+      this.edited();
+      this.modal.close();
+    });
+    this.modal.setContent(
+      `${FALL_LINE_NAMES[l.kind]} line`,
+      el('div', { className: 'row' }, 'Height', numberInput(l.h, (v) => {
+        editorModel.updateFallLine(index, v);
+        this.edited();
+      }, 5)),
+      el('div', { className: 'muted' }, l.kind === 'start'
+        ? 'Once the pet passes it, "Platforms starting falling. . ." shows and the platforms from it up fall away behind the pet, up to the next Falling stop. Deleting it deletes that stop too.'
+        : 'The platforms from it up stop falling (a breathing room), until the next Falling start.'),
+      el('div', { className: 'muted' }, 'Lines go start, stop, start, stop from the bottom up. With any line, the automatic start at #300 is off for this climb (the endless random floors keep it).'),
       el('div', { className: 'row' }, remove),
     );
   }

@@ -1,5 +1,6 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb';
+import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from '../../../shared/src/levels/fallLines';
 import { renumberDangers, sidesFor, type ClimbDanger, type DangerKind, type DangerSide } from '../../../shared/src/levels/dangers';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
@@ -30,18 +31,23 @@ export function editorWorld() {
 
 // A bounce (the mushroom) is selected by its host platform's index (owner, 2026-10-28: an
 // object of its own, put on a platform).
-// A danger (owner, 2026-10-28) by its place in the climb's danger list.
-export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text' | 'bounce' | 'danger'; index: number } | null;
+// A danger (owner, 2026-10-28) by its place in the climb's danger list; a falling line
+// (owner, 2026-10-30) by its place in `fallLines` (kept in height order).
+export type Selection = { type: 'platform' | 'wall' | 'treat' | 'text' | 'bounce' | 'danger' | 'fallLine'; index: number } | null;
 
 // The toolbox (owner, 2026-10-22; named by type, 2026-10-25): types that can be added
 // anywhere, in the World Generator and while test-playing. A new mover moves sideways;
 // its direction is set in its properties.
-export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'anchor' | 'treat' | 'text' | DangerTool;
+export type ToolKind = 'standard' | 'mover' | 'leaf' | 'mushroom' | 'trunk' | 'store' | 'anchor' | 'treat' | 'text' | DangerTool | FallTool;
 // The dangers, placed by a platform (owner, 2026-10-28): the storm cloud, the chaser bees,
 // the wall pusher.
 export type DangerTool = 'storm' | 'bees' | 'pusher';
 export const DANGER_TOOLS: Record<DangerTool, DangerKind> = { storm: 'punisher', bees: 'chaser', pusher: 'pusher-blocker' };
 export const DANGER_NAMES: Record<DangerKind, string> = { punisher: 'Storm cloud', chaser: 'Bees', 'pusher-blocker': 'Pusher' };
+// The falling lines (owner, 2026-10-30): where the collapse wave starts and stops.
+export type FallTool = 'fallStart' | 'fallStop';
+export const FALL_TOOLS: Record<FallTool, FallLineKind> = { fallStart: 'start', fallStop: 'stop' };
+export const FALL_LINE_NAMES: Record<FallLineKind, string> = { start: 'Falling start', stop: 'Falling stop' };
 export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] = [
   { kind: 'standard', label: 'Standard', title: 'Standard platform' },
   { kind: 'mover', label: 'Mover', title: 'Moving platform (sideways; up and down in its properties)' },
@@ -55,6 +61,8 @@ export const TOOLS: readonly { kind: ToolKind; label: string; title: string }[] 
   { kind: 'storm', label: 'Storm', title: 'Storm cloud: click a platform where it waits (above it, or beside an end); once triggered it strikes the platform once' },
   { kind: 'bees', label: 'Bees', title: 'Bees: click a platform where they wait (above it, or beside an end); once triggered a bee chases the pet once' },
   { kind: 'pusher', label: 'Pusher', title: "Wall pusher: click a platform's left or right half (the wall it comes out of); once triggered it keeps pushing" },
+  { kind: 'fallStart', label: 'Falling start', title: 'Falling start: a line across; once the pet passes it, the platforms from it up fall away behind the pet (the collapse wave)' },
+  { kind: 'fallStop', label: 'Falling stop', title: 'Falling stop: a line above a Falling start; the platforms from it up stop falling (a breathing room). Needs a Falling start first' },
 ];
 
 // A new text's look (owner, 2026-10-26).
@@ -129,7 +137,7 @@ export function bounceAt(at: number): number {
 }
 
 // A new platform of this type, centred at x (kept inside the world), its top at h.
-function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text' | 'mushroom' | DangerTool>, x: number, h: number): ClimbPlatform {
+function makePlatform(tool: Exclude<ToolKind, 'trunk' | 'treat' | 'text' | 'mushroom' | DangerTool | FallTool>, x: number, h: number): ClimbPlatform {
   const at = (w: number) => {
     const c = Math.min(WORLD_WIDTH - w / 2, Math.max(w / 2, x));
     return { left: Math.round(c - w / 2), right: Math.round(c + w / 2), h: Math.round(h) };
@@ -543,6 +551,8 @@ class EditorModel {
     // A bounce or a danger goes by a platform (placeBounce, placeDanger), never on its own.
     if (tool === 'mushroom') return fail('Click a platform (standard or mover) to put the bounce on.');
     if (tool === 'storm' || tool === 'bees' || tool === 'pusher') return fail('Click a platform for the danger to wait by.');
+    // A falling line needs no platforms (a whole-width line at the height clicked).
+    if (tool === 'fallStart' || tool === 'fallStop') return this.placeFallLine(FALL_TOOLS[tool], h);
     if (!this.inSync()) return fail("Generate first: the platforms don't match the plan.");
     const range = this.rangeForHeight(h);
     if (!range) return fail('Generate first.');
@@ -830,6 +840,54 @@ class EditorModel {
     this.climb.texts.splice(index, 1);
     this.selected = null;
     this.changed();
+  }
+
+  // ---- The falling lines (owner, 2026-10-30) ----
+  // Kept in height order; from the bottom up start, stop, start, stop… (fallLines.ts), so a
+  // stop goes only above a start, and a change that breaks the order is refused.
+
+  // A Falling stop can be placed (there is a Falling start).
+  get hasFallStart(): boolean {
+    return (this.climb.fallLines ?? []).some((l) => l.kind === 'start');
+  }
+
+  // Why these lines can't be the climb's, or null.
+  fallLinesProblem(lines: readonly FallLine[]): string | null {
+    if (lines.some((l) => l.kind === 'stop') && !lines.some((l) => l.kind === 'start')) return 'Place a Falling start first.';
+    return fallLineProblems(lines).length ? 'From the bottom up the lines go start, stop, start, stop: a start goes above the last stop, a stop above its start (and below the next start).' : null;
+  }
+
+  // Set the lines (sorted), selecting `select` among them; refused (nothing changes) if they break the order.
+  private setFallLines(lines: FallLine[], select?: FallLine): string | null {
+    const problem = this.fallLinesProblem(lines);
+    if (problem) return this.refuse(problem);
+    this.notice = '';
+    const sorted = sortedLines(lines);
+    if (sorted.length) this.climb.fallLines = sorted;
+    else delete this.climb.fallLines;
+    this.selected = select ? { type: 'fallLine', index: sorted.indexOf(select) } : null;
+    this.changed();
+    return null;
+  }
+
+  placeFallLine(kind: FallLineKind, h: number): string | null {
+    const line: FallLine = { kind, h: Math.round(h) };
+    return this.setFallLines([...(this.climb.fallLines ?? []), line], line);
+  }
+
+  updateFallLine(index: number, h: number): string | null {
+    const lines = this.climb.fallLines ?? [];
+    if (!lines[index]) return null;
+    const line: FallLine = { ...lines[index], h: Math.round(h) };
+    return this.setFallLines(lines.map((l, i) => (i === index ? line : l)), line);
+  }
+
+  // Deleting a start takes the stop just above it too (a stop needs its start).
+  removeFallLine(index: number): void {
+    const lines = this.climb.fallLines ?? [];
+    if (!lines[index]) return;
+    const pairedStop = lines[index].kind === 'start' && lines[index + 1]?.kind === 'stop' ? index + 1 : -1;
+    this.setFallLines(lines.filter((_, i) => i !== index && i !== pairedStop));
   }
 
   select(selection: Selection): void {

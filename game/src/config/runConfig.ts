@@ -31,6 +31,9 @@ export const RUN = {
   // TEMPORARY: tier banner timing.
   bannerFadeMs: 250,
   bannerHoldMs: 1400,
+  // The Falling start line's notice (owner, 2026-10-30): text size, its height on the
+  // screen (share of it, under the tier banner), colour, fade and hold. TEMPORARY look.
+  fallNotice: { size: 36, at: 0.3, color: '#ffd9a0', fadeMs: 250, holdMs: 1500 },
   // The floor counter's number size, and the banner every `every` floors (2026-10-23
   // feedback: reaching a hundred floors went unnoticed). TEMPORARY.
   floorCounterSize: 48,
@@ -110,6 +113,8 @@ export const RUN = {
     doubleJumpMax: 'MAX',
     doubleJumpCast: 'Double jump!',
     rested: 'Rested',
+    // Passing a Falling start line (owner, 2026-10-30, the owner's words).
+    fallStart: 'Platforms starting falling. . .',
     skillCast: { carrot: 'Carrot!', pawquake: 'Pawquake!' } as Record<string, string>,
     noMana: 'OUT OF MANA',
     manaSpent: (cost: number) => `−${cost}`,
