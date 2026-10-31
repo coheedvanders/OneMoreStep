@@ -29,7 +29,10 @@ import { safeAreaInsets } from '../ui/safeArea';
 // sky with sparkles rising and the best floor; locked, ENDLESS is grey with a padlock,
 // and tapping it shakes it and points at the atlas. Existing art only (the atlas sheet,
 // the stage backgrounds); the padlock and sparkles are drawn in code. Wording, look, and
-// the background are TEMPORARY.
+// the background are TEMPORARY. Once a world is selected (owner, 2026-10-31) a guide
+// points at the tiles: a pulsing gold glow on the ones to pick (ATLAS alone until the
+// atlas is found, then both) and a tip-style bubble above them, every visit, until a
+// tile is tapped. Presentation only (OPENING.worldSelect.guide).
 
 const CARD = { width: 600, height: 250, gap: 32, radius: 14 } as const;
 
@@ -54,6 +57,10 @@ export class WorldSelectScene extends Phaser.Scene {
   private selected!: string;
   private ready = false;
   private layoutScale = 1;
+  // The guide to the tiles: glows inside the tiles it points at, and one bubble.
+  private guideGlows: Phaser.GameObjects.Graphics[] = [];
+  private guideBubble: Phaser.GameObjects.Container | null = null;
+  private guideTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SCENE_KEYS.worldSelect);
@@ -96,6 +103,9 @@ export class WorldSelectScene extends Phaser.Scene {
     this.comingSoon = this.createComingSoon();
     this.tiles = null;
     this.tilesFor = '';
+    this.guideGlows = [];
+    this.guideBubble = null;
+    this.guideTimer = undefined;
     // Every world's atlas baked now, so its large sheet is freed at once.
     for (const { world } of worldsWithAccess()) prepareAtlasArt(this, world);
     this.layout();
@@ -110,6 +120,7 @@ export class WorldSelectScene extends Phaser.Scene {
     this.cameras.main.fadeIn(OPENING.worldSelect.fadeInMs, fade.red, fade.green, fade.blue);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
       this.ready = true;
+      this.queueGuide();
     });
   }
 
@@ -266,6 +277,7 @@ export class WorldSelectScene extends Phaser.Scene {
       if (!this.ready) return;
       // A press squashes it a little.
       this.tweens.add({ targets: tile, scaleX: tile.scaleX * 0.95, scaleY: tile.scaleY * 0.95, duration: 70, yoyo: true });
+      this.hideGuide();
       onPress();
     });
     return tile;
@@ -293,9 +305,88 @@ export class WorldSelectScene extends Phaser.Scene {
 
   private choose(access: WorldAccess): void {
     if (!this.ready || !access.unlocked) return;
+    const changed = access.world.id !== this.selected;
+    if (changed) this.hideGuide();
     this.selected = access.world.id;
     setSelectedWorld(this.selected);
     this.refresh();
+    if (changed) this.queueGuide();
+  }
+
+  // ---- The guide to the tiles ----
+
+  private queueGuide(): void {
+    this.guideTimer?.remove();
+    this.guideTimer = this.time.delayedCall(OPENING.worldSelect.guide.delayMs, () => this.showGuide());
+  }
+
+  private showGuide(): void {
+    const tiles = this.tiles;
+    if (!tiles || this.guideBubble) return;
+    const g = OPENING.worldSelect.guide;
+    const t = OPENING.worldSelect.modeTile;
+    const found = hasAtlas(this.selected);
+
+    // A gold glow round each tile to pick: rings fading outwards, pulsing.
+    for (const tile of found ? [tiles.atlas, tiles.endless] : [tiles.atlas]) {
+      const glow = this.add.graphics();
+      for (let i = g.rings; i >= 1; i--) {
+        const out = i * g.ringSpread;
+        glow.lineStyle(g.ringWidth, g.color, 1 - (i - 1) / g.rings);
+        glow.strokeRoundedRect(-t.width / 2 - out, -t.height / 2 - out, t.width + out * 2, t.height + out * 2, t.radius + out);
+      }
+      tile.add(glow);
+      glow.setAlpha(0);
+      this.tweens.add({ targets: glow, alpha: { from: g.minAlpha, to: 1 }, scale: { from: 1, to: 1 + g.pulseScale }, duration: g.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      this.guideGlows.push(glow);
+    }
+
+    // The bubble, drawn like the run's tips, its arrow pointing down at the tiles.
+    const b = g.bubble;
+    const words = this.add
+      .text(0, 0, found ? g.pick : g.atlasFirst, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${b.fontSize}px`, color: '#3f2a1a', align: 'center' })
+      .setOrigin(0.5);
+    const w = words.width + b.padding * 2;
+    const h = words.height + b.padding * 2;
+    const box = this.add.graphics();
+    box.fillStyle(0xfff6e6, 0.97).lineStyle(4, 0x3f7a5a, 1);
+    box.fillRoundedRect(-w / 2, -b.arrow - h, w, h, 18).strokeRoundedRect(-w / 2, -b.arrow - h, w, h, 18);
+    box.fillTriangle(-16, -b.arrow, 16, -b.arrow, 0, 0);
+    box.lineBetween(-16, -b.arrow, 0, 0).lineBetween(16, -b.arrow, 0, 0);
+    words.setPosition(0, -b.arrow - h / 2);
+    const bob = this.add.container(0, 0, [box, words]);
+    this.tweens.add({ targets: bob, y: -b.bobPx, duration: b.bobMs / 2, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.guideBubble = this.add.container(0, 0, [bob]).setDepth(10).setAlpha(0).setScale(0.85);
+    this.placeGuide();
+    const scale = this.guideBubble.scaleX;
+    this.guideBubble.setScale(scale * 0.85);
+    this.tweens.add({ targets: this.guideBubble, alpha: 1, scale, duration: 180, ease: 'Back.Out' });
+  }
+
+  // The bubble above the middle of the tiles it points at.
+  private placeGuide(): void {
+    const bubble = this.guideBubble;
+    if (!bubble || !this.tiles) return;
+    const t = OPENING.worldSelect.modeTile;
+    const { scale } = this.tileArea;
+    const x = hasAtlas(this.selected) ? this.scale.width / 2 : this.tiles.atlas.x;
+    const y = this.tileArea.y - (t.height / 2 + OPENING.worldSelect.guide.bubble.gap) * scale;
+    bubble.setPosition(x, y).setScale(scale);
+  }
+
+  private hideGuide(): void {
+    this.guideTimer?.remove();
+    this.guideTimer = undefined;
+    for (const glow of this.guideGlows) {
+      this.tweens.killTweensOf(glow);
+      glow.destroy();
+    }
+    this.guideGlows = [];
+    if (this.guideBubble) {
+      this.tweens.killTweensOf([this.guideBubble, ...this.guideBubble.list]);
+      this.guideBubble.destroy(true);
+      this.guideBubble = null;
+    }
   }
 
   private start(mode: ClimbType): void {
@@ -340,6 +431,7 @@ export class WorldSelectScene extends Phaser.Scene {
     const half = ((t.width + t.gap) / 2) * scale;
     this.tiles.atlas.setScale(scale).setPosition(this.scale.width / 2 - half, y);
     this.tiles.endless.setScale(scale).setPosition(this.scale.width / 2 + half, y);
+    this.placeGuide();
   }
 
   private layout(): void {

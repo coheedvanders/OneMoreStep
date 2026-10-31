@@ -55,6 +55,23 @@ export const OPENING = {
     endlessLocked: 'Find the atlas first',
     // The tiles' size and motion (logical px, ms).
     modeTile: { width: 300, height: 330, gap: 28, radius: 26, bookHeight: 150, bobPx: 8, bobMs: 1600, sparkles: 7, sparkleMs: 2600 },
+    // The guide to the tiles (owner, 2026-10-31): once a world is selected, a pulsing
+    // gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both)
+    // and a tip-style bubble above them, every visit, until a tile is tapped.
+    // Presentation only. Logical px, ms.
+    guide: {
+      delayMs: 500,
+      color: 0xffe28a,
+      rings: 3,
+      ringWidth: 6,
+      ringSpread: 9,
+      pulseMs: 800,
+      pulseScale: 0.03,
+      minAlpha: 0.3,
+      bubble: { fontSize: 30, padding: 16, arrow: 18, gap: 14, bobPx: 6, bobMs: 1100 },
+      pick: 'Pick your climb!',
+      atlasFirst: 'Start with the ATLAS!',
+    },
     bestFloor: 'BEST FLOOR',
     noBest: 'No best yet',
     // A greyed card after the worlds: more are coming (owner, 2026-10-24).

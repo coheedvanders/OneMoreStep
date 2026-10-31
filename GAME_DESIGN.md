@@ -352,6 +352,7 @@ Separate concepts: welcome splash, home screen, selection screens (pet, then wor
 **Open:** any other menu (none approved); both screens' wording, look and transitions.
 - **Pet selection** (temporary look): `CHOOSE YOUR PET`, two per row; the selected pet plays its `-selection` animation, others hold still; tap selects and saves (outlined, enlarged, others dimmed); START → world selection. Pre-selected last pet (Choco first time); START saves it. Background: home art under a green shade.
 - **World selection** (temporary look): `CHOOSE YOUR WORLD`, a card per world (first tier's background, `BEST n`), locked cards greyed with what opens them; ATLAS / ENDLESS tiles (§1). Not built: back to pet selection; an unlock message.
+- **Guide to the tiles** (**Confirmed**, owner, 2026-10-31): once a world is selected (by the player or by default), a pulsing gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both) and a tip-style bubble above them, "Start with the ATLAS!" / "Pick your climb!"; every visit, until a tile is tapped; nothing saved. Timing and look temporary (`OPENING.worldSelect.guide`).
 - Don't invent menu structure; keep navigation modular.
 
 ### Loading screens (owner, 2026-10-27)
