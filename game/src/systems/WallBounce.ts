@@ -20,6 +20,8 @@ export class WallBounce {
   private cooldownUntil = 0;
   // Grabs so far (each grab its own number), for things done once per grab.
   private grabs = 0;
+  // Bounces so far (the run adds each to the combo, owner 2026-10-31).
+  private bounces = 0;
 
   constructor(private readonly walls: readonly WallBounceSurface[]) {}
 
@@ -30,6 +32,11 @@ export class WallBounce {
   // The current grab's number (0 before any).
   get grabId(): number {
     return this.grabs;
+  }
+
+  // The number of bounces so far (a change means the pet just bounced).
+  get bounceCount(): number {
+    return this.bounces;
   }
 
   // How long the pet has held the wall (holding or sliding) in this grab; 0 off a wall.
@@ -58,6 +65,7 @@ export class WallBounce {
       pet.launch(dir * WALL_BOUNCE.awaySpeed, -WALL_BOUNCE.upSpeed, WALL_BOUNCE.controlLockMs);
       pet.startWallJump();
       this.cooldownUntil = now + WALL_BOUNCE.cooldownMs;
+      this.bounces++;
       return true;
     }
 

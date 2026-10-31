@@ -76,6 +76,7 @@ import { BackgroundController, loadBackgrounds } from '../systems/BackgroundCont
 import { CameraController } from '../systems/CameraController';
 import { InputController } from '../systems/InputController';
 import { PetEffects } from '../systems/PetEffects';
+import type { WallBounce } from '../systems/WallBounce';
 import { AbilityHud } from '../ui/AbilityHud';
 import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
@@ -230,6 +231,9 @@ export class ClimbScene extends Phaser.Scene {
   private dizzy!: DizzyStars;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
+  // The wall-bounce tracker last read and its bounce count then (a bounce adds to the combo).
+  private bounceWall: WallBounce | null = null;
+  private seenBounces = 0;
   // Tutorial tips, each shown once per device (not in a test-play or the random run).
   private tips!: TipBubble;
   private warnBubble!: WarnBubble;
@@ -931,6 +935,15 @@ export class ClimbScene extends Phaser.Scene {
       this.doubleJumpedThisAir = false;
       if (this.charges.jumps > 0) this.castPop(RUN.copy.rested, RUN.castPop.restedColor);
     }
+    // A bounce off a trunk adds to the combo (owner, 2026-10-31: "make the wallbounce jump
+    // also adds to combo"): RUN.combo.wallBounce floors, counted from the floor left.
+    if (wall !== this.bounceWall) {
+      this.bounceWall = wall;
+      this.seenBounces = wall.bounceCount;
+    } else if (wall.bounceCount > this.seenBounces) {
+      this.seenBounces = wall.bounceCount;
+      this.showCombo(this.combo.bounce(this.lastGroundFloor, RUN.combo.wallBounce), true);
+    }
     // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
     // leaves the charges, the combo and the take-off as they were.
     if (landed && !landed.perch) {
@@ -1222,7 +1235,8 @@ export class ClimbScene extends Phaser.Scene {
 
   // The combo widget: the floors and window while one is going, a flash when it ends.
   // Every RUN.combo.treatEvery floors in one combo earns RUN.combo.treats treats.
-  private showCombo(event: ReturnType<FloorCombo['update']>): void {
+  // `bounce`: the gain came from a wall bounce, in the air (a "+n" but no landing impact).
+  private showCombo(event: ReturnType<FloorCombo['update']>, bounce = false): void {
     if (event?.type === 'end') {
       this.comboFloorsShown = 0;
       return this.run.hud.endCombo(event.floors);
@@ -1238,10 +1252,10 @@ export class ClimbScene extends Phaser.Scene {
       const gained = event.floors - this.comboFloorsShown;
       this.comboFloorsShown = event.floors;
       // A skip of 2+ floors gets the big prompt instead (landingImpact).
-      if (event.floors >= RUN.combo.showFrom && gained === 1) {
+      if (event.floors >= RUN.combo.showFrom && (gained === 1 || (bounce && gained > 0))) {
         this.abilityHud.pop(this.pet.body.center.x, this.pet.body.top - 16, RUN.copy.comboGain(gained), COMBO_FEEDBACK.counter.colors[stage], false, COMBO_FEEDBACK.counter.floatSize);
       }
-      if (gained > 0) this.landingImpact(gained);
+      if (gained > 0 && !bounce) this.landingImpact(gained);
     }
     if (event?.type === 'extend' && event.rewards > 0) {
       const count = event.rewards * RUN.combo.treats;

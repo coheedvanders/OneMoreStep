@@ -8,7 +8,10 @@
 // is floor 0. Landing on the same or a lower
 // floor, on no floor (a trunk top), or standing too long ends it. Every `rewardEvery`
 // floors within one combo earns a reward (owner, 2026-10-23: 1 treat per 50); a
-// landing that passes several marks earns them all. Pure, no Phaser, so it can be
+// landing that passes several marks earns them all. A bounce off a wall-bounce trunk
+// (owner, 2026-10-31: "make the wallbounce jump also adds to combo") adds `bounceFloors`
+// (+1) to the combo, starting one from the floor left if none is going, and refills the
+// window; the landing after it then counts as usual. Pure, no Phaser, so it can be
 // unit-tested (tests/runRecords.test.ts).
 
 // The mid-air turn boost for a combo of `floors` (owner, 2026-10-23): 0 with no combo;
@@ -44,6 +47,7 @@ export class FloorCombo {
   private spentMs = 0; // window used since the last qualifying landing
   private active = false;
   private rewarded = 0; // rewards already given in this combo
+  private bonus = 0; // floors added by wall bounces in this combo
 
   constructor(windowMs: number, rewardEvery: number, airRate = 0) {
     this.windowMs = windowMs;
@@ -53,7 +57,7 @@ export class FloorCombo {
 
   // Floors climbed in the current combo (0 when none is going).
   get floors(): number {
-    return this.active ? this.lastFloor - this.startFloor : 0;
+    return this.active ? this.lastFloor - this.startFloor + this.bonus : 0;
   }
 
   get isActive(): boolean {
@@ -70,12 +74,32 @@ export class FloorCombo {
   land(floor: number | null, from: number | null): ComboEvent {
     const higher = floor !== null && from !== null && floor > from && (!this.active || floor > this.lastFloor);
     if (!higher) return this.end();
-    if (!this.active) {
-      this.active = true;
-      this.startFloor = from!;
-      this.rewarded = 0;
-    }
+    if (!this.active) this.begin(from!);
     this.lastFloor = floor!;
+    return this.extended();
+  }
+
+  // A bounce off a wall-bounce trunk, in the air after leaving `from` (null: not a
+  // numbered floor, which can't start a combo): +`floors` and a full window.
+  bounce(from: number | null, floors: number): ComboEvent {
+    if (!this.active) {
+      if (from === null) return null;
+      this.begin(from);
+    }
+    this.bonus += floors;
+    return this.extended();
+  }
+
+  private begin(from: number): void {
+    this.active = true;
+    this.startFloor = from;
+    this.lastFloor = from;
+    this.rewarded = 0;
+    this.bonus = 0;
+  }
+
+  // After a gain: the window refilled, the best and the rewards brought up to date.
+  private extended(): ComboEvent {
     this.spentMs = 0;
     this.best = Math.max(this.best, this.floors);
     const marks = Math.floor(this.floors / this.rewardEvery);

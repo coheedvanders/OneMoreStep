@@ -73,6 +73,33 @@ test('combo: every 50 floors in one combo earns a reward, several at once if a l
   assert.deepEqual(c.land(200, 199), { type: 'extend', floors: 1, rewards: 0 }, 'a new combo counts from 0 again');
 });
 
+test('combo: a wall bounce adds +1 and refills the window; the landing after counts as usual (owner, 2026-10-31)', () => {
+  const c = new FloorCombo(1000, 50, 0.1);
+  // No combo yet: a bounce after leaving #10 starts one at 1.
+  assert.deepEqual(c.bounce(10, 1), { type: 'extend', floors: 1, rewards: 0 });
+  // Most of the window spent in the air (9 s at a tenth), then a second bounce refills it.
+  assert.equal(c.update(9000, false), null);
+  assert.ok(c.windowLeft < 0.2);
+  assert.deepEqual(c.bounce(10, 1), { type: 'extend', floors: 2, rewards: 0 });
+  assert.equal(c.windowLeft, 1);
+  // Landing on #12: +2 floors on top of the bounces.
+  assert.deepEqual(c.land(12, 10), { type: 'extend', floors: 4, rewards: 0 });
+  assert.equal(c.best, 4);
+  // A landing back on the floor left still ends it.
+  const back = new FloorCombo(1000, 50);
+  back.bounce(5, 1);
+  assert.deepEqual(back.land(5, 5), { type: 'end', floors: 1 });
+  // Leaving no numbered floor (a trunk top): a bounce can't start one, but extends one going.
+  const none = new FloorCombo(1000, 50);
+  assert.equal(none.bounce(null, 1), null);
+  none.land(3, 1);
+  assert.deepEqual(none.bounce(null, 1), { type: 'extend', floors: 3, rewards: 0 });
+  // Bounces count towards the treat every 50 floors.
+  const marks = new FloorCombo(1000, 50);
+  marks.land(49, 0);
+  assert.deepEqual(marks.bounce(49, 1), { type: 'extend', floors: 50, rewards: 1 });
+});
+
 test('combo turn boost: none without a combo, then rising with the combo to a cap', () => {
   const cfg = { startMultiplier: 1.5, maxMultiplier: 3, maxAtFloors: 50 };
   assert.equal(comboTurnMultiplier(0, cfg), 0, 'no combo: no boost');

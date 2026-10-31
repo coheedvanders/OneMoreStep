@@ -93,7 +93,9 @@ export const RUN = {
   // at `airRate` in the air (owner, 2026-10-31: 90% slower, so 0.1; was half). The combo shows from
   // `showFrom` floors (TEMPORARY), so ordinary single hops don't flash it. Every
   // `treatEvery` floors within one combo earn `treats` treats (owner, 2026-10-23).
-  combo: { windowMs: 1000, airRate: 0.1, showFrom: 2, treatEvery: 50, treats: 1 },
+  // `wallBounce`: floors each bounce off a trunk adds to the combo (owner, 2026-10-31: +1,
+  // starting a combo, refilling the window).
+  combo: { windowMs: 1000, airRate: 0.1, showFrom: 2, treatEvery: 50, treats: 1, wallBounce: 1 },
   // The jump meter above the combo (owner, 2026-10-30: "jump distance meter from the launch
   // platform"): from a jump off the ground, the pet's height above the platform it left,
   // live in the air; on landing it shows the landing's height for `holdMs`, then hides.

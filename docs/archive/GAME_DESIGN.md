@@ -1064,3 +1064,4 @@ The owner reported low floors "still getting the max alternate distance": the sm
 ## Superseded 2026-10-31: playtest round 7 (Milestone 9z15)
 
 - §14 Technical: "architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND)."
+- §2 Floor combo (before the wall bounce counted): "consecutive landings each higher than the one left and than the combo's last floor; value = floors climbed since it began;"
