@@ -16,6 +16,9 @@ import { ComboAura, loadAuraArt } from '../effects/ComboAura';
 import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormCloud';
 import { impactFor, LandingImpact } from '../effects/LandingImpact';
 import { SkipEffects } from '../effects/SkipEffects';
+import { SkipChainBanner } from '../effects/SkipChainBanner';
+import { SKIP_CHAIN } from '../config/skipChainConfig';
+import { resolveSkipChain, SkipChain } from '../state/skipChain';
 import { pickSkip, UltimateMeter } from '../state/ultimate';
 import type { SkipTarget, UltimateHost, UltimateRun } from '../pets/ultimate';
 import { loadPetAbilityArt } from '../pets/index';
@@ -207,6 +210,11 @@ export class ClimbScene extends Phaser.Scene {
   private trail!: DustTrail;
   private impact!: LandingImpact;
   private skipFx!: SkipEffects;
+  // Floor-skip chain rewards (owner, 2026-10-31; SKIP_CHAIN): DOUBLE SKIP! and the rest at
+  // the top centre. `skipLandings` numbers the combo landings fed to it.
+  private skipChain!: SkipChain;
+  private skipChainBanner!: SkipChainBanner;
+  private skipLandings = 0;
   // The ultimate (owner, 2026-10-25; it was fast play): a meter charged by combo landings
   // and skips, then 5 s of the pet's own ultimate (pets/<id>/ultimate.ts), then 3 s
   // exhausted with dizzy stars. null run: the pet has no ultimate.
@@ -335,6 +343,9 @@ export class ClimbScene extends Phaser.Scene {
     this.trail = new DustTrail(this);
     this.impact = new LandingImpact(this);
     this.skipFx = new SkipEffects(this);
+    this.skipChain = new SkipChain(resolveSkipChain(SKIP_CHAIN));
+    this.skipChainBanner = new SkipChainBanner(this);
+    this.skipLandings = 0;
     this.ultimate = new UltimateMeter(ULTIMATE);
     this.dizzy = new DizzyStars(this);
     // The pet's own ultimate (pets/<id>/ultimate.ts), if it has one.
@@ -1239,6 +1250,7 @@ export class ClimbScene extends Phaser.Scene {
   private showCombo(event: ReturnType<FloorCombo['update']>, bounce = false): void {
     if (event?.type === 'end') {
       this.comboFloorsShown = 0;
+      this.skipChain.reset();
       return this.run.hud.endCombo(event.floors);
     }
     const stage = comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom);
@@ -1278,6 +1290,12 @@ export class ClimbScene extends Phaser.Scene {
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
     if (setting('shake')) this.cameraController.kick(tier.shakePx, tier.shakeMs);
+    // Skip chains (SKIP_CHAIN): the ultimate's random skips don't count, and break a chain.
+    if (this.ultimate.active) this.skipChain.reset();
+    else {
+      const chained = this.skipChain.landing(++this.skipLandings, floors);
+      if (chained) this.skipChainBanner.show(chained);
+    }
     // Skip rewards (owner, 2026-10-24): a treat from +4, mana from +5. They pop beside the
     // pet, clear of the "+n FLOORS!" prompt above it.
     const reward = skipRewards(floors, SKIP_REWARDS);
@@ -1709,6 +1727,7 @@ export class ClimbScene extends Phaser.Scene {
     this.run.hud.setComboSide(leftHanded);
     this.run.hud.layout(width, height, insets.top + 16);
     this.hudTop = insets.top + 16;
+    this.skipChainBanner.layout(width, this.hudTop);
     this.bestBadge?.layout(20, this.run.hud.floorNumberBottom + RUN.bestBadge.belowNumberPx);
     this.tips.layout(width);
     this.warnBubble.layout(width);
