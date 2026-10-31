@@ -104,7 +104,7 @@ export const RUN = {
   // A big jump (owner, 2026-10-31; state/skipRewards.ts bigJump): landing on a platform at
   // least `metres` above the take-off (in the jump meter's metres) gives `charges`
   // double-jump charges and `mana` mana, within their caps (the owner's values).
-  jumpReward: { metres: 6, charges: 3, mana: 4 },
+  jumpReward: { metres: 7, charges: 2, mana: 1 },
   // Tier names (banners, game-over panel) come from the world's world.json tiers.
   // TEMPORARY wording, except `retry` (Confirmed: TAP TO RETRY).
   copy: {
