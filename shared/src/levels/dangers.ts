@@ -20,7 +20,9 @@ import { surfacePositions, WORLD_WIDTH, type Climb, type ClimbPlatform, type Cli
 
 export type DangerKind = StageDanger;
 export type PlatformDangerKind = Exclude<DangerKind, 'pusher-blocker'>;
-export type DangerSide = 'above' | 'left' | 'right';
+// 'anywhere' (owner, 2026-10-31: "bypasses the side rule and lets me place it at any
+// position"): a cloud or bees waiting at a spot of their own, still of their platform.
+export type DangerSide = 'above' | 'left' | 'right' | 'anywhere';
 export type PusherSide = 'left' | 'right';
 export type DangerTrigger = { on: 'visible'; seconds: number } | { on: 'passed' } | { on: 'touched' } | { on: 'collision' };
 export type DangerTriggerOn = DangerTrigger['on'];
@@ -32,11 +34,15 @@ interface DangerBase {
   generated?: true;
 }
 
-// A storm cloud or bees, by a platform.
+// A storm cloud or bees, by a platform. With side 'anywhere' they wait at `x`, `h` (their
+// centre: across, and above the base) instead; the platform still sets the triggers and
+// is where the storm strikes (TEMPORARY, owner 2026-10-31).
 export interface PlatformDanger extends DangerBase {
   kind: PlatformDangerKind;
   platform: number; // its platform's floor number (1 = the first platform)
   side: DangerSide;
+  x?: number;
+  h?: number;
 }
 
 // A wall pusher (owner, 2026-10-31: "like a side anchor"): in the left or right wall,
@@ -55,8 +61,25 @@ export function isPusher(d: Pick<ClimbDanger, 'kind'>): d is PusherDanger {
 
 // The sides a kind can take: the pusher is in the left or right wall; the cloud and the
 // bees also above their platform.
+// The generator's sides (never 'anywhere').
 export function sidesFor(kind: DangerKind): readonly DangerSide[] {
   return kind === 'pusher-blocker' ? ['left', 'right'] : ['above', 'left', 'right'];
+}
+
+// The sides the World Builder offers: the cloud and the bees also 'anywhere' (owner,
+// 2026-10-31; the pusher keeps its wall rule).
+export function placeableSidesFor(kind: DangerKind): readonly DangerSide[] {
+  return kind === 'pusher-blocker' ? sidesFor(kind) : [...sidesFor(kind), 'anywhere'];
+}
+
+// A spot kept inside the playable width (the danger's centre `edge` px from the sides).
+function keepIn(x: number): number {
+  return Math.min(WORLD_WIDTH - DANGERS.edge, Math.max(DANGERS.edge, x));
+}
+
+// A cloud or bees set to wait anywhere, at (x, h) (whole px, inside the playable width).
+export function anywhereAt(d: PlatformDanger, x: number, h: number): PlatformDanger {
+  return { ...d, side: 'anywhere', x: Math.round(keepIn(x)), h: Math.round(h) };
 }
 
 type Spot = { x: number; h: number; width: number; height: number };
@@ -70,11 +93,12 @@ export function dangerSpot(d: ClimbDanger, p: At | undefined): Spot | null {
     const s = DANGERS.spot['pusher-blocker'];
     return { x: d.side === 'left' ? s.width / 2 : WORLD_WIDTH - s.width / 2, h: d.h, width: s.width, height: s.height };
   }
-  if (!p) return null;
   const s = DANGERS.spot[d.kind];
-  const keep = (x: number) => Math.min(WORLD_WIDTH - DANGERS.edge, Math.max(DANGERS.edge, x));
-  if (d.side === 'above') return { x: keep((p.left + p.right) / 2), h: p.h + s.above, width: s.width, height: s.height };
-  return { x: keep(d.side === 'left' ? p.left - s.beside : p.right + s.beside), h: p.h + s.besideUp, width: s.width, height: s.height };
+  // Anywhere: its own spot (one without a spot yet waits above its platform).
+  if (d.side === 'anywhere' && d.x !== undefined && d.h !== undefined) return { x: keepIn(d.x), h: d.h, width: s.width, height: s.height };
+  if (!p) return null;
+  if (d.side === 'above' || d.side === 'anywhere') return { x: keepIn((p.left + p.right) / 2), h: p.h + s.above, width: s.width, height: s.height };
+  return { x: keepIn(d.side === 'left' ? p.left - s.beside : p.right + s.beside), h: p.h + s.besideUp, width: s.width, height: s.height };
 }
 
 // Its idle box (the collision trigger and the editor's picking).

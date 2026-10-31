@@ -25,6 +25,9 @@ export const RUN = {
     treats: { count: 10, speed: [520, 820], gravity: 1500, size: 46, lifeMs: 1500 },
     rays: { count: 14, radius: 560, alpha: 0.22, turnMs: 14000 },
     petScale: 1.15, // the pet standing on the card, × its in-run size
+    // The play-again pill (its centre below the card's) and its label, shrunk to fit
+    // inside `padX` from each end when a phone's font draws it wider (owner, 2026-10-31).
+    pill: { dy: 168, width: 460, height: 104, labelSize: 52, padX: 34 },
     colors: { confetti: [0x9be3c4, 0xfff3d6, 0xff8fa3, 0x9fd0ff, 0xf6c453, 0xc9b6ff], ribbon: 0xff8fa3, ribbonTail: 0xe86a82, rays: 0xffe08a, pill: 0x3f7a5a },
   },
   retryGuardMs: 300,
@@ -66,7 +69,10 @@ export const RUN = {
     // the card's centre), its glow (× the book's height, alpha), when it spins in and for
     // how long; when the ribbon stamps; the title, the unlocked line and the buttons
     // (from the card's centre); how long the words take to come in. TEMPORARY look.
-    found: { card: { width: 600, height: 600, radius: 40 }, ribbonBelowTop: 78, bookDy: -60, glowScale: 0.62, glowAlpha: 0.45, bookDelayMs: 150, bookMs: 520, stampAtMs: 750, titleDy: 92, unlockedDy: 168, buttonsDy: 240, revealMs: 260 } },
+    found: { card: { width: 600, height: 600, radius: 40 }, ribbonBelowTop: 78, bookDy: -60, glowScale: 0.62, glowAlpha: 0.45, bookDelayMs: 150, bookMs: 520, stampAtMs: 750, titleDy: 92, unlockedDy: 168, buttonsDy: 240, revealMs: 260,
+      // OPEN and CLOSE: each button's size, its centre this far either side of the card's
+      // middle, the label's size, shrunk to fit inside `padX` from each end (owner, 2026-10-31).
+      button: { width: 220, height: 64, apart: 130, labelSize: 28, padX: 20 } } },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.

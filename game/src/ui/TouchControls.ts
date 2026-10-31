@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { OPENING } from '../config/openingConfig';
 import type { PetUltimate } from '../../../shared/src/content/schema';
 import { ensureHudFont, hudText } from './hudFont';
+import { moveButtonSize } from './touchSize';
 import { drawUltimateIcon } from './ultimateIcons';
 
 // On-screen buttons: < and > lower-left, JUMP lower-right (GAME_DESIGN.md §4; mirrored
@@ -25,7 +26,11 @@ export interface UltimateButtonState {
 }
 
 export const TOUCH_LAYOUT = {
-  size: 128, // game px, square buttons
+  size: 128, // game px, square buttons (JUMP's height, the skill button)
+  // < and > (owner, 2026-10-31: bigger; research in GAME_DESIGN.md §4): 16 mm tall on the
+  // phone, as wide as 16 mm when the row has room (else its room: ~13 mm on a 6.1" phone),
+  // never under `size`. TEMPORARY: cssPxPerMm, an assumed phone average (5.6-6.4).
+  move: { mm: 16, cssPxPerMm: 6, minPx: 128 },
   jumpWidth: 168,
   gap: 20,
   margin: 28,
@@ -185,17 +190,24 @@ export class TouchControls {
   // Left-handed mirrors the row: < > on the right, JUMP and the skill on the left.
   // `ultimateCenterY`: the ultimate button's centre (just above SHOP's height).
   layout(width: number, height: number, insets: { bottom: number }, options: { leftHanded?: boolean; ultimateCenterY?: number } = {}): void {
-    const { size, jumpWidth, gap, margin, skillGap } = TOUCH_LAYOUT;
+    const { size, jumpWidth, gap, margin, skillGap, hitSlop } = TOUCH_LAYOUT;
     const left = !!options.leftHanded;
-    const y = height - insets.bottom - margin - size;
+    const bottom = height - insets.bottom - margin;
+    const y = bottom - size;
+    // < and > in real mm, as wide as the row allows: the rest of it, plus room for both
+    // hit slops between > and the skill button (or JUMP), so their touch areas never meet.
+    const others = jumpWidth + (this.buttons.skill ? skillGap + size : 0);
+    const room = (width - margin * 2 - gap - others - hitSlop * 2) / 2;
+    const move = moveButtonSize(TOUCH_LAYOUT.move, this.scene.scale.displayScale.x, room);
+    const my = bottom - move.height;
     if (left) {
-      this.buttons.left.rect.setTo(width - margin - size * 2 - gap, y, size, size);
-      this.buttons.right.rect.setTo(width - margin - size, y, size, size);
+      this.buttons.left.rect.setTo(width - margin - move.width * 2 - gap, my, move.width, move.height);
+      this.buttons.right.rect.setTo(width - margin - move.width, my, move.width, move.height);
       this.buttons.jump.rect.setTo(margin, y, jumpWidth, size);
       this.buttons.skill?.rect.setTo(margin + jumpWidth + skillGap, y, size, size);
     } else {
-      this.buttons.left.rect.setTo(margin, y, size, size);
-      this.buttons.right.rect.setTo(margin + size + gap, y, size, size);
+      this.buttons.left.rect.setTo(margin, my, move.width, move.height);
+      this.buttons.right.rect.setTo(margin + move.width + gap, my, move.width, move.height);
       this.buttons.jump.rect.setTo(width - margin - jumpWidth, y, jumpWidth, size);
       this.buttons.skill?.rect.setTo(width - margin - jumpWidth - skillGap - size, y, size, size);
     }

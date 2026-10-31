@@ -69,12 +69,12 @@ export class DangerField {
     this.list.push(...dangers.map((d) => ({ ...d, trigger: { ...d.trigger } })));
   }
 
-  // Build the idle ones whose platform (a pusher: its height) lies within [bottomH, topH],
-  // drop the ones below.
+  // Build the idle ones whose platform (a pusher, or a cloud or bees set anywhere: its own
+  // height) lies within [bottomH, topH], drop the ones below.
   stream(topH: number, bottomH: number): void {
     this.list.forEach((d, i) => {
       const p = this.platformOf(d);
-      const h = isPusher(d) ? d.h : p?.h;
+      const h = isPusher(d) ? d.h : d.side === 'anywhere' && d.h !== undefined ? d.h : p?.h;
       const live = this.live.get(i);
       const near = h !== undefined && h - 200 <= topH && h + 400 >= bottomH;
       if (near && !live) this.spawn(i, d, p);

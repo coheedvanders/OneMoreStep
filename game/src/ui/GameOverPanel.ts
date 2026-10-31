@@ -5,7 +5,7 @@ import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import { formatRunTime } from '../state/runRecordsStore';
 import { Celebration } from './celebration';
-import { colorOf, ensureHudFont, hudText } from './hudFont';
+import { colorOf, ensureHudFont, fitWidth, hudText } from './hudFont';
 import type { ItemArt } from './itemArt';
 
 // The game-over screen (owner, 2026-10-27, replacing the panel of stats and then a
@@ -90,19 +90,23 @@ export class GameOverPanel {
     // Headline (a new best gets the ribbon instead, after the count).
     const headline = hudText(scene, info.newBest ? (this.celebrate ? '' : copy.first) : close ? copy.close : copy.nice, 60, close ? '#ffd34d' : '#fff6e6').setOrigin(0.5);
     headline.setPosition(0, -h / 2 + 78);
+    fitWidth(headline, w - 80);
     card.add(headline);
 
     const floorLabel = hudText(scene, copy.floor, 30, '#c9b49a').setOrigin(0.5).setPosition(0, -110);
     const number = hudText(scene, '0', 150, '#fff6e6').setOrigin(0.5).setPosition(0, -30);
     const time = hudText(scene, `${copy.time}  ${formatRunTime(info.timeMs)}`, 40, '#bfe6ff').setOrigin(0.5).setPosition(0, 70).setAlpha(0);
+    fitWidth(time, w - 80);
     card.add([floorLabel, number, time]);
 
     // The button to play again (the whole screen takes the tap; this is where to look).
-    const pill = scene.add.container(0, 168).setAlpha(0);
+    // Its label always inside it (owner, 2026-10-31: it spilled out on an iPhone).
+    const pc = cfg.pill;
+    const pill = scene.add.container(0, pc.dy).setAlpha(0);
     const pillBg = scene.add.graphics();
-    pillBg.fillStyle(cfg.colors.pill, 1).fillRoundedRect(-230, -52, 460, 104, 52);
-    pillBg.lineStyle(6, 0xfff6e6, 1).strokeRoundedRect(-230, -52, 460, 104, 52);
-    pill.add([pillBg, hudText(scene, copy.again, 52, '#ffffff').setOrigin(0.5)]);
+    pillBg.fillStyle(cfg.colors.pill, 1).fillRoundedRect(-pc.width / 2, -pc.height / 2, pc.width, pc.height, pc.height / 2);
+    pillBg.lineStyle(6, 0xfff6e6, 1).strokeRoundedRect(-pc.width / 2, -pc.height / 2, pc.width, pc.height, pc.height / 2);
+    pill.add([pillBg, fitWidth(hudText(scene, copy.again, pc.labelSize, '#ffffff').setOrigin(0.5), pc.width - pc.padX * 2)]);
     const under = gap !== null ? copy.toBeat(gap + 1, close) : this.celebrate ? copy.higher : copy.tap;
     const subline = scene.add
       .text(0, 246, under, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: '26px', color: close ? '#c98a00' : '#7a6a55', align: 'center', wordWrap: { width: w - 60 } })

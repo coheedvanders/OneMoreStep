@@ -107,6 +107,14 @@ export function hudText(scene: Phaser.Scene, text: string, size: number, color =
   return scene.add.bitmapText(0, 0, HUD_FONT, text, size).setTint(colorOf(color));
 }
 
+// Shrink a label to fit `maxWidth` (never grows it): a phone's font can draw a word wider
+// than the button it was sized for (owner, 2026-10-31: ONE MORE STEP! spilled out on iPhone).
+export function fitWidth<T extends Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text>(label: T, maxWidth: number): T {
+  label.setScale(1);
+  if (label.width > maxWidth) label.setScale(maxWidth / label.width);
+  return label;
+}
+
 export function colorOf(hex: string): number {
   return Phaser.Display.Color.HexStringToColor(hex).color;
 }

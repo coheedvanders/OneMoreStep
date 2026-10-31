@@ -1060,3 +1060,7 @@ The owner reported low floors "still getting the max alternate distance": the sm
 - §8 Placed dangers: "every danger waits idle by a platform (a small bobbing cloud, a hovering bee, the pusher's base in its wall with the arm in; …)"; "random side and trigger (weights; 1–3 s for Time visible)."
 - §8 Wall pushers: "once triggered, an arm slides out of a wall at the standing pet's body height, past the platform's far edge, and back on a cycle"; "The generator places one like a gate: the hop beside works with the arm in, …".
 - §14: "Falling lines: the notice's look and timing (temporary 36 px, 1.5 s)."; dangers "the default Platform touched", "the 1 s wall rest"; worlds "the atlas book's look".
+
+## Superseded 2026-10-31: playtest round 7 (Milestone 9z15)
+
+- §14 Technical: "architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND)."

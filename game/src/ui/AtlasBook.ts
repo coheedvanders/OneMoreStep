@@ -7,7 +7,7 @@ import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
 import { Celebration } from './celebration';
-import { ensureHudFont } from './hudFont';
+import { ensureHudFont, fitWidth } from './hudFont';
 import type { ItemArt } from './itemArt';
 import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
 import { drawUltimateIcon } from './ultimateIcons';
@@ -164,8 +164,8 @@ export class AtlasFoundPanel {
     const title = scene.add.text(0, cfg.titleDy, copy.found(world.name), textStyle(38, OPENING.text.titleColor, true, w - 80)).setOrigin(0.5).setAlign('center');
     title.setStroke(OPENING.text.titleStroke, 7);
     const unlocked = scene.add.text(0, cfg.unlockedDy, copy.unlocked, textStyle(24, COLORS.ink, false)).setOrigin(0.5);
-    const open = this.button(scene, copy.open, COLORS.primary, -130, cfg.buttonsDy, handlers.open);
-    const close = this.button(scene, copy.close, COLORS.plain, 130, cfg.buttonsDy, handlers.close);
+    const open = this.button(scene, copy.open, COLORS.primary, -cfg.button.apart, cfg.buttonsDy, handlers.open);
+    const close = this.button(scene, copy.close, COLORS.plain, cfg.button.apart, cfg.buttonsDy, handlers.close);
     card.add([title, unlocked, open, close]);
 
     const ribbonY = -h / 2 + cfg.ribbonBelowTop;
@@ -196,16 +196,15 @@ export class AtlasFoundPanel {
     this.layout(scene.scale.width, scene.scale.height);
   }
 
-  // A rounded button; it answers only once the card has settled.
+  // A rounded button, its label always inside it; it answers only once the card has settled.
   private button(scene: Phaser.Scene, label: string, color: number, x: number, y: number, onPress: () => void): Phaser.GameObjects.Container {
-    const w = 220;
-    const h = 64;
+    const { width: w, height: h, labelSize, padX } = RUN.atlas.found.button;
     const g = scene.add.graphics();
     g.fillStyle(color, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 24);
     g.lineStyle(4, 0xfff6e6, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
     const zone = scene.add.zone(0, 0, w, h).setScrollFactor(0).setInteractive({ useHandCursor: true });
     zone.on(Phaser.Input.Events.POINTER_DOWN, () => this.ready && onPress());
-    return scene.add.container(x, y, [g, scene.add.text(0, 0, label, textStyle(28, '#ffffff')).setOrigin(0.5), zone]);
+    return scene.add.container(x, y, [g, fitWidth(scene.add.text(0, 0, label, textStyle(labelSize, '#ffffff')).setOrigin(0.5), w - padX * 2), zone]);
   }
 
   layout(width: number, height: number): void {

@@ -1,7 +1,7 @@
 import { allWorlds, GAME, setActiveWorld, worldContent } from '../../../game/src/content/content';
 import { climbFileId, CLIMBS_PER_WORLD, climbStoreEvery, climbTypeOf, planFromFloors, planLength, planProblems, rangeOf, WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbRange, type ClimbText, type ClimbTreat, type ClimbType, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb';
 import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from '../../../shared/src/levels/fallLines';
-import { isPusher, renumberDangers, sidesFor, upgradeDangers, type ClimbDanger, type DangerKind, type DangerSide, type DangerTrigger, type PlatformDangerKind, type PusherSide } from '../../../shared/src/levels/dangers';
+import { anywhereAt, dangerSpot, isPusher, placeableSidesFor, renumberDangers, sidesFor, upgradeDangers, type ClimbDanger, type DangerKind, type DangerSide, type DangerTrigger, type PlatformDangerKind, type PusherSide } from '../../../shared/src/levels/dangers';
 import { DANGERS } from '../../../shared/src/config/dangerConfig';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
 import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
@@ -735,8 +735,9 @@ class EditorModel {
   // A change to danger i: its kind, side, trigger, platform (a floor) or height (a
   // pusher). Changed between a pusher and a cloud or bees it stays where it was: a pusher
   // takes its platform's arm height; a cloud or bees wait by the platform the pusher's
-  // arm was over (the nearest by height).
-  updateDanger(i: number, patch: { kind?: DangerKind; side?: DangerSide; trigger?: DangerTrigger; platform?: number; h?: number }): void {
+  // arm was over (the nearest by height). A cloud or bees set 'anywhere' (owner,
+  // 2026-10-31) wait at `x`, `h`, by default where they were, so choosing it moves nothing.
+  updateDanger(i: number, patch: { kind?: DangerKind; side?: DangerSide; trigger?: DangerTrigger; platform?: number; h?: number; x?: number }): void {
     const d = this.climb.dangers?.[i];
     if (!d) return;
     const kind = patch.kind ?? d.kind;
@@ -749,8 +750,13 @@ class EditorModel {
       next = { kind, h: Math.round(h), side: side === 'right' ? 'right' : 'left', trigger };
     } else {
       const platform = patch.platform ?? (isPusher(d) ? this.nearestFloor(d.h - centreAbove) : d.platform);
-      const sides = sidesFor(kind);
+      const sides = placeableSidesFor(kind);
       next = { kind, platform, side: sides.includes(side) ? side : sides[0], trigger };
+      if (next.side === 'anywhere') {
+        const was = dangerSpot(d, isPusher(d) ? undefined : this.climb.platforms[d.platform - 1]);
+        const own = !isPusher(d) && d.side === 'anywhere' ? d : null;
+        next = anywhereAt(next, patch.x ?? own?.x ?? was?.x ?? WORLD_WIDTH / 2, patch.h ?? own?.h ?? was?.h ?? 0);
+      }
     }
     this.climb.dangers![i] = next;
     this.selected = { type: 'danger', index: i };

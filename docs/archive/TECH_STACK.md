@@ -846,3 +846,8 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 - Dangers: "`ClimbDanger { kind: 'punisher'|'chaser'|'pusher-blocker', platform (1-based), side: 'above'|'left'|'right', trigger: {on:'visible',seconds}|{on:'passed'}|{on:'touched'}|{on:'collision'}, generated? }`"; "`pusherArm`, `triggerFires`, `pickTrigger`, `renumberDangers`."; "random side, trigger by weights (`DANGERS.triggers`), seconds 1–3." (pusher weights visible 3, passed 0, touched 2, collision 1; the editor's new dangers all Platform touched).
 - Run side: "shows `RunHud.showNotice` for each start line passed (`startsPassed`)".
 - `RUN`: "combo via `FloorCombo.land` and `update(dt, grounded)` (window 1000 ms, `airRate` 0.5 in the air; …)".
+
+## Superseded 2026-10-31: playtest round 7 (Milestone 9z15)
+
+- §3 Input: "buttons 128 px (JUMP 168 × 128), 28 px margin, 12 px hit slop, up to 5 touches; skill button 32 px left of JUMP."
+- §7 Dangers: "`ClimbDanger` = `PlatformDanger { kind: 'punisher'|'chaser', platform (1-based), side: 'above'|'left'|'right', trigger, generated? }`"

@@ -8,7 +8,7 @@ import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
 import { TREATS } from '../../../game/src/config/abilityConfig';
 import { placementRules, reachParamsFromConfig } from '../../../game/src/levels/reachConfig';
 import { mushroomHeight, mushroomWidth } from '../../../shared/src/levels/reach';
-import { dangerBox, isPusher, type ClimbDanger, type DangerKind, type DangerSide, type PlatformDangerKind, type PusherDanger } from '../../../shared/src/levels/dangers';
+import { anywhereAt, dangerBox, dangerSpot, isPusher, type ClimbDanger, type DangerKind, type DangerSide, type PlatformDangerKind, type PusherDanger } from '../../../shared/src/levels/dangers';
 import { EditorPanel } from './EditorPanel';
 import { runBusy, showToast } from './editorDom';
 import { JumpLog } from './JumpLog';
@@ -121,7 +121,7 @@ type Drag =
   | { type: 'pan'; startY: number; startScroll: number; looking: boolean }
   | { type: 'bounce'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'bounceResize'; index: number; width: number; moved: boolean }
-  | { type: 'danger'; index: number; x: number; h: number; moved: boolean }
+  | { type: 'danger'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'fallLine'; index: number; dy: number; h: number; moved: boolean }
   | { type: 'platform'; index: number; dx: number; dy: number; x: number; h: number; moved: boolean }
   | { type: 'resize'; index: number; side: -1 | 1; left: number; right: number; moved: boolean }
@@ -449,7 +449,7 @@ class PlayEditor {
         return `${DANGER_NAMES[d.kind]} in the ${d.side} wall at height ${d.h}; triggered when ${trigger} (double-click to change; drag it up, down or to the other wall).`;
       }
       const trigger = d.trigger.on === 'visible' ? `${d.trigger.seconds} s on screen` : d.trigger.on === 'passed' ? 'passed' : d.trigger.on === 'touched' ? 'its platform touched' : 'touched while on its platform';
-      return `${DANGER_NAMES[d.kind]} by #${d.platform}, ${d.side === 'above' ? 'above it' : `on its ${d.side}`}; triggered when ${trigger} (double-click to change; drag it to another platform or side).`;
+      return `${DANGER_NAMES[d.kind]} by #${d.platform}, ${d.side === 'anywhere' ? `anywhere (at ${d.x}, height ${d.h})` : d.side === 'above' ? 'above it' : `on its ${d.side}`}; triggered when ${trigger} (double-click to change; ${d.side === 'anywhere' ? 'drag it anywhere' : 'drag it to another platform or side'}).`;
     }
     if (sel.type === 'bounce') {
       const p = editorModel.climb.platforms[sel.index];
@@ -860,7 +860,10 @@ class PlayEditor {
     if (!keepPair) editorModel.select(target);
     if (target.type === 'danger') {
       this.freezeForDrag();
-      this.drag = { type: 'danger', index: target.index, x, h, moved: false };
+      // One set anywhere is held where it was grabbed; the others follow the pointer.
+      const d = editorModel.climb.dangers?.[target.index];
+      const spot = d && !isPusher(d) && d.side === 'anywhere' ? dangerSpot(d, editorModel.climb.platforms[d.platform - 1]) : null;
+      this.drag = { type: 'danger', index: target.index, dx: spot ? x - spot.x : 0, dy: spot ? h - spot.h : 0, x, h, moved: false };
       return;
     }
     if (target.type === 'fallLine') {
@@ -940,8 +943,8 @@ class PlayEditor {
       const center = p.left + (p.mushroom?.at ?? 0.5) * (p.right - p.left);
       drag.width = Math.min(BOUNCE_WIDTH[1], Math.max(BOUNCE_WIDTH[0], Math.round(Math.abs(x - center)) * 2));
     } else if (drag.type === 'danger') {
-      drag.x = Math.round(x);
-      drag.h = Math.round(h);
+      drag.x = Math.round(x - drag.dx);
+      drag.h = Math.round(h - drag.dy);
     } else if (drag.type === 'fallLine') {
       drag.h = snap(h - drag.dy);
     } else if (drag.type === 'bounce') {
@@ -978,6 +981,9 @@ class PlayEditor {
       if (d && isPusher(d)) {
         const to = this.pusherAt(d, drag.x, drag.h);
         editorModel.updateDanger(drag.index, { h: to.h, side: to.side });
+      } else if (d && d.side === 'anywhere') {
+        // Anywhere (owner, 2026-10-31): just where it was dropped, of the platform nearest.
+        editorModel.updateDanger(drag.index, { platform: host === null ? d.platform : host + 1, x: drag.x, h: drag.h });
       } else if (d && host !== null) editorModel.updateDanger(drag.index, { platform: host + 1, side: this.dangerSideAt(d.kind, editorModel.climb.platforms[host], drag.x) });
     } else if (drag.type === 'bounceResize') {
       editorModel.resizeBounce(drag.index, drag.width);
@@ -1222,7 +1228,9 @@ class PlayEditor {
       // Where it would wait: by the nearest platform, on that side.
       const d = editorModel.climb.dangers?.[drag.index];
       const host = this.dangerHostAt(drag.x, drag.h);
-      const p = host === null ? null : editorModel.climb.platforms[host];
+      // (Anywhere: of the nearest platform, else the one it has.)
+      const own = d && !isPusher(d) && d.side === 'anywhere' ? editorModel.climb.platforms[d.platform - 1] : null;
+      const p = host === null ? own : editorModel.climb.platforms[host];
       if (d && isPusher(d)) {
         // In the nearer wall at the pointer's height.
         const to = this.pusherAt(d, drag.x, drag.h);
@@ -1231,7 +1239,7 @@ class PlayEditor {
         g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
         this.drawPusherReach(g, to, baseY, 0xf6c945);
       } else if (d && p) {
-        const b = dangerBox({ ...d, side: this.dangerSideAt(d.kind, p, drag.x) }, p)!;
+        const b = dangerBox(d.side === 'anywhere' ? anywhereAt(d, drag.x, drag.h) : { ...d, side: this.dangerSideAt(d.kind, p, drag.x) }, p)!;
         g.fillStyle(0xf6c945, 0.35).fillRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
         g.lineStyle(3, 0xf6c945, 1).strokeRect(b.left, baseY - b.topH, b.right - b.left, b.topH - b.bottomH);
         g.lineStyle(3, 0xf6c945, 1).strokeRect(p.left - 6, baseY - p.h - 6, p.right - p.left + 12, 28);

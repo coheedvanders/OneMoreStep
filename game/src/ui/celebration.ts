@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RUN } from '../config/runConfig';
-import { hudText } from './hudFont';
+import { fitWidth, hudText } from './hudFont';
 import type { ItemArt } from './itemArt';
 
 // The new best's moment (owner, 2026-10-27; ui/GameOverPanel.ts), shared with the atlas
@@ -67,7 +67,8 @@ export class Celebration {
     g.fillTriangle(250, -30, 190, -30, 190, 30).fillTriangle(250, 30, 190, 30, 220, 0);
     g.fillStyle(cfg.colors.ribbon, 1).fillRoundedRect(-200, -40, 400, 80, 22);
     g.lineStyle(5, 0xfff6e6, 1).strokeRoundedRect(-200, -40, 400, 80, 22);
-    ribbon.add([g, hudText(scene, text, 56, '#ffffff').setOrigin(0.5)]);
+    // The words always inside the band (owner, 2026-10-31), 24 px from its ends.
+    ribbon.add([g, fitWidth(hudText(scene, text, 56, '#ffffff').setOrigin(0.5), 400 - 48)]);
     card.add(ribbon);
     if (still) {
       ribbon.setAngle(-4);

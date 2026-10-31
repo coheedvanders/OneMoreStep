@@ -8,7 +8,7 @@ import { savedWorld } from './savedLayout.ts';
 import { PLACEMENT } from '../shared/src/config/placementConfig.ts';
 import { defaultPlan, planFromFloors } from '../shared/src/levels/climb.ts';
 import { DANGERS } from '../shared/src/config/dangerConfig.ts';
-import { dangerBox, dangerSpot, pickTrigger, pusherArm, pusherArmLength, pusherSweeps, renumberDangers, sidesFor, triggerFires, upgradeDangers, type ClimbDanger, type DangerFrame, type PusherDanger } from '../shared/src/levels/dangers.ts';
+import { anywhereAt, dangerBox, dangerSpot, pickTrigger, placeableSidesFor, pusherArm, pusherArmLength, pusherSweeps, renumberDangers, sidesFor, triggerFires, upgradeDangers, type ClimbDanger, type DangerFrame, type PusherDanger } from '../shared/src/levels/dangers.ts';
 import { generateClimbPlatforms } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
@@ -113,6 +113,30 @@ test('older climbs: a pusher saved by a platform loads in its wall at that heigh
 test('new pushers start Time visible: placed in the World Builder, and generated (owner, 2026-10-31)', () => {
   assert.deepEqual(DANGERS.placedTrigger['pusher-blocker'], { on: 'visible', seconds: 2 });
   for (const roll of [0, 0.3, 0.6, 0.99]) assert.equal(pickTrigger(DANGERS.triggers['pusher-blocker'], roll, 2).on, 'visible');
+});
+
+test("anywhere: a cloud or bees at a spot of their own, still of their platform (owner, 2026-10-31)", () => {
+  const p = { left: 200, right: 400, h: 1000 };
+  const bee: ClimbDanger = { kind: 'chaser', platform: 1, side: 'anywhere', x: 610, h: 1400, trigger: { on: 'touched' } };
+  const spot = dangerSpot(bee, p)!;
+  assert.deepEqual([spot.x, spot.h], [610, 1400], 'its own spot, no side rule');
+  assert.deepEqual(dangerSpot(bee, undefined) && [dangerSpot(bee, undefined)!.x], [610], 'the spot needs no platform');
+  const box = dangerBox(bee, p)!;
+  assert.equal((box.left + box.right) / 2, 610);
+  // Kept inside the playable width, whole px.
+  const set = anywhereAt({ kind: 'punisher', platform: 4, side: 'above', trigger: { on: 'passed' } }, 715.6, 820.4);
+  assert.deepEqual([set.side, set.x, set.h, set.platform], ['anywhere', 690, 820, 4]);
+  // Without a spot yet it waits above its platform.
+  assert.equal(dangerSpot({ kind: 'punisher', platform: 1, side: 'anywhere', trigger: { on: 'passed' } }, p)!.x, 300);
+  // Its triggers are still its platform's.
+  assert.equal(triggerFires(bee, 0, frame({ landedOn: 1 })), true);
+  // The World Builder offers it for clouds and bees; the generator never picks it; the pusher keeps its walls.
+  assert.deepEqual(placeableSidesFor('chaser'), ['above', 'left', 'right', 'anywhere']);
+  assert.deepEqual(placeableSidesFor('pusher-blocker'), ['left', 'right']);
+  assert.ok(!sidesFor('punisher').includes('anywhere'));
+  // Renumbered with its platform, keeping its spot.
+  const moved = renumberDangers([bee], (n) => n + 2)[0];
+  assert.deepEqual(moved, { ...bee, platform: 3 });
 });
 
 test('a trigger by its weights; dangers keep to their platforms when floors are renumbered', () => {

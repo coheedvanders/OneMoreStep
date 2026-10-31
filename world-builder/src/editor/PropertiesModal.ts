@@ -4,7 +4,7 @@ import { BOUNCE_WIDTH, DANGER_NAMES, FALL_LINE_NAMES, WALL_BURY, editorModel, ed
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
-import { DANGER_TRIGGERS, isPusher, sidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
+import { DANGER_TRIGGERS, isPusher, placeableSidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
 // A platform's, wallbounce's or treat's properties in a modal (owner, 2026-10-24: double-click
@@ -260,10 +260,14 @@ export class PropertiesModal {
     kind.addEventListener('change', () => update({ kind: kind.value as DangerKind }));
     const side = el('select');
     const pusher = isPusher(d);
-    for (const s of sidesFor(d.kind)) side.append(el('option', { value: s, textContent: s === 'above' ? 'above it' : pusher ? `${s} wall` : `${s} side`, selected: s === d.side }));
+    // Anywhere (owner, 2026-10-31): a cloud or bees free of the side rule, at its own spot.
+    for (const s of placeableSidesFor(d.kind)) side.append(el('option', { value: s, textContent: s === 'above' ? 'above it' : s === 'anywhere' ? 'anywhere' : pusher ? `${s} wall` : `${s} side`, selected: s === d.side }));
     side.addEventListener('change', () => update({ side: side.value as DangerSide }));
     // A pusher's height (owner, 2026-10-31: placeable anywhere, like a side anchor).
     const height = pusher ? numberInput(d.h, (v) => update({ h: Math.round(v) }), 5) : null;
+    const free = !pusher && d.side === 'anywhere' ? d : null;
+    const across = free ? numberInput(free.x ?? 0, (v) => update({ x: Math.round(v) }), 5) : null;
+    const up = free ? numberInput(free.h ?? 0, (v) => update({ h: Math.round(v) }), 5) : null;
     const names: Record<DangerTriggerOn, string> = { visible: 'time visible', passed: 'passed through', touched: 'platform touched', collision: 'collision' };
     const trigger = el('select');
     for (const t of DANGER_TRIGGERS) trigger.append(el('option', { value: t, textContent: names[t], selected: t === d.trigger.on }));
@@ -295,6 +299,7 @@ export class PropertiesModal {
     this.modal.setContent(
       pusher ? `${DANGER_NAMES[d.kind]} in the ${d.side} wall` : `${DANGER_NAMES[d.kind]} by #${d.platform}`,
       el('div', { className: 'row' }, 'Danger', kind, 'Waits', side, ...(height ? ['Height', height] : [])),
+      ...(across && up ? [el('div', { className: 'row' }, 'X', across, 'Height', up), el('div', { className: 'muted' }, `Its centre. It still belongs to #${free?.platform} (its trigger; the storm strikes there): drag it to move it anywhere.`)] : []),
       el('div', { className: 'row' }, 'Trigger', trigger, ...(seconds ? [seconds, 'sec'] : [])),
       el('div', { className: 'muted' }, `Sets off ${help[d.trigger.on]}. Then: ${d.kind === 'punisher' ? 'the cloud gathers over its platform and strikes it once (a trap for a few seconds)' : d.kind === 'chaser' ? 'a bee flies out and chases the pet once' : 'its arm comes out of the wall and keeps pushing'}.`),
       ...(d.generated ? [el('div', { className: 'muted' }, 'Generated: changing it makes it hand-placed.')] : []),

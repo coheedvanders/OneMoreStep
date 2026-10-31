@@ -6,7 +6,7 @@ Small, verifiable milestones; don't start later mechanics until the current one 
 
 Keeping it short (owner, 2026-10-29): a new milestone gets a heading, the owner's request in one line, and checkboxes with one-line evidence (tests and the check that proved it). Long evidence goes in the task report and commit message, not here. When a milestone is fully done and reviewed, collapse it into a row of "Milestones done" and move its full text to the end of the archive.
 
-Status (2026-10-31): Milestones 0–10c (with 9b–9z14) are built. Nothing has been tested on a real phone yet (Milestone 11); owner playtests and reviews are listed under "Still open".
+Status (2026-10-31): Milestones 0–10c (with 9b–9z15) are built. Nothing has been tested on a real phone yet (Milestone 11); owner playtests and reviews are listed under "Still open".
 
 ## Milestones done
 
@@ -61,6 +61,7 @@ Owner decisions and reviews:
 - Art from the owner: a second world; Pawquake burst and stomp pose; pusher base; flames/lightning, wind, dizzy, icons; a distinct walking-dust sheet and complete short sheets; atlas Story/Characters pages and its look; the words I wrote for the atlas entries.
 - Smart floors (9z13): regenerate the owner's climbs to get them (saved climbs keep their old layout); confirm the temporary values (hard widths, chances' end values, endless bees from #800) and the fewer Peak pushers.
 - Round 6 (9z14), mine to confirm: the words "ATLAS FOUND!", "Platforms stopped falling. . ." and "BIG JUMP!"; a placed pusher's 2 s; the found card's look; generated Peak pushers now ~10 per 600 floors (the full-length arm needs more room).
+- Round 7 (9z15), mine to confirm: 16 mm move buttons on a phone (and whether JUMP should follow); whether an anywhere storm should strike from where it waits; whether the pusher, side anchors or wallbounces want "anywhere" too.
 - Questions: whether records count in atlas climbs; `bouncy` missing from the owner's world.json platform list (kept); discrepancies 17 (store sheet) and 18 (`aura-max` poses).
 
 Not yet verified (all need a real phone unless noted):
@@ -137,12 +138,21 @@ Owner's list: wall rest 0.6 s; finding the atlas "worth it, like the new best"; 
 
 Implemented as intended; edge cases tested; assets and frames verified; nothing unrelated broken; `npm run build` and `npm test` pass (and `npm run dev:builder` runs for World Builder changes); tunable values and decisions documented; the checklist updated.
 
+## Milestone 9z15 — Playtest round 7 (2026-10-31)
+
+Owner's list: bigger left / right buttons sized from research for a 6-foot man's thumb and most adults; ONE MORE STEP! spilling out of the game-over button on small screens; an "anywhere" option for a danger's side that bypasses the side rule. Owner's OK the same day to my plan: layout A (the row kept, `<` `>` 16 mm tall and as wide as it allows), anywhere for storm clouds and bees only; my defaults for the rest (temporary).
+- [x] Move buttons in mm: `moveButtonSize` (`ui/touchSize.ts`, `TOUCH_LAYOUT.move` 16 mm, 6 CSS px per mm, min 128; `tests/touchSize.test.ts`). Browser pane at 375 × 667 (iPhone SE): `<` `>` 146 × 184 px from y 1069; `>` ends at x 340, CARROT starts at 364 (24 px, the two hit slops); JUMP 168 × 128 and CARROT unchanged; SHOP ends at y 993; the ultimate at 808–891. Left-handed: JUMP 28–196, CARROT 228–356, `<` from 380.
+- [x] Labels fit their buttons: `fitWidth` (`ui/hudFont.ts`) on the game-over pill (`RUN.gameOver.pill`), headline and time, the found card's OPEN / CLOSE (`RUN.atlas.found.button`) and the ribbon (NEW BEST!, ATLAS FOUND!). Browser pane: ONE MORE STEP! was 445 px on the 460 px pill with this PC's font, now 392; a 21-letter test label at 320 × 568 fit inside the pill (scale 0.62); ATLAS FOUND! was 425 px on its 400 px ribbon, now 352. The iPhone font (Arial Rounded MT Bold, likely the wider one) not seen.
+- [x] Anywhere: `side: 'anywhere'` with `x`, `h` on `PlatformDanger`; `dangerSpot` uses them; `placeableSidesFor` (generator unchanged), `anywhereAt`; triggers and renumbering keep the platform (`tests/dangers.test.ts`). World Builder (browser pane, atlas climb 01, port 5178): a cloud set to anywhere stayed above #4 (333, 584); dragged by the pointer to (258, 667) with no snapping and took #6, the nearest; drawn there asleep, outlined with its line; selection text "anywhere (at …)"; properties showed Waits anywhere, X and Height; back to "above it" dropped x and h. Test cloud removed and the draft restored; nothing saved to the repo.
+- [ ] On a phone: the buttons' real size and reach, the pet and next landing still visible, the game-over pill with the iPhone font; an anywhere storm or bees in real play (the game's `DangerField` reads the same spot; not played).
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Playtest round 7: `<` `>` sized in real mm (16 mm tall, as wide as the row allows, row layout kept); labels always inside their buttons; an "anywhere" side for storm clouds and bees (free spot, no snapping) (2026-10-31) | Confirmed (owner); implemented (9z15). 16 mm, 6 CSS px per mm, the anywhere danger keeping the nearest platform for triggers and the storm's strike, never generated, the pusher excluded: mine (temporary, OK'd by the owner) |
 | Playtest round 6: wall rest 0.6 s; combo window 90% slower in the air; the atlas found as a moment like a new best; the wall pusher placed anywhere in either wall (a height and a side), its arm never past its own length; pushers start Time visible (placed and generated); a notice at a Falling stop line; +3 charges and +4 mana for landing 6+ m above the take-off (2026-10-31) | Confirmed (owner); implemented (9z14). Pusher triggers without a platform, older pushers at their platform's arm height, a placed pusher's 2 s, the found card's look, "ATLAS FOUND!", "Platforms stopped falling. . .", "BIG JUMP!": mine (temporary, OK'd by the owner) |
 | Smart platform floors: a difficulty from the floor (full at #1000 in endless climbs, 0.3 of it in atlas climbs) widens the normal gap from 240–255 at the bottom to 315–330, narrows platforms, raises leaf, falling, fading, storm and bee chances; bees also unlisted in endless climbs; replaces the 100-floor ramp (2026-10-30) | Confirmed (owner); implemented (9z13). The easy gap 240–255 (owner: smaller at low floors), widths 90–160, older-spacing rises 134–184, the chances' end values (leaf 2, 25%, 22%, 12%, 10%), endless bees from #800: mine (temporary) |
 | Falling start / Falling stop lines in the World Builder: they start and stop the collapse wave; any line turns off the #300 start (endless random floors keep it); several pairs; hand-placed only; "Platforms starting falling. . ." when passing a start; a stop's notice since 9z14 (2026-10-30) | Confirmed; implemented (9z12). Order rule (start, stop… from the bottom), a start deleting its stop, test-play inside a stretch without text, notice 36 px / 1.5 s, line look: mine (temporary) |
