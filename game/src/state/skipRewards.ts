@@ -11,7 +11,7 @@ export interface SkipRewardRules {
   manaPerExtra: number; // and per floor past it
 }
 
-// A big jump (owner, 2026-10-31: "jumped 6+ metres and landed on a platform"): a jump
+// A big jump (owner, 2026-10-31: "jumped 6+ metres and landed on a platform"; 7 m since the balance pass): a jump
 // from the ground whose landing, on a numbered platform, is at least `metres` above its
 // take-off, as the jump meter shows it (`pxPerMetre`). The landing's height counts, not
 // the peak, so a high jump back onto the same platform earns nothing. RUN.jumpReward.

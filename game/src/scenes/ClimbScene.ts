@@ -856,7 +856,7 @@ export class ClimbScene extends Phaser.Scene {
     this.giveManaAndCharges(CHASER.outrun.mana, CHASER.outrun.charges, RUN.copy.outran);
   }
 
-  // A big jump (owner, 2026-10-31; RUN.jumpReward): landed 6 m or more above its take-off.
+  // A big jump (owner, 2026-10-31; RUN.jumpReward): landed 7 m or more above its take-off.
   private bigJumpReward(): void {
     this.giveManaAndCharges(RUN.jumpReward.mana, RUN.jumpReward.charges, RUN.copy.bigJump);
   }
