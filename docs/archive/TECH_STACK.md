@@ -852,3 +852,4 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 - §3 Input: "buttons 128 px (JUMP 168 × 128), 28 px margin, 12 px hit slop, up to 5 touches; skill button 32 px left of JUMP."
 - §7 Dangers: "`ClimbDanger` = `PlatformDanger { kind: 'punisher'|'chaser', platform (1-based), side: 'above'|'left'|'right', trigger, generated? }`"
 - §3 `RUN`: "combo via `FloorCombo.land` and `update(dt, grounded)`"
+- §7 Climb format: "walls `{ …, generated? }` with side and bury (`wallAnchor.ts`)"

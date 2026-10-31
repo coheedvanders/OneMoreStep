@@ -96,6 +96,9 @@ export interface ClimbWall {
   bottomH: number;
   topH: number;
   generated?: true;
+  // Standing free of the sides (owner, 2026-10-31: "anywhere"; levels/wallAnchor.ts
+  // freeWallAt): the editor keeps it where it is put instead of anchoring it to a side.
+  anywhere?: true;
 }
 
 // A wall pusher's arm in the run (owner, 2026-10-24; levels/pushers.ts, placed as a

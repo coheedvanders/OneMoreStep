@@ -4,7 +4,7 @@ import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from 
 import { anywhereAt, dangerSpot, isPusher, placeableSidesFor, renumberDangers, sidesFor, upgradeDangers, type ClimbDanger, type DangerKind, type DangerSide, type DangerTrigger, type PlatformDangerKind, type PusherSide } from '../../../shared/src/levels/dangers';
 import { DANGERS } from '../../../shared/src/config/dangerConfig';
 import { anchorSpan } from '../../../shared/src/levels/sideAnchor';
-import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
+import { anchoredFace, anchorWallAt, freeWallAt, reanchorWall, wallBury, wallCentre, wallSide } from '../../../shared/src/levels/wallAnchor';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
 import { stageAt } from '../../../shared/src/levels/stageAllow';
 import { TREATS } from '../../../game/src/config/abilityConfig';
@@ -76,11 +76,11 @@ export const WALL_BURY: readonly [number, number] = [0, 0.8];
 
 // The face a side anchor grows from (owner, 2026-10-28: "make the side anchor platform
 // anchorable to wall bounce too"): the face of a wallbounce on its side at its height (the
-// one standing furthest in), else none (the world's edge).
+// one standing furthest in; never one set anywhere), else none (the world's edge).
 function anchorFace(p: ClimbPlatform, walls: readonly ClimbWall[]): number | undefined {
   const corePer = wallShape().corePerHeight;
   const faces = walls
-    .filter((w) => wallSide(w) === p.anchor && p.h >= w.bottomH && p.h <= w.topH && wallBury(w, corePer * (w.topH - w.bottomH)) > -0.05)
+    .filter((w) => !w.anywhere && wallSide(w) === p.anchor && p.h >= w.bottomH && p.h <= w.topH && wallBury(w, corePer * (w.topH - w.bottomH)) > -0.05)
     .map((w) => w.faceX);
   if (!faces.length) return undefined;
   return p.anchor === 'left' ? Math.max(...faces) : Math.min(...faces);
@@ -823,13 +823,23 @@ class EditorModel {
   // A wallbounce is always on a side, its face into the playable area (owner, 2026-10-28):
   // a move (`faceX`) puts it on the side nearer its face, buried by how far in the face
   // stands (WALL_BURY); a resize keeps its side and how much is buried. Side anchors at its
-  // height follow its face.
-  updateWall(index: number, patch: Partial<ClimbWall>, recheck = true): void {
+  // height follow its face. One set anywhere (owner, 2026-10-31) stands free: `centreX`
+  // moves it (else it keeps its middle); `anywhere: undefined` puts it back on a side.
+  updateWall(index: number, patch: Partial<ClimbWall> & { centreX?: number }, recheck = true): void {
     if (!this.isWallEditable(index)) return;
     const before = this.climb.walls[index];
-    const next = { ...before, ...patch };
+    const { centreX, ...rest } = patch;
+    const next: ClimbWall = { ...before, ...rest };
+    if (!next.anywhere) delete next.anywhere;
     const corePer = wallShape().corePerHeight;
-    this.climb.walls[index] = patch.faceX !== undefined ? anchorWallAt(next, patch.faceX, corePer, WALL_BURY) : reanchorWall(next, before, corePer, WALL_BURY);
+    const centre = centreX ?? wallCentre(before, corePer * (before.topH - before.bottomH));
+    this.climb.walls[index] = next.anywhere
+      ? freeWallAt(next, centre, corePer)
+      : patch.faceX !== undefined
+        ? anchorWallAt(next, patch.faceX, corePer, WALL_BURY)
+        : before.anywhere
+          ? anchorWallAt(next, centre, corePer, WALL_BURY)
+          : reanchorWall(next, before, corePer, WALL_BURY);
     this.settleAnchors();
     if (recheck) this.recheck();
     this.changed(recheck);

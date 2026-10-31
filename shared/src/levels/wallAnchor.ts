@@ -38,6 +38,21 @@ export function anchorWallAt(w: ClimbWall, x: number, corePerHeight: number, bur
   return { ...w, ...anchoredFace(side, core, Math.min(bury[1], Math.max(bury[0], wanted))) };
 }
 
+// The middle of a trunk's solid body (its core runs from the face back, away from faceDir).
+export function wallCentre(w: Pick<ClimbWall, 'faceX' | 'faceDir'>, core: number): number {
+  return w.faceX - (w.faceDir * core) / 2;
+}
+
+// A trunk standing anywhere (owner, 2026-10-31: the wallbounce's "On the" anywhere,
+// bypassing the side rule): its body centred at `x`, kept wholly inside the world, its
+// straight face toward the wider open side (TEMPORARY rule; both faces bounce).
+export function freeWallAt(w: ClimbWall, x: number, corePerHeight: number): ClimbWall {
+  const core = corePerHeight * (w.topH - w.bottomH);
+  const centre = Math.min(WORLD_WIDTH - core / 2, Math.max(core / 2, x));
+  const faceDir: -1 | 1 = centre < WORLD_WIDTH / 2 ? 1 : -1;
+  return { ...w, anywhere: true, faceDir, faceX: Math.round(centre + (faceDir * core) / 2) };
+}
+
 // The same trunk on its side again (after a resize changed its core), keeping its bury.
 export function reanchorWall(w: ClimbWall, before: ClimbWall, corePerHeight: number, bury: readonly [number, number]): ClimbWall {
   const share = Math.min(bury[1], Math.max(bury[0], wallBury(before, corePerHeight * (before.topH - before.bottomH))));

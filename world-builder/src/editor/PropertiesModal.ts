@@ -3,7 +3,7 @@ import { el, Modal, numberInput } from './editorDom';
 import { BOUNCE_WIDTH, DANGER_NAMES, FALL_LINE_NAMES, WALL_BURY, editorModel, editorWorld, TYPE_NAMES, typeNameOf, typePatch, type TypeName } from './editorModel';
 import { MUSHROOM } from '../../../game/src/config/platformConfig';
 import { wallShape } from '../../../game/src/platforms/WallBounceSurface';
-import { anchoredFace, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
+import { anchoredFace, wallBury, wallCentre, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor';
 import { DANGER_TRIGGERS, isPusher, placeableSidesFor, type DangerKind, type DangerSide, type DangerTrigger, type DangerTriggerOn } from '../../../shared/src/levels/dangers';
 import { TEXT_FONTS } from '../../../game/src/ui/textFonts';
 
@@ -321,14 +321,20 @@ export class PropertiesModal {
       editorModel.updateWall(index, patch);
       this.edited();
     };
-    // Always on a side, its face into the playable area (owner, 2026-10-28): the side, how
-    // much of it is buried in the edge, and its size (height).
+    // On a side, its face into the playable area (owner, 2026-10-28): the side, how much of
+    // it is buried in the edge, and its size (height). Or anywhere (owner, 2026-10-31: free
+    // of the side rule): its middle's X instead of the bury.
     const corePer = wallShape().corePerHeight;
     const core = corePer * (w.topH - w.bottomH);
     const bury = Math.max(0, Math.round(wallBury(w, core) * 100));
+    const free = !!w.anywhere;
     const side = el('select');
-    for (const v of ['left', 'right'] as const) side.append(el('option', { value: v, textContent: `${v} side`, selected: wallSide(w) === v }));
-    side.addEventListener('change', () => update({ faceX: anchoredFace(side.value as WallSide, core, bury / 100).faceX }));
+    for (const v of ['left', 'right'] as const) side.append(el('option', { value: v, textContent: `${v} side`, selected: !free && wallSide(w) === v }));
+    side.append(el('option', { value: 'anywhere', textContent: 'anywhere', selected: free }));
+    side.addEventListener('change', () =>
+      update(side.value === 'anywhere' ? { anywhere: true } : { anywhere: undefined, faceX: anchoredFace(side.value as WallSide, core, Math.min(WALL_BURY[1], Math.max(WALL_BURY[0], bury / 100))).faceX }),
+    );
+    const across = numberInput(Math.round(wallCentre(w, core)), (v) => update({ centreX: Math.round(v) }), 5);
     const buried = numberInput(bury, (v) => update({ faceX: anchoredFace(wallSide(w), core, Math.min(WALL_BURY[1], Math.max(WALL_BURY[0], v / 100))).faceX }), 5);
     const height = numberInput(w.topH - w.bottomH, (v) => update({ topH: w.bottomH + Math.max(150, Math.round(v)) }), 10);
     const remove = el('button', { className: 'danger', textContent: 'Delete wallbounce' });
@@ -339,9 +345,11 @@ export class PropertiesModal {
     });
     this.modal.setContent(
       `Wallbounce ${index + 1}`,
-      el('div', { className: 'row' }, 'On the', side, 'Buried %', buried, el('span', { className: 'muted' }, `(0–${WALL_BURY[1] * 100}; the face is ${Math.round(core * (1 - bury / 100))} px in)`)),
+      free
+        ? el('div', { className: 'row' }, 'On the', side, 'X (its middle)', across)
+        : el('div', { className: 'row' }, 'On the', side, 'Buried %', buried, el('span', { className: 'muted' }, `(0–${WALL_BURY[1] * 100}; the face is ${Math.round(core * (1 - bury / 100))} px in)`)),
       el('div', { className: 'row' }, 'Bottom', numberInput(w.bottomH, (v) => update({ bottomH: Math.round(v) }), 10), 'Size (height)', height),
-      el('div', { className: 'muted' }, 'Drag it across to change its side and how deep it is buried; drag its top or bottom end to resize it. Its face always points into the playable area. Wallbounces are checked by playing: the checker only warns next to them.'),
+      el('div', { className: 'muted' }, `${free ? 'Anywhere: drag it to any place in the playable area (no snapping); its straight face turns toward the wider open side. Side anchors only grow from wallbounces on a side.' : 'Drag it across to change its side and how deep it is buried. Its face always points into the playable area.'} Drag its top or bottom end to resize it. Wallbounces are checked by playing: the checker only warns next to them.`),
       el('div', { className: 'row' }, remove),
     );
   }

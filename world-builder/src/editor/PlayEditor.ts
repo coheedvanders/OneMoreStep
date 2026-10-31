@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { WORLD_WIDTH } from '../../../shared/src/levels/climb';
 import { wallCoreWidth, wallShape } from '../../../game/src/platforms/WallBounceSurface';
-import { anchorWallAt, reanchorWall } from '../../../shared/src/levels/wallAnchor';
+import { anchorWallAt, freeWallAt, reanchorWall, wallCentre } from '../../../shared/src/levels/wallAnchor';
 import type { ClimbWall } from '../../../shared/src/levels/climb';
 import type { ClimbScene } from '../../../game/src/scenes/ClimbScene';
 import { ensureHudFont, hudText } from '../../../game/src/ui/hudFont';
@@ -410,9 +410,17 @@ class PlayEditor {
     const w = editorModel.climb.walls[index];
     const d = this.drag;
     const corePer = wallShape().corePerHeight;
+    // (One set anywhere, owner 2026-10-31: free, its middle following the drag.)
+    if (d?.type === 'wall' && d.index === index && d.moved && w.anywhere) return freeWallAt({ ...w, bottomH: d.bottom, topH: d.bottom + (w.topH - w.bottomH) }, this.dragWallCentre(w, d.x), corePer);
     if (d?.type === 'wall' && d.index === index && d.moved) return anchorWallAt({ ...w, bottomH: d.bottom, topH: d.bottom + (w.topH - w.bottomH) }, d.x, corePer, WALL_BURY);
+    if (d?.type === 'wallResize' && d.index === index && d.moved && w.anywhere) return freeWallAt({ ...w, bottomH: d.bottom, topH: d.top }, wallCentre(w, corePer * (w.topH - w.bottomH)), corePer);
     if (d?.type === 'wallResize' && d.index === index && d.moved) return reanchorWall({ ...w, bottomH: d.bottom, topH: d.top }, w, corePer, WALL_BURY);
     return w;
+  }
+
+  // Where a dragged anywhere trunk's middle is, from its face's dragged place `faceX`.
+  private dragWallCentre(w: ClimbWall, faceX: number): number {
+    return wallCentre({ faceX, faceDir: w.faceDir }, wallShape().corePerHeight * (w.topH - w.bottomH));
   }
 
   // The two measured (the selected one first), when both still exist.
@@ -438,7 +446,7 @@ class PlayEditor {
       const l = editorModel.climb.fallLines?.[sel.index];
       return l ? `${FALL_LINE_NAMES[l.kind]} line at height ${l.h} (drag it up or down; double-click for its properties).` : 'Nothing selected.';
     }
-    if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected.`;
+    if (sel.type === 'wall') return `Wallbounce ${sel.index + 1} selected${editorModel.climb.walls[sel.index]?.anywhere ? ', anywhere (drag it anywhere)' : ''}.`;
     if (sel.type === 'treat') return 'Treat selected.';
     if (sel.type === 'text') return `Text "${editorModel.climb.texts?.[sel.index]?.text ?? ''}" selected.`;
     if (sel.type === 'danger') {
@@ -1023,7 +1031,8 @@ class PlayEditor {
       }
     } else {
       const w = editorModel.climb.walls[drag.index];
-      editorModel.updateWall(drag.index, { faceX: drag.x, bottomH: drag.bottom, topH: drag.bottom + (w.topH - w.bottomH) });
+      const to = { bottomH: drag.bottom, topH: drag.bottom + (w.topH - w.bottomH) };
+      editorModel.updateWall(drag.index, w.anywhere ? { ...to, centreX: this.dragWallCentre(w, drag.x) } : { ...to, faceX: drag.x });
     }
     this.reload();
   }

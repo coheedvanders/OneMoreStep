@@ -11,7 +11,7 @@ import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { anchorSpan } from '../shared/src/levels/sideAnchor.ts';
-import { anchoredFace, anchorWallAt, reanchorWall, wallBury, wallSide } from '../shared/src/levels/wallAnchor.ts';
+import { anchoredFace, anchorWallAt, freeWallAt, reanchorWall, wallBury, wallCentre, wallSide } from '../shared/src/levels/wallAnchor.ts';
 
 const CORE_PER = 431 / 1215;
 const P: ReachParams = {
@@ -89,4 +89,20 @@ test('every stage gets a wall-bounce gate, the endless one at least every 150 fl
     const ws = climb.walls;
     ws.forEach((a, i) => ws.slice(i + 1).forEach((b) => assert.ok(a.faceDir === b.faceDir || a.bottomH >= b.topH + 150 || b.bottomH >= a.topH + 150, `seed ${seed}: trunks facing each other at ${a.bottomH}–${a.topH} and ${b.bottomH}–${b.topH}`)));
   }
+});
+
+test('a wallbounce set anywhere (owner, 2026-10-31): free of the sides, kept inside the world, its face toward the wider side', () => {
+  const corePer = 0.5; // a 400 px tall trunk is 200 px of solid body
+  const w = { faceX: 120, faceDir: 1 as const, bottomH: 1000, topH: 1400 };
+  assert.equal(wallCentre(w, 200), 20, 'its body runs back from the face');
+  // Centred where asked; left of the middle, the face points right (into the wider side).
+  const left = freeWallAt(w, 250, corePer);
+  assert.deepEqual(left, { ...w, anywhere: true, faceDir: 1, faceX: 350 });
+  assert.equal(wallCentre(left, 200), 250);
+  // Right of the middle, the face points left.
+  const right = freeWallAt(w, 500, corePer);
+  assert.deepEqual([right.faceDir, right.faceX, wallCentre(right, 200)], [-1, 400, 500]);
+  // Never past the edges: a body 200 wide centres at least 100 in.
+  assert.equal(wallCentre(freeWallAt(w, 5, corePer), 200), 100);
+  assert.equal(wallCentre(freeWallAt(w, 715, corePer), 200), 620);
 });
