@@ -195,7 +195,8 @@ Current decisions only, newest first; superseded rows and their history are in t
 
 | Decision | Status |
 |---|---|
-| Leaderboards show one row per player, their best for that board (2026-11-02; was per run) | Confirmed (owner). Not implemented: needs the API change; dev returned 3 rows for one player on the endless board, each its own runId. |
+| Ships as a packaged mobile app (2026-11-02): the browser build has proved the game playable; Android first, tested on the owner's phone. No recovery code for now; saves move to native storage (Capacitor Preferences, device ID in the iOS Keychain) as a later step, sign-in decided near launch | Confirmed (owner: "time to build the mobile package"; storage plan recommended, not yet built). |
+| Leaderboards show one row per player, their best for that board (2026-11-02; was per run) | Confirmed (owner); implemented in the API. Checked on dev: endless 5 rows for 2 players before, 2 rows after, atlas 2 rows; no game code needed. |
 | Side anchor walkable end to end (2026-11-02): solid from the edge or trunk face to the leaves' edge, flat at the walkable top | Confirmed (owner chose the leaf edge); implemented (9z19). Generator and reach checks unchanged, so they don't see the wider span (owner: leave as is). |
 | Side anchor never looks detached (2026-11-02): the wood runs past its cut end to beyond the screen's side, or behind a trunk's face | Confirmed (owner asked); implemented (9z19). Stretched look on wide screens: owner OK, 2026-11-02. |
 | Backend API (2026-11-02): silent guest `Climber_xxxxxx`; 403/404 stop sending, no reset; atlas submits on completion (fastest time), endless at game over or leaving from the menu at floor 1+; never the random run, test-plays, dev rooms; blank country when the locale has none; a board per world's climb type by `worldId` | Confirmed (owner); implemented (9z18), confirmed on dev except a real 429. Delays, retry and poll counts: mine (temporary, `ONLINE`) |

@@ -7,7 +7,7 @@ import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 
 // The selected world's leaderboards (owner, 2026-11-02; GAME_DESIGN.md §10.6): ENDLESS and
-// ATLAS tabs, the first page only. A player can appear several times (ranks are per run), and
+// ATLAS tabs, the first page only. One row per player, their best (the API's rule), and
 // a name, country or picture can be missing. Each tab loads once per opening; a failure offers
 // to try again.
 
