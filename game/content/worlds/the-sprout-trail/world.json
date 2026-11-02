@@ -474,6 +474,8 @@
       "bbox": [141, 529, 1945, 1475],
       "walkableTop": 920,
       "surfaceX": [520, 1290],
+      "solidX": [141, 1826],
+      "rootX": 195,
       "name": "Side branch",
       "description": "A branch growing from the side of the giant tree. Land on it and it may shake loose a leaf, a mote or a little ultimate charge."
     }

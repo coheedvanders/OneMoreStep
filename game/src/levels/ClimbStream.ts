@@ -1,18 +1,20 @@
 import type Phaser from 'phaser';
-import { COLLAPSE_WAVE, MUSHROOM, ONE_WAY } from '../config/platformConfig';
+import { COLLAPSE_WAVE, MUSHROOM, ONE_WAY, SIDE_ANCHOR } from '../config/platformConfig';
+import { currentWorld } from '../content/content';
 import type { GroundSupport, Pet } from '../entities/Pet';
 import { FadingPlatform, FallingPlatform } from '../platforms/BehaviorPlatforms';
 import { BouncyMushroom } from '../platforms/BouncyMushroom';
 import { MovingPlatform } from '../platforms/MovingPlatform';
-import { addSideAnchorArt, addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
+import { addSideAnchorArt, addSideAnchorRoot, addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '../platforms/StandardPlatform';
 import { StoreStall, type StallArt } from '../platforms/StoreStall';
 import { TemporaryLeaf } from '../platforms/TemporaryLeaf';
 import { DangerField, type DangerActions, type DangerLooks } from './DangerField';
 import { WallBounceSurface } from '../platforms/WallBounceSurface';
 import { restsOn } from '../platforms/contact';
+import { anchorSolid, growsFromWorldEdge } from '../../../shared/src/levels/sideAnchor';
 import type { MoveIntent } from '../systems/InputController';
 import { WallBounce } from '../systems/WallBounce';
-import type { Climb, ClimbMushroom, ClimbPlatform, ClimbWall } from '../../../shared/src/levels/climb';
+import { WORLD_WIDTH, type Climb, type ClimbMushroom, type ClimbPlatform, type ClimbWall } from '../../../shared/src/levels/climb';
 import type { ClimbDanger } from '../../../shared/src/levels/dangers';
 import { heightRange, leafPlacement, ledgePlacement, moverPlacement, wallPlacement } from './climbPlacements';
 import { worldContent } from '../content/content';
@@ -41,6 +43,9 @@ interface Spawned {
   index: number;
   top: number; // highest walkable height along its path (for despawning)
   surface(): { left: number; right: number; top: number };
+  // A side anchor's collision reaches past its surface (shared/src/levels/sideAnchor.ts).
+  solid?: { left: number; right: number };
+  root?: Phaser.GameObjects.Image; // and its wood runs on past its cut end
   mushroom?: BouncyMushroom;
   stall?: StoreStall;
   label?: Phaser.GameObjects.Text;
@@ -304,7 +309,7 @@ export class ClimbStream {
 
   // A platform's current surface, a collapsing one where it has sunk to.
   private surfaceOf(s: Spawned): { left: number; right: number; top: number } {
-    const top = s.surface();
+    const top = { ...s.surface(), ...s.solid };
     return s.followsBody || !s.sink ? top : { ...top, top: top.top + s.sink };
   }
 
@@ -337,6 +342,13 @@ export class ClimbStream {
     return null;
   }
 
+  // What the pet can stand on of platform n, if it is built and not collapsing: a side
+  // anchor's solid stretch, otherwise its surface.
+  liveStandable(n: number): { left: number; right: number; top: number } | null {
+    const s = this.spawned.get(n - 1);
+    return s && !s.collapsed ? this.surfaceOf(s) : null;
+  }
+
   // Platform n's surface (world coordinates) if it is built and not collapsing.
   liveSurface(n: number): { left: number; right: number; top: number } | null {
     const s = this.spawned.get(n - 1);
@@ -351,6 +363,7 @@ export class ClimbStream {
     if (!art || !('setTint' in art)) return;
     const base = this.tintFor(n - 1);
     art.setTint(tint === null ? base : multiply(base, tint));
+    s?.root?.setTint(tint === null ? base : multiply(base, tint));
   }
 
   heightOf(n: number): number | undefined {
@@ -466,7 +479,11 @@ export class ClimbStream {
     }
     // A side anchor draws its branch (the standard art without the world's branch art).
     const art = ((p.anchor && addSideAnchorArt(scene, placement, p.anchor)) || addStandardPlatformArt(scene, placement)).setTint(this.tintFor(index));
-    const zone = addSurfaceBody(scene, p.left, p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
+    // Collision is the branch's solid stretch; the climb's surface still places everything else.
+    const anchorArt = currentWorld().platforms.sideAnchor;
+    const solid = p.anchor && anchorArt ? anchorSolid({ left: p.left, right: p.right, anchor: p.anchor }, anchorArt) : undefined;
+    const root = p.anchor && anchorArt ? addSideAnchorRoot(scene, placement, p.anchor, growsFromWorldEdge({ left: p.left, right: p.right, anchor: p.anchor }, anchorArt, WORLD_WIDTH) ? SIDE_ANCHOR.rootPastEdgePx : SIDE_ANCHOR.rootPastTrunkPx)?.setTint(this.tintFor(index)) : undefined;
+    const zone = addSurfaceBody(scene, solid?.left ?? p.left, solid?.right ?? p.right, placement.topY, standardPlatformDepth(placement.surfaceWidth), ONE_WAY.standard);
     const collider = this.collide(zone);
     const surface = { left: p.left, right: p.right, top: placement.topY };
     const mushroom = p.mushroom ? this.addMushroom(surface, p.mushroom) : undefined;
@@ -475,9 +492,11 @@ export class ClimbStream {
       index,
       top,
       surface: () => surface,
+      solid,
       mushroom: mushroom?.mushroom,
       stall,
-      visuals: () => [art, ...(mushroom?.mushroom.visuals ?? []), ...(stall?.visuals ?? [])],
+      visuals: () => [art, ...(root ? [root] : []), ...(mushroom?.mushroom.visuals ?? []), ...(stall?.visuals ?? [])],
+      root: root ?? undefined,
       colliders: [collider, ...(mushroom ? [mushroom.collider] : [])],
       zone,
       // Its mushroom keeps launching while the platform sinks (see updateCollapses).
@@ -485,6 +504,7 @@ export class ClimbStream {
       destroy: () => {
         collider.destroy();
         art.destroy();
+        root?.destroy();
         zone.destroy();
         mushroom?.destroy();
         stall?.destroy();

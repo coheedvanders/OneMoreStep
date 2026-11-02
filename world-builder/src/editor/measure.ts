@@ -99,3 +99,16 @@ export function platformSurface(px: Pixels, cover = 0.6): { bbox: Box; walkableT
   const [a, b] = extent(Math.min(bottom - 1, walkableTop + 8));
   return { bbox, walkableTop, surfaceX: [Math.max(left, a), Math.max(a, b) + 1] };
 }
+
+// How far a side anchor's art runs at walkable height, from its bare end (the box's left)
+// through the surface to where nothing is left within `tolerance` px of the top: the
+// stretch the pet can stand on (owner, 2026-11-02).
+export function anchorSolidX(px: Pixels, s: { bbox: Box; walkableTop: number; surfaceX: [number, number] }, tolerance = 20, alpha = 128): [number, number] {
+  const near = (x: number): boolean => {
+    for (let y = Math.max(0, s.walkableTop - tolerance); y <= Math.min(px.height - 1, s.walkableTop + tolerance); y++) if (alphaAt(px, x, y) >= alpha) return true;
+    return false;
+  };
+  let end = s.surfaceX[1];
+  while (end < s.bbox[2] && near(end)) end++;
+  return [s.bbox[0], end];
+}

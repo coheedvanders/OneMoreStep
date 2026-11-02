@@ -10,7 +10,7 @@ import { validateWorld } from '../shared/src/content/schema.ts';
 import { endlessChunk, randomClimb } from '../shared/src/levels/generator.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
-import { anchorSpan } from '../shared/src/levels/sideAnchor.ts';
+import { anchorSolid, anchorSpan, growsFromWorldEdge } from '../shared/src/levels/sideAnchor.ts';
 import { anchoredFace, anchorWallAt, freeWallAt, reanchorWall, wallBury, wallCentre, wallSide } from '../shared/src/levels/wallAnchor.ts';
 
 const CORE_PER = 431 / 1215;
@@ -47,6 +47,29 @@ test('a side anchor grows from the world\'s edge, or from a trunk\'s face', () =
   assert.deepEqual(anchorSpan('left', 100, art, 720), { left: 20, right: 120 });
   assert.deepEqual(anchorSpan('left', 100, art, 720, 150), { left: 170, right: 270 });
   assert.deepEqual(anchorSpan('right', 100, art, 720, 600), { left: 480, right: 580 });
+});
+
+// The owner's report (2026-11-02): a gap at the anchored end, and a branch that visibly
+// reached but didn't hold. The solid stretch runs from the edge or trunk face out to the
+// leaves' edge, on either side, for every width.
+test('a side anchor is solid from the edge or trunk face to the leaves\' edge', () => {
+  const art = savedWorld().platforms.sideAnchor!;
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
+  for (const w of [101, 140, 187, 233]) {
+    const out = ((art.solidX[1] - art.bbox[0]) * w) / (art.surfaceX[1] - art.surfaceX[0]);
+    const left = anchorSolid({ ...anchorSpan('left', w, art, 720), anchor: 'left' }, art);
+    near(left.left, 0);
+    near(left.right, out);
+    const right = anchorSolid({ ...anchorSpan('right', w, art, 720), anchor: 'right' }, art);
+    near(right.right, 720);
+    near(right.left, 720 - out);
+    near(anchorSolid({ ...anchorSpan('left', w, art, 720, 120), anchor: 'left' }, art).left, 120);
+    near(anchorSolid({ ...anchorSpan('right', w, art, 720, 600), anchor: 'right' }, art).right, 600);
+    assert.ok(growsFromWorldEdge({ ...anchorSpan('left', w, art, 720), anchor: 'left' }, art, 720));
+    assert.ok(growsFromWorldEdge({ ...anchorSpan('right', w, art, 720), anchor: 'right' }, art, 720));
+    assert.ok(!growsFromWorldEdge({ ...anchorSpan('left', w, art, 720, 120), anchor: 'left' }, art, 720));
+    assert.ok(!growsFromWorldEdge({ ...anchorSpan('right', w, art, 720, 600), anchor: 'right' }, art, 720));
+  }
 });
 
 test('generated trunks take the world\'s height range when it sets one', () => {

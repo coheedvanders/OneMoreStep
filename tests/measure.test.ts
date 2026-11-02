@@ -2,7 +2,7 @@
 // sheet, a platform's box, walkable top and surface.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { platformSurface, sheetFrames, visibleBox, type Pixels } from '../world-builder/src/editor/measure.ts';
+import { anchorSolidX, platformSurface, sheetFrames, visibleBox, type Pixels } from '../world-builder/src/editor/measure.ts';
 
 // A transparent image with opaque rectangles [left, top, right, bottom) painted in.
 function image(width: number, height: number, rects: [number, number, number, number][]): Pixels {
@@ -45,4 +45,10 @@ test("a platform's walkable top sits under tufts sticking up, its surface under 
     [20, 30, 180, 80],
   ]);
   assert.deepEqual(platformSurface(px), { bbox: [20, 20, 180, 80], walkableTop: 30, surfaceX: [20, 180] });
+});
+
+test('a side anchor is solid from its bare end to where the art leaves walkable height', () => {
+  // A branch at y 50 from x 10, leaves to x 150 at that height, a sprig higher up to x 190.
+  const px = image(200, 200, [[10, 50, 100, 90], [100, 40, 150, 90], [150, 0, 190, 10]]);
+  assert.deepEqual(anchorSolidX(px, { bbox: [10, 0, 190, 90], walkableTop: 50, surfaceX: [40, 100] }), [10, 150]);
 });

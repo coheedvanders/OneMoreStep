@@ -33,3 +33,20 @@ export function anchorSpan(side: 'left' | 'right', width: number, art: { bbox: r
   const edge = edgeX ?? (side === 'left' ? 0 : worldWidth);
   return side === 'left' ? { left: edge + gap, right: edge + gap + width } : { left: edge - gap - width, right: edge - gap };
 }
+
+// The stretch of a side anchor the pet can stand on (owner, 2026-11-02: no gap at the end
+// it grows from, and a landing that reaches the leaves holds): art.solidX around the
+// climb's surface at the art's scale, mirrored on the right.
+export function anchorSolid(p: { left: number; right: number; anchor: 'left' | 'right' }, art: { surfaceX: readonly number[]; solidX: readonly number[] }): { left: number; right: number } {
+  const scale = (p.right - p.left) / (art.surfaceX[1] - art.surfaceX[0]);
+  const back = (art.surfaceX[0] - art.solidX[0]) * scale;
+  const out = (art.solidX[1] - art.surfaceX[1]) * scale;
+  return p.anchor === 'left' ? { left: p.left - back, right: p.right + out } : { left: p.left - out, right: p.right + back };
+}
+
+// Whether a side anchor grows from the world's edge rather than a trunk's face: its bare
+// end, at the art's scale, lands on the edge (within rounding).
+export function growsFromWorldEdge(p: { left: number; right: number; anchor: 'left' | 'right' }, art: { bbox: readonly number[]; surfaceX: readonly number[] }, worldWidth: number): boolean {
+  const flush = anchorSpan(p.anchor, p.right - p.left, art, worldWidth);
+  return Math.abs(flush.left - p.left) <= 2;
+}

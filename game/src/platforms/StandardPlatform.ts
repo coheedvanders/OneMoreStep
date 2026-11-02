@@ -7,6 +7,7 @@ import { currentWorld, textureKey } from '../content/content';
 // horizontal extent, in source pixels.
 const art = () => currentWorld().platforms.standard;
 const TRIM_FRAME = 'trimmed';
+const ROOT_FRAME = 'root';
 
 export interface PlatformPlacement {
   centerX: number;
@@ -54,6 +55,25 @@ export function addSideAnchorArt(scene: Phaser.Scene, p: PlatformPlacement, side
     .setOrigin(0, 0)
     .setScale(scale)
     .setFlipX(side === 'right')
+    .setDepth(1);
+}
+
+// The branch's wood carried on past its cut end by `length` px (owner, 2026-11-02: it looked
+// detached): a thin slice of the art at rootX, stretched outward and drawn over the cut end.
+export function addSideAnchorRoot(scene: Phaser.Scene, p: PlatformPlacement, side: 'left' | 'right', length: number): Phaser.GameObjects.Image | null {
+  const ANCHOR = currentWorld().platforms.sideAnchor;
+  if (!ANCHOR || !scene.textures.exists(textureKey(ANCHOR.image))) return null;
+  const texture = scene.textures.get(textureKey(ANCHOR.image));
+  const [, y0, , y1] = ANCHOR.bbox;
+  const SLICE = 4;
+  if (!texture.has(ROOT_FRAME)) texture.add(ROOT_FRAME, 0, ANCHOR.rootX, y0, SLICE, y1 - y0);
+  const scale = p.surfaceWidth / (ANCHOR.surfaceX[1] - ANCHOR.surfaceX[0]);
+  const fromMiddle = ((ANCHOR.surfaceX[0] + ANCHOR.surfaceX[1]) / 2 - ANCHOR.rootX) * scale;
+  const x = side === 'left' ? p.centerX - fromMiddle - length : p.centerX + fromMiddle;
+  return scene.add
+    .image(x, p.topY - (ANCHOR.walkableTop - y0) * scale, texture.key, ROOT_FRAME)
+    .setOrigin(0, 0)
+    .setScale(length / SLICE, scale)
     .setDepth(1);
 }
 

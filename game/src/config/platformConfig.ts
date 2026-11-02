@@ -220,6 +220,10 @@ export const SIDE_ANCHOR = {
   ultimateCharge: 10,
   moteSidePx: 110, // a mote comes out this far beside the pet, toward the middle
   orbAbovePx: 150, // the orb starts this far above the platform (over the pet's head)
+  // How far the branch's wood runs past what it grows from (owner, 2026-11-02): past the
+  // world's edge to beyond any screen's side, or just behind a trunk's face.
+  rootPastEdgePx: 1400,
+  rootPastTrunkPx: 40,
   nothingMs: 2000, // "nothing here" shows this long below the platform, then fades
   nothingFadeMs: 400,
   orb: { radius: 26, riseMs: 450, risePx: 90, lifeMs: 5000, pickupRadius: 40, color: 0xffc93c },

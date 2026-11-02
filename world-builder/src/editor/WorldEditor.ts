@@ -2,7 +2,7 @@ import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content
 import { DEFAULT_STAGE_GAPS, STAGE_DANGERS, STAGE_GAPS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS, type StageGap } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
 import { DEFAULT_STAGE_FLOORS } from './editorModel';
-import { platformSurface, sheetFrames, type Pixels } from './measure';
+import { anchorSolidX, platformSurface, sheetFrames, type Pixels } from './measure';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { typeUsualStart } from '../../../shared/src/levels/placement';
 import { DANGERS } from '../../../shared/src/config/dangerConfig';
@@ -138,6 +138,7 @@ async function measureEntry(entry: Obj): Promise<string> {
       entry.bbox = s.bbox;
       entry.walkableTop = s.walkableTop;
       entry.surfaceX = s.surfaceX;
+      if ('solidX' in entry) entry.solidX = anchorSolidX(px, s);
       notes.push(`walkable top ${s.walkableTop}`);
     }
   } else if (Array.isArray(entry.bbox) || Array.isArray(entry.box)) {

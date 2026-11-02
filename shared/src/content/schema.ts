@@ -191,6 +191,15 @@ export interface StandardArt {
   surfaceX: Range;
 }
 
+// A side anchor's art: surfaceX sets its scale and place; solidX is the stretch the pet
+// can stand on (owner, 2026-11-02: from the bare end to the leaves' edge at walkable height);
+// rootX is the column, just inside the uneven cut end, stretched out past the edge it grows
+// from so the branch never looks detached (owner, 2026-11-02).
+export interface SideAnchorArt extends StandardArt {
+  solidX: Range;
+  rootX: number;
+}
+
 // The store platform's shop stall (owner, 2026-10-23). The sheet is one long platform
 // with six stalls on it, not six self-contained frames, so only the stalls are cut
 // out (equal boxes aligned on the stall's body) and drawn on the standard platform
@@ -338,7 +347,7 @@ export interface WorldContent {
     store?: StoreArt;
     // The side anchor (owner, 2026-10-26): a branch growing from the left or right edge
     // of the screen; the art's bare end (bbox left) touches the edge, mirrored on the right.
-    sideAnchor?: StandardArt;
+    sideAnchor?: SideAnchorArt;
   };
   effects: Partial<Record<EffectRole, EffectSheetContent>>;
   // The storm cloud's art. Without it the world has no storm cloud.
@@ -863,7 +872,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
       }
     }
   }
-  if (isObj(pl) && pl.sideAnchor !== undefined) art(p, pl.sideAnchor, 'platform.side-anchor', { bbox: 'rect', walkableTop: 'num', surfaceX: 'range' });
+  if (isObj(pl) && pl.sideAnchor !== undefined) art(p, pl.sideAnchor, 'platform.side-anchor', { bbox: 'rect', walkableTop: 'num', surfaceX: 'range', solidX: 'range', rootX: 'num' });
   if (w.chaser !== undefined) art(p, w.chaser, 'chaser[0].main_asset', { frames: 'rects', fps: 'num' });
   if (w.atlas !== undefined) {
     art(p, w.atlas, 'atlas', { frames: 'rects', display: 'num', fps: 'num' });

@@ -76,7 +76,12 @@ test('frame boxes fit inside their images', () => {
     if (w.storm) assertBoxesFit(w.storm.image, w.storm.frames, `${w.id} storm`);
     if (w.chaser) assertBoxesFit(w.chaser.image, w.chaser.frames, `${w.id} chaser`);
     if (w.atlas) assertBoxesFit(w.atlas.image, w.atlas.frames, `${w.id} atlas`);
-    if (pl.sideAnchor) assertBoxesFit(pl.sideAnchor.image, [pl.sideAnchor.bbox], `${w.id} side-anchor`);
+    if (pl.sideAnchor) {
+      const a = pl.sideAnchor;
+      assertBoxesFit(a.image, [a.bbox], `${w.id} side-anchor`);
+      assert.equal(a.solidX[0], a.bbox[0], `${w.id} side-anchor solid from its bare end`);
+      assert.ok(a.solidX[1] >= a.surfaceX[1] && a.solidX[1] <= a.bbox[2], `${w.id} side-anchor solid within its art`);
+    }
     if (w.pusher) assertBoxesFit(w.pusher.arm.image, [w.pusher.arm.box], `${w.id} pusher arm`);
     if (w.pusher?.base) assertBoxesFit(w.pusher.base.image, [w.pusher.base.box], `${w.id} pusher base`);
   }

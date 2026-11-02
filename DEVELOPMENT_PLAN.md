@@ -178,12 +178,25 @@ Owner's spec, answers and "build ui now" the same day, with API changes for blan
 - [ ] A real 429: none in 300 requests (150 leaderboard, 150 `getGuest`, 8 at a time). `Access-Control-Expose-Headers` names `Retry-After`; reading it was only exercised on the mock.
 - [ ] Not seen: real network loss (`fetch` was made to fail), a real 5xx, a run played by hand, a phone (touch scrolling, the on-screen keyboard, the real file picker), LOAD MORE with a real second page, Cloudflare Pages, the 7-day drop on a real clock.
 
+## Milestone 9z19 — Side anchor walkable end to end (2026-11-02)
+
+Owner: "the side anchor has an open at the end so players are falling when they moved to the end" and "sometime players expect theyve landed on it because they atlease reach the branch but still fell". Before: collision only covered x 520–1290 of the art, a gap of 0.492 × width at the anchored end, past the 72 px body for widths over 146 (24 of 48 anchors in the atlas climb, 34 of 56 in the endless climb). Real keys, 187 px branch: fell at body x 19 (left), 628 (right), about 139 (trunk face 120).
+
+- [x] Collision from the edge or trunk face to the leaves' edge: world.json `solidX` [141, 1826], `anchorSolid`, `ClimbStream`; art and saved climbs unchanged. Evidence: `tests/wallAnchor.test.ts`, `tests/content.test.ts`.
+- [x] Walks to the anchored end without falling. Evidence: real keys, 187 px branches: body at x 0 (left), 648 (right), 120 and 528 (trunks), never left the ground.
+- [x] A landing on the leaves holds. Evidence: real keys, body landed at x 296 (old surface ended at 279), counted as #1; walks off at about 409.
+- [x] The World Builder re-measures `solidX` when the image is picked. Evidence: `tests/measure.test.ts`; builder opens with no console errors.
+- [x] Saved climbs: every hop still works; the reach checks don't see the wider span. Evidence: scratch comparison with the wider span: 0 hops broken of 386 (atlas) and 898 (endless); new arc catches 5 (atlas) and 2 (endless), of which 3 are forward, #26, #36 and #84 in the atlas climb, on a normal hop. Owner: leave as is.
+- [x] Looks attached (owner: "it looks detached from the side where its anchored"): the wood runs past the cut end, drawn only. Cause: screens wider than 9:16 show past the world's edge (19 px at 662 × 1117, 664 px at 1280 × 800), plus the cut end's uneven outline. Evidence: screenshots at both sizes, both edges, trunk behind its face; `tests/wallAnchor.test.ts`.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Side anchor walkable end to end (2026-11-02): solid from the edge or trunk face to the leaves' edge, flat at the walkable top | Confirmed (owner chose the leaf edge); implemented (9z19). Generator and reach checks unchanged, so they don't see the wider span (owner: leave as is). |
+| Side anchor never looks detached (2026-11-02): the wood runs past its cut end to beyond the screen's side, or behind a trunk's face | Confirmed (owner asked); implemented (9z19). Stretched look on wide screens: owner OK, 2026-11-02. |
 | Backend API (2026-11-02): silent guest `Climber_xxxxxx`; 403/404 stop sending, no reset; atlas submits on completion (fastest time), endless at game over or leaving from the menu at floor 1+; never the random run, test-plays, dev rooms; blank country when the locale has none; a board per world's climb type by `worldId` | Confirmed (owner); implemented (9z18), confirmed on dev except a real 429. Delays, retry and poll counts: mine (temporary, `ONLINE`) |
 | Online panels on world selection (GAME_DESIGN §10.6) | Confirmed (owner, "build ui now"); implemented (9z18), checked on dev. Look, sizes, wording: mine (temporary, `ONLINE.buttons`, `ONLINE.copy`) |
 | World selection guide: once a world is selected, a pulsing gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both) and a tip-style bubble ("Start with the ATLAS!" / "Pick your climb!"), every visit, until a tile is tapped; presentation only (2026-10-31) | Confirmed (owner); implemented (9z17). 0.5 s delay, ring sizes, colour, pulse, bubble look: mine (temporary, `OPENING.worldSelect.guide`) |

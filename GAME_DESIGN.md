@@ -299,6 +299,8 @@ Images are visuals only; collision, motion, timers and effects are game logic, n
 ### 7.7 Side anchor platform (**Confirmed**, owner, 2026-10-26)
 
 `platform/platform-side-anchor.png`: a branch from the left or right edge (mirrored on the right), a plain one-way standard platform, its bare end flush with the edge.
+- **Walkable from end to end** (owner, 2026-11-02): solid from the edge or trunk it grows from out to the leaves' edge at walkable height, so the pet can walk to the anchored end and a landing that visibly reaches the leaves holds. The top is flat, so the pet hovers a little over the branch's drooping cut end.
+- **Never detached** (owner, 2026-11-02): the wood runs on past the cut end, to beyond the screen's side or just behind a trunk's face. Screens wider than 9:16 show past the world's edge, so there it looks like a log the pet can't walk out along (owner OK; the pet still stops at the world's edge).
 - Landing may shake loose a falling leaf, a floating mote (mana when touched), or an ultimate charge (+10, an orb to catch); otherwise "nothing here" for 2 s. Once per landing. Temporary chances (`SIDE_ANCHOR`): 30% / 25% / 10% (the 10% is the owner's).
 - Placed by hand (nearer edge) and **generated** (owner, 2026-10-28): from #40, with a bounce from #120 (temporary weights); never falling/fading or a pusher's platform; stage list name `side-anchor`. ~70 per 999 floors, ~20 with a bounce.
 - **On a wallbounce** (owner, 2026-10-28): at a trunk's height on its side it grows from the trunk's face and follows it. Can carry a bounce. Generated ones grow from the edge only.

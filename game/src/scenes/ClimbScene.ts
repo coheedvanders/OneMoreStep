@@ -1288,7 +1288,7 @@ export class ClimbScene extends Phaser.Scene {
     const tier = impactFor(floors);
     const b = this.pet.body;
     const n = this.stream.standingNumber();
-    const surface = (n !== null && this.stream.liveSurface(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
+    const surface = (n !== null && this.stream.liveStandable(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
     this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
