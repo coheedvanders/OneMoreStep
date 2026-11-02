@@ -189,13 +189,35 @@ Owner: "the side anchor has an open at the end so players are falling when they 
 - [x] Saved climbs: every hop still works; the reach checks don't see the wider span. Evidence: scratch comparison with the wider span: 0 hops broken of 386 (atlas) and 898 (endless); new arc catches 5 (atlas) and 2 (endless), of which 3 are forward, #26, #36 and #84 in the atlas climb, on a normal hop. Owner: leave as is.
 - [x] Looks attached (owner: "it looks detached from the side where its anchored"): the wood runs past the cut end, drawn only. Cause: screens wider than 9:16 show past the world's edge (19 px at 662 × 1117, 664 px at 1280 × 800), plus the cut end's uneven outline. Evidence: screenshots at both sizes, both edges, trunk behind its face; `tests/wallAnchor.test.ts`.
 
+## Milestone 9z20 — Android package (2026-11-02)
+
+- [x] Capacitor 6.2.3, `game/android/`, `npm run android:build` and `android:install`. Evidence: a 70 MB debug APK installed and opened on a Galaxy A56 (Android 16); title screen shown, WebGL, no console errors, 505 MB on the title screen.
+- [x] The owner's icon, portrait lock, plain launch colour. Evidence: built from `assets/app-icon`; no app icons in `game/dist`.
+- [ ] The phone checklist in the app: the black bars (not full screen), back button, going to the background, memory during play.
+- [ ] Saves in native storage.
+
+## Milestone 9z21 — Phone round 1 (2026-11-03)
+
+- [x] A height pays once a run, charges and big jumps. Evidence: `tests/abilities.test.ts`; in the game, keys sent by script, the same floor reached three times: 1 charge, not 3. Big jump only by reading the code.
+- [x] `Charging` and `+1 JUMP`. Evidence: both on screen at 375 × 812, `Charging` in white, `+1 JUMP` 46 px gold (owner, 2026-11-03).
+- [x] Tabs ATLAS, ENDLESS. Evidence: real clicks; opens on ATLAS.
+- [x] Louder skip rewards. Evidence: `tests/skipChain.test.ts`; screenshots of DOUBLE SKIP!, TRIPLE SKIP! x4, MOMENTUM BURST! wide and at 375 px, started by script; rays, flash and sparkles on with reduced motion forced off (the pane has it on).
+- [x] Celebration messages. Evidence: real clicks and typing on dev: a link and a blocked word refused with their own text, over 60 blocks SAVE, saved, kept after a reload, removed. The bubble and its pop-up with messages added to the real answer in that page only (no board entry of ours has one): above the name, closes on the same bubble, a tap, a tab change. Closing on a scroll not tried.
+- [x] A generated name the filter refuses gets another. Evidence: `tests/online.test.ts` only.
+- [ ] Report and block before a public release.
+- [ ] All of it on the phone by the owner (installed, not yet played).
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
-| Ships as a packaged mobile app (2026-11-02): the browser build has proved the game playable; Android first, tested on the owner's phone. No recovery code for now; saves move to native storage (Capacitor Preferences, device ID in the iOS Keychain) as a later step, sign-in decided near launch | Confirmed (owner: "time to build the mobile package"; storage plan recommended, not yet built). |
+| A height pays once a run for charges and big jumps (2026-11-03) | Confirmed (owner reported the farm; plan OK'd); implemented (9z21). |
+| `Charging` for a charge, `+1 JUMP` only for a finished double jump; tabs ATLAS, ENDLESS | Confirmed (owner); implemented (9z21). |
+| Louder skip rewards (2026-11-03): ribbon, sizes, rays, flash, a cheer line, the count | Confirmed (owner asked; plan OK'd); implemented (9z21). Values and wording: mine (temporary). |
+| Celebration message (2026-11-03): one per player, 60 characters, Profile, bubble after the name, pop-up above it, API word and link filter | Confirmed (owner asked; recommendations taken when the API was built); implemented (9z21). Report and block open. |
+| Ships as a packaged mobile app (2026-11-02): the browser build has proved the game playable; Android first, tested on the owner's phone. No recovery code for now; saves move to native storage (Capacitor Preferences, device ID in the iOS Keychain) as a later step, sign-in decided near launch | Confirmed (owner: "time to build the mobile package"); package implemented (9z20); storage plan recommended, not built. |
 | Leaderboards show one row per player, their best for that board (2026-11-02; was per run) | Confirmed (owner); implemented in the API. Checked on dev: endless 5 rows for 2 players before, 2 rows after, atlas 2 rows; no game code needed. |
 | Side anchor walkable end to end (2026-11-02): solid from the edge or trunk face to the leaves' edge, flat at the walkable top | Confirmed (owner chose the leaf edge); implemented (9z19). Generator and reach checks unchanged, so they don't see the wider span (owner: leave as is). |
 | Side anchor never looks detached (2026-11-02): the wood runs past its cut end to beyond the screen's side, or behind a trunk's face | Confirmed (owner asked); implemented (9z19). Stretched look on wide screens: owner OK, 2026-11-02. |

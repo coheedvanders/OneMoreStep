@@ -257,6 +257,10 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 | `pets/choco/choco-celebration.png` | 1,143,710 | 2752 × 1536 | Six poses of Choco celebrating. | `[108,588,508,924]`, `[552,632,968,928]`, `[1020,540,1396,924]`, `[1452,436,1824,852]`, `[1860,560,2276,928]`, `[2292,592,2696,928]`; played once at 9 fps. |
 | `pets/choco/choco-selection.png` | 1,437,988 | 2752 × 1536 | Six poses of Choco for the selection screen. | `[72,624,508,1000]`, `[544,616,1012,1000]`, `[992,540,1404,980]`, `[1396,636,1800,1000]`, `[1840,612,2260,1000]`, `[2268,624,2696,1000]`; looped at 6 fps. |
 
+## App icon (2026-11-02)
+
+`assets/app-icon/`: the owner's Icon Kitchen export (51 files, 5.2 MB): `android/res/mipmap-*` (layered icon with monochrome, copied into the Android project at build time), `android/play_store_512.png`, `ios/`, `web/`. Not in the game's bundle.
+
 ## Assets needed (owner, 2026-10-23)
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.

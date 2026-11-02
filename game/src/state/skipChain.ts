@@ -111,6 +111,11 @@ export class SkipChain {
     return null;
   }
 
+  // How many landings in a row the current chain has.
+  get streak(): number {
+    return this.count;
+  }
+
   // The chain broken (the combo ended, or the ultimate's random skips).
   reset(): void {
     this.skip = 0;
@@ -123,10 +128,18 @@ function fires(t: SkipChainTrigger, floors: number, before: { skip: number; coun
   return floors !== t.afterSkip && before.skip === t.afterSkip && before.count >= t.afterCount && floors >= t.min && (t.max === undefined || floors <= t.max);
 }
 
+// The reward's words, with the chain's count once it has grown (DOUBLE SKIP! x3).
+export function rewardWords(r: ResolvedSkipReward, streak: number, cfg: SkipChainConfig): string {
+  return r.trigger.type === 'chain' && streak >= cfg.streakFrom ? `${r.text} x${streak}` : r.text;
+}
+
 // How a reward looks (presentation only): its level's values scaled by the global
 // multiplier, or the plain fade when motion is reduced.
 export interface SkipChainLook {
   reduced: boolean;
+  size: number;
+  flash: number;
+  cheer: string;
   popFrom: number;
   peak: number;
   shakePx: number;
@@ -141,11 +154,14 @@ export function reducedMotion(mode: ReducedMotion, systemPrefersReduced: boolean
 }
 
 export function skipChainLook(r: ResolvedSkipReward, cfg: SkipChainConfig, reduced: boolean): SkipChainLook {
-  if (reduced) return { reduced, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false };
-  const level: SkipChainLevel = cfg.levels[r.intensity - 1] ?? { peak: 1.15, shakePx: 0, particles: 0, risePx: 0, rays: false };
+  const level: SkipChainLevel = cfg.levels[r.intensity - 1] ?? { size: cfg.place.size, flash: 0, cheer: '', peak: 1.15, shakePx: 0, particles: 0, risePx: 0, rays: false };
+  if (reduced) return { reduced, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false };
   const m = typeof cfg.intensityMultiplier === 'number' && Number.isFinite(cfg.intensityMultiplier) ? Math.max(0, cfg.intensityMultiplier) : 1;
   return {
     reduced,
+    size: level.size,
+    flash: level.flash * Math.min(1, m),
+    cheer: level.cheer,
     popFrom: cfg.popFrom,
     peak: 1 + Math.max(0, level.peak - 1) * m,
     shakePx: level.shakePx * m,

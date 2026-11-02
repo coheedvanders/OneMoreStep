@@ -45,3 +45,10 @@ export function countryFromLocales(locales: readonly string[]): string | null {
   }
   return null;
 }
+
+// A message's length as people see it (and as the API counts): an emoji is one.
+export function messageLength(text: string): number {
+  const trimmed = text.trim();
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)].length;
+  return [...trimmed].length;
+}

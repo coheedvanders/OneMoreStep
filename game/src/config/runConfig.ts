@@ -7,6 +7,7 @@ export const RUN = {
   // TEMPORARY: the run ends once the pet's body is wholly this far below the
   // screen's bottom edge (0 = as soon as it has left the screen).
   fallOutMargin: 0,
+  doubleJumpGainedSize: 46, // "+1 JUMP" by the counter, larger than the other pops
   // TEMPORARY: the game-over screen appears this long after the fall (≤ 1 s total,
   // Confirmed), and taps are ignored for a moment after it appears, so a tap that
   // was meant as a jump can't skip it.
@@ -128,7 +129,8 @@ export const RUN = {
     bestLine: 'BEST',
     treats: 'TREATS',
     treatPlus: '+1',
-    chargePlus: '+1',
+    charging: 'Charging',
+    doubleJumpGained: '+1 JUMP',
     doubleJumpMax: 'MAX',
     doubleJumpCast: 'Double jump!',
     rested: 'Rested',

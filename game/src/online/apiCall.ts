@@ -5,7 +5,7 @@
 // API Gateway's own errors have no `result`, so nothing assumes it exists.
 
 export type ApiFailure =
-  | { kind: 'invalid'; message: string | null } // 400: fix the input, don't retry
+  | { kind: 'invalid'; message: string | null; code?: string } // 400: fix the input, don't retry
   | { kind: 'mismatch' } // 403 DEVICE_MISMATCH: this device doesn't own the user
   | { kind: 'notFound' } // 404
   | { kind: 'taken' } // 409 USERNAME_TAKEN
@@ -34,7 +34,7 @@ export function classifyFailure(status: number | null, retryAfter: string | null
   const body = thrown as { message?: unknown; result?: { errorCode?: unknown } | null } | null;
   const code = body?.result?.errorCode;
   if (status === 429) return { kind: 'rateLimited', retryAfterMs: parseRetryAfter(retryAfter, now) };
-  if (status === 400) return { kind: 'invalid', message: typeof body?.message === 'string' ? body.message : null };
+  if (status === 400) return { kind: 'invalid', message: typeof body?.message === 'string' ? body.message : null, ...(typeof code === 'string' ? { code } : {}) };
   if (status === 404) return { kind: 'notFound' };
   if (status === 403 && code === 'DEVICE_MISMATCH') return { kind: 'mismatch' };
   if (status === 409 && code === 'USERNAME_TAKEN') return { kind: 'taken' };

@@ -1,4 +1,4 @@
-import { CreateProfilePictureUploadDTO, RegisterGuestDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
+import { CreateProfilePictureUploadDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
 import { ONLINE } from '../config/apiConfig.ts';
 import { callApi, type ApiResult } from './apiCall.ts';
@@ -101,6 +101,14 @@ export async function changeCountry(countryCode: string): Promise<ApiResult<Gues
   const me = identity();
   if (!me) return NOT_READY;
   const result = noteGuestFailure(await users((c) => c.updateProfile(me.userId, me.device, new UpdateProfileDTO({ countryCode }))));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
+// A null or blank message removes it. It never touches rank, score or the best run.
+export async function changeCelebrationMessage(message: string | null): Promise<ApiResult<GuestProfileModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await users((c) => c.updateCelebrationMessage(me.userId, me.device, new UpdateCelebrationMessageDTO({ message }))));
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 

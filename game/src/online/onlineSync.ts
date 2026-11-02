@@ -168,8 +168,8 @@ export class OnlineSync {
         return userId;
       }
       const { failure } = result;
-      if (failure.kind === 'taken') {
-        // Another device has the name.
+      if (failure.kind === 'taken' || (failure.kind === 'invalid' && failure.code === 'USERNAME_NOT_ALLOWED')) {
+        // Another device has the name, or the API's word filter refused the generated one.
         saveGuest({ ...loadGuest(this.storage), pendingUsername: null }, this.storage);
         continue;
       }

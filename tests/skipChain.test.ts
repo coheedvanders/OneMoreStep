@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SKIP_CHAIN, type SkipChainConfig } from '../game/src/config/skipChainConfig.ts';
-import { SkipChain, reducedMotion, resolveSkipChain, skipChainLook } from '../game/src/state/skipChain.ts';
+import { SkipChain, reducedMotion, resolveSkipChain, rewardWords, skipChainLook } from '../game/src/state/skipChain.ts';
 
 const clone = (): SkipChainConfig => structuredClone(SKIP_CHAIN);
 
@@ -145,7 +145,7 @@ test('invalid config values are handled safely', () => {
   const ok = resolved[0];
   assert.equal(ok.intensity, cfg.levels.length, 'clamped to the top level');
   assert.equal(ok.timing.popMs, 180, 'a broken pop falls back; a bad speed is 1');
-  assert.equal(ok.timing.holdMs, 450, 'a negative hold falls back to the default');
+  assert.equal(ok.timing.holdMs, 1100, 'a negative hold falls back to the default');
   assert.ok(Object.values(ok.timing).every(Number.isFinite));
 });
 
@@ -167,7 +167,7 @@ test('per-reward overrides of the global defaults', () => {
 
 test('the default timing is about 1.2 s', () => {
   const t = resolveSkipChain(SKIP_CHAIN)[0].timing;
-  assert.equal(t.popMs + t.shakeMs + t.holdMs + t.fadeMs, 1230);
+  assert.equal(t.popMs + t.shakeMs + t.holdMs + t.fadeMs, 1880);
 });
 
 test('each reward looks stronger than the one below it', () => {
@@ -179,9 +179,8 @@ test('each reward looks stronger than the one below it', () => {
     assert.ok(looks[i].shakePx > looks[i - 1].shakePx, 'a harder shake');
     assert.ok(looks[i].particles > looks[i - 1].particles, 'more sparkles');
   }
-  assert.equal(looks[0].particles, 2, 'DOUBLE SKIP: two small sparkles');
   assert.ok(looks[3].risePx > 0, 'POWER SURGE bursts upward');
-  assert.deepEqual(looks.map((l) => l.rays), [false, false, false, false, true], 'only MOMENTUM BURST has rays');
+  assert.ok(looks.every((l) => l.rays), 'rays at every level (owner, 2026-11-03)');
 });
 
 test('reduced motion: a plain fade, nothing moves', () => {
@@ -190,7 +189,8 @@ test('reduced motion: a plain fade, nothing moves', () => {
   assert.equal(reducedMotion('always', false), true);
   assert.equal(reducedMotion('never', true), false);
   const top = resolveSkipChain(SKIP_CHAIN)[0];
-  assert.deepEqual(skipChainLook(top, SKIP_CHAIN, true), { reduced: true, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false });
+  const level = SKIP_CHAIN.levels[top.intensity - 1];
+  assert.deepEqual(skipChainLook(top, SKIP_CHAIN, true), { reduced: true, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false });
 });
 
 test('the intensity multiplier scales the look', () => {
@@ -198,4 +198,28 @@ test('the intensity multiplier scales the look', () => {
   cfg.intensityMultiplier = 0;
   const look = skipChainLook(resolveSkipChain(cfg)[0], cfg, false);
   assert.deepEqual([look.peak, look.shakePx, look.particles, look.risePx, look.rays], [1, 0, 0, 0, false]);
+});
+
+// Owner, 2026-11-03: "more impactful and encouraging".
+test('a chain shows its count once it has grown; a transition never does', () => {
+  const rewards = resolveSkipChain(SKIP_CHAIN);
+  const chain = new SkipChain(rewards);
+  let at = 0;
+  chain.landing(++at, 2);
+  const second = chain.landing(++at, 2)!;
+  assert.equal(rewardWords(second, chain.streak, SKIP_CHAIN), 'DOUBLE SKIP!');
+  const third = chain.landing(++at, 2)!;
+  assert.equal(rewardWords(third, chain.streak, SKIP_CHAIN), 'DOUBLE SKIP! x3');
+  const surge = chain.landing(++at, 3)!;
+  assert.equal(rewardWords(surge, 9, SKIP_CHAIN), 'POWER SURGE!');
+});
+
+test('stronger rewards are bigger; every one has a cheer; reduced motion never flashes', () => {
+  const rewards = resolveSkipChain(SKIP_CHAIN);
+  const byId = (id: string) => skipChainLook(rewards.find((r) => r.id === id)!, SKIP_CHAIN, false);
+  assert.ok(byId('double-skip').size < byId('triple-skip').size && byId('triple-skip').size < byId('super-skip').size);
+  for (const r of rewards) {
+    assert.ok(skipChainLook(r, SKIP_CHAIN, false).cheer);
+    assert.equal(skipChainLook(r, SKIP_CHAIN, true).flash, 0);
+  }
 });

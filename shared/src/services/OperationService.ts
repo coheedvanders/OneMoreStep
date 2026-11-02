@@ -532,6 +532,8 @@ export class LeaderboardEntryModel implements ILeaderboardEntryModel {
     username?: string | null;
     countryCode?: string | null;
     profilePictureUrl?: string | null;
+    /** The player's current message, or null. Plain text, as the player wrote it. */
+    celebrationMessage?: string | null;
     durationMilliseconds?: number;
     floor?: number | null;
     dateTimeCompleted?: Date;
@@ -553,6 +555,7 @@ export class LeaderboardEntryModel implements ILeaderboardEntryModel {
             this.username = _data["username"] !== undefined ? _data["username"] : <any>null;
             this.countryCode = _data["countryCode"] !== undefined ? _data["countryCode"] : <any>null;
             this.profilePictureUrl = _data["profilePictureUrl"] !== undefined ? _data["profilePictureUrl"] : <any>null;
+            this.celebrationMessage = _data["celebrationMessage"] !== undefined ? _data["celebrationMessage"] : <any>null;
             this.durationMilliseconds = _data["durationMilliseconds"] !== undefined ? _data["durationMilliseconds"] : <any>null;
             this.floor = _data["floor"] !== undefined ? _data["floor"] : <any>null;
             this.dateTimeCompleted = _data["dateTimeCompleted"] ? new Date(_data["dateTimeCompleted"].toString()) : <any>null;
@@ -574,6 +577,7 @@ export class LeaderboardEntryModel implements ILeaderboardEntryModel {
         data["username"] = this.username !== undefined ? this.username : <any>null;
         data["countryCode"] = this.countryCode !== undefined ? this.countryCode : <any>null;
         data["profilePictureUrl"] = this.profilePictureUrl !== undefined ? this.profilePictureUrl : <any>null;
+        data["celebrationMessage"] = this.celebrationMessage !== undefined ? this.celebrationMessage : <any>null;
         data["durationMilliseconds"] = this.durationMilliseconds !== undefined ? this.durationMilliseconds : <any>null;
         data["floor"] = this.floor !== undefined ? this.floor : <any>null;
         data["dateTimeCompleted"] = this.dateTimeCompleted ? this.dateTimeCompleted.toISOString() : <any>null;
@@ -589,6 +593,8 @@ export interface ILeaderboardEntryModel {
     username?: string | null;
     countryCode?: string | null;
     profilePictureUrl?: string | null;
+    /** The player's current message, or null. Plain text, as the player wrote it. */
+    celebrationMessage?: string | null;
     durationMilliseconds?: number;
     floor?: number | null;
     dateTimeCompleted?: Date;

@@ -10,7 +10,9 @@
 //   world, not on the screen) earns the reward. The scene decides "different and
 //   higher"; these rules only see the result (`rose`).
 // - Anti-farming: a jump sequence in which a double jump was used earns nothing,
-//   however well it lands. The flag clears at the next jump from the ground.
+//   however well it lands. The flag clears at the next jump from the ground. And a height
+//   pays once per run (owner, 2026-11-03: floor 0 to 1 and back farmed charges): see
+//   HeightRecord; the scene includes it in `rose`.
 // - Landings that didn't start with a jump from the ground (walking off an edge, a
 //   mushroom launch's own landing after a fall) earn nothing.
 // - Charges never go above the capacity (counted in double jumps); charges already
@@ -95,5 +97,19 @@ export class DoubleJumpCharges {
     const before = this.charges;
     this.charges = Math.max(this.charges, Math.min(this.maxCharges(rules), this.charges + Math.max(0, Math.floor(amount))));
     return this.charges - before;
+  }
+}
+
+// The highest landing that has earned a reward this run. A reward needs a landing above it,
+// so dropping back and jumping up again earns nothing until the pet passes it.
+export class HeightRecord {
+  private best: number | null = null;
+
+  beats(height: number, minRise: number): boolean {
+    return this.best === null || height >= this.best + minRise;
+  }
+
+  note(height: number): void {
+    this.best = this.best === null ? height : Math.max(this.best, height);
   }
 }

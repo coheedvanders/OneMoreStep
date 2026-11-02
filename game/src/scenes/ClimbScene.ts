@@ -58,7 +58,7 @@ import { addStandardPlatformArt, addSurfaceBody, standardPlatformDepth } from '.
 import { loadStoreStall, prepareStoreStall, type StallArt } from '../platforms/StoreStall';
 import { loadPusherArt, preparePusherArt, type PusherArt } from '../platforms/WallPusher';
 import { loadBestPlatform, saveBestPlatform } from '../state/bestPlatformStore';
-import { DoubleJumpCharges, type DoubleJumpRules } from '../state/doubleJumpCharges';
+import { DoubleJumpCharges, HeightRecord, type DoubleJumpRules } from '../state/doubleJumpCharges';
 import { ManaPool } from '../state/manaPool';
 import { buyItem, type StoreBalances, type StoreItem } from '../state/store';
 import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
@@ -161,6 +161,8 @@ export class ClimbScene extends Phaser.Scene {
   // Where the current jump left the ground, and the ground the pet last stood on: a
   // platform's number, or the height for the starting ground and trunk tops.
   private takeoff: { key: string; feetH: number } | null = null;
+  private chargeHeights = new HeightRecord();
+  private bigJumpHeights = new HeightRecord();
   private lastGround: { key: string; feetH: number } | null = null;
   private mana!: ManaPool;
   // One double jump per air time (owner, 2026-10-27); several only in a test-play with
@@ -377,6 +379,8 @@ export class ClimbScene extends Phaser.Scene {
     this.jumpShownUntil = 0;
     this.takeoff = null;
     this.lastGround = null;
+    this.chargeHeights = new HeightRecord();
+    this.bigJumpHeights = new HeightRecord();
     this.combo = new FloorCombo(RUN.combo.windowMs, RUN.combo.treatEvery, RUN.combo.airRate);
     this.comboFloorsShown = 0;
     this.lastGroundFloor = startAt;
@@ -868,6 +872,7 @@ export class ClimbScene extends Phaser.Scene {
   // by the counters.
   private giveManaAndCharges(manaAmount: number, chargeAmount: number, label: string): void {
     const mana = this.mana.restore(manaAmount);
+    const jumpsBefore = this.charges.jumps;
     const charges = this.charges.restore(chargeAmount, this.doubleJumpRules());
     this.abilityHud.setMana(this.mana.value);
     this.abilityHud.setDoubleJumps(this.charges.jumps, this.charges.progress);
@@ -876,7 +881,8 @@ export class ClimbScene extends Phaser.Scene {
     const at = this.abilityHud.manaAnchor;
     if (mana > 0) this.abilityHud.pop(at.x, at.y, RUN.copy.manaGained(mana), '#9fd0ff', true);
     const dj = this.abilityHud.doubleJumpAnchor;
-    this.abilityHud.pop(dj.x, dj.y, charges > 0 ? RUN.copy.chargesGained(charges) : RUN.copy.doubleJumpMax, '#ffd34d', true);
+    if (this.charges.jumps > jumpsBefore) this.abilityHud.pop(dj.x, dj.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
+    else this.abilityHud.pop(dj.x, dj.y, charges > 0 ? RUN.copy.chargesGained(charges) : RUN.copy.doubleJumpMax, '#ffd34d', true);
   }
 
   // The first landing on a side anchor (owner, 2026-10-26) may shake something loose:
@@ -961,21 +967,27 @@ export class ClimbScene extends Phaser.Scene {
     // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
     // leaves the charges, the combo and the take-off as they were.
     if (landed && !landed.perch) {
+      const feetH = BASE_Y - b.bottom;
       if (this.jumpFromH !== null) {
-        this.jumpLanded = BASE_Y - b.bottom - this.jumpFromH;
+        this.jumpLanded = feetH - this.jumpFromH;
         this.jumpShownUntil = now + RUN.jumpMeter.holdMs;
         this.jumpFromH = null;
-        if (this.stream.standingNumber() !== null && bigJump(this.jumpLanded, { metres: RUN.jumpReward.metres, pxPerMetre: RUN.jumpMeter.pxPerMetre })) this.bigJumpReward();
+        if (this.stream.standingNumber() !== null && bigJump(this.jumpLanded, { metres: RUN.jumpReward.metres, pxPerMetre: RUN.jumpMeter.pxPerMetre }) && this.bigJumpHeights.beats(feetH, DOUBLE_JUMP.minRise)) {
+          this.bigJumpHeights.note(feetH);
+          this.bigJumpReward();
+        }
       }
-      const award = this.charges.landing(this.roseSinceTakeoff(), this.doubleJumpRules());
+      const award = this.charges.landing(this.roseSinceTakeoff() && this.chargeHeights.beats(feetH, DOUBLE_JUMP.minRise), this.doubleJumpRules());
+      if (award === 'charge' || award === 'doubleJump' || award === 'capped') this.chargeHeights.note(feetH);
       this.takeoff = null;
       this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
       this.springTrap(this.stream.standingNumber());
       this.landOnAnchor(this.stream.standingNumber());
       const at = this.abilityHud.doubleJumpAnchor;
-      // Every charge pops +1 by the counter; a full double jump also bumps its number.
+      // A charge says it's charging; only a finished double jump says +1 (owner, 2026-11-03).
       if (award === 'charge' || award === 'doubleJump') {
-        this.abilityHud.pop(at.x, at.y, RUN.copy.chargePlus, '#ffd34d', true);
+        if (award === 'charge') this.abilityHud.pop(at.x, at.y, RUN.copy.charging, '#ffffff', true);
+        else this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
         this.offerTip('charge', at.x, at.y - 20);
       }
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
@@ -1297,7 +1309,7 @@ export class ClimbScene extends Phaser.Scene {
     if (this.ultimate.active) this.skipChain.reset();
     else {
       const chained = this.skipChain.landing(++this.skipLandings, floors);
-      if (chained) this.skipChainBanner.show(chained);
+      if (chained) this.skipChainBanner.show(chained, this.skipChain.streak);
     }
     // Skip rewards (owner, 2026-10-24): a treat from +4, mana from +5. They pop beside the
     // pet, clear of the "+n FLOORS!" prompt above it.

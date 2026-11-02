@@ -3,8 +3,8 @@ import type { RunModel } from '../../../shared/src/services/OperationService';
 import { ONLINE } from '../config/apiConfig';
 import { allWorlds } from '../content/content';
 import { countryOptions } from '../online/countries';
-import { isUsername } from '../online/identity';
-import { changeCountry, changePicture, changeUsername, getProfile, getRunHistory, isGuestUnusable, myUserId, onlineState, pendingRuns, retryNow } from '../online/online';
+import { isUsername, messageLength } from '../online/identity';
+import { changeCelebrationMessage, changeCountry, changePicture, changeUsername, getProfile, getRunHistory, isGuestUnusable, myUserId, onlineState, pendingRuns, retryNow } from '../online/online';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 
@@ -102,6 +102,7 @@ export class ProfilePanel {
       save.disabled = false;
       if (result.ok) return this.say(nameStatus, copy.saved);
       if (result.failure.kind === 'taken') return this.say(nameStatus, copy.nameTaken, true);
+      if (result.failure.kind === 'invalid' && result.failure.code === 'USERNAME_NOT_ALLOWED') return this.say(nameStatus, copy.nameNotAllowed, true);
       if (result.failure.kind === 'invalid') return this.say(nameStatus, copy.nameRule, true);
       this.say(nameStatus, failureText(result.failure), true);
     };
@@ -145,10 +146,54 @@ export class ProfilePanel {
     });
     countryField.append(el('label', '', copy.country), select, countryStatus);
 
-    const parts: HTMLElement[] = [pictureBox, nameField, countryField];
+    const parts: HTMLElement[] = [pictureBox, nameField, this.messageField(profile.celebrationMessage ?? ''), countryField];
     const waiting = pendingRuns().length;
     if (waiting > 0) parts.push(el('div', 'status', copy.waiting(waiting)));
     this.panel.body.replaceChildren(...parts);
+  }
+
+  // The celebration message (owner, 2026-11-03): saved with SAVE; empty removes it. Over the
+  // limit it stays as typed, with the count in red, so the player can trim it.
+  private messageField(current: string): HTMLElement {
+    const copy = ONLINE.copy.profile;
+    const max = ONLINE.messageMaxChars;
+    const field = el('div', 'field');
+    const line = el('div', 'line');
+    const input = el('input');
+    input.value = current;
+    input.placeholder = copy.messagePlaceholder;
+    input.autocomplete = 'off';
+    const save = el('button', '', copy.save);
+    const count = el('div', 'small');
+    const status = el('div', 'small');
+    const recount = () => {
+      const n = messageLength(input.value);
+      this.say(count, `${n}/${max}`, n > max);
+      save.disabled = n > max;
+    };
+    const saveMessage = async () => {
+      if (save.disabled) return;
+      const wanted = input.value.trim();
+      save.disabled = true;
+      this.say(status, ONLINE.copy.loading);
+      const result = await changeCelebrationMessage(wanted || null);
+      recount();
+      if (result.ok) return this.say(status, wanted ? copy.saved : copy.messageCleared);
+      if (result.failure.kind === 'invalid') return this.say(status, copy.messageErrors[result.failure.code ?? ''] ?? copy.messageInvalid, true);
+      this.say(status, failureText(result.failure), true);
+    };
+    input.addEventListener('input', () => {
+      recount();
+      this.say(status, '');
+    });
+    save.addEventListener('click', () => void saveMessage());
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') void saveMessage();
+    });
+    recount();
+    line.append(input, save);
+    field.append(el('label', '', copy.message), line, count, status);
+    return field;
   }
 
   private say(where: HTMLElement, text: string, bad = false): void {

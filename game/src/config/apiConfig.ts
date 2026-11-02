@@ -22,6 +22,8 @@ export const ONLINE = {
   // size the player's picture is cut to a circle at.
   buttons: { size: 72, margin: 16, pictureBakePx: 144 },
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
+  // The API's limit for a celebration message.
+  messageMaxChars: 60,
   copy: {
     close: 'CLOSE',
     tryAgain: 'TRY AGAIN',
@@ -38,6 +40,17 @@ export const ONLINE = {
       saved: 'Saved!',
       nameRule: 'Use 3 to 16 letters, digits or underscores.',
       nameTaken: 'That name is taken. Try another.',
+      nameNotAllowed: "That name isn't allowed. Try another.",
+      message: 'Celebration message',
+      messagePlaceholder: 'Shown on the leaderboards',
+      messageCleared: 'Message removed.',
+      messageErrors: {
+        MESSAGE_TOO_LONG: 'That message is over the limit.',
+        MESSAGE_INVALID_CHARACTERS: 'Use one line, without special characters.',
+        MESSAGE_CONTAINS_LINK: "Links aren't allowed in a message.",
+        MESSAGE_NOT_ALLOWED: "That message isn't allowed. Try different words.",
+      } as Record<string, string>,
+      messageInvalid: "That message can't be used. Try different words.",
       waiting: (n: number) => `${n} run${n === 1 ? '' : 's'} waiting to send`,
       unusable: "This profile can't be used on this device. You can still play and see the leaderboards.",
       noStorage: "This device can't save a profile, so your climbs stay on this device.",
@@ -66,6 +79,7 @@ export const ONLINE = {
       empty: 'No climbs here yet. Be the first!',
       unknown: 'Unknown climber',
       you: 'YOU',
+      messageFrom: (name: string) => `Message from ${name}`,
       noCountry: '—',
     },
     failure: {

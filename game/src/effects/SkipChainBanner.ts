@@ -1,15 +1,16 @@
 import Phaser from 'phaser';
 import { SKIP_CHAIN } from '../config/skipChainConfig';
 import { setting } from '../state/settingsStore';
-import { reducedMotion, skipChainLook, type ResolvedSkipReward, type SkipChainLook } from '../state/skipChain';
+import { reducedMotion, rewardWords, skipChainLook, type ResolvedSkipReward, type SkipChainLook } from '../state/skipChain';
 import { prepareEffects, type EffectVisual } from './effectAtlas';
 import { colorOf, ensureHudFont, hudText } from '../ui/hudFont';
 
-// The floor-skip chain reward's moment (owner, 2026-10-31; config/skipChainConfig.ts): the
-// reward's words at the top centre, fixed to the screen above the play, in the HUD font.
-// It pops in (from 70%, overshooting, settling), shakes once, holds, then floats up and
-// fades; the world's own sparkle effect flies out from it, a POWER SURGE bursts up from
-// below its place and a MOMENTUM BURST turns sun rays behind it. Presentation only: it
+// The floor-skip chain reward's moment (owner, 2026-10-31, made louder 2026-11-03;
+// config/skipChainConfig.ts): the reward's words and an encouraging line on a dark ribbon at
+// the top centre, fixed to the screen above the play, in the HUD font. It pops in (from 70%,
+// overshooting, settling), shakes once, holds, then floats up and fades; the world's own
+// sparkle effect flies out from it, sun rays turn behind it, the stronger rewards flash the
+// screen and POWER SURGE and MOMENTUM BURST burst up from below its place. Presentation only: it
 // never takes input or touches the run. One instance: a new reward replaces the running
 // one at once. Everything runs off one counter tween, so stopping it stops it all.
 
@@ -23,7 +24,11 @@ interface Spark {
 }
 
 export class SkipChainBanner {
+  private readonly box: Phaser.GameObjects.Container;
+  private readonly ribbon: Phaser.GameObjects.Graphics;
   private readonly text: Phaser.GameObjects.BitmapText;
+  private readonly cheer: Phaser.GameObjects.BitmapText;
+  private readonly flash: Phaser.GameObjects.Rectangle;
   private readonly rays: Phaser.GameObjects.Graphics;
   private readonly sparkle: EffectVisual | undefined;
   private readonly sparks: Spark[] = [];
@@ -36,7 +41,12 @@ export class SkipChainBanner {
 
   constructor(private readonly scene: Phaser.Scene) {
     ensureHudFont(scene);
-    this.text = hudText(scene, '', SKIP_CHAIN.place.size).setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH).setVisible(false);
+    this.ribbon = scene.add.graphics();
+    this.text = hudText(scene, '', SKIP_CHAIN.place.size).setOrigin(0.5);
+    this.cheer = hudText(scene, '', SKIP_CHAIN.place.cheerSize, '#fff6e6').setOrigin(0.5);
+    this.box = scene.add.container(0, 0, [this.ribbon, this.text, this.cheer]).setDepth(DEPTH).setVisible(false);
+    this.box.setScrollFactor(0, 0, true);
+    this.flash = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(DEPTH - 0.75).setVisible(false);
     this.rays = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH - 0.5).setVisible(false);
     this.sparkle = prepareEffects(scene).floatingCollide;
     this.systemReduced = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -50,14 +60,13 @@ export class SkipChainBanner {
     this.maxWidth = width * SKIP_CHAIN.place.maxWidthShare;
   }
 
-  show(reward: ResolvedSkipReward): void {
+  show(reward: ResolvedSkipReward, streak = 0): void {
     this.stop();
     const look = skipChainLook(reward, SKIP_CHAIN, reducedMotion(SKIP_CHAIN.reducedMotion, this.systemReduced?.matches ?? false));
     const t = reward.timing;
-    const text = this.text.setText(reward.text).setTint(colorOf(reward.color)).setScale(1);
-    // Never wider than the screen allows (a long word on a narrow phone).
-    const fit = Math.min(1, this.maxWidth / Math.max(1, text.width));
-    text.setPosition(this.x, this.y).setAlpha(0).setVisible(true);
+    this.layoutBox(rewardWords(reward, streak, SKIP_CHAIN), look, reward.color);
+    this.box.setPosition(this.x, this.y).setScale(1).setAlpha(0).setVisible(true);
+    this.flash.setSize(this.scene.scale.width, this.scene.scale.height).setVisible(false);
     this.prepareSparks(look);
     if (look.rays) this.drawRays();
     this.playSound(reward);
@@ -68,23 +77,44 @@ export class SkipChainBanner {
       from: 0,
       to: total,
       duration: Math.max(1, total),
-      onUpdate: (tw) => this.frame(tw.getValue() ?? 0, look, t, fit, impactAt, holdEnd),
+      onUpdate: (tw) => this.frame(tw.getValue() ?? 0, look, t, impactAt, holdEnd),
       onComplete: () => this.stop(),
     });
+  }
+
+  // The words and the line, each never wider than the screen allows, on a ribbon around them.
+  private layoutBox(words: string, look: SkipChainLook, color: string): void {
+    const r = SKIP_CHAIN.ribbon;
+    const room = this.maxWidth - r.padX * 2;
+    const text = this.text.setFontSize(look.size).setText(words).setTint(colorOf(color)).setScale(1);
+    text.setScale(Math.min(1, room / Math.max(1, text.width)));
+    const cheer = this.cheer.setText(look.cheer).setScale(1);
+    cheer.setScale(Math.min(1, room / Math.max(1, cheer.width)));
+    const cheerHeight = look.cheer ? cheer.height : 0;
+    const width = Math.max(text.width, cheer.width) + r.padX * 2;
+    const height = text.height + cheerHeight + r.padY * 2;
+    text.setPosition(0, -height / 2 + r.padY + text.height / 2);
+    cheer.setPosition(0, height / 2 - r.padY - cheerHeight / 2);
+    this.ribbon
+      .clear()
+      .fillStyle(r.color, r.alpha)
+      .fillRoundedRect(-width / 2, -height / 2, width, height, r.radiusPx)
+      .lineStyle(r.borderPx, colorOf(color), 1)
+      .strokeRoundedRect(-width / 2, -height / 2, width, height, r.radiusPx);
   }
 
   // Every running piece hidden and the tween gone (a replacement, the end, the scene's shutdown).
   stop(): void {
     this.anim?.remove();
     this.anim = undefined;
-    if (!this.text.scene) return; // already destroyed with the scene
-    this.text.setVisible(false);
+    if (!this.box.scene) return; // already destroyed with the scene
+    this.box.setVisible(false);
+    this.flash.setVisible(false);
     this.rays.setVisible(false);
     for (const s of this.sparks) s.sprite.stop().setVisible(false);
   }
 
-  private frame(e: number, look: SkipChainLook, t: ResolvedSkipReward['timing'], fit: number, impactAt: number, holdEnd: number): void {
-    const text = this.text;
+  private frame(e: number, look: SkipChainLook, t: ResolvedSkipReward['timing'], impactAt: number, holdEnd: number): void {
     const ease = Phaser.Math.Easing;
     let x = this.x;
     let y = this.y;
@@ -107,7 +137,9 @@ export class SkipChainBanner {
       y -= look.floatPx * ease.Quadratic.Out(u);
       alpha = 1 - u;
     }
-    text.setPosition(x, y).setScale(scale * fit).setAlpha(alpha);
+    this.box.setPosition(x, y).setScale(scale).setAlpha(alpha);
+    const flashed = e - impactAt;
+    this.flash.setVisible(look.flash > 0 && flashed >= 0 && flashed < SKIP_CHAIN.flashMs).setAlpha(look.flash * (1 - flashed / SKIP_CHAIN.flashMs));
     if (e >= impactAt) this.frameEffects(e - impactAt, holdEnd + t.fadeMs - impactAt, look);
   }
 

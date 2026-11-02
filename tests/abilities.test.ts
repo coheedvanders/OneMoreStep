@@ -11,7 +11,7 @@ import { assistedReach, momentumReach } from '../shared/src/levels/placement.ts'
 import { PLACEMENT as PLACEMENT_RULES } from '../shared/src/config/placementConfig.ts';
 import { jumpRise, type ReachParams } from '../shared/src/levels/reach.ts';
 import { bonusHeight, generateClimbTreats, placeTreats, type TreatPlacement } from '../shared/src/levels/treats.ts';
-import { DoubleJumpCharges } from '../game/src/state/doubleJumpCharges.ts';
+import { DoubleJumpCharges, HeightRecord } from '../game/src/state/doubleJumpCharges.ts';
 import { ManaPool } from '../game/src/state/manaPool.ts';
 import { buyItem, storeOffer, type StoreBalances } from '../game/src/state/store.ts';
 import { loadTreats, parseTreats, saveTreats, serializeTreats, TREATS_KEY } from '../game/src/state/treatStore.ts';
@@ -223,4 +223,21 @@ test('generated climbs get treats in auto ranges only, the same every time', () 
     assert.ok(i >= 0, 'every treat has a host');
     assert.equal(rangeOf(plan, i + 1)?.range.mode, 'auto', `treat over #${i + 1} is in an auto range`);
   }
+});
+
+// Owner, 2026-11-03: floor 0 to 1, back down and up again farmed charges.
+test('a height pays once a run: going back down and up again earns nothing', () => {
+  const heights = new HeightRecord();
+  const n = new DoubleJumpCharges(0, 5);
+  const land = (from: number, to: number): unknown => {
+    n.groundJump();
+    const award = n.landing(to >= from + 8 && heights.beats(to, 8), { capacity: 25, reward: 1 });
+    if (award === 'charge') heights.note(to);
+    return award;
+  };
+  assert.equal(land(0, 150), 'charge', 'the first climb to floor 1');
+  assert.equal(land(150, 0), null, 'dropping back');
+  for (let i = 0; i < 5; i++) assert.equal(land(0, 150), null, 'the same height again');
+  assert.equal(n.charges, 1);
+  assert.equal(land(150, 300), 'charge', 'a new height pays again');
 });

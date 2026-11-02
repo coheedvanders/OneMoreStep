@@ -31,6 +31,14 @@ const CSS = `
 .online-panel .rank { flex: none; width: 34px; text-align: right; color: #3f7a5a; }
 .online-panel .who { flex: 1; min-width: 0; }
 .online-panel .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.online-panel .name-line { display: flex; align-items: center; gap: 2px; }
+.online-panel .name-line .name { min-width: 0; }
+.online-panel button.msg { flex: none; position: relative; width: 44px; min-height: 44px; margin: -12px 0; padding: 0; background: none; border-radius: 12px; }
+.online-panel button.msg::before { content: ''; position: absolute; left: 11px; top: 13px; width: 22px; height: 15px; background: #e9a82b; border-radius: 7px; }
+.online-panel button.msg::after { content: ''; position: absolute; left: 15px; top: 26px; border: 4px solid transparent; border-top-color: #e9a82b; border-left-color: #e9a82b; }
+.online-panel .pop-up { position: fixed; z-index: 1; box-sizing: border-box; padding: 10px 14px; background: #3f2a1a; color: #fff6e6; border-radius: 14px; font: 700 15px/1.3 ${OPENING.text.fontFamily};
+  overflow-wrap: anywhere; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); pointer-events: none; }
+.online-panel .pop-up::after { content: ''; position: absolute; top: 100%; left: var(--tail, 24px); margin-left: -7px; border: 7px solid transparent; border-top-color: #3f2a1a; }
 .online-panel .small { font-size: 13px; font-weight: 600; color: #7a6a55; }
 .online-panel .score { flex: none; text-align: right; }
 .online-panel .bad { color: #b4472f; }
@@ -73,6 +81,7 @@ export class OnlinePanel {
   private readonly root: HTMLDivElement;
   private readonly card: HTMLDivElement;
   private closed = false;
+  private popUpOf: { anchor: HTMLElement; node: HTMLElement } | null = null;
   private readonly onClosed: () => void;
   private readonly onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
@@ -104,8 +113,10 @@ export class OnlinePanel {
     for (const type of ['keydown', 'mousedown', 'touchstart']) this.root.addEventListener(type, (event) => event.stopPropagation());
     // On the click, not the press: closing on the press would drop the rest of the click on the game.
     this.root.addEventListener('click', (event) => {
+      this.closePopUp();
       if (event.target === this.root) this.close();
     });
+    this.body.addEventListener('scroll', () => this.closePopUp());
     document.body.append(this.root);
     window.addEventListener('keydown', this.onKey, true);
   }
@@ -123,6 +134,32 @@ export class OnlinePanel {
     });
     bar.append(...buttons);
     this.card.insertBefore(bar, this.body);
+  }
+
+  // A little message just above `anchor`, not a modal (GAME_DESIGN.md §10.6): the panel keeps
+  // working, and a tap anywhere or a scroll closes it. The same anchor again closes it too.
+  popUp(anchor: HTMLElement, text: string): void {
+    const again = this.popUpOf?.anchor === anchor;
+    this.closePopUp();
+    if (again) return;
+    const node = el('div', 'pop-up', text);
+    const card = this.card.getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    const gutter = 10;
+    node.style.maxWidth = `${Math.min(320, card.width - gutter * 2)}px`;
+    this.root.append(node);
+    const box = node.getBoundingClientRect();
+    const centre = at.left + at.width / 2;
+    const left = Math.max(card.left + gutter, Math.min(card.right - gutter - box.width, centre - box.width / 2));
+    node.style.left = `${left}px`;
+    node.style.top = `${Math.max(card.top + gutter, at.top - box.height - 4)}px`;
+    node.style.setProperty('--tail', `${centre - left}px`);
+    this.popUpOf = { anchor, node };
+  }
+
+  closePopUp(): void {
+    this.popUpOf?.node.remove();
+    this.popUpOf = null;
   }
 
   // A message in the body, with a button to try again if given.

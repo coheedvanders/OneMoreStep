@@ -7,7 +7,7 @@ import { ONLINE } from '../game/src/config/apiConfig.ts';
 import { callApi, parseRetryAfter, type ApiFailure, type ApiResult, type Http } from '../game/src/online/apiCall.ts';
 import { DEVICE_KEY, GUEST_KEY, loadGuest, loadOrCreateDeviceId, parseGuest, saveGuest } from '../game/src/online/guestStore.ts';
 import { countryOptions } from '../game/src/online/countries.ts';
-import { countryFromLocales, isDeviceId, isUsername, newUsername, newUuid } from '../game/src/online/identity.ts';
+import { countryFromLocales, isDeviceId, isUsername, messageLength, newUsername, newUuid } from '../game/src/online/identity.ts';
 import { OnlineSync, type SyncApi } from '../game/src/online/onlineSync.ts';
 import { pictureProblem, uploadForm, uploadPicture, type PictureApi } from '../game/src/online/picture.ts';
 import { makeRun, parseQueue, RunQueue, runFits, RUN_QUEUE_KEY, type QueuedRun } from '../game/src/online/runQueue.ts';
@@ -237,6 +237,15 @@ test('sync: offline keeps the runs and the name, and retries with backoff at a l
   assert.deepEqual(h.calls.submit, ['a'], 'coming online skips the wait');
 });
 
+test('sync: a name the word filter refuses means a new name', async () => {
+  let tries = 0;
+  const h = harness({ register: async () => (++tries === 1 ? bad({ kind: 'invalid', message: 'no', code: 'USERNAME_NOT_ALLOWED' }) : ok({ userId: 'usr-2' })) });
+  h.sync.kick();
+  await h.settle();
+  assert.equal(tries, 2);
+  assert.equal(loadGuest(h.storage).userId, 'usr-2');
+});
+
 test('sync: a taken name means a new name', async () => {
   let tries = 0;
   const h = harness({ register: async () => (++tries === 1 ? bad({ kind: 'taken' }) : ok({ userId: 'usr-2' })) });
@@ -377,8 +386,15 @@ const asFailure = async (status: number, body: string, headers?: Record<string, 
   return (result as { failure: ApiFailure }).failure;
 };
 
+test('a message is counted as people see it: an emoji is one', () => {
+  assert.equal(messageLength('  well done  '), 9);
+  assert.equal(messageLength('🎉🎉'), 2);
+  assert.equal(messageLength('👩‍🚀'), 1);
+});
+
 test('callApi: works out each failure, with or without the own body of the API', async () => {
-  assert.deepEqual(await asFailure(400, failureBody('VALIDATION_FAILED')), { kind: 'invalid', message: 'no' });
+  assert.deepEqual(await asFailure(400, failureBody('VALIDATION_FAILED')), { kind: 'invalid', message: 'no', code: 'VALIDATION_FAILED' });
+  assert.equal(((await asFailure(400, failureBody('MESSAGE_CONTAINS_LINK'))) as { code?: string }).code, 'MESSAGE_CONTAINS_LINK');
   assert.equal((await asFailure(403, failureBody('DEVICE_MISMATCH'))).kind, 'mismatch');
   assert.equal((await asFailure(403, '{"message":"Forbidden"}')).kind, 'temporary', "the gateway's own 403");
   assert.equal((await asFailure(404, failureBody('USER_NOT_FOUND'))).kind, 'notFound');

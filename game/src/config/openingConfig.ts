@@ -48,7 +48,7 @@ export const OPENING = {
     atlasButton: 'ATLAS',
     atlasHint: 'Climb {floors} floors to find the book',
     atlasHintPlain: 'Find the book at the top',
-    atlasFound: 'Found! Play the intro again',
+    atlasFound: 'Beat your time and climb the ranks!',
     endlessButton: 'ENDLESS',
     endlessHint: 'Climb forever',
     endlessBest: 'BEST {best}',

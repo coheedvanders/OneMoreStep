@@ -861,3 +861,7 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 ## Superseded 2026-11-02: before the API's latest changes
 
 - §7 Online: "`registerGuest` with a known device and a new name returns 201 and a **second user**; with the same name 409; a blank, null or absent `countryCode` 400." and "**`Retry-After` isn't exposed to browsers** (no `Access-Control-Expose-Headers` on the responses checked)."
+
+## Superseded 2026-11-03: packaging
+
+- §15: "A working browser build first; PWA once gameplay and loading are stable; Capacitor only with a clear need."

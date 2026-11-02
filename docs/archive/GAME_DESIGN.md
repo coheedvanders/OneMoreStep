@@ -1076,3 +1076,9 @@ The owner reported low floors "still getting the max alternate distance": the sm
 
 - §2 Online, Guest: "the owner wants it blank when the locale has none, but the API refuses a blank country, so such a browser stays unregistered until the API accepts it."
 - §2 Online, Leaderboards: "The API has no world yet (§14), so with one world there is one Atlas and one Endless board."
+
+## Superseded 2026-11-03: skip chain look, charges, leaderboard tabs
+
+- §2 Skip chains: "same font for all, stronger pop, shake, sparkles, an upward burst (POWER SURGE) and rays (MOMENTUM BURST) by level".
+- §5 Charges: "also +2 for outrunning a bee (§8) and +3 for a big jump (§2)"; a landing earned a charge whenever it was higher than its own take-off.
+- §10.6: "**Leaderboards:** ENDLESS and ATLAS tabs".

@@ -27,9 +27,14 @@ export interface SkipChainReward {
   sound?: boolean;
 }
 
-// How strong each intensity looks. Same font, size and place for every reward; they
-// differ in the entrance, the shake, the sparkles, an upward burst and (top level) rays.
+// How strong each intensity looks (owner, 2026-11-03: "more impactful and encouraging").
+// Same font and place for every reward; they differ in size, the entrance, the shake, the
+// sparkles, an upward burst, the rays, a flash and the encouraging line under the words.
 export interface SkipChainLevel {
+  size: number; // the words' font size, px
+  flash: number; // the screen's white flash at the impact (alpha, 0: none)
+  cheer: string; // the line under the words
+
   peak: number; // the pop's overshoot scale (from popFrom, settling at 1)
   shakePx: number;
   particles: number; // sparkles (the world's own sparkle effect)
@@ -42,9 +47,9 @@ export type ReducedMotion = 'system' | 'always' | 'never';
 export const SKIP_CHAIN = {
   enabled: true,
   speed: 1, // every duration is divided by this (2: twice as fast)
-  // Phase durations (the spec's: 180 + 250 + 450 + 350 ≈ 1.2 s). A reward's durationMs
+  // Phase durations (180 + 250 + 1100 + 350 ≈ 1.9 s; was 1.2 s until 2026-11-03). A reward's durationMs
   // (total) or holdMs overrides; the pop, shake and fade keep these proportions.
-  timing: { popMs: 180, shakeMs: 250, holdMs: 450, fadeMs: 350 },
+  timing: { popMs: 180, shakeMs: 250, holdMs: 1100, fadeMs: 350 },
   particles: true,
   // Audio keys per intensity (index 0 = level 1), played when a reward and the menu's
   // sound switch allow it. The game has no audio yet (GAME_DESIGN §14), so none: silent.
@@ -59,15 +64,20 @@ export const SKIP_CHAIN = {
   shakeCycles: 3,
   // Where: centred, this far below the safe area's top row (under the floor counter and
   // the timer), never wider than `maxWidthShare` of the screen.
-  place: { belowTopPx: 150, size: 56, maxWidthShare: 0.9 },
+  place: { belowTopPx: 150, size: 64, cheerSize: 30, maxWidthShare: 0.9 },
+  // A dark ribbon behind the words, so they read over any background.
+  ribbon: { color: 0x2b1d14, alpha: 0.78, radiusPx: 22, borderPx: 4, padX: 28, padY: 12 },
+  flashMs: 220,
+  // A chain's count joins the words from this many landings on (DOUBLE SKIP! x3).
+  streakFrom: 3,
   particleSpreadPx: [70, 150] as [number, number], // how far sparkles fly from the text's centre
   rays: { count: 12, radiusPx: 240, color: 0xffe08a, alpha: 0.45, turn: 0.35 },
   levels: [
-    { peak: 1.15, shakePx: 3, particles: 2, risePx: 0, rays: false },
-    { peak: 1.18, shakePx: 6, particles: 4, risePx: 0, rays: false },
-    { peak: 1.24, shakePx: 8, particles: 6, risePx: 0, rays: false },
-    { peak: 1.26, shakePx: 10, particles: 8, risePx: 40, rays: false },
-    { peak: 1.32, shakePx: 13, particles: 12, risePx: 56, rays: true },
+    { size: 64, flash: 0, cheer: 'Keep going!', peak: 1.3, shakePx: 6, particles: 6, risePx: 0, rays: true },
+    { size: 72, flash: 0, cheer: "You're flying!", peak: 1.36, shakePx: 9, particles: 8, risePx: 0, rays: true },
+    { size: 80, flash: 0.18, cheer: 'Unstoppable!', peak: 1.42, shakePx: 12, particles: 10, risePx: 20, rays: true },
+    { size: 80, flash: 0.22, cheer: 'Unstoppable!', peak: 1.46, shakePx: 14, particles: 12, risePx: 40, rays: true },
+    { size: 80, flash: 0.3, cheer: 'Unstoppable!', peak: 1.52, shakePx: 16, particles: 16, risePx: 56, rays: true },
   ] as SkipChainLevel[],
   // In priority order: on one landing the first that fires wins (transitions before
   // chains; MOMENTUM BURST before POWER SURGE). A chain is "established" at 2 landings
