@@ -1542,6 +1542,8 @@ export class ClimbScene extends Phaser.Scene {
 
   // The menu (owner, 2026-10-24): opening it freezes the run and its timer.
   private toggleMenu(): void {
+    // The book covers the screen and comes back to the menu itself: no menu behind it.
+    if (this.atlasBook) return;
     if (this.menu.isOpen) this.closeMenu();
     else this.openMenu();
   }

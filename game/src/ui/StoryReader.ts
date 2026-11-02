@@ -28,10 +28,10 @@ const CSS = `
 export class StoryReader {
   private readonly root: HTMLDivElement;
   private readonly onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    // Esc closes the story only (not the run's menu under it too).
+    // Keys are the reader's while it's open: P must not open the run's menu under it. Esc
+    // closes the story only (not that menu too).
     event.stopImmediatePropagation();
-    this.close();
+    if (event.key === 'Escape') this.close();
   };
   private closed = false;
 
@@ -79,8 +79,12 @@ export class StoryReader {
     frameBox.append(loading, frame);
     card.append(head, frameBox);
     root.append(card);
-    // Taps on the shade around the card close it too; taps inside stay with the story.
-    root.addEventListener('pointerdown', (event) => {
+    // Phaser listens on the window, so without this a press here would also press what's
+    // behind the reader.
+    for (const type of ['mousedown', 'touchstart']) root.addEventListener(type, (event) => event.stopPropagation());
+    // Taps on the shade around the card close it too (on the click: closing on the press would
+    // drop the rest of the click on the game); taps inside stay with the story.
+    root.addEventListener('click', (event) => {
       if (event.target === root) this.close();
     });
     document.body.append(root);

@@ -99,7 +99,11 @@ export class OnlinePanel {
     this.body = el('div', 'body');
     this.card.append(this.head, this.body);
     this.root.append(this.card);
-    this.root.addEventListener('pointerdown', (event) => {
+    // Phaser listens on the window, so without this a press here would also press what's
+    // behind the panel, and a key it has bound (WASD, Space) would never reach a text field.
+    for (const type of ['keydown', 'mousedown', 'touchstart']) this.root.addEventListener(type, (event) => event.stopPropagation());
+    // On the click, not the press: closing on the press would drop the rest of the click on the game.
+    this.root.addEventListener('click', (event) => {
       if (event.target === this.root) this.close();
     });
     document.body.append(this.root);
