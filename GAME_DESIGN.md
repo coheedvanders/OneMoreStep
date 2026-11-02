@@ -101,7 +101,7 @@ The game plays fully with no network or a failing API; no request ever blocks pl
 - **Guest:** made in the background on first load, with no prompt: a permanent device ID and a first username like `Climber_a7k2q9` (a taken name means another). No device migration or recovery. Registering again from a registered device gets the same guest back; the API's user and name are the truth. Country: the browser's locale, blank when it has none (changeable in Profile; once set it can't be blanked).
 - **403 or 404 on a stored guest** (owner's choice): sending stops for good on that device; play and leaderboards keep working; Profile will say so; no reset.
 - **Runs that submit:** an atlas run on reaching the atlas (its board is the fastest completion time); an endless run at game over or when left from the menu, at floor 1 or higher. Never: a fall in an atlas run, leaving an atlas run, test-plays, the random run, dev rooms, or a run outside the API's limits. Unsent runs wait on the device, oldest first, for 7 days. No rank is shown after a run.
-- **Leaderboards** (owner): each world has its own Atlas and Endless board, by `worldId` (the world's unique name). A run keeps its world from the moment it ends. A player can appear several times; pages beyond the first aren't built.
+- **Leaderboards** (owner): each world has its own Atlas and Endless board, by `worldId` (the world's unique name). A run keeps its world from the moment it ends. One row per player, their best for that board (owner, 2026-11-02; waiting on the API, which still returns one row per run); pages beyond the first aren't built.
 - **Pictures:** JPEG, PNG or WebP up to 25 MB, stored as a PNG of at most 512 × 512.
 
 ## 3. Playable Pets
