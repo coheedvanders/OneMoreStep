@@ -9,12 +9,10 @@ import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
 import { loadTextFonts } from './ui/textFonts';
 import { startOnline } from './online/online';
+import { prepareSaves } from './state/nativeSaves';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
-
-// The guest and the unsent runs, in the background: play never waits on them.
-startOnline();
 
 // The game. The World Generator is its own app (world-builder/), so none of it is here.
 function start(): void {
@@ -44,4 +42,9 @@ function start(): void {
   if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
 }
 
-start();
+// The packaged app's saves come back first: the guest and every store read them.
+void prepareSaves().then(() => {
+  // The guest and the unsent runs, in the background: play never waits on them.
+  startOnline();
+  start();
+});

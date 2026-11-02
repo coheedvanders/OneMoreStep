@@ -194,7 +194,8 @@ Owner: "the side anchor has an open at the end so players are falling when they 
 - [x] Capacitor 6.2.3, `game/android/`, `npm run android:build` and `android:install`. Evidence: a 70 MB debug APK installed and opened on a Galaxy A56 (Android 16); title screen shown, WebGL, no console errors, 505 MB on the title screen.
 - [x] The owner's icon, portrait lock, plain launch colour. Evidence: built from `assets/app-icon`; no app icons in `game/dist`.
 - [ ] The phone checklist in the app: the black bars (not full screen), back button, going to the background, memory during play.
-- [ ] Saves in native storage.
+- [x] Saves in native storage (2026-11-03). Evidence: `tests/savesMirror.test.ts`; on the Galaxy A56 the real saves moved across on the first launch, then with `app_webview` deleted and the app reopened the same user, name, picture and message came back, and the native file was unchanged (no new device ID).
+- [ ] Surviving an uninstall or a new phone: needs Auto Backup checked (off on the owner's phone) or sign-in.
 
 ## Milestone 9z21 — Phone round 1 (2026-11-03)
 
@@ -217,7 +218,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 | `Charging` for a charge, `+1 JUMP` only for a finished double jump; tabs ATLAS, ENDLESS | Confirmed (owner); implemented (9z21). |
 | Louder skip rewards (2026-11-03): ribbon, sizes, rays, flash, a cheer line, the count | Confirmed (owner asked; plan OK'd); implemented (9z21). Values and wording: mine (temporary). |
 | Celebration message (2026-11-03): one per player, 60 characters, Profile, bubble after the name, pop-up above it, API word and link filter | Confirmed (owner asked; recommendations taken when the API was built); implemented (9z21). Report and block open. |
-| Ships as a packaged mobile app (2026-11-02): the browser build has proved the game playable; Android first, tested on the owner's phone. No recovery code for now; saves move to native storage (Capacitor Preferences, device ID in the iOS Keychain) as a later step, sign-in decided near launch | Confirmed (owner: "time to build the mobile package"); package implemented (9z20); storage plan recommended, not built. |
+| Ships as a packaged mobile app (2026-11-02): the browser build has proved the game playable; Android first, tested on the owner's phone. No recovery code for now; saves move to native storage (Capacitor Preferences, device ID in the iOS Keychain) as a later step, sign-in decided near launch | Confirmed (owner: "time to build the mobile package"); package and Android native saves implemented (9z20); iOS Keychain not built (no iOS build yet). |
 | Leaderboards show one row per player, their best for that board (2026-11-02; was per run) | Confirmed (owner); implemented in the API. Checked on dev: endless 5 rows for 2 players before, 2 rows after, atlas 2 rows; no game code needed. |
 | Side anchor walkable end to end (2026-11-02): solid from the edge or trunk face to the leaves' edge, flat at the walkable top | Confirmed (owner chose the leaf edge); implemented (9z19). Generator and reach checks unchanged, so they don't see the wider span (owner: leave as is). |
 | Side anchor never looks detached (2026-11-02): the wood runs past its cut end to beyond the screen's side, or behind a trunk's face | Confirmed (owner asked); implemented (9z19). Stretched look on wide screens: owner OK, 2026-11-02. |
