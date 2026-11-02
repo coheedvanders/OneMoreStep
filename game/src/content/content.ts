@@ -14,18 +14,19 @@ import {
 import { sortWorlds } from '../../../shared/src/content/worldOrder';
 
 // Loads every content file (content/**/*.json, bundled at build time) and resolves
-// asset paths to URLs. The only place the game turns a path from the JSON into an
-// image URL: every image under assets/ is bundled (fingerprinted in builds), and a
+// asset paths to URLs. The only place the game turns a path from the JSON into a
+// URL: every image and sound under assets/ is bundled (fingerprinted in builds), and a
 // path no file matches fails at startup with the file and field that named it.
 
 const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,jpeg,webp}', '!../../../assets/app-icon/**'], { eager: true, query: '?url', import: 'default' });
+const AUDIO_URLS = import.meta.glob<string>('../../../assets/**/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' });
 const CONTENT_FILES = import.meta.glob<unknown>(['../../content/**/*.json', '!../../content/worlds/*/climb/*.json'], { eager: true, import: 'default' });
 
 const ASSET_PREFIX = '../../../assets/';
 const CONTENT_PREFIX = '../../content/';
 
 const urlByPath = new Map<string, string>();
-for (const [key, url] of Object.entries(ASSET_URLS)) urlByPath.set(key.slice(ASSET_PREFIX.length), url);
+for (const [key, url] of Object.entries({ ...ASSET_URLS, ...AUDIO_URLS })) urlByPath.set(key.slice(ASSET_PREFIX.length), url);
 
 function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: PetContent[] } {
   let game: GameContent | null = null;
@@ -122,7 +123,9 @@ export function isPetId(value: unknown): value is string {
 
 // Every image under assets/, by its path there (the World Builder's asset picker).
 export function assetPaths(): string[] {
-  return [...urlByPath.keys()].sort();
+  return Object.keys(ASSET_URLS)
+    .map((key) => key.slice(ASSET_PREFIX.length))
+    .sort();
 }
 
 export function assetUrl(path: string): string {

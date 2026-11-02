@@ -3,6 +3,7 @@ import { DEV_FLAGS } from '../config/devFlags';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { playHomeMusic } from '../audio/gameAudio';
 import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors, showLoading } from '../loading';
 import { getPetVisual, loadPetSources, petAnimKey, preparePetVisuals } from '../pets/petAtlas';
@@ -51,6 +52,7 @@ export class PetSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    playHomeMusic(this);
     const { text } = OPENING;
     // Every pet's atlas is built here once; the run reuses them.
     preparePetVisuals(this, petIds());

@@ -26,6 +26,8 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   input: { activePointers: 5 },
+  // Test-plays are silent (owner, 2026-11-03).
+  audio: { noAudio: true },
   // The first scene listed starts automatically.
   scene: [BuilderScene, ClimbScene],
 });

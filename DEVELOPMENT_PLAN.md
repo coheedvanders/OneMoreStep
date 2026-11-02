@@ -208,12 +208,28 @@ Owner: "the side anchor has an open at the end so players are falling when they 
 - [ ] Report and block before a public release.
 - [ ] All of it on the phone by the owner (installed, not yet played).
 
+## Milestone 9z22 — Sound and music (2026-11-03)
+
+Owner's 23 files moved from `assets/_temp/` to the list's paths and played by a small audio system (GAME_DESIGN §2 Sound).
+
+- [x] Files moved, hashes unchanged; paths in content, checked by `npm test` (251 pass) with unknown ids refused. Rules unit-tested (`tests/soundRules.test.ts`).
+- [x] In the browser, by real keys: footsteps in turn, treat, soft landing, double jump. By calling the game's own code or faking its state: combo notes rising (rate 1.059 to 1.587), combo end, aura min, mid, max, "+n FLOORS!", mana, +1 JUMP, orb, wall grab and bounce, dizzy.
+- [x] Music in the browser: home loop kept across home, pet and world screens with no loading screen; climb loop replaces it and the home loop is released; game-over and celebration stings; climb loop back on retry; home again after a run. Mute measured at the output: peak 0.17 on, 0 muted. Pause and resume on the hidden and visible events, fired by hand.
+- [x] On the owner's phone (Samsung SM-A566B, debug APK, real touches, measured through the WebView's audio): the home loop starts on the home screen with no touch and stays across the pet and world screens; the climb loop starts about 4 s after choosing a climb; footsteps, landings, +1 JUMP; Sound off measured 0 and on again; the Home key silences it (0) and coming back resumes (home loop at 11.1 s); a fall on a first climb plays the 6 s celebration sting; the climb loop returns on retry.
+- [ ] **Not heard by anyone yet:** volumes, timing and whether the `.mp3` loops have an audible gap need the owner's ear. `move-land-soft` (0 dB) is now played at 0.5.
+- [x] Owner's `move-jump.mp3` added and the soft landing halved (it peaked at 1.10 on the phone). Browser, real key: the jump file plays once per jump; landing at volume 0.5.
+- [x] Owner's replaced `move-jump.mp3` (peak -7.7 dB) on the phone, same hash in the APK's files: five real jumps each started the jump and then a landing 0.8 s later; output peak at most 0.53, under the 1.0 limit, on the ground floor with the climb music.
+- [ ] Not triggered on the phone: game-over sting, heavy landing, combo notes, aura, treat, mana, orb, wall grab and bounce, dizzy, double jump, atlas (all but the heavy landing and atlas sting seen in the browser).
+- [ ] One 0.48 s effect started as a retry began (seen once on the phone, probably a landing); not looked into.
+- [ ] Files to replace or supply: `ASSET_INVENTORY.md`, Sound.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Sound and music (2026-11-03): the owner's 23 files, what plays when (GAME_DESIGN §2), one Sound switch, silent test-plays | Confirmed (owner OK'd the plan); implemented (9z22). Soft landing at 0.5: owner's OK. Other volumes, step timing, pitch steps, music restarting on retry: mine (temporary). |
 | A height pays once a run for charges and big jumps (2026-11-03) | Confirmed (owner reported the farm; plan OK'd); implemented (9z21). |
 | `Charging` for a charge, `+1 JUMP` only for a finished double jump; tabs ATLAS, ENDLESS | Confirmed (owner); implemented (9z21). |
 | Louder skip rewards (2026-11-03): ribbon, sizes, rays, flash, a cheer line, the count | Confirmed (owner asked; plan OK'd); implemented (9z21). Values and wording: mine (temporary). |

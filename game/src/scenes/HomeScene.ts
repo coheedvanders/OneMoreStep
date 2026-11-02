@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { playHomeMusic } from '../audio/gameAudio';
 import { GAME, loadImage, textureKey } from '../content/content';
 import { reportLoadErrors, showLoading } from '../loading';
 import { coverImage, fitCamera, pointOnImage } from '../ui/coverImage';
@@ -28,6 +29,7 @@ export class HomeScene extends Phaser.Scene {
   }
 
   create(): void {
+    playHomeMusic(this);
     const { text } = OPENING;
     this.background = this.add.image(0, 0, textureKey(GAME.opening.home.image));
     this.logo = this.add.image(0, 0, prepareLogo(this)).setOrigin(0.5, 0);

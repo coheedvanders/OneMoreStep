@@ -261,6 +261,50 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 `assets/app-icon/`: the owner's Icon Kitchen export (51 files, 5.2 MB): `android/res/mipmap-*` (layered icon with monochrome, copied into the Android project at build time), `android/play_store_512.png`, `ios/`, `web/`. Not in the game's bundle.
 
+## Sound (2026-11-03)
+
+24 of the listed files are in place and played by the game (paths in `game/content`). The list of files, paths and target lengths: `SFX_ASSET_LIST.md`. Measured with ffprobe and ffmpeg `volumedetect`; all stereo.
+
+`assets/sfx/`, 44.1 kHz:
+
+| File | Seconds | Peak dB |
+|---|---|---|
+| `aura-min.mp3` | 0.80 | -1.1 |
+| `aura-mid.mp3` | 0.80 | -3.3 |
+| `aura-max.mp3` | 0.80 | -4.3 |
+| `combo-end.mp3` | 0.48 | -29.7 |
+| `combo-tick.mp3` | 0.48 | -20.4 |
+| `double-jump-gained.mp3` | 0.60 | -8.7 |
+| `item-mana.mp3` | 0.48 | -8.1 |
+| `item-treat.mp3` | 0.48 | -50.8 |
+| `item-ultimate-orb.mp3` | 0.48 | -1.7 |
+| `move-dizzy.mp3` | 1.48 | -0.4 |
+| `move-jump.mp3` | 0.48 | -7.7 |
+| `move-double-jump.mp3` | 0.48 | 0.0 |
+| `move-land-heavy.mp3` | 0.48 | -28.9 |
+| `move-land-soft.mp3` | 0.48 | 0.0 |
+| `move-step-01.mp3` | 0.48 | -33.3 |
+| `move-step-02.mp3` | 0.48 | -29.3 |
+| `move-step-03.mp3` | 0.48 | -35.3 |
+| `move-wall-bounce.mp3` | 0.48 | -32.7 |
+| `move-wall-grab.mp3` | 0.48 | -51.4 |
+| `reward-skip.mp3` | 0.48 | -9.2 |
+
+Music, 48 kHz:
+
+| File | Seconds | Peak dB |
+|---|---|---|
+| `assets/music/music-home-loop.mp3` | 75 | -0.5 |
+| `assets/music/music-game-over.mp3` | 3 | -2.1 |
+| `assets/music/music-celebration.mp3` | 6 | -2.1 |
+| `assets/world/the-sprout-trail/music/music-climb-loop.mp3` | 120 | -9.4 |
+
+Discrepancies with the list:
+- **Nearly silent:** `item-treat` and `move-wall-grab` peak near -51 dB, so they would be inaudible on a phone. `combo-end`, `move-land-heavy`, `move-wall-bounce` and the three steps peak between -29 and -35 dB, far quieter than the rest (`move-land-heavy` is much quieter than `move-land-soft`).
+- **Format:** the two music loops are `.mp3`; the list asks for `.ogg`, because MP3 adds a small gap at the loop point.
+- **Length:** most of the 0.48 s files are longer than their 0.15–0.4 s targets. The seven checked for silence (`combo-end`, `item-mana`, `item-treat`, `move-land-heavy`, `move-step-01`, `move-wall-bounce`, `move-wall-grab`) all end in 0.14–0.46 s of it. `music-celebration` is 6 s against a 3–5 s target.
+- **Not supplied from the list's "Start with these" items:** 22 `platform-bouncy-bounce`, 35 `double-jump-charging`, 42–46 the `skip-*` sounds, 56 `run-game-over`, 58 `run-new-best`, 65 `store-buy`, 67 `ui-tap`.
+
 ## Assets needed (owner, 2026-10-23)
 
 Art that gameplay already uses a temporary stand-in for. Nothing here exists yet.

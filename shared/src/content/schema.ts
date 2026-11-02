@@ -16,6 +16,12 @@ import type { WorldStages } from '../levels/stages.ts';
 export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 export type Range = readonly [min: number, max: number];
 
+// The sounds shared by every world and the music the game plays, by what they're for.
+export const SOUND_IDS = ['jump', 'doubleJump', 'landSoft', 'landHeavy', 'step01', 'step02', 'step03', 'wallGrab', 'wallBounce', 'dizzy', 'treat', 'mana', 'ultimateOrb', 'doubleJumpGained', 'comboTick', 'comboEnd', 'auraMin', 'auraMid', 'auraMax', 'skipFloors'] as const;
+export type SoundId = (typeof SOUND_IDS)[number];
+export const GAME_MUSIC_IDS = ['home', 'gameOver', 'celebration'] as const;
+export type GameMusicId = (typeof GAME_MUSIC_IDS)[number];
+
 export interface GameContent {
   version: 1;
   startWorld: string;
@@ -43,6 +49,9 @@ export interface GameContent {
   // sheets, one per combo stage, with equal frame boxes centred on each pose's ring;
   // `ringHole` is the ring's inner diameter in source px (it sizes the aura to the pet).
   aura?: { ringHole: number } & Record<AuraStageId, AuraSheet>;
+  // Sound (owner, 2026-11-03), optional: without a file that moment is silent.
+  sounds?: Partial<Record<SoundId, string>>;
+  music?: Partial<Record<GameMusicId, string>>;
 }
 
 export const AURA_STAGES = ['min', 'mid', 'max'] as const;
@@ -362,11 +371,13 @@ export interface WorldContent {
   chaser?: ChaserArt;
   atlas?: AtlasArt;
   info?: WorldInfo;
+  // The music during a climb (owner, 2026-11-03), optional.
+  music?: { climb?: string };
 }
 
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
-  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : [])];
+  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];
 }
 
 export function petAssetPaths(p: PetContent): string[] {
@@ -389,6 +400,7 @@ export function worldAssetPaths(w: WorldContent): string[] {
     ...(p.sideAnchor ? [p.sideAnchor.image] : []),
     ...(w.chaser ? [w.chaser.image] : []),
     ...(w.atlas ? [w.atlas.image] : []),
+    ...(w.music?.climb ? [w.music.climb] : []),
   ];
 }
 
@@ -490,6 +502,7 @@ export function normalizeWorld(raw: Obj): Obj {
   if (store && Array.isArray(store.items)) for (const item of store.items) if (isObj(item) && typeof item.id === 'string') info.store[item.id] = infoOf(item, item.id);
   const out: Obj = {
     version: 1,
+    ...(raw.music !== undefined ? { music: raw.music } : {}),
     id: raw.uniqueName,
     name: raw.name,
     description: typeof raw.description === 'string' ? raw.description : '',
@@ -593,6 +606,15 @@ function asset(p: Problems, o: Record<string, unknown>, key: string, path: strin
   const v = o[key];
   if (!isStr(v) || v.startsWith('/') || v.includes('..') || v.includes('\\')) p.add(`${path}.${key}`, 'should be a path inside assets/, like "pets/boba/boba-idle.png"');
 }
+// An optional map of sounds: each key a known id (no typos left silent), each value a path.
+function audioPaths(p: Problems, v: unknown, ids: readonly string[], path: string): void {
+  if (v === undefined) return;
+  if (!isObj(v)) return p.add(path, 'should be an object (or left out)');
+  for (const k of Object.keys(v)) {
+    if (!ids.includes(k)) p.add(`${path}.${k}`, `is not one of ${ids.join(', ')}`);
+    else asset(p, v, k, path);
+  }
+}
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function id(p: Problems, o: Record<string, unknown>, key: string, path: string): void {
   if (!isStr(o[key]) || !ID.test(o[key] as string)) p.add(`${path}.${key}`, 'should be a lowercase id like "the-sprout-trail"');
@@ -662,6 +684,8 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
       }
     }
   }
+  audioPaths(p, g.sounds, SOUND_IDS, 'sounds');
+  audioPaths(p, g.music, GAME_MUSIC_IDS, 'music');
   p.throwIfAny();
   return raw as GameContent;
 }
@@ -781,6 +805,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
   num(p, w, 'order', '');
   if (w.unlockPlatform !== undefined && !(Number.isInteger(w.unlockPlatform) && (w.unlockPlatform as number) >= 1)) p.add('unlockPlatform', 'should be a whole platform number ≥ 1 (or left out)');
   if (w.stages !== undefined) stagesCheck(p, w.stages);
+  audioPaths(p, w.music, ['climb'], 'music');
   const tiers = w.tiers;
   if (!Array.isArray(tiers) || tiers.length < 2) p.add('tiers', 'should list at least two tiers (the last one endless)');
   else {

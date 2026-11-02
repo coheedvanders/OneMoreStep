@@ -33,5 +33,32 @@
     "min": { "image": "aura/aura-min.png", "fps": 10, "frames": [[3, 522, 461, 1012], [457, 522, 915, 1012], [918, 521, 1376, 1011], [1376, 520, 1834, 1010], [1837, 521, 2295, 1011], [2290, 522, 2748, 1012]] },
     "mid": { "image": "aura/aura-mid.png", "fps": 10, "frames": [[3, 566, 461, 966], [457, 567, 915, 967], [918, 567, 1376, 967], [1375, 565, 1833, 965], [1836, 565, 2294, 965], [2292, 565, 2750, 965]] },
     "max": { "image": "aura/aura-max.png", "fps": 10, "frames": [[3, 306, 461, 1226], [458, 306, 916, 1226], [918, 307, 1376, 1227], [1376, 306, 1834, 1226], [1842, 307, 2300, 1227], [2290, 306, 2748, 1226]] }
+  },
+  "sounds": {
+    "jump": "sfx/move-jump.mp3",
+    "doubleJump": "sfx/move-double-jump.mp3",
+    "landSoft": "sfx/move-land-soft.mp3",
+    "landHeavy": "sfx/move-land-heavy.mp3",
+    "step01": "sfx/move-step-01.mp3",
+    "step02": "sfx/move-step-02.mp3",
+    "step03": "sfx/move-step-03.mp3",
+    "wallGrab": "sfx/move-wall-grab.mp3",
+    "wallBounce": "sfx/move-wall-bounce.mp3",
+    "dizzy": "sfx/move-dizzy.mp3",
+    "treat": "sfx/item-treat.mp3",
+    "mana": "sfx/item-mana.mp3",
+    "ultimateOrb": "sfx/item-ultimate-orb.mp3",
+    "doubleJumpGained": "sfx/double-jump-gained.mp3",
+    "comboTick": "sfx/combo-tick.mp3",
+    "comboEnd": "sfx/combo-end.mp3",
+    "auraMin": "sfx/aura-min.mp3",
+    "auraMid": "sfx/aura-mid.mp3",
+    "auraMax": "sfx/aura-max.mp3",
+    "skipFloors": "sfx/reward-skip.mp3"
+  },
+  "music": {
+    "home": "music/music-home-loop.mp3",
+    "gameOver": "music/music-game-over.mp3",
+    "celebration": "music/music-celebration.mp3"
   }
 }

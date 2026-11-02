@@ -93,7 +93,7 @@ Short bubbles during play (no tutorial screen), pointing at what they explain, s
 - Placed in the climb; touching one collects it (+1, gone for the run). Some sit on the route, others out of normal reach (momentum, double jump, skill).
 - The balance is saved at once and survives everything; shown top centre. Test-play treats count for the run only.
 - Generated with the climb (per-stage counts, §6) or placed by hand. Spent at stores (§7.6); never below 0.
-- No real money or other shop; the balance stays on the device (not sent online). Art: `assets/item/treats.png` (spinning). No sound (no audio system).
+- No real money or other shop; the balance stays on the device (not sent online). Art: `assets/item/treats.png` (spinning).
 
 ### Online: guest, runs, leaderboards (**Confirmed**, owner, 2026-11-02)
 
@@ -103,6 +103,17 @@ The game plays fully with no network or a failing API; no request ever blocks pl
 - **Runs that submit:** an atlas run on reaching the atlas (its board is the fastest completion time); an endless run at game over or when left from the menu, at floor 1 or higher. Never: a fall in an atlas run, leaving an atlas run, test-plays, the random run, dev rooms, or a run outside the API's limits. Unsent runs wait on the device, oldest first, for 7 days. No rank is shown after a run.
 - **Leaderboards** (owner): each world has its own Atlas and Endless board, by `worldId` (the world's unique name). A run keeps its world from the moment it ends. One row per player, their best for that board (owner, 2026-11-02; the API's rule): atlas by time, endless by floor then time; an identical score keeps the existing row, so a run needn't change the board. Pages beyond the first aren't built.
 - **Pictures:** JPEG, PNG or WebP up to 25 MB, stored as a PNG of at most 512 × 512.
+
+### Sound (2026-11-03)
+
+Confirmed by the owner (plan OK'd); implemented. Files: `SFX_ASSET_LIST.md`. What plays when, by what exists so far:
+- **Pet:** jump (also off a perch); double jump; soft landing, or heavy for a landing that gains 2+ floors; footsteps while walking; wall grab and bounce; dizzy when the ultimate runs out.
+- **Pickups:** treat, mana, ultimate orb, +1 JUMP.
+- **Combo:** one note per gained floor, a semitone higher each floor up to an octave; combo end (not at the end of a run); aura min, mid, max when the stage rises; a sound with "+n FLOORS!".
+- **Music:** one home loop on the home, pet and world screens; the world's climb loop in a run, from its start on every run; on a fall a game-over sting, or the celebration sting on a new best; the celebration sting on finding the atlas. It keeps playing with the menu open.
+- The menu's Sound switch covers it all. Nothing plays on the splash or in the background; music resumes where it was on coming back. In a browser, sound waits for the first touch; the Android app plays the home loop without one. World Builder test-plays are silent.
+- **Temporary (mine):** every volume, the step timing, the pitch steps, the climb music restarting on a retry.
+- **No sound yet:** the other items in the list, whose files don't exist. Skills and ultimates, platforms, dangers, store and menus have none.
 
 ## 3. Playable Pets
 
@@ -386,7 +397,7 @@ Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANG
 
 - Pause button top right (keyboard P or Esc; in a test-play P, since Esc opens the World Builder menu). Freezes the game and timer (the store doesn't freeze the timer). Resumes exactly; presses meanwhile never fire.
 - **Resume**, **Open atlas** (once found), **Restart**, **Change pet** (→ pet → world → run), **Warp world** (→ world → run), **Home**. Leaving keeps the run's records like a game over.
-- Switches saved on the device (approved exception to §13): **Sound** (no sounds yet), **Screen shake**, **Tips messages** (the warning bubbles), **Floors to best**, **Controls** right/left.
+- Switches saved on the device (approved exception to §13): **Sound** (all effects and music, §2), **Screen shake**, **Tips messages** (the warning bubbles), **Floors to best**, **Controls** right/left.
 - Test-plays show only Resume, Restart and the switches. Look temporary (`RUN.menu`, `RUN.copy.menu`).
 
 ## 11. Asset Inventory
@@ -419,7 +430,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Movement and platforms:** movement and jump values; jump buffering (Recommended); momentum (speeds, ramp, boosts, chain, windows, tricks line, the landing cut's 40%); air braking; wall-bounce hold/slide/strength/cooldown and push-off frames; mushroom impulse and horizontal force; leaf timings; mover paths/speed/pauses; falling and fading timings, rates and look; the collapse wave's start, pace and grace; the ultimate (meter, length, exhaustion, rocket boost, looks).
 - **Look and feel:** background thresholds and parallax; frame timings; ambient/effect sizes, rates, caps; running dust barely shows (keep, lower the line, or puff at take-off?); a distinct walking-dust sheet and completing the short sheets (discrepancy 13).
 - **Playtest round 1:** whether tips teach enough and a way to re-show them; sub-stage tints and the badge's look; pet size (10.5%); jump dust, trail, combo finish, 100-floor banner; landing impacts (needs a phone check).
-- **Treats, skills, double jump:** store prices/amounts and capped purchases; mana max, start, costs, carrying over; treat rates; skill balance and values (carrot size and 2 s); Pawquake art and a stomp pose; double-jump start charges, reward, minimum rise; stall size and SHOP/panel look; sound (no audio system).
+- **Treats, skills, double jump:** store prices/amounts and capped purchases; mana max, start, costs, carrying over; treat rates; skill balance and values (carrot size and 2 s); Pawquake art and a stomp pose; double-jump start charges, reward, minimum rise; stall size and SHOP/panel look.
 - **Falling lines:** the notices' look and timing (temporary 36 px, 1.5 s); the stop notice's words.
 - **Dangers:** placed dangers' spots and hit boxes, generator chances and spacing, trigger weights and 1–3 s, the default Platform touched (clouds, bees) and a placed pusher's 2 s, idle looks; the Wallbounces default (one per 50 floors, ≥ 2), slice jitter (15–85%) and side limits (3 in a row, 2 ahead); storm warning, trap length, Hold/freeze times, mana loss, kind odds, look; pusher cycle, push speed, frequency, base art; bee speed, sting, blink, look; sleeping z's look; the jump meter's unit and look; the big jump's `BIG JUMP!`.
 - **Ultimates (2026-10-27):** 25–30 floors each (Recommended); a hard 30 cap; the wind's 0.3 s; Boba's reach after playtests.

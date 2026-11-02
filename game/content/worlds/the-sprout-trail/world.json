@@ -505,5 +505,8 @@
         "description": "Fills 25 of the ultimate meter's 75."
       }
     ]
+  },
+  "music": {
+    "climb": "world/the-sprout-trail/music/music-climb-loop.mp3"
   }
 }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
+import { playHomeMusic } from '../audio/gameAudio';
 import { GAME, loadImage, textureKey } from '../content/content';
 import type { WorldAccess } from '../../../shared/src/content/worldOrder';
 import type { WorldContent } from '../../../shared/src/content/schema';
@@ -85,6 +86,7 @@ export class WorldSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    playHomeMusic(this);
     const { text } = OPENING;
     this.selected = getSelectedWorld();
     this.ready = false;

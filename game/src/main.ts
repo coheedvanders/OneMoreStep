@@ -10,6 +10,7 @@ import { SplashScene } from './scenes/SplashScene';
 import { loadTextFonts } from './ui/textFonts';
 import { startOnline } from './online/online';
 import { prepareSaves } from './state/nativeSaves';
+import { setupAudio } from './audio/gameAudio';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
@@ -36,6 +37,7 @@ function start(): void {
     input: { activePointers: 5 },
     scene: scenes,
   });
+  setupAudio(game);
   // The page's own "Loading…" (index.html) gives way to the game's screens.
   game.events.once(Phaser.Core.Events.READY, () => document.getElementById('boot-loading')?.remove());
   // Dev-server-only hook for automated checks in the browser (never in builds).

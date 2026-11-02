@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
+import { loadRunSounds, playClimbMusic, playSound, playSting } from '../audio/gameAudio';
+import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
+import { AUDIO } from '../config/audioConfig';
 import { PLACEMENT, RANDOM_RUN } from '../../../shared/src/config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
@@ -170,6 +173,10 @@ export class ClimbScene extends Phaser.Scene {
   // (owner, 2026-10-30; once per grab: the grab that last gave it back).
   private doubleJumpedThisAir = false;
   private restedGrab = -1;
+  // What the sounds have already marked: the wall grab, the aura's stage, the steps.
+  private heardGrab = -1;
+  private heardAura: AuraLevel = 'none';
+  private steps = new StepTimer(AUDIO.steps.everyMs, AUDIO.steps.ids.length);
   // The jump meter (RUN.jumpMeter): the feet's height when the pet jumped off the ground
   // (null when not in a jump), and the landing's height shown until `jumpShownUntil`.
   private jumpFromH: number | null = null;
@@ -311,6 +318,7 @@ export class ClimbScene extends Phaser.Scene {
     loadAtlasArt(this);
     loadChaserArt(this);
     loadAuraArt(this);
+    loadRunSounds(this);
   }
 
   create(): void {
@@ -375,6 +383,9 @@ export class ClimbScene extends Phaser.Scene {
     this.mana = new ManaPool(MANA.start, MANA.max);
     this.doubleJumpedThisAir = false;
     this.restedGrab = -1;
+    this.heardGrab = -1;
+    this.heardAura = 'none';
+    this.steps = new StepTimer(AUDIO.steps.everyMs, AUDIO.steps.ids.length);
     this.jumpFromH = null;
     this.jumpShownUntil = 0;
     this.takeoff = null;
@@ -401,6 +412,7 @@ export class ClimbScene extends Phaser.Scene {
     const playtest = !!this.data_.playtest;
     const practice = this.practice;
     this.sound.mute = !setting('sound');
+    playClimbMusic(this);
     this.recordsSaved = false;
     this.menuPausedAt = null;
     const startTier = tierIndexOf(this.climb.plan, Math.max(1, startAt), this.tiers);
@@ -514,6 +526,8 @@ export class ClimbScene extends Phaser.Scene {
     this.pet.setComboTurn(comboTurnMultiplier(this.combo.floors, COMBO_AIR_TURN));
     this.pet.move(intent, dt);
     this.applyAbilities(intent.jumpPressed, now);
+    const step = this.steps.update(intent.move !== 0 && this.pet.grounded, delta);
+    if (step !== null) playSound(this, AUDIO.steps.ids[step]);
     for (const id of this.warnings.update(this.pet.petSkill ? this.mana.canAfford(this.skillCost()) : null, this.charges.jumps)) this.showWarning(id);
     this.pet.syncVisual();
     this.stream.syncArt();
@@ -524,6 +538,7 @@ export class ClimbScene extends Phaser.Scene {
     for (const at of this.ambient.update(now, dt, { top: view.y, bottom: view.bottom })) {
       const added = this.mana.restore(MANA.ambientRestore[at.kind] ?? 0);
       if (added <= 0) continue;
+      playSound(this, 'mana');
       this.abilityHud.setMana(this.mana.value);
       this.abilityHud.pop(at.x, at.y - 20, RUN.copy.manaGained(added), '#9fd0ff', false);
     }
@@ -879,10 +894,15 @@ export class ClimbScene extends Phaser.Scene {
     const b = this.pet.body;
     this.abilityHud.pop(b.center.x, b.top - 20, label, '#9be3c4', false);
     const at = this.abilityHud.manaAnchor;
-    if (mana > 0) this.abilityHud.pop(at.x, at.y, RUN.copy.manaGained(mana), '#9fd0ff', true);
+    if (mana > 0) {
+      playSound(this, 'mana');
+      this.abilityHud.pop(at.x, at.y, RUN.copy.manaGained(mana), '#9fd0ff', true);
+    }
     const dj = this.abilityHud.doubleJumpAnchor;
-    if (this.charges.jumps > jumpsBefore) this.abilityHud.pop(dj.x, dj.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
-    else this.abilityHud.pop(dj.x, dj.y, charges > 0 ? RUN.copy.chargesGained(charges) : RUN.copy.doubleJumpMax, '#ffd34d', true);
+    if (this.charges.jumps > jumpsBefore) {
+      playSound(this, 'doubleJumpGained');
+      this.abilityHud.pop(dj.x, dj.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
+    } else this.abilityHud.pop(dj.x, dj.y, charges > 0 ? RUN.copy.chargesGained(charges) : RUN.copy.doubleJumpMax, '#ffd34d', true);
   }
 
   // The first landing on a side anchor (owner, 2026-10-26) may shake something loose:
@@ -914,6 +934,7 @@ export class ClimbScene extends Phaser.Scene {
   private updateOrbs(dtMs: number): void {
     for (const orb of this.orbs) {
       if (!orb.update(dtMs, this.pet.body)) continue;
+      playSound(this, 'ultimateOrb');
       const added = Math.min(SIDE_ANCHOR.ultimateCharge, this.ultimate.room);
       if (this.ultimate.add(added)) this.ultimateReadyPop();
       const b = this.pet.body;
@@ -950,6 +971,10 @@ export class ClimbScene extends Phaser.Scene {
     // WALL_BOUNCE.restMs, the double jump used in this air time comes back, once per grab;
     // "Rested" shows where the pet is when a double jump is there to use.
     const wall = this.stream.wallBounce;
+    if (wall.clinging && wall.grabId !== this.heardGrab) {
+      this.heardGrab = wall.grabId;
+      playSound(this, 'wallGrab');
+    }
     if (this.doubleJumpedThisAir && wall.clinging && wall.grabId !== this.restedGrab && wall.heldMs(now) >= WALL_BOUNCE.restMs) {
       this.restedGrab = wall.grabId;
       this.doubleJumpedThisAir = false;
@@ -962,10 +987,12 @@ export class ClimbScene extends Phaser.Scene {
       this.seenBounces = wall.bounceCount;
     } else if (wall.bounceCount > this.seenBounces) {
       this.seenBounces = wall.bounceCount;
+      playSound(this, 'wallBounce');
       this.showCombo(this.combo.bounce(this.lastGroundFloor, RUN.combo.wallBounce), true);
     }
     // A skill's perch (Boba's carrot) counts for nothing: landing on it or jumping off it
     // leaves the charges, the combo and the take-off as they were.
+    if (landed?.perch) playSound(this, 'landSoft');
     if (landed && !landed.perch) {
       const feetH = BASE_Y - b.bottom;
       if (this.jumpFromH !== null) {
@@ -980,18 +1007,25 @@ export class ClimbScene extends Phaser.Scene {
       const award = this.charges.landing(this.roseSinceTakeoff() && this.chargeHeights.beats(feetH, DOUBLE_JUMP.minRise), this.doubleJumpRules());
       if (award === 'charge' || award === 'doubleJump' || award === 'capped') this.chargeHeights.note(feetH);
       this.takeoff = null;
-      this.showCombo(this.combo.land(this.floorHere(this.stream.standingNumber()), this.lastGroundFloor));
+      const floor = this.floorHere(this.stream.standingNumber());
+      const heavy = floor !== null && this.lastGroundFloor !== null && floor - this.lastGroundFloor >= AUDIO.heavyLandFloors;
+      playSound(this, heavy ? 'landHeavy' : 'landSoft');
+      this.showCombo(this.combo.land(floor, this.lastGroundFloor));
       this.springTrap(this.stream.standingNumber());
       this.landOnAnchor(this.stream.standingNumber());
       const at = this.abilityHud.doubleJumpAnchor;
       // A charge says it's charging; only a finished double jump says +1 (owner, 2026-11-03).
       if (award === 'charge' || award === 'doubleJump') {
         if (award === 'charge') this.abilityHud.pop(at.x, at.y, RUN.copy.charging, '#ffffff', true);
-        else this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
+        else {
+          playSound(this, 'doubleJumpGained');
+          this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpGained, '#ffc93c', true, RUN.doubleJumpGainedSize);
+        }
         this.offerTip('charge', at.x, at.y - 20);
       }
       else if (award === 'capped') this.abilityHud.pop(at.x, at.y, RUN.copy.doubleJumpMax, '#fff6e6', true);
     }
+    if (jumped) playSound(this, 'jump');
     if (jumped && !jumped.perch) {
       this.charges.groundJump();
       this.takeoff = this.lastGround;
@@ -1014,6 +1048,7 @@ export class ClimbScene extends Phaser.Scene {
     if (jumpPressed && !skill && this.canDoubleJump() && pet.doubleJump()) {
       this.charges.use(true);
       this.doubleJumpedThisAir = true;
+      playSound(this, 'doubleJump');
       if (this.skillFx.has('landing')) this.skillFx.playOnce('landing', b.center.x, b.bottom, { depth: EFFECT_DEPTH.dust });
       this.castPop(RUN.copy.doubleJumpCast, RUN.castPop.doubleJumpColor);
     }
@@ -1205,6 +1240,7 @@ export class ClimbScene extends Phaser.Scene {
     this.treats.update(BASE_Y - view.bottom, BASE_Y - view.y, now);
     if (this.editing) return;
     for (const at of this.treats.collect(this.pet)) {
+      playSound(this, 'treat');
       this.gainTreats(1);
       this.offerTip('treat', this.scale.width / 2, this.hudTop + 56);
       if (this.skillFx.has('floatingCollide')) this.skillFx.playOnce('floatingCollide', at.x, at.y, { depth: EFFECT_DEPTH.collide });
@@ -1264,11 +1300,17 @@ export class ClimbScene extends Phaser.Scene {
   // `bounce`: the gain came from a wall bounce, in the air (a "+n" but no landing impact).
   private showCombo(event: ReturnType<FloorCombo['update']>, bounce = false): void {
     if (event?.type === 'end') {
+      // The end of a run has its own music instead.
+      if (event.floors >= RUN.combo.showFrom && this.run.state.status === 'running') playSound(this, 'comboEnd');
+      this.heardAura = 'none';
       this.comboFloorsShown = 0;
       this.skipChain.reset();
       return this.run.hud.endCombo(event.floors);
     }
     const stage = comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom);
+    const rise = auraRise(this.heardAura, stage);
+    if (rise) playSound(this, rise === 'min' ? 'auraMin' : rise === 'mid' ? 'auraMid' : 'auraMax');
+    this.heardAura = stage;
     this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft, stage);
     if (stage !== 'none') {
       const at = this.run.hud.comboAnchor;
@@ -1278,6 +1320,7 @@ export class ClimbScene extends Phaser.Scene {
       // "+n" floats up from the pet: the floors this landing added to the combo.
       const gained = event.floors - this.comboFloorsShown;
       this.comboFloorsShown = event.floors;
+      if (gained > 0 && event.floors >= RUN.combo.showFrom) playSound(this, 'comboTick', comboTickRate(event.floors, AUDIO.comboTick));
       // A skip of 2+ floors gets the big prompt instead (landingImpact).
       if (event.floors >= RUN.combo.showFrom && (gained === 1 || (bounce && gained > 0))) {
         this.abilityHud.pop(this.pet.body.center.x, this.pet.body.top - 16, RUN.copy.comboGain(gained), COMBO_FEEDBACK.counter.colors[stage], false, COMBO_FEEDBACK.counter.floatSize);
@@ -1301,6 +1344,7 @@ export class ClimbScene extends Phaser.Scene {
     const b = this.pet.body;
     const n = this.stream.standingNumber();
     const surface = (n !== null && this.stream.liveStandable(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
+    if (tier.prompt > 0) playSound(this, 'skipFloors');
     this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
@@ -1317,6 +1361,7 @@ export class ClimbScene extends Phaser.Scene {
     if (this.ultimate.landing(floors)) this.ultimateReadyPop();
     const added = reward.mana > 0 ? this.mana.restore(reward.mana) : 0;
     if (added > 0) {
+      playSound(this, 'mana');
       this.abilityHud.setMana(this.mana.value);
       this.abilityHud.pop(b.center.x - 80, b.top + 10, RUN.copy.manaGained(added), '#9fd0ff', false);
     }
@@ -1413,6 +1458,7 @@ export class ClimbScene extends Phaser.Scene {
     const change = this.ultimate.update(delta);
     const b = this.pet.body;
     if (change === 'exhausted') {
+      playSound(this, 'dizzy');
       this.ultimateRun?.end();
       this.pet.setWeakness(this.ultimate.moveScale, this.ultimate.jumpScale);
       this.abilityHud.pop(b.center.x, b.top - 60, RUN.copy.ultimate.exhausted, '#ffd34d', false);
@@ -1446,6 +1492,7 @@ export class ClimbScene extends Phaser.Scene {
     const { state } = this.run;
     if (state.status !== 'running') return;
     this.atlasFound = true;
+    playSting(this, 'celebration');
     state.end();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
@@ -1504,12 +1551,14 @@ export class ClimbScene extends Phaser.Scene {
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
+    // A new best only where records are kept (endless runs, not practice).
+    const keepsRecords = !this.practice && this.mode === 'endless';
+    playSting(this, keepsRecords && state.isNewBest ? 'celebration' : 'gameOver');
     const { run } = this.saveRunRecords();
     this.reportEndlessRun();
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
-      // time; a new best only where records are kept (endless runs, not practice).
-      const keepsRecords = !this.practice && this.mode === 'endless';
+      // time; a new best where records are kept.
       this.gameOver = new GameOverPanel(this, {
         platform: state.platform,
         timeMs: run.timeMs,

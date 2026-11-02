@@ -1082,3 +1082,9 @@ The owner reported low floors "still getting the max alternate distance": the sm
 - §2 Skip chains: "same font for all, stronger pop, shake, sparkles, an upward burst (POWER SURGE) and rays (MOMENTUM BURST) by level".
 - §5 Charges: "also +2 for outrunning a bee (§8) and +3 for a big jump (§2)"; a landing earned a charge whenever it was higher than its own take-off.
 - §10.6: "**Leaderboards:** ENDLESS and ATLAS tabs".
+
+## Superseded 2026-11-03: before sound
+
+- Treats: "No sound (no audio system)."
+- Menu: "**Sound** (no sounds yet)"
+- Open list, under treats, skills, double jump: "sound (no audio system)."
