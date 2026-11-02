@@ -56,8 +56,8 @@ Tick a `DEVELOPMENT_PLAN.md` checkbox only for work actually verified.
 ## Where things are written
 
 The main docs are short summaries of the current state (owner, 2026-10-29); they are not loaded every session. Before working on something, read the sections it touches (find them by their `##` headings) and follow them as if they were written here:
-- `GAME_DESIGN.md`: what the game is and what is decided, with each decision's status. §1 content files, worlds, atlas and endless climbs; §2 core loop, combo, ultimate, treats, warnings, tips; §3 pets, skills, ultimates, mana; §4 controls; §5 movement, momentum, double jump; §6 climbs, the World Builder and the placement rules; §7 platform types; §8 World 1, high-floor hazards and dangers, ambient objects; §10 opening screens and menus; §13 out of scope; §14 decisions still open.
-- `TECH_STACK.md`: how it is built. §3 commands, layout, storage keys and the temporary values in use (by config object); §7 the climb format, generator, dangers, World Builder internals and run loop.
+- `GAME_DESIGN.md`: what the game is and what is decided, with each decision's status. §1 content files, worlds, atlas and endless climbs; §2 core loop, combo, ultimate, treats, warnings, tips, online; §3 pets, skills, ultimates, mana; §4 controls; §5 movement, momentum, double jump; §6 climbs, the World Builder and the placement rules; §7 platform types; §8 World 1, high-floor hazards and dangers, ambient objects; §10 opening screens and menus; §13 out of scope; §14 decisions still open.
+- `TECH_STACK.md`: how it is built. §3 commands, layout, storage keys and the temporary values in use (by config object); §7 the climb format, generator, dangers, World Builder internals, online and run loop.
 - `DEVELOPMENT_PLAN.md`: milestones done (one row each), what is still open, Milestones 11–12, and the decision log (current decisions only). New work: a milestone with one-line evidence per checkbox, and a log row.
 - `ASSET_INVENTORY.md`: art measurements and discrepancies (kept in full: the game's data depends on it).
 

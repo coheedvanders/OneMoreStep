@@ -115,7 +115,7 @@ Good topics for an assessment:
 - **Audio:** no sound or music system.
 - **Phone verification:** the touch and hitch fixes were verified in emulation; confirmation on the iPhone is pending.
 - **Art gaps:** Pawquake effect art and a stomp pose; separated poses for the max combo aura (its poses overlap in the sheet); a few short effect sheets.
-- **Monetisation, retention, accounts:** out of scope so far (no ads, purchases or online features are approved).
+- **Monetisation, retention:** out of scope so far (no ads or purchases). Guest profiles and leaderboards are approved (2026-11-02; `GAME_DESIGN.md` §2).
 
 ## 15. Where things are
 

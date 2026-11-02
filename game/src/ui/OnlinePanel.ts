@@ -1,0 +1,146 @@
+import { ONLINE } from '../config/apiConfig';
+import { OPENING } from '../config/openingConfig';
+import type { ApiFailure } from '../online/apiCall';
+
+// The shell of the online panels (owner, 2026-11-02; GAME_DESIGN.md §10.6): a DOM card over
+// the screen, like the story reader, because Phaser has no text input, file picker or
+// scrolling list. A title, CLOSE (or Esc, or a tap on the shade), optional tabs, and a body
+// that scrolls. Names and everything else from the API go in as text, never as markup. Look
+// TEMPORARY, in the run menu's colours.
+
+const CSS = `
+.online-panel { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: rgba(29, 58, 43, 0.72); touch-action: auto; }
+.online-panel .card { box-sizing: border-box; width: min(600px, calc(100vw - 16px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-height: 960px;
+  display: flex; flex-direction: column; background: #fff6e6; border: 5px solid #3f7a5a; border-radius: 22px; overflow: hidden;
+  font: 700 16px/1.3 ${OPENING.text.fontFamily}; color: #3f2a1a; }
+.online-panel .head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-bottom: 3px solid #e3d3b6; }
+.online-panel .title { flex: 1; min-width: 0; font-size: 22px; color: #3f7a5a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.online-panel .sub { display: block; font-size: 14px; color: #7a6a55; overflow: hidden; text-overflow: ellipsis; }
+.online-panel button { font: inherit; background: #3f7a5a; color: #fff; border: 0; border-radius: 16px; padding: 10px 16px; min-height: 44px; cursor: pointer; }
+.online-panel button:disabled { opacity: 0.5; cursor: default; }
+.online-panel .tabs { display: flex; gap: 6px; padding: 8px 10px 0; border-bottom: 3px solid #e3d3b6; }
+.online-panel .tabs button { flex: 1; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
+.online-panel .tabs button.on { background: #3f7a5a; color: #fff; }
+.online-panel .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 12px; }
+.online-panel .note { padding: 18px 8px; text-align: center; color: #7a6a55; }
+.online-panel .note button { display: block; margin: 12px auto 0; }
+.online-panel .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #e3d3b6; color: #3f7a5a; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.online-panel .row { display: flex; align-items: center; gap: 10px; padding: 8px; border-bottom: 2px solid #f0e4cc; }
+.online-panel .row.mine { background: #fde9ae; border-radius: 12px; }
+.online-panel .rank { flex: none; width: 34px; text-align: right; color: #3f7a5a; }
+.online-panel .who { flex: 1; min-width: 0; }
+.online-panel .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.online-panel .small { font-size: 13px; font-weight: 600; color: #7a6a55; }
+.online-panel .score { flex: none; text-align: right; }
+.online-panel .bad { color: #b4472f; }
+.online-panel .field { display: flex; flex-direction: column; gap: 6px; margin: 16px 4px; }
+.online-panel .line { display: flex; gap: 8px; }
+.online-panel input, .online-panel select { box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; font: inherit; color: inherit; background: #fff; border: 3px solid #e3d3b6; border-radius: 12px; padding: 6px 10px;
+  user-select: text; -webkit-user-select: text; touch-action: auto; }
+.online-panel .picture { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
+.online-panel .picture .avatar { width: 120px; height: 120px; font-size: 48px; }
+.online-panel .status { min-height: 21px; font-size: 14px; color: #7a6a55; text-align: center; }
+`;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+// A round picture, or the name's first letter when there's none or it won't load.
+export function avatar(url: string | null | undefined, name: string): HTMLElement {
+  const letter = () => el('div', 'avatar', (name.trim()[0] ?? '?').toUpperCase());
+  if (!url) return letter();
+  const image = el('img', 'avatar');
+  image.alt = '';
+  image.loading = 'lazy';
+  image.referrerPolicy = 'no-referrer';
+  image.addEventListener('error', () => image.replaceWith(letter()));
+  image.src = url;
+  return image;
+}
+
+export function failureText(failure: ApiFailure): string {
+  return failure.kind === 'rateLimited' ? ONLINE.copy.failure.busy : ONLINE.copy.failure.offline;
+}
+
+export class OnlinePanel {
+  readonly body: HTMLDivElement;
+  readonly head: HTMLDivElement;
+  private readonly root: HTMLDivElement;
+  private readonly card: HTMLDivElement;
+  private closed = false;
+  private readonly onClosed: () => void;
+  private readonly onKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.stopImmediatePropagation();
+    this.close();
+  };
+
+  constructor(title: string, subtitle: string, onClosed: () => void) {
+    this.onClosed = onClosed;
+    if (!document.getElementById('online-panel-style')) {
+      const style = el('style');
+      style.id = 'online-panel-style';
+      style.textContent = CSS;
+      document.head.append(style);
+    }
+    this.root = el('div', 'online-panel');
+    this.card = el('div', 'card');
+    this.head = el('div', 'head');
+    const name = el('div', 'title', title);
+    if (subtitle) name.append(el('span', 'sub', subtitle));
+    const close = el('button', '', ONLINE.copy.close);
+    close.addEventListener('click', () => this.close());
+    this.head.append(name, close);
+    this.body = el('div', 'body');
+    this.card.append(this.head, this.body);
+    this.root.append(this.card);
+    this.root.addEventListener('pointerdown', (event) => {
+      if (event.target === this.root) this.close();
+    });
+    document.body.append(this.root);
+    window.addEventListener('keydown', this.onKey, true);
+  }
+
+  // Tabs under the head; pressing one calls onTab with its index (the first is shown by the caller).
+  tabs(labels: string[], onTab: (index: number) => void): void {
+    const bar = el('div', 'tabs');
+    const buttons = labels.map((label, i) => {
+      const button = el('button', i === 0 ? 'on' : '', label);
+      button.addEventListener('click', () => {
+        buttons.forEach((b, j) => b.classList.toggle('on', j === i));
+        onTab(i);
+      });
+      return button;
+    });
+    bar.append(...buttons);
+    this.card.insertBefore(bar, this.body);
+  }
+
+  // A message in the body, with a button to try again if given.
+  note(text: string, retry?: () => void): void {
+    const note = el('div', 'note', text);
+    if (retry) {
+      const again = el('button', '', ONLINE.copy.tryAgain);
+      again.addEventListener('click', retry);
+      note.append(again);
+    }
+    this.body.replaceChildren(note);
+  }
+
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    window.removeEventListener('keydown', this.onKey, true);
+    this.root.remove();
+    this.onClosed();
+  }
+}

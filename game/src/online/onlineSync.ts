@@ -1,0 +1,186 @@
+import { ONLINE } from '../config/apiConfig.ts';
+import type { ApiFailure, ApiResult } from './apiCall.ts';
+import { loadGuest, saveGuest, type KeyValueStorage } from './guestStore.ts';
+import { newUsername } from './identity.ts';
+import type { QueuedRun, RunQueue } from './runQueue.ts';
+
+// The background work: registers the guest, then sends the queued runs, one at a time and
+// oldest first. It never touches the game: kick() returns at once, nothing waits on it, and
+// any failure only means trying again later, at a limited rate.
+
+// What the sync needs from the API (online.ts wraps the generated clients; tests fake it).
+export interface SyncApi {
+  register(deviceId: string, username: string, countryCode: string | null): Promise<ApiResult<{ userId?: string } | null>>;
+  submitRun(deviceId: string, userId: string, run: QueuedRun): Promise<ApiResult<unknown>>;
+}
+
+export interface SyncDeps {
+  api: SyncApi;
+  queue: RunQueue;
+  deviceId: string | null;
+  country: () => string | null;
+  storage?: KeyValueStorage | null;
+  now?: () => number;
+  random?: () => number;
+  setTimer?: (run: () => void, ms: number) => unknown;
+  clearTimer?: (timer: unknown) => void;
+}
+
+export type SyncState = 'idle' | 'working' | 'waiting' | 'noStorage' | 'invalid' | 'unusable';
+
+export class OnlineSync {
+  private readonly deps: SyncDeps;
+  private readonly now: () => number;
+  private readonly random: () => number;
+  private readonly setTimer: (run: () => void, ms: number) => unknown;
+  private readonly clearTimer: (timer: unknown) => void;
+  private running = false;
+  private again = false;
+  private failures = 0;
+  private notBefore = 0;
+  private hardWait = false; // the API asked for this wait (429): not shortened by coming online
+  private timer: unknown = null;
+  state: SyncState = 'idle';
+
+  constructor(deps: SyncDeps) {
+    this.deps = deps;
+    this.now = deps.now ?? Date.now;
+    this.random = deps.random ?? Math.random;
+    this.setTimer = deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
+    this.clearTimer = deps.clearTimer ?? ((timer) => clearTimeout(timer as number));
+  }
+
+  private get storage(): KeyValueStorage | null | undefined {
+    return this.deps.storage;
+  }
+
+  // The network came back: don't sit out a backoff (a 429's wait still holds).
+  online(): void {
+    if (!this.hardWait) this.notBefore = 0;
+    this.kick();
+  }
+
+  kick(): void {
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    const wait = this.notBefore - this.now();
+    if (wait > 0) {
+      this.schedule(wait);
+      return;
+    }
+    this.hardWait = false;
+    this.running = true;
+    this.state = 'working';
+    void this.work()
+      .catch(() => this.backoff(null))
+      .finally(() => {
+        this.running = false;
+        if (this.state === 'working') this.state = 'idle';
+        if (this.again) {
+          this.again = false;
+          this.kick();
+        }
+      });
+  }
+
+  private schedule(ms: number): void {
+    if (this.timer !== null) this.clearTimer(this.timer);
+    this.state = 'waiting';
+    this.timer = this.setTimer(() => {
+      this.timer = null;
+      this.kick();
+    }, ms);
+  }
+
+  // Wait before trying again: as the API asked, else longer after each failure in a row.
+  private backoff(retryAfterMs: number | null): void {
+    const { baseMs, maxMs, jitter } = ONLINE.retry;
+    this.failures++;
+    const wait = Math.min(maxMs, baseMs * 2 ** (this.failures - 1));
+    const ms = retryAfterMs ?? wait * (1 + jitter * this.random());
+    this.hardWait = retryAfterMs !== null;
+    this.notBefore = this.now() + ms;
+    this.again = false;
+    this.schedule(ms);
+  }
+
+  private retryLater(failure: ApiFailure | null): void {
+    this.backoff(failure?.kind === 'rateLimited' ? failure.retryAfterMs : null);
+  }
+
+  private markUnusable(): void {
+    saveGuest({ ...loadGuest(this.storage), unusable: true }, this.storage);
+    this.state = 'unusable';
+  }
+
+  private async work(): Promise<void> {
+    const userId = await this.ensureGuest();
+    if (!userId) return;
+    const { deviceId, queue, api } = this.deps;
+    let first = true;
+    for (;;) {
+      const run = queue.pending(this.now())[0];
+      if (!run) return;
+      if (!first) await new Promise<void>((done) => this.setTimer(done, ONLINE.retry.sendGapMs));
+      first = false;
+      const result = await api.submitRun(deviceId!, userId, run);
+      if (result.ok) {
+        if (result.value === null) return this.retryLater(null);
+        this.failures = 0;
+        queue.remove(run.runId);
+        continue;
+      }
+      const { failure } = result;
+      if (failure.kind === 'invalid') queue.remove(run.runId);
+      else if (failure.kind === 'mismatch' || failure.kind === 'notFound') return this.markUnusable();
+      else return this.retryLater(failure);
+    }
+  }
+
+  // The user id, registering once if there is none yet. Null: not now.
+  private async ensureGuest(): Promise<string | null> {
+    const { deviceId, api } = this.deps;
+    if (!deviceId) {
+      this.state = 'noStorage';
+      return null;
+    }
+    for (let attempt = 0; attempt < ONLINE.username.attempts; attempt++) {
+      // Read fresh: another tab may have registered meanwhile (registering twice is safe too).
+      const guest = loadGuest(this.storage);
+      if (guest.unusable) {
+        this.state = 'unusable';
+        return null;
+      }
+      if (guest.userId) return guest.userId;
+      const country = this.deps.country();
+      const username = guest.pendingUsername ?? newUsername(this.random);
+      saveGuest({ ...guest, pendingUsername: username }, this.storage);
+      const result = await api.register(deviceId, username, country);
+      if (result.ok) {
+        // The API's answer is the truth: a device already registered gets its existing guest
+        // back, whatever name and country were sent.
+        const userId = result.value?.userId;
+        if (!userId) break;
+        saveGuest({ userId, pendingUsername: null, unusable: false }, this.storage);
+        this.failures = 0;
+        return userId;
+      }
+      const { failure } = result;
+      if (failure.kind === 'taken') {
+        // Another device has the name.
+        saveGuest({ ...loadGuest(this.storage), pendingUsername: null }, this.storage);
+        continue;
+      }
+      if (failure.kind === 'invalid') {
+        this.state = 'invalid';
+        return null;
+      }
+      this.retryLater(failure);
+      return null;
+    }
+    this.retryLater(null);
+    return null;
+  }
+}

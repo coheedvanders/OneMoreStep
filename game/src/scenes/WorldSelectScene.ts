@@ -14,6 +14,10 @@ import type { ClimbType } from '../../../shared/src/levels/climb';
 import { getSelectedWorld, setSelectedWorld, worldsWithAccess } from '../state/worldSelectionStore';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { safeAreaInsets } from '../ui/safeArea';
+import { OnlineButtons } from '../ui/OnlineButtons';
+import { onlineEnabled } from '../online/online';
+import { ProfilePanel } from '../ui/ProfilePanel';
+import { LeaderboardPanel } from '../ui/LeaderboardPanel';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
 // screen after pet selection, always shown (owner, 2026-10-24; it was skipped with one
@@ -32,7 +36,8 @@ import { safeAreaInsets } from '../ui/safeArea';
 // the background are TEMPORARY. Once a world is selected (owner, 2026-10-31) a guide
 // points at the tiles: a pulsing gold glow on the ones to pick (ATLAS alone until the
 // atlas is found, then both) and a tip-style bubble above them, every visit, until a
-// tile is tapped. Presentation only (OPENING.worldSelect.guide).
+// tile is tapped. Presentation only (OPENING.worldSelect.guide). When the game has an API
+// (owner, 2026-11-02) the top corners hold Profile and the selected world's Leaderboards.
 
 const CARD = { width: 600, height: 250, gap: 32, radius: 14 } as const;
 
@@ -61,6 +66,8 @@ export class WorldSelectScene extends Phaser.Scene {
   private guideGlows: Phaser.GameObjects.Graphics[] = [];
   private guideBubble: Phaser.GameObjects.Container | null = null;
   private guideTimer?: Phaser.Time.TimerEvent;
+  private onlineButtons: OnlineButtons | null = null;
+  private onlinePanel: { close(): void } | null = null;
 
   constructor() {
     super(SCENE_KEYS.worldSelect);
@@ -108,10 +115,14 @@ export class WorldSelectScene extends Phaser.Scene {
     this.guideTimer = undefined;
     // Every world's atlas baked now, so its large sheet is freed at once.
     for (const { world } of worldsWithAccess()) prepareAtlasArt(this, world);
+    this.onlineButtons = onlineEnabled() ? new OnlineButtons(this, { onProfile: () => this.openProfile(), onBoards: () => this.openBoards() }) : null;
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
+      this.onlinePanel?.close();
+      this.onlineButtons?.destroy();
+      this.onlineButtons = null;
     });
 
     // Taps count once the fade-in has finished, so pet selection's START can't also
@@ -283,6 +294,25 @@ export class WorldSelectScene extends Phaser.Scene {
     return tile;
   }
 
+  private openProfile(): void {
+    if (!this.ready || this.onlinePanel) return;
+    this.onlinePanel = new ProfilePanel({
+      onPictureChanged: () => this.onlineButtons?.refreshPicture(),
+      onClosed: () => {
+        this.onlinePanel = null;
+      },
+    });
+  }
+
+  private openBoards(): void {
+    if (!this.ready || this.onlinePanel) return;
+    const world = worldsWithAccess().find(({ world: w }) => w.id === this.selected)?.world;
+    if (!world) return;
+    this.onlinePanel = new LeaderboardPanel(world.id, world.name, () => {
+      this.onlinePanel = null;
+    });
+  }
+
   // A padlock drawn in code (no art for it).
   private padlock(x: number, y: number): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
@@ -444,6 +474,7 @@ export class WorldSelectScene extends Phaser.Scene {
     // Lay out on the portrait-equivalent width so the cards keep their size.
     const scale = Math.min(width, (height * 9) / 16) / LOGICAL_WIDTH;
     this.title.setScale(scale).setPosition(width / 2, insets.top + height * 0.08);
+    this.onlineButtons?.layout(width, insets, scale);
     // The ATLAS and ENDLESS tiles at the bottom (two side by side fit the logical width).
     const t = OPENING.worldSelect.modeTile;
     const tileScale = Math.min(scale, (width - 32) / (2 * t.width + t.gap));

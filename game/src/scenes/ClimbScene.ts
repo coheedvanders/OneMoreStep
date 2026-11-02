@@ -84,6 +84,7 @@ import { AbilityHud } from '../ui/AbilityHud';
 import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { GameOverPanel } from '../ui/GameOverPanel';
+import { reportRun } from '../online/online';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
@@ -199,6 +200,7 @@ export class ClimbScene extends Phaser.Scene {
   // choice), until game over. null: not started yet.
   private runStartedAt: number | null = null;
   private runTimeMs = 0;
+  private runReported = false;
   private shownTenths = -1;
   private shownFloor = -1;
   // The next hundred to celebrate (RUN.floorMilestone); a test-play starting high skips those below.
@@ -384,6 +386,7 @@ export class ClimbScene extends Phaser.Scene {
     this.fallTopH = start?.h ?? 0;
     this.runStartedAt = null;
     this.runTimeMs = 0;
+    this.runReported = false;
     this.shownTenths = -1;
     this.shownFloor = -1;
     this.nextFloorMilestone = (Math.floor(startAt / RUN.floorMilestone.every) + 1) * RUN.floorMilestone.every;
@@ -1436,7 +1439,10 @@ export class ClimbScene extends Phaser.Scene {
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
-    if (!this.practice) markAtlasFound(currentWorld().id);
+    if (!this.practice) {
+      markAtlasFound(currentWorld().id);
+      reportRun(currentWorld().id, 'Atlas', this.runTimeMs);
+    }
     this.pet.celebrate();
     const b = this.pet.body;
     if (this.atlasSprite) {
@@ -1487,6 +1493,7 @@ export class ClimbScene extends Phaser.Scene {
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
     const { run } = this.saveRunRecords();
+    this.reportEndlessRun();
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
       // time; a new best only where records are kept (endless runs, not practice).
@@ -1525,6 +1532,14 @@ export class ClimbScene extends Phaser.Scene {
     return { run, before, after };
   }
 
+  // An endless run submits when it ends, by a fall or by leaving from the menu (owner,
+  // 2026-11-02); an atlas run only on reaching the atlas; test-plays and the random run never.
+  private reportEndlessRun(): void {
+    if (this.practice || this.mode !== 'endless' || this.runReported) return;
+    this.runReported = true;
+    reportRun(currentWorld().id, 'Endless', this.runTimeMs, this.run.state.platform);
+  }
+
   // The menu (owner, 2026-10-24): opening it freezes the run and its timer.
   private toggleMenu(): void {
     if (this.menu.isOpen) this.closeMenu();
@@ -1557,6 +1572,7 @@ export class ClimbScene extends Phaser.Scene {
       return this.openAtlasBook(() => this.menu.show());
     }
     this.saveRunRecords();
+    this.reportEndlessRun();
     if (action === 'restart') return this.restartRun();
     this.scene.start(action === 'home' ? SCENE_KEYS.home : action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
   }

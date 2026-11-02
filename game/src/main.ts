@@ -8,9 +8,13 @@ import { ClimbScene } from './scenes/ClimbScene';
 import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
 import { loadTextFonts } from './ui/textFonts';
+import { startOnline } from './online/online';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
+
+// The guest and the unsent runs, in the background: play never waits on them.
+startOnline();
 
 // The game. The World Generator is its own app (world-builder/), so none of it is here.
 function start(): void {

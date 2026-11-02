@@ -853,3 +853,11 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 - §7 Dangers: "`ClimbDanger` = `PlatformDanger { kind: 'punisher'|'chaser', platform (1-based), side: 'above'|'left'|'right', trigger, generated? }`"
 - §3 `RUN`: "combo via `FloorCombo.land` and `update(dt, grounded)`"
 - §7 Climb format: "walls `{ …, generated? }` with side and bury (`wallAnchor.ts`)"
+
+## Superseded 2026-11-02: backend API approved
+
+- §14: "test on a real phone early; no backend for the MVP."
+
+## Superseded 2026-11-02: before the API's latest changes
+
+- §7 Online: "`registerGuest` with a known device and a new name returns 201 and a **second user**; with the same name 409; a blank, null or absent `countryCode` 400." and "**`Retry-After` isn't exposed to browsers** (no `Access-Control-Expose-Headers` on the responses checked)."

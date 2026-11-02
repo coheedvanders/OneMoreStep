@@ -1066,3 +1066,13 @@ The owner reported low floors "still getting the max alternate distance": the sm
 - §14 Technical: "architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND)."
 - §2 Floor combo (before the wall bounce counted): "consecutive landings each higher than the one left and than the combo's last floor; value = floors climbed since it began;"
 - §6 Wallbounces (before "anywhere"): "**Wallbounces always on a side** (owner, 2026-10-28): placed against the nearer edge, face into the playable area (automatic), the middle of the world's Generated size tall; dragging across sets how far it's buried (0–80%, temporary); properties side, Buried %, Size. Older free-standing trunks go to a side when edited."; §7.5: "Generated and hand-placed trunks sit against a side (§6)."
+
+## Superseded 2026-11-02: backend API approved
+
+- §2 Treats: "No accounts, sync, real money or other shop."
+- §13: "Upgrades, real money, accounts, sync, other shops (treats and store refills are approved)." and "Multiplayer/online; interactive cloud vines; any use of `tricks` beyond the momentum flip."
+
+## Superseded 2026-11-02: before the API's blank country, worlds and retry-safe registering
+
+- §2 Online, Guest: "the owner wants it blank when the locale has none, but the API refuses a blank country, so such a browser stays unregistered until the API accepts it."
+- §2 Online, Leaderboards: "The API has no world yet (§14), so with one world there is one Atlas and one Endless board."

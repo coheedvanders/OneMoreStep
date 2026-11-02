@@ -93,7 +93,16 @@ Short bubbles during play (no tutorial screen), pointing at what they explain, s
 - Placed in the climb; touching one collects it (+1, gone for the run). Some sit on the route, others out of normal reach (momentum, double jump, skill).
 - The balance is saved at once and survives everything; shown top centre. Test-play treats count for the run only.
 - Generated with the climb (per-stage counts, §6) or placed by hand. Spent at stores (§7.6); never below 0.
-- No accounts, sync, real money or other shop. Art: `assets/item/treats.png` (spinning). No sound (no audio system).
+- No real money or other shop; the balance stays on the device (not sent online). Art: `assets/item/treats.png` (spinning). No sound (no audio system).
+
+### Online: guest, runs, leaderboards (**Confirmed**, owner, 2026-11-02)
+
+The game plays fully with no network or a failing API; no request ever blocks play, a retry or game over, and on-device saves stay as they are.
+- **Guest:** made in the background on first load, with no prompt: a permanent device ID and a first username like `Climber_a7k2q9` (a taken name means another). No device migration or recovery. Registering again from a registered device gets the same guest back; the API's user and name are the truth. Country: the browser's locale, blank when it has none (changeable in Profile; once set it can't be blanked).
+- **403 or 404 on a stored guest** (owner's choice): sending stops for good on that device; play and leaderboards keep working; Profile will say so; no reset.
+- **Runs that submit:** an atlas run on reaching the atlas (its board is the fastest completion time); an endless run at game over or when left from the menu, at floor 1 or higher. Never: a fall in an atlas run, leaving an atlas run, test-plays, the random run, dev rooms, or a run outside the API's limits. Unsent runs wait on the device, oldest first, for 7 days. No rank is shown after a run.
+- **Leaderboards** (owner): each world has its own Atlas and Endless board, by `worldId` (the world's unique name). A run keeps its world from the moment it ends. A player can appear several times; pages beyond the first aren't built.
+- **Pictures:** JPEG, PNG or WebP up to 25 MB, stored as a PNG of at most 512 × 512.
 
 ## 3. Playable Pets
 
@@ -355,6 +364,10 @@ Separate concepts: welcome splash, home screen, selection screens (pet, then wor
 - **Guide to the tiles** (**Confirmed**, owner, 2026-10-31): once a world is selected (by the player or by default), a pulsing gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both) and a tip-style bubble above them, "Start with the ATLAS!" / "Pick your climb!"; every visit, until a tile is tapped; nothing saved. Timing and look temporary (`OPENING.worldSelect.guide`).
 - Don't invent menu structure; keep navigation modular.
 
+### 10.6 Online panels (**Confirmed**, owner, 2026-11-02; look and wording temporary, `ONLINE.buttons`, `ONLINE.copy`)
+
+On world selection, top corners above the title: left a round avatar button (Profile, the player's picture or a drawn icon), right a round cup button (the selected world's Leaderboards); hidden when the build has no API. The panels are cards over the screen; CLOSE, Esc or a tap on the shade closes them. **Profile:** picture with CHANGE PICTURE, name with SAVE, country saved on change, "n runs waiting to send"; a **My Runs** tab (unsent runs first, then the API's history with Counted / Not counted, LOAD MORE). **Leaderboards:** ENDLESS and ATLAS tabs, 50 rows (rank, picture or first letter, name or "Unknown climber", country code or —, floor and time, or time for Atlas), the player's own rows highlighted with YOU. Offline: a message and TRY AGAIN. Nothing added to home, game over, the found card, the HUD or the run's menu.
+
 ### Loading screens (owner, 2026-10-27)
 
 Screens with files to load (splash, home, selections, the run, the live editor) show LOADING, a progress bar and the current file ("18 / 37 · aura-max.png"); none when already loaded; "Loading…" before the code starts. Look temporary (`OPENING.loading`).
@@ -385,12 +398,12 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 ## 13. Out of Scope Unless Later Approved
 
 - Reward platforms; collectibles other than treats.
-- Upgrades, real money, accounts, sync, other shops (treats and store refills are approved).
-- Multiplayer/online; interactive cloud vines; any use of `tricks` beyond the momentum flip.
+- Upgrades, real money, other shops (treats and store refills are approved). Accounts and sync beyond the guest API (§2 "Online"; owner, 2026-11-02).
+- Multiplayer; online features beyond §2 "Online"; interactive cloud vines; any use of `tricks` beyond the momentum flip.
 - Leaf respawn within a run.
 - Checkpoints, saves or progression systems. **Confirmed exceptions** (saved locally): selected pet and world, best platform per world, treat balance, best combo and longest run, tips shown, found atlases, menu switches, world unlocks. Starting from a reached tier is Recommended only.
 - Anything between game over and retry.
-- Menus beyond pet/world selection, the store panel and the run's menu.
+- Menus beyond pet/world selection, the store panel, the run's menu and the online panels (§10.6).
 - Text, logos, characters or UI baked into the home art or added to the splash (its own logo is accepted).
 
 Approved since the first draft: more worlds; treats; pet skills; the earned double jump; mana; store platforms; ultimates; atlas/endless climbs; dangers.
@@ -411,6 +424,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Worlds and atlas:** records in atlas climbs (temporary: endless only); whether finding the atlas should open the next world; `bouncy` missing from the owner's world.json platform list (kept); only the first falling/floating/punisher/chaser entry plays; side anchor chances; the atlas book's and found card's look (and "ATLAS FOUND!"), Story and Characters (owner to provide).
 - **Screens:** logo and prompt; selection screens' wording, look, transitions; any further menu; the menu's look.
 - **Technical:** architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND); the move buttons' 16 mm and the assumed 6 CSS px per mm (phones 5.6–6.4, so ±7%).
+- **Online (2026-11-02):** the panels' look and wording (§10.6).
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 
 ## 15. Instructions for Development
