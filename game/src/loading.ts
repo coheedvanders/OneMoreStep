@@ -90,9 +90,10 @@ export function showLoading(scene: Phaser.Scene): void {
         .text(width / 2, tipY, '', { fontFamily, fontStyle: 'bold', fontSize: `${Math.round(cfg.tip.fontSize * scale)}px`, color: cfg.tip.color, align: 'center', wordWrap: { width: Math.min(cfg.tip.maxWidth * scale, width - 80 * scale) } })
         .setOrigin(0.5),
     );
-    let tipIndex = Math.floor(Math.random() * cfg.tipIds.length);
+    const tips = RUN.copy.tipList;
+    let tipIndex = Math.floor(Math.random() * tips.length);
     const showTip = () => {
-      tipText.setText(RUN.copy.tips[cfg.tipIds[tipIndex % cfg.tipIds.length]]());
+      tipText.setText(tips[tipIndex % tips.length]);
       const w = tipText.width + cfg.tip.padding * 2 * scale;
       const h = tipText.height + cfg.tip.padding * 2 * scale;
       const r = cfg.tip.radius * scale;

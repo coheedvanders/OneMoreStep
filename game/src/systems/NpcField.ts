@@ -4,6 +4,7 @@ import { loadImage, npcContent, petDialogue, textureKey, worldDialogue, type Wor
 import type { ClimbPlatform } from '../../../shared/src/levels/climb';
 import type { PetMoment } from '../../../shared/src/content/schema';
 import { LineBag, NpcPlanner, type NpcSpot } from '../../../shared/src/levels/npcPlacement';
+import { setting } from '../state/settingsStore';
 import { bakeFrames, type BakedFrames } from '../ui/bakeFrames';
 import { SpeechBubble } from '../ui/SpeechBubble';
 
@@ -32,7 +33,8 @@ export interface NpcHost {
 
 const bakedKey = (id: string) => `npc-${id}`;
 const talkKey = (id: string) => `npc-${id}-talk`;
-const worldNpcs = (world: WorldContent) => (world.npcs ?? []).filter((id) => npcContent(id));
+// The menu's Show NPC switch (owner, 2026-11-03) leaves them out of the run.
+const worldNpcs = (world: WorldContent) => (setting('showNpcs') ? (world.npcs ?? []).filter((id) => npcContent(id)) : []);
 
 // Queue the sheets not baked yet (call in preload).
 export function loadNpcArt(scene: Phaser.Scene, world: WorldContent): void {
@@ -77,6 +79,8 @@ export class NpcField {
     this.planner = new NpcPlanner(ids, NPCS.placement, Math.random, startAt);
     this.randomInMs = this.nextRandomMs();
     this.sincePetSpoke = NPCS.petTalk.minGapMs;
+    // The menu's Show Dialogues switch: no bubbles at all.
+    this.silent = !setting('showDialogues');
   }
 
   // Each frame of play.

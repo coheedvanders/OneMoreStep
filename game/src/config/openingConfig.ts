@@ -41,6 +41,22 @@ export const OPENING = {
     destination: SCENE_KEYS.climb as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
+    // The menu (owner, 2026-11-03; ui/GameMenuPanel.ts). TEMPORARY wording, and a dummy address.
+    menu: {
+      title: 'MENU',
+      tips: 'Tips',
+      about: 'About',
+      back: '‹ Back',
+      dex: 'View Adventure Dex',
+      dexTitle: 'Adventure Dex',
+      dexUrl: 'https://example.com',
+      aboutText: [
+        'One More Step is a climbing game about going a little higher than last time.',
+        'Choco was asleep at home when a strange light in the garden opened a way to the Lands Above. Now Choco and Boba, a rabbit with strong opinions about carrots, climb the giant tree of Alvatar in search of the Atlas.',
+        'Atlas climbs have a top: find the book, then beat your time. Endless climbs have no top: go as high as you can and climb the ranks.',
+        'Fall, tap, and try again. It only ever takes one more step.',
+      ],
+    },
     // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.
     gift: { offer: 'Watch a video: +{n} treats', got: '+{n} treats!', roomPx: 72, width: 460, height: 56, fontSize: 28, treatSize: 40, gotMs: 1600 },
     startButton: 'START',
@@ -90,8 +106,7 @@ export const OPENING = {
     shade: 0x1d3a2b,
     artShadeAlpha: 0.12, // over the home tree; with no art yet, the shade alone
     logo: { width: 380, top: 40 },
-    // Which of the run's tutorial tips (RUN.copy.tips) to show, in turn from a random one.
-    tipIds: ['treat', 'mana', 'charge', 'doubleJump', 'combo'] as const,
+    // The tips (RUN.copy.tipList) show in turn from a random one.
     tipMs: 2600,
     tip: { centerOfHeight: 0.5, fontSize: 30, maxWidth: 580, padding: 22, radius: 26, fill: 0xfff6e6, edge: 0x4f7d63, color: '#3b2a1e' },
     platform: { width: 640, topOfHeight: 0.72, bakeWidth: 960 },

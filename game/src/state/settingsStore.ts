@@ -6,11 +6,15 @@
 // never crashes (the choice then lasts the session). No imports, so it can be
 // unit-tested (tests/settingsStore.test.ts).
 
-export const SETTING_IDS = ['sound', 'shake', 'warnings', 'bestBadge', 'leftHanded'] as const;
+export const SETTING_IDS = ['sound', 'shake', 'warnings', 'bestBadge', 'leftHanded', 'showNpcs', 'showDialogues'] as const;
 export type SettingId = (typeof SETTING_IDS)[number];
 export type GameSettings = Record<SettingId, boolean>;
 
-export const DEFAULT_SETTINGS: GameSettings = { sound: true, shake: true, warnings: true, bestBadge: true, leftHanded: false };
+// Which switches each menu lists, in its order (owner, 2026-11-03: the two new ones only on world selection).
+export const MENU_SETTINGS: readonly SettingId[] = ['sound', 'shake', 'warnings', 'showNpcs', 'showDialogues', 'bestBadge', 'leftHanded'];
+export const PAUSE_SETTINGS: readonly SettingId[] = ['sound', 'shake', 'warnings', 'bestBadge', 'leftHanded'];
+
+export const DEFAULT_SETTINGS: GameSettings = { sound: true, shake: true, warnings: true, bestBadge: true, leftHanded: false, showNpcs: true, showDialogues: true };
 export const SETTINGS_KEY = 'one-more-step:settings';
 const VERSION = 1;
 

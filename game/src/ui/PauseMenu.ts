@@ -3,9 +3,9 @@ import { adsEnabled, hideBanner, showBanner } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
-import { SETTING_IDS, type GameSettings, type SettingId } from '../state/settingsStore';
+import { PAUSE_SETTINGS, type GameSettings, type SettingId } from '../state/settingsStore';
 
-const SETTING_ROWS = SETTING_IDS;
+const SETTING_ROWS = PAUSE_SETTINGS;
 
 // The run's menu (owner, 2026-10-24): a pause button in the top-right corner, and a
 // panel that freezes the run and its timer (the scene does the freezing): RESUME,

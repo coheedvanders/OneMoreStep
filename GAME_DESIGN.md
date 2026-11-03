@@ -23,7 +23,7 @@ Assets are named by their path in `assets/`. A new pet or world is a folder + JS
 `worlds/<id>/dialogue.json`, from the story manuscript: each pet and NPC has lines for Atlas not yet found (the story up to the summit, no later reveals), Atlas found (after the story, pushing to beat a time) and Endless (the story, pushing to climb the ranks). World 1: Choco, Boba, Baggus, Joji, Coral, Espi, 6 lines each per case.
 
 - **Choosing them:** world.json `npcs`, a list set in the world editor. The editor's list is the folders in `assets/npc` with a `<folder>-standing.png`. Each also needs `content/npcs/<id>/npc.json` with its measured frames: until then the editor shows it as not ready, and `npm test` fails.
-- **Placing them:** at random on each run, on plain standard platforms only, at least 20 platforms apart, the first no earlier than platform 20. Gaps are drawn from 20 to 50 (temporary). Everyone takes a turn before anyone appears again. No collision; they change nothing in the climb.
+- **Placing them** (owner): at random on each run, on plain standard platforms only, the first on platforms 1–10, then every 50–80 floors. A platform that can't take one moves it up to the next that can. Everyone takes a turn before anyone appears again. No collision; they change nothing in the climb.
 - **Speaking:** 1.5 s after coming into view, once each. The NPC plays its `-standing` sheet while its line appears word by word in a bubble over its head, gone 1.5 s after the last word; then the pet answers the same way. Play never pauses. Lines don't repeat until all have been said. Off screen before the 1.5 s: it waits until it is seen again for a full 1.5 s.
 - **The pet talking by itself** (owner): a story line from the world's dialogue at random times (temporary every 25–60 s), and by chance a line of its own, the same in every world (`pets/<id>/dialogue.json`), on a reward (a skip chain, a big jump; temporary 35%), momentum (the combo stage rising, POWER SURGE, MOMENTUM BURST; temporary 50%), casting its skill (temporary 25%), starting its ultimate (temporary 60%) and when the ultimate ends (temporary 60%). Not while someone is talking, nor within 8 s of its last line (the ultimate's end may be, as an ultimate lasts 5 s).
 - **The bubble** (owner): see-through, sized to its text up to a maximum width, at most two rows; a longer line goes on to a next page after a short pause (temporary 0.7 s).
@@ -397,9 +397,15 @@ On world selection, top corners above the title: left a round avatar button (Pro
 
 ### Loading screens: the Trail Walk (owner, 2026-11-03; **Confirmed**, implemented)
 
-Screens with files to load show the home tree and logo, a game tip on a card (changing every 2.6 s), and the selected pet walking a real platform as the files load, eating treats on the way, with the percent, then "Getting ready…". "Tap to hop!": a tap makes the pet hop, for fun only, with no treats, score or sound. No file names. None when already loaded; "Loading…" before the code starts.
+Screens with files to load show the home tree and logo, a tip from the full list on a card (changing every 2.6 s), and the selected pet walking a real platform as the files load, eating treats on the way, with the percent, then "Getting ready…". "Tap to hop!": a tap makes the pet hop, for fun only, with no treats, score or sound. No file names. None when already loaded; "Loading…" before the code starts.
 
 Only art already in memory shows: before pet selection a treat rolls in the pet's place; the very first load and World Builder test-plays have a plain colour, the tip and the percent. Look and timing temporary (`OPENING.loading`).
+
+### World selection's menu and pet button (owner, 2026-11-03; **Confirmed**, implemented)
+
+Top right, from the corner: the leaderboard cup (with an API), the menu, then the selected pet's picture, which goes back to pet selection.
+
+The menu is a panel: **Tips** and **About**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. Temporary: the Dex's dummy address (`https://example.com`), all wording, and no version number or credits on **About**.
 
 ### 10.4 Screen-flow summary (**Confirmed**)
 

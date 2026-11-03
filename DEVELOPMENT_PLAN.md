@@ -272,7 +272,15 @@ The owner's four sprites, placed at random, speaking word by word (GAME_DESIGN �
 - [x] Bubble rebuilt (see-through, autosized, two rows then pages, smaller text) and the pet's own lines added. `npm test` 276 pass. On the phone, the temporary build: two-row lines at about 400 px, a long line paged, a reward moment spoke at a forced chance and stayed silent at a forced miss, a random line played when its timer ran out. World-specific and reward lines not seen in real play.
 - [x] Bug fixed: the climb-pick video's fallback tap fired on the tap that started it, so the climb began behind the video (found in a recording; 9z25 had reported this as working). The fallback now arms after 2 s. Checked on the phone: the world screen stays until the video is closed.
 - [x] Pet lines on the skill, the ultimate and its end, by chance. `npm test` passes. On the phone, the temporary build with the chance forced: a real skill cast, the ultimate's start and its end each spoke their own list.
+- [x] Placement changed by the owner: first on platforms 1–10, then every 50–80 floors. Unit-tested over 50 seeds.
 - [ ] Not tried: a new folder appearing in the editor, the not-ready note, Atlas lines, Boba answering, a line during an ultimate or the collapse wave, a real climb up to an NPC by hand, memory compared with before.
+
+## Milestone 9z27 — World selection's menu and pet button (2026-11-03)
+
+The owner's menu, on world selection (GAME_DESIGN §10).
+
+- [x] On the owner's phone, real taps: the pet and menu buttons beside the cup; the panel with the banner clear of it; Tips listing 18 tips; the Dex link opening the dummy address in the reader; About; Show NPC and Show Dialogues saving off and back on; a climb with both off showed no NPC or bubble in view; the pet button opening pet selection. `npm test` 276 pass.
+- [ ] Not tried: choosing a different pet from it, a build with no API (the menu in the corner), long usernames with the smaller room, shorter screens, Show Dialogues off for a whole climb.
 
 ## Open Decisions Log
 
@@ -280,7 +288,8 @@ Current decisions only, newest first; superseded rows and their history are in t
 
 | Decision | Status |
 |---|---|
-| NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random at least 20 platforms apart, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, gaps up to 50, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
+| NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random, the first on platforms 1–10 then every 50–80 floors, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
+| World selection's menu (2026-11-03): pet button, Tips with the Adventure Dex link, About, the switches with Show NPC and Show Dialogues | Confirmed (owner OK'd the plan); implemented (9z27). Tips' and About's wording and the Dex's dummy address: mine (temporary). |
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). Real IDs, policy, children's rules, consent and testing Open. |
 | Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |

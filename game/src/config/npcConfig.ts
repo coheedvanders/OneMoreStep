@@ -1,8 +1,8 @@
-// NPCs on the climb (owner, 2026-11-03; GAME_DESIGN §8). Owner's: at least 20 platforms apart,
-// a line 1.5 s after an NPC comes into view, spoken word by word, gone 1.5 s after the last word.
+// NPCs on the climb (owner, 2026-11-03; GAME_DESIGN §1). Owner's: the first on platforms 1–10, then
+// every 50–80 floors, a line 1.5 s after an NPC comes into view, spoken word by word, gone 1.5 s after the last word.
 // TEMPORARY: every other value here.
 export const NPCS = {
-  placement: { firstFloor: 20, minGap: 20, maxGap: 50, minWidthPx: 170 },
+  placement: { first: [1, 10] as const, minGap: 50, maxGap: 80, minWidthPx: 170 },
   speakAfterVisibleMs: 1500,
   wordMs: 200,
   holdMs: 1500,

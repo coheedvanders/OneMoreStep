@@ -519,7 +519,7 @@ export class WorldEditor {
     });
     return [
       el('h2', {}, 'NPCs'),
-      el('div', { className: 'muted' }, 'Placed at random on each run, at least 20 platforms apart. The list is the folders in assets/npc.'),
+      el('div', { className: 'muted' }, 'Placed at random on each run: the first on platforms 1–10, then every 50–80 floors. The list is the folders in assets/npc.'),
       this.block(...(rows.length ? rows : [el('div', { className: 'muted' }, 'No NPC sheets in assets/npc.')])),
     ];
   }

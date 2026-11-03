@@ -1098,3 +1098,7 @@ Screens with files to load (splash, home, selections, the run, the live editor) 
 ## Superseded 2026-11-03: out of scope before ads
 
 - Anything between game over and retry.
+
+## Superseded 2026-11-03: NPC spacing
+
+- **Placing them:** at random on each run, on plain standard platforms only, at least 20 platforms apart, the first no earlier than platform 20. Gaps are drawn from 20 to 50 (temporary).

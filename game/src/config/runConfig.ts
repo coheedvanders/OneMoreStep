@@ -167,6 +167,27 @@ export const RUN = {
       start: { wind: 'WIND DASH!', rocket: 'ROCKET!' } as Record<string, string>,
       tap: { wind: 'TAP TO DASH', rocket: 'TAP TO BOOST' } as Record<string, string>,
     },
+    // Every tip, for the menu's Tips page and the loading screen (owner, 2026-11-03). TEMPORARY wording.
+    tipList: [
+      'Treats! Spend them at shops for mana and double jumps.',
+      'Tap SHOP on a store platform to spend your treats.',
+      'Tap your skill button in the air for a boost. It costs mana.',
+      'Low on mana? Touch falling leaves and floating motes to refill it.',
+      'Landing on a higher platform charges your double jump. 5 dots = 1 double jump.',
+      'JUMP is green: tap it in the air to double jump!',
+      'Combo! Keep landing higher, quickly, to keep it going.',
+      'Skip floors in a jump: +2 lights your path, and from +4 you earn treats and mana.',
+      'Skip the same number of floors twice in a row for a skip chain reward.',
+      'Land 7 m or more above your take-off for a BIG JUMP: mana and double-jump charges.',
+      'Mushrooms bounce you high. Aim before you land.',
+      'Grab a trunk, slide down, and press JUMP to bounce off the wall.',
+      'Leaves bend, shake and drop. Don\'t stand on one for long.',
+      'Skips charge your ultimate. When its button turns gold, it\'s ready.',
+      'During your ultimate, tap as fast as you can. Every tap carries you higher.',
+      'Your ultimate leaves you dizzy for a moment. Pick a safe place to use it.',
+      'High up, the climb starts falling away beneath you. Keep moving.',
+      'Bees chase you and sting your mana. Keep climbing to lose them.',
+    ] as readonly string[],
     // Tutorial tips (TEMPORARY wording).
     tips: {
       treat: () => 'Treats! Spend them at shops for mana and double jumps.',
@@ -206,7 +227,7 @@ export const RUN = {
     menu: {
       title: 'PAUSED',
       actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
-      switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best', leftHanded: 'Controls' },
+      switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', showNpcs: 'Show NPC', showDialogues: 'Show Dialogues', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',
       // Asked before leaving a climb that has started (owner, 2026-11-03).

@@ -19,6 +19,9 @@ import { safeAreaInsets } from '../ui/safeArea';
 import { OnlineButtons } from '../ui/OnlineButtons';
 import { onlineEnabled } from '../online/online';
 import { ProfilePanel } from '../ui/ProfilePanel';
+import { GameMenuPanel } from '../ui/GameMenuPanel';
+import { WorldTopButtons } from '../ui/WorldTopButtons';
+import { ONLINE } from '../config/apiConfig';
 import { adsEnabled, dailyGiftReady, hideBanner, noteClimbPicked, showBanner, showDailyGift, showVideo } from '../ads/ads';
 import { TREAT_KEY } from '../loading';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
@@ -71,6 +74,7 @@ export class WorldSelectScene extends Phaser.Scene {
   private guideBubble: Phaser.GameObjects.Container | null = null;
   private guideTimer?: Phaser.Time.TimerEvent;
   private onlineButtons: OnlineButtons | null = null;
+  private topButtons!: WorldTopButtons;
   private gift: Phaser.GameObjects.Container | null = null;
   private giftLabel: Phaser.GameObjects.Text | null = null;
   private giftBusy = false;
@@ -126,6 +130,7 @@ export class WorldSelectScene extends Phaser.Scene {
     this.onlineButtons = onlineEnabled() ? new OnlineButtons(this, { onProfile: () => this.openProfile(), onBoards: () => this.openBoards() }) : null;
     this.giftBusy = false;
     this.createGift();
+    this.topButtons = new WorldTopButtons(this, { onPet: () => this.changePet(), onMenu: () => this.openMenu() });
     this.layout();
     showBanner();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -350,6 +355,24 @@ export class WorldSelectScene extends Phaser.Scene {
     this.time.delayedCall(cfg.gotMs, () => gift.setVisible(false));
   }
 
+  private changePet(): void {
+    if (!this.ready || this.onlinePanel) return;
+    this.ready = false;
+    this.scene.start(SCENE_KEYS.petSelect);
+  }
+
+  private openMenu(): void {
+    if (!this.ready || this.onlinePanel) return;
+    this.onlinePanel = new GameMenuPanel({
+      onSound: (on) => {
+        this.sound.mute = !on;
+      },
+      onClosed: () => {
+        this.onlinePanel = null;
+      },
+    });
+  }
+
   private openProfile(): void {
     if (!this.ready || this.onlinePanel) return;
     this.onlinePanel = new ProfilePanel({
@@ -546,7 +569,9 @@ export class WorldSelectScene extends Phaser.Scene {
     // Lay out on the portrait-equivalent width so the cards keep their size.
     const scale = Math.min(width, (height * 9) / 16) / LOGICAL_WIDTH;
     this.title.setScale(scale).setPosition(width / 2, insets.top + height * 0.08);
-    this.onlineButtons?.layout(width, insets, scale);
+    // The cup in the corner, then the menu, then the pet.
+    this.onlineButtons?.layout(width, insets, scale, 2 * (ONLINE.buttons.size + 12));
+    this.topButtons.layout(width, insets, scale, !!this.onlineButtons);
     // The ATLAS and ENDLESS tiles at the bottom (two side by side fit the logical width).
     const t = OPENING.worldSelect.modeTile;
     const tileScale = Math.min(scale, (width - 32) / (2 * t.width + t.gap));

@@ -5,7 +5,7 @@ import type { ClimbPlatform } from './climb.ts';
 // nothing in the climb. Only a plain standard platform takes one. Pure (tests/npcPlacement.test.ts).
 
 export interface NpcPlacementRules {
-  firstFloor: number; // no NPC below this platform number
+  first: readonly [number, number]; // the first NPC's platform is drawn from this range, counted from where the run starts
   minGap: number; // platforms between two NPCs, at least
   maxGap: number; // and the most a gap is drawn at (a platform that can't take one moves it up)
   minWidthPx: number; // the narrowest platform an NPC stands on
@@ -33,7 +33,8 @@ export class NpcPlanner {
     this.ids = ids;
     this.rules = rules;
     this.random = random;
-    this.nextAt = Math.max(rules.firstFloor, startAt + rules.minGap);
+    const [from, to] = rules.first;
+    this.nextAt = Math.max(startAt, 1) - 1 + from + Math.floor(random() * (to - from + 1));
   }
 
   // The new spots among `platforms`, which only ever grows. Call whenever it may have.

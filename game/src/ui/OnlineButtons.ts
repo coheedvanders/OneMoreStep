@@ -62,7 +62,8 @@ export class OnlineButtons {
     return button;
   }
 
-  layout(width: number, insets: { top: number }, scale: number): void {
+  // `rightRoom`: game px the buttons to the left of the cup take.
+  layout(width: number, insets: { top: number }, scale: number, rightRoom = 0): void {
     const { size, margin } = ONLINE.buttons;
     const offset = (margin + size / 2) * scale;
     this.profile.setScale(scale).setPosition(offset, insets.top + offset);
@@ -70,7 +71,7 @@ export class OnlineButtons {
     // Beside the picture, stopping short of the cup.
     const nameX = offset + (size / 2 + ONLINE.buttons.name.gap) * scale;
     this.name.setScale(scale).setPosition(nameX, insets.top + offset);
-    this.nameRoom = (width - offset - (size / 2 + ONLINE.buttons.name.gap) * scale - nameX) / scale;
+    this.nameRoom = (width - offset - (size / 2 + ONLINE.buttons.name.gap + rightRoom) * scale - nameX) / scale;
     this.showName();
   }
 

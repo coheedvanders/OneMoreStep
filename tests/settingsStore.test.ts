@@ -12,9 +12,9 @@ test('settings round-trip; nothing saved means the defaults (all on, right-hande
   const storage = memoryStorage();
   assert.deepEqual(loadSettings(storage), DEFAULT_SETTINGS);
   assert.equal(DEFAULT_SETTINGS.leftHanded, false);
-  const off = { sound: false, shake: false, warnings: true, bestBadge: false, leftHanded: true };
+  const off = { sound: false, shake: false, warnings: true, bestBadge: false, leftHanded: true, showNpcs: false, showDialogues: true };
   assert.equal(saveSettings(off, storage), true);
-  assert.equal(storage.data.get(SETTINGS_KEY), '{"v":1,"sound":false,"shake":false,"warnings":true,"bestBadge":false,"leftHanded":true}');
+  assert.equal(storage.data.get(SETTINGS_KEY), '{"v":1,"sound":false,"shake":false,"warnings":true,"bestBadge":false,"leftHanded":true,"showNpcs":false,"showDialogues":true}');
   assert.deepEqual(loadSettings(storage), off);
 });
 
