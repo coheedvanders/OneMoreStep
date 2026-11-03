@@ -2,6 +2,7 @@
   "version": 1,
   "id": "choco",
   "name": "Choco",
+  "description": "A curious dog from another world, pulled through a strange light in the garden, and now seeking the Atlas.",
   "order": 2,
   "skill": "pawquake",
   "skillSound": "pets/choco/choco-skill-pawquake-cast.mp3",

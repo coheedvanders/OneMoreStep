@@ -2,6 +2,7 @@
   "version": 1,
   "id": "joji",
   "name": "Joji",
+  "description": "A wizard from Elbar, bound by an oath, who grants gifts by the Oracle's blessing and speaks in mysteries.",
   "order": 2,
   "sizeScale": 1.1,
   "sheet": {

@@ -141,6 +141,7 @@ export interface PetContent {
   version: 1;
   id: string;
   name: string;
+  description?: string; // for the atlas's Characters page
   order: number; // position on the pet-selection screen
   skill?: PetSkill;
   // Art the skill needs (the carrot), and the ultimate with the art it needs (the rocket).
@@ -777,6 +778,7 @@ export interface NpcContent {
   version: 1;
   id: string;
   name: string;
+  description?: string; // for the atlas's Characters page
   order: number;
   sizeScale: number; // visual only, on top of the pet-like standing height
   sheet: { image: string; frames: Rect[] };
@@ -800,6 +802,7 @@ export function validateNpc(raw: unknown, file: string): NpcContent {
   str(p, n, 'name', '');
   num(p, n, 'order', '');
   num(p, n, 'sizeScale', '', 0.1, 10);
+  if (n.description !== undefined && !isStr(n.description)) p.add('description', 'should be text');
   if (!isObj(n.sheet)) p.add('sheet', 'should be an object');
   else {
     if (n.sheet.image !== npcSheetPath(String(n.id))) p.add('sheet.image', `should be "${npcSheetPath(String(n.id))}"`);
@@ -835,6 +838,7 @@ export function validatePet(raw: unknown, file: string): PetContent {
   str(p, pet, 'name', '');
   num(p, pet, 'order', '');
   num(p, pet, 'sizeScale', '', 0.1, 10);
+  if (pet.description !== undefined && !isStr(pet.description)) p.add('description', 'should be text');
   if (pet.skill !== undefined && !(PET_SKILLS as readonly unknown[]).includes(pet.skill)) p.add('skill', `should be one of ${PET_SKILLS.join(', ')} (or left out)`);
   if (pet.ultimate !== undefined && !(PET_ULTIMATES as readonly unknown[]).includes(pet.ultimate)) p.add('ultimate', `should be one of ${PET_ULTIMATES.join(', ')} (or left out)`);
   // The carrot and the rocket need their art.

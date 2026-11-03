@@ -2,6 +2,7 @@
   "version": 1,
   "id": "espi",
   "name": "Espi",
+  "description": "The gatekeeper outside Roru Town, and a guide to those who seek knowledge of the unknown.",
   "order": 4,
   "sizeScale": 1.45,
   "sheet": {

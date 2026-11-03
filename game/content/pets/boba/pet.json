@@ -2,6 +2,7 @@
   "version": 1,
   "id": "boba",
   "name": "Boba",
+  "description": "A talkative rabbit from Tisak Forest who joined the journey uninvited. Loves carrots and telling a good story.",
   "order": 1,
   "skill": "carrot",
   "skillArt": {

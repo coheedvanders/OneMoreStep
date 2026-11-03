@@ -76,6 +76,13 @@ test('every assets/npc folder with a standing sheet has its npc.json, and every 
   assert.deepEqual(npcProblems(worlds, npcs, dialogues, pets), []);
 });
 
+test('every pet and NPC has a short description for the atlas', () => {
+  const npcs = dirs('game/content/npcs/').map((id) => validateNpc(read(`game/content/npcs/${id}/npc.json`), id));
+  for (const c of [...pets, ...npcs]) {
+    assert.ok(c.description && c.description.length <= 125, `${c.id}: ${c.description?.length}`);
+  }
+});
+
 test('every pet has its own reward and momentum lines', () => {
   for (const pet of pets) {
     const path = `game/content/pets/${pet.id}/dialogue.json`;

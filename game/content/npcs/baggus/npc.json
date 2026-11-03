@@ -2,6 +2,7 @@
   "version": 1,
   "id": "baggus",
   "name": "Baggus",
+  "description": "A big, kind bear who runs The WoodSun inn. Says a warm meal and a soft bed can solve most problems.",
   "order": 1,
   "sizeScale": 1.35,
   "sheet": {

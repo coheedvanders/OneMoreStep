@@ -2,6 +2,7 @@
   "version": 1,
   "id": "coral",
   "name": "Coral",
+  "description": "A travelling frog merchant on the road through Bajak Farmland. Trades in goods and stories, and knows the way to Alvatar.",
   "order": 3,
   "sizeScale": 1.05,
   "sheet": {

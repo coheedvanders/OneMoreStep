@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import type { PetUltimate, WorldContent } from '../../../shared/src/content/schema';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
-import { currentWorld, loadImage, textureKey } from '../content/content';
+import { allPets, currentWorld, loadImage, npcContent, textureKey } from '../content/content';
 import { getPetVisual, petAnimKey } from '../pets/petAtlas';
 import type { PetId } from '../pets/petIds';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
@@ -320,9 +320,9 @@ export class AtlasBook {
     if (page === 'directory') {
       const sections: Page[] = ['story', 'characters', 'platforms', 'store', 'ambients', 'dangers'];
       // Story opens the world's manga when it has one (owner, 2026-10-27; world.json
-      // `atlas.story`); Story without one, and Characters, are still to come.
+      // `atlas.story`); Story without one is still to come.
       const story = this.world.atlas?.story;
-      const ready = (p: Page) => (p === 'story' ? !!story : p !== 'characters');
+      const ready = (p: Page) => p !== 'story' || !!story;
       sections.forEach((p, i) => l.button(copy.sections[p], ready(p) ? COLORS.primary : COLORS.plain, 0, top + 130 + i * 74, 440, () => (p === 'story' && story ? this.readStory(story) : this.show(p))));
       l.button(copy.close, COLORS.plain, 0, top + boxH - 56, 260, () => this.close());
       return;
@@ -358,10 +358,14 @@ export class AtlasBook {
 
   // A page's names and descriptions, from world.json (World Builder editable).
   private entries(page: Page): { key: string; name: string; description: string }[] {
+    // The pets, then the world's NPCs: words from pet.json and npc.json (owner, 2026-11-03).
+    if (page === 'characters') {
+      const npcs = (this.world.npcs ?? []).flatMap((id) => npcContent(id) ?? []);
+      return [...allPets(), ...npcs].map((c) => ({ key: c.id, name: c.name, description: c.description ?? '' }));
+    }
     const info = this.world.info;
     if (!info) return [];
     const list = page === 'platforms' ? info.platforms : page === 'store' ? info.store : page === 'ambients' ? info.ambients : page === 'dangers' ? info.dangers : null;
-    // Story and characters: given later.
     return list ? Object.entries(list).map(([key, e]) => ({ key, ...e })) : [];
   }
 
@@ -375,7 +379,7 @@ export class AtlasBook {
       drawUltimateIcon(g, this.ultimate, 0, 0, r * 0.8, 0xfff6e6, 1);
       return g;
     }
-    if (!this.previewsReady || (page !== 'platforms' && page !== 'store' && page !== 'ambients' && page !== 'dangers')) return null;
+    if (!this.previewsReady || page === 'directory' || page === 'story') return null;
     const texture = previewTexture(this.scene, this.world, page as AtlasPage, key);
     if (!texture) return null;
     const img = this.scene.add.image(0, 0, texture, '0');

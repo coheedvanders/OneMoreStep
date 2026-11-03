@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Rect, WorldContent } from '../../../shared/src/content/schema';
-import { GAME, loadImage, textureKey } from '../content/content';
+import { allPets, GAME, loadImage, npcContent, textureKey } from '../content/content';
 import { RUN } from '../config/runConfig';
 import { bakeFrames } from './bakeFrames';
 
@@ -12,7 +12,7 @@ import { bakeFrames } from './bakeFrames';
 // baked, and freed; a page shows its pictures as soon as they are ready. The ultimate's
 // store card has no art: the book draws the pet's ultimate icon in code, as the store does.
 
-export type AtlasPage = 'platforms' | 'store' | 'ambients' | 'dangers';
+export type AtlasPage = 'platforms' | 'store' | 'ambients' | 'dangers' | 'characters';
 
 interface Spec {
   image: string;
@@ -45,8 +45,12 @@ function specs(world: WorldContent): Record<AtlasPage, Record<string, Spec>> {
     chaser: first(world.chaser),
     'pusher-blocker': world.pusher ? box(world.pusher.arm.image, world.pusher.arm.box) : undefined,
   };
+  // The pets and the world's NPCs (owner, 2026-11-03), in their first standing pose.
+  const characters: Record<string, Spec | undefined> = {};
+  for (const pet of allPets()) characters[pet.id] = first(pet.sheets.idle);
+  for (const id of world.npcs ?? []) characters[id] = first(npcContent(id)?.sheet);
   const defined = (o: Record<string, Spec | undefined>) => Object.fromEntries(Object.entries(o).filter((e): e is [string, Spec] => !!e[1]));
-  return { platforms: defined(platforms), store: defined(store), ambients: defined(ambients), dangers: defined(dangers) };
+  return { platforms: defined(platforms), store: defined(store), ambients: defined(ambients), dangers: defined(dangers), characters: defined(characters) };
 }
 
 function bakedKey(world: string, page: AtlasPage, entry: string): string {
