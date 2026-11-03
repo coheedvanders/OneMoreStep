@@ -50,7 +50,7 @@ export const OPENING = {
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',
       dexUrl: 'https://onemorestep-adventurereader.pages.dev/dex',
-      // The owner's words (2026-11-03). The memorial link's address is a dummy for now.
+      // The owner's words (2026-11-03).
       aboutPage: {
         title: 'About ONE MORE STEP',
         text: [
@@ -59,7 +59,7 @@ export const OPENING = {
         ],
         dedicationTitle: 'A Special Dedication',
         dedication: "This game is dedicated to Choco, our beloved companion, who crossed the rainbow bridge on October 4, 2026. You may no longer be walking beside us, but you'll always be part of our journey.",
-        memorial: { text: 'In Loving Memory of Choco — The Little Companion Behind ONE MORE STEP', title: 'In Loving Memory of Choco', url: 'https://example.com' },
+        memorial: { text: 'In Loving Memory of Choco — The Little Companion Behind ONE MORE STEP', title: 'In Loving Memory of Choco', url: 'https://onemorestep-adventurereader.pages.dev/for-choco' },
       },
     },
     // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.

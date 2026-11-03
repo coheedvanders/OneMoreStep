@@ -283,16 +283,48 @@ The owner's menu, on world selection (GAME_DESIGN §10).
 - [x] On the owner's phone, real taps: the pet and menu buttons beside the cup; the panel with the banner clear of it; Tips listing 18 tips; the Dex link opening the dummy address in the reader; About; Show NPC and Show Dialogues saving off and back on; a climb with both off showed no NPC or bubble in view; the pet button opening pet selection. `npm test` 276 pass.
 - [ ] Not tried: choosing a different pet from it, a build with no API (the menu in the corner), long usernames with the smaller room, shorter screens, Show Dialogues off for a whole climb.
 
+## Milestone 9z28 — Ready for Google Play (planned 2026-11-03; waiting for the owner's OK)
+
+Three parts, in the owner's order (2026-11-03): the API, then the game, then the build for the Play Store. One step at a time.
+
+Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
+
+**Part 1, the API** (the separate `OneMoreStep_API` project; dev first, then prod). The API session reports all but the last item live on dev at `eff7472`; not yet verified from the game, so unticked:
+- [ ] No photos: upload routes and S3 pictures gone; each player has a `profilePictureRef`, assigned automatically from an allowed list and returned in place of a picture link.
+- [ ] Reports of a player's name or celebration message: an endpoint, saved reports, and a private way for the owner to review them and to remove content.
+- [ ] Terms accepted before a typed name or message.
+- [ ] Delete my data: the guest, picture, runs and leaderboard rows.
+- [ ] Name and message filter tested against common tricks, and existing names and messages checked once.
+- [ ] Prod deployed and smoke-tested with these changes.
+
+**Part 2, the game:**
+- [ ] Pictures: dummies of all six characters on a background, from content JSON; every avatar drawn from `profilePictureRef`; the upload code removed from Profile.
+- [ ] Choosing a picture from the available ones. Needs a new API route.
+- [ ] Terms screen (no adult check), report and block on the leaderboard, delete my data.
+- [ ] Ads for all ages: child-directed requests, the consent step as Google requires it for them, placements checked against Google's rules. Test ads stay on.
+- [ ] Privacy policy and terms on migslab.com, reviewed and published by the owner.
+
+**Part 2b, the admin app** (`admin/`, local only, never published):
+- [ ] A PWA for the owner to review reports at `http://localhost:4175`, with its icons from `assets/admin-icon/`; the game and World Builder can't import it.
+
+**Part 3, the build for the Play Store:**
+- [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.
+- [ ] Release build: a signed Play bundle command pointing at the prod API; the key kept outside the repo and backed up by the owner; version numbers set.
+- [ ] Play Console: the app, its forms and internal test; then the closed test with 12 testers for 14 days.
+- [ ] Production access, publish, then the AdMob link, `app-ads.txt` and real ads (`testing` false and the owner's app ID together).
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Audience (2026-11-03): all ages, including under 13 (the owner's 5-year-old plays it) | Confirmed (owner). How ads comply: Open (GAME_DESIGN §13b). |
+| No photo uploads: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev by its session's report, game not built (9z28). Dummy pictures: temporary. The legal check, deletion page's address, admin key storage and report email: Open (GAME_DESIGN §13b). |
 | NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random, the first on platforms 1–10 then every 50–80 floors, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
 | Atlas Characters page (2026-11-03): the pets and NPCs with their art and a line from the story | Confirmed (owner asked); implemented. Words mine. |
 | Adventure Dex prompt (2026-11-03): `dex/GAME_ADVENTURE_DEX.md` and 71 screenshots in `dex/screenshots/`, for an AI to build the web page the menu links to | Owner asked; written, page not built. Its numbers are a copy of today's values, so update it when they change. |
-| World selection's menu (2026-11-03): pet button, Tips with the Adventure Dex link, About, the switches with Show NPC and Show Dialogues | Confirmed (owner OK'd the plan); implemented (9z27). Tips' wording: mine (temporary). About's text and the Dex's address: owner's; the memorial link's address is a dummy. |
+| World selection's menu (2026-11-03): pet button, Tips with the Adventure Dex link, About, the switches with Show NPC and Show Dialogues | Confirmed (owner OK'd the plan); implemented (9z27). Tips' wording: mine (temporary). About's text, the memorial page and the Dex's address: owner's. |
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). Real IDs, policy, children's rules, consent and testing Open. |
 | Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |
