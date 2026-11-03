@@ -41,7 +41,7 @@ export const OPENING = {
     destination: SCENE_KEYS.climb as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
-    // The menu (owner, 2026-11-03; ui/GameMenuPanel.ts). TEMPORARY wording, and a dummy address.
+    // The menu (owner, 2026-11-03; ui/GameMenuPanel.ts). TEMPORARY wording.
     menu: {
       title: 'MENU',
       tips: 'Tips',
@@ -49,7 +49,7 @@ export const OPENING = {
       back: '‹ Back',
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',
-      dexUrl: 'https://example.com',
+      dexUrl: 'https://onemorestep-adventurereader.pages.dev/dex',
       aboutText: [
         'One More Step is a climbing game about going a little higher than last time.',
         'Choco was asleep at home when a strange light in the garden opened a way to the Lands Above. Now Choco and Boba, a rabbit with strong opinions about carrots, climb the giant tree of Alvatar in search of the Atlas.',

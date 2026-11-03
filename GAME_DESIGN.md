@@ -405,7 +405,7 @@ Only art already in memory shows: before pet selection a treat rolls in the pet'
 
 Top right, from the corner: the leaderboard cup (with an API), the menu, then the selected pet's picture, which goes back to pet selection.
 
-The menu is a panel: **Tips** and **About**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. Temporary: the Dex's dummy address (`https://example.com`), all wording, and no version number or credits on **About**.
+The menu is a panel: **Tips** and **About**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). Temporary: all wording, and no version number or credits on **About**.
 
 ### 10.4 Screen-flow summary (**Confirmed**)
 
