@@ -57,6 +57,9 @@ export const ULTIMATE = { max: 75, perComboLanding: 0, skipFrom: 2, perSkip: 1, 
 // line with Boba's rocket. TEMPORARY.
 export const WIND = { minIntervalMs: 300 };
 
+// With the ultimate running, no tap for this long brings up TAP TAP! (owner, 2026-11-03). TEMPORARY.
+export const ULTIMATE_TAP_PROMPT = { idleMs: 500 };
+
 // Boba's carrot (owner, 2026-10-25; pets/boba/skills.ts): in midair, a carrot appears
 // under her feet that she can stand on for 2 s, then it shakes and drops away. Not a
 // floor: landing on it neither extends nor ends the combo (its window waits while she

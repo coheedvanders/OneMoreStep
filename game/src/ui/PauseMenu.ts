@@ -15,6 +15,7 @@ const SETTING_ROWS = SETTING_IDS;
 
 const DEPTH = 210; // above the store panel
 const BOX_W = 600;
+const CONFIRM_GUARD_MS = 300; // a double tap on the menu can't also press the question's buttons
 const COLORS = { primary: 0x3f7a5a, plain: 0x7a6a55, on: 0x3f7a5a, off: 0x9a9a8c, ink: '#3f2a1a' } as const;
 
 export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'warpWorld' | 'home';
@@ -22,6 +23,8 @@ export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'war
 export interface PauseMenuHandlers {
   open(): void;
   action(action: MenuAction): void;
+  // Whether this action asks first, because it would end a climb that has started.
+  asksFirst(action: MenuAction): boolean;
   toggle(id: SettingId, on: boolean): GameSettings;
   settings(): GameSettings;
 }
@@ -102,7 +105,7 @@ export class PauseMenu {
 
     let y = top + 140 + rowH / 2;
     for (const action of this.actions) {
-      this.actionButton(copy.actions[action], action === 'resume' ? COLORS.primary : COLORS.plain, y, () => this.handlers.action(action));
+      this.actionButton(copy.actions[action], action === 'resume' ? COLORS.primary : COLORS.plain, y, () => (this.handlers.asksFirst(action) ? this.askFirst(action) : this.handlers.action(action)));
       y += rowH;
     }
     y += 30;
@@ -117,6 +120,38 @@ export class PauseMenu {
       y += switchH;
     }
     this.drawSwitches(settings);
+    this.placeAll();
+  }
+
+  // Over the menu: leave the climb, or go back to the menu.
+  private askFirst(action: MenuAction): void {
+    const copy = RUN.copy.menu;
+    const scene = this.scene;
+    const from = this.placed.length;
+    const openedAt = scene.time.now;
+    const guarded = (press: () => void) => () => {
+      if (scene.time.now - openedAt >= CONFIRM_GUARD_MS) press();
+    };
+    const w = 560;
+    const h = 400;
+    this.add(scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.5).setInteractive(), 0, 0);
+    const box = scene.add.graphics();
+    box.fillStyle(0xfff6e6, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 36);
+    box.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 36);
+    this.add(box, 0, 0);
+    const title = scene.add.text(0, 0, copy.leave.title, textStyle(44, OPENING.text.titleColor)).setOrigin(0.5);
+    title.setStroke(OPENING.text.titleStroke, 8);
+    this.add(title, 0, -130);
+    this.add(scene.add.text(0, 0, copy.leave.body, { ...textStyle(30, COLORS.ink, false), align: 'center', wordWrap: { width: w - 80 } }).setOrigin(0.5), 0, -55);
+    this.actionButton(
+      copy.leave.stay,
+      COLORS.primary,
+      45,
+      guarded(() => {
+        for (const { o } of this.placed.splice(from)) o.destroy();
+      }),
+    );
+    this.actionButton(copy.actions[action], COLORS.plain, 135, guarded(() => this.handlers.action(action)));
     this.placeAll();
   }
 

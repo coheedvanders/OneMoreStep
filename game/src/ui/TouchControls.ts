@@ -45,6 +45,8 @@ export const TOUCH_LAYOUT = {
   // at the end) or until the tap that starts it; the player may keep it for later (owner,
   // 2026-10-24).
   tapLabel: { showMs: 3000, popMs: 220, pulseMs: 450, fadeMs: 400 },
+  // TAP TAP! and a ring round the button while the ultimate runs untapped (owner, 2026-11-03).
+  tapPrompt: { fontSize: 40, gap: 22, ringPad: 8, ringWidth: 7, ringColor: 0xffd34d, ringGrow: 1.35, pulseMs: 240 },
   depth: 100,
 } as const;
 
@@ -65,12 +67,15 @@ export class TouchControls {
   private ultPunch = 1;
   private readonly ultIcon: PetUltimate | null;
   private readonly tapLabel: Phaser.GameObjects.BitmapText;
+  private readonly tapPromptLabel: Phaser.GameObjects.BitmapText;
+  private readonly tapPromptRing: Phaser.GameObjects.Graphics;
+  private tapPromptOn = false;
   private readonly scene: Phaser.Scene;
 
   // `skillLabel`: the active skill's button text (no skill button without one).
   // `ultimate`: the pet's ultimate, for its icon (no ultimate button without one), and
   // `tapLabel` the notice shown when it turns ready.
-  constructor(scene: Phaser.Scene, options: { skillLabel?: string; ultimate?: PetUltimate | null; tapLabel?: string } = {}) {
+  constructor(scene: Phaser.Scene, options: { skillLabel?: string; ultimate?: PetUltimate | null; tapLabel?: string; tapPrompt?: string } = {}) {
     this.scene = scene;
     const make = (text: string): Button => ({
       rect: new Phaser.Geom.Rectangle(),
@@ -100,6 +105,10 @@ export class TouchControls {
     this.buttons.ultimate?.bg.setAlpha(0);
     ensureHudFont(scene);
     this.tapLabel = hudText(scene, options.tapLabel ?? '', 30, '#ffd34d').setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth + 1).setAlpha(0);
+    const prompt = TOUCH_LAYOUT.tapPrompt;
+    this.tapPromptLabel = hudText(scene, options.tapPrompt ?? '', prompt.fontSize, '#ffd34d').setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth + 1).setVisible(false);
+    this.tapPromptRing = scene.add.graphics().setScrollFactor(0).setDepth(TOUCH_LAYOUT.depth + 1).setVisible(false);
+    this.tapPromptRing.lineStyle(prompt.ringWidth, prompt.ringColor, 1).strokeCircle(0, 0, TOUCH_LAYOUT.ultimateSize / 2 + prompt.ringPad);
   }
 
   private get ids(): TouchButtonId[] {
@@ -174,6 +183,22 @@ export class TouchControls {
     });
   }
 
+  // TAP TAP! and the ring pulsing, while the player isn't tapping a running ultimate.
+  setTapPrompt(on: boolean): void {
+    if (on === this.tapPromptOn || !this.buttons.ultimate) return;
+    this.tapPromptOn = on;
+    const { tweens } = this.scene;
+    const ring = this.tapPromptRing;
+    const label = this.tapPromptLabel;
+    tweens.killTweensOf([ring, label]);
+    ring.setVisible(on).setScale(1).setAlpha(1);
+    label.setVisible(on).setScale(1);
+    if (!on) return;
+    const p = TOUCH_LAYOUT.tapPrompt;
+    tweens.add({ targets: ring, scale: p.ringGrow, alpha: 0.2, duration: p.pulseMs, repeat: -1, ease: 'Quad.Out' });
+    tweens.add({ targets: label, scale: 1.18, duration: p.pulseMs, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+  }
+
   // Whether JUMP would be a double jump right now (turns JUMP green).
   setJumpBoost(on: boolean): void {
     if (on === this.jumpBoost) return;
@@ -218,6 +243,8 @@ export class TouchControls {
     if (r) {
       r.setTo(left ? margin : width - margin - us, cy - us / 2, us, us);
       this.tapLabel.setOrigin(left ? 0 : 1, 0.5).setPosition(left ? r.right + 22 : r.left - 22, r.centerY);
+      this.tapPromptLabel.setOrigin(left ? 0 : 1, 0.5).setPosition(left ? r.right + TOUCH_LAYOUT.tapPrompt.gap : r.left - TOUCH_LAYOUT.tapPrompt.gap, r.centerY);
+      this.tapPromptRing.setPosition(r.centerX, r.centerY);
     }
     for (const id of this.ids) this.redraw(id);
   }

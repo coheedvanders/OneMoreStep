@@ -263,7 +263,7 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 ## Sound (2026-11-03)
 
-26 of the listed files are in place and played by the game (paths in `game/content`). The list of files, paths and target lengths: `SFX_ASSET_LIST.md`. Measured with ffprobe and ffmpeg `volumedetect`; all stereo.
+27 of the listed files are in place and played by the game (paths in `game/content`). The list of files, paths and target lengths: `SFX_ASSET_LIST.md`. Measured with ffprobe and ffmpeg `volumedetect`; all stereo.
 
 `assets/sfx/`, 44.1 kHz:
 
@@ -289,6 +289,7 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 | `move-wall-bounce.mp3` | 0.48 | -32.7 |
 | `move-wall-grab.mp3` | 0.48 | -51.4 |
 | `reward-skip.mp3` | 0.48 | -9.2 |
+| `skip-lightning.mp3` (48 kHz) | 1.00 | -15.1 |
 
 Skills, one per pet (pet.json `skillSound`):
 

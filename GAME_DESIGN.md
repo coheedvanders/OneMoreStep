@@ -60,6 +60,7 @@ Walk and jump short gaps; climb while moving sideways; wall-bounce off trunks; l
 - **Saved records:** best combo and longest run per world (not in test-plays); not shown on game over.
 - **Skip rewards** (owner, 2026-10-24): a combo landing of +4 or more = 1 treat; from +5 also mana: 3, +1 per floor past 5. Pops `+5 mana`, `+1 treat`. Temporary values (`SKIP_REWARDS`).
 - **Skip chains** (owner, 2026-10-31): combo landings that skip the same floors in a row: 2 or more of exactly +2 → `DOUBLE SKIP!`, +3 → `TRIPLE SKIP!`, +4 → `SUPER SKIP!`, shown on every landing from the 2nd. Right after an established +2 chain (2+ landings) a +3 or +4 → `POWER SURGE!`, +5 or more → `MOMENTUM BURST!`; these win over the chain rewards, and that landing starts its own chain (+2 +2 +3 +3: POWER SURGE!, then TRIPLE SKIP!). One reward per landing; a different skip breaks the chain; the combo ending (a failed jump) resets it; wall bounces don't count or break it; the ultimate's landings don't count and reset it. Shown at the top centre, below the floor counter and timer, over the play (no input, no layout change); made louder (owner, 2026-11-03; look and wording temporary): on a dark ribbon, about 1.9 s, with rays at every level, 64/72/80 px words by level, a line under them (`Keep going!`, `You're flying!`, `Unstoppable!`) and the chain's count from the 3rd landing (`DOUBLE SKIP! x3`); stronger pop, shake, sparkles, an upward burst (POWER SURGE, MOMENTUM BURST) and a white flash from SUPER SKIP by level; reduced motion: a plain fade; a new one replaces the running one; the device's reduce-motion setting gives a plain fade. "+n FLOORS!" at the pet stays. Wording, thresholds, timing and looks: `SKIP_CHAIN` (temporary).
+- **Skip chain banner's shake and glow** (owner, 2026-11-03): the banner at the top centre shakes hard once (all ways, with a tilt), and a soft glow in the reward's colour breathes behind it. Both grow with the reward's level and, from x3, the chain's count, up to 1.6×. Reduce motion: the plain fade. Implemented; values temporary (`SKIP_CHAIN`).
 - **Combo treats:** every 50 floors within one combo = 1 treat.
 - **Combo turning:** during a combo a mid-air turn keeps momentum and steers harder (temporary 1.5× → 3× at 50 floors).
 - **Combo feedback** (presentation only): an **aura** behind the pet (owner's `assets/aura`): min from 5, mid from 25, max from 50; crossfades, breathes, swells at max, fades at the end; behind the platforms. The **counter** (big number, `COMBO` above) in stage colours (cream-gold, mint, sunny gold), punches on every gain; stage labels `NICE!`, `MOMENTUM!`, `SKY HIGH!`. Every combo landing floats "+n"; a combo of 10+ ending pops "COMBO 37!".
@@ -72,6 +73,7 @@ Walk and jump short gaps; climb while moving sideways; wall-bounce off trunks; l
 Each pet has its own ultimate (§3); the meter, length, exhaustion and button are shared.
 - **Charging:** meter 0–75. A combo landing skipping +2 to +4 adds 1; +5 or more adds 10; a +1 landing adds nothing; a store sells 25 (§7.6). Never past 75; doesn't charge during the ultimate or exhaustion.
 - **Button:** at the edge on JUMP's side, just above SHOP's height; round, the pet's ultimate icon, meter around it. Hidden until charged; full → gold, "ULTIMATE READY!", "TAP TO DASH"/"TAP TO BOOST" pulses ~3 s (it can be kept for later). Tap (or F) starts it and is its first use; it stays 5 s with a draining arc, then hides.
+- **Rapid tap prompt** (owner, 2026-11-03): while it runs, 0.5 s with no tap (of it or JUMP) brings up a pulsing ring round the button and `TAP TAP!` beside it, until the next tap. Implemented; values temporary (`ULTIMATE_TAP_PROMPT`, `TOUCH_LAYOUT.tapPrompt`).
 - **5 seconds:** each tap (or JUMP) fires the pet's ultimate, aiming 1 floor up, or by chance 2, 3 or 4 (temporary odds 55/25/13/7%); collapsing/gone/faded platforms are skipped. Counts as a combo landing (score, combo, impacts, rewards follow). The skill rests; left/right still work; the camera follows faster.
 - **Exhausted 3 s** after: dizzy stars and a draining bar; run speed and jump height (double jump too) −25%. No protection.
 - Pauses with the run. Temporary values and drawn stand-in looks (`ULTIMATE`, `ROCKET`, `WIND_FX`, `DIZZY_FX`).
@@ -109,7 +111,7 @@ The game plays fully with no network or a failing API; no request ever blocks pl
 Confirmed by the owner (plan OK'd); implemented. Files: `SFX_ASSET_LIST.md`. What plays when, by what exists so far:
 - **Pet:** jump (also off a perch); double jump; soft landing, or heavy for a landing that gains 2+ floors; footsteps while walking; wall grab and bounce; dizzy when the ultimate runs out; each pet's skill sound when the skill is cast (Boba's carrot pop, Choco's Pawquake cast).
 - **Pickups:** treat, mana, ultimate orb, +1 JUMP.
-- **Combo:** one note per gained floor, a semitone higher each floor up to an octave; combo end (not at the end of a run); aura min, mid, max when the stage rises; a sound with "+n FLOORS!".
+- **Combo:** one note per gained floor, a semitone higher each floor up to an octave; combo end (not at the end of a run); aura min, mid, max when the stage rises; a sound with "+n FLOORS!", and from +5, when the lightning strikes, the lightning sound in its place.
 - **Music:** one home loop on the home, pet and world screens; the world's climb loop in a run, from its start on every run; on a fall a game-over sting, or the celebration sting on a new best; the celebration sting on finding the atlas. It keeps playing with the menu open.
 - The menu's Sound switch covers it all. Nothing plays on the splash or in the background; music resumes where it was on coming back. In a browser, sound waits for the first touch; the Android app plays the home loop without one. World Builder test-plays are silent.
 - **Temporary (mine):** every volume, the step timing, the pitch steps, the climb music restarting on a retry.
@@ -379,7 +381,7 @@ Separate concepts: welcome splash, home screen, selection screens (pet, then wor
 
 ### 10.6 Online panels (**Confirmed**, owner, 2026-11-02; look and wording temporary, `ONLINE.buttons`, `ONLINE.copy`)
 
-On world selection, top corners above the title: left a round avatar button (Profile, the player's picture or a drawn icon), right a round cup button (the selected world's Leaderboards); hidden when the build has no API. The panels are cards over the screen; CLOSE, Esc or a tap on the shade closes them. **Profile:** picture with CHANGE PICTURE, name with SAVE, country saved on change, "n runs waiting to send"; a **My Runs** tab (unsent runs first, then the API's history with Counted / Not counted, LOAD MORE). **Leaderboards:** ATLAS (opens first) and ENDLESS tabs (owner, 2026-11-03), a bubble after a name with a celebration message, tapped to show it just above the name (not a modal; a tap, scroll or tab change closes it), the message written in Profile (one per player, at most 60 characters as seen, empty removes it, the API filters words and links; report and block still needed before a public release), 50 rows (rank, picture or first letter, name or "Unknown climber", country code or —, floor and time, or time for Atlas), the player's own rows highlighted with YOU. Offline: a message and TRY AGAIN. Nothing added to home, game over, the found card, the HUD or the run's menu.
+On world selection, top corners above the title: left a round avatar button (Profile, the player's picture or a drawn icon) with the username beside it, also opening Profile and cut with "…" before the cup (owner, 2026-11-03), right a round cup button (the selected world's Leaderboards); hidden when the build has no API. The panels are cards over the screen; CLOSE, Esc or a tap on the shade closes them. **Profile:** picture with CHANGE PICTURE, name with SAVE, country saved on change, "n runs waiting to send"; a **My Runs** tab (unsent runs first, then the API's history with Counted / Not counted, LOAD MORE). **Leaderboards:** ATLAS (opens first) and ENDLESS tabs (owner, 2026-11-03), a bubble after a name with a celebration message, tapped to show it just above the name (not a modal; a tap, scroll or tab change closes it), the message written in Profile (one per player, at most 60 characters as seen, empty removes it, the API filters words and links; report and block still needed before a public release), 50 rows (rank, picture or first letter, name or "Unknown climber", country code or —, floor and time, or time for Atlas), the player's own rows highlighted with YOU. Offline: a message and TRY AGAIN. Nothing added to home, game over, the found card, the HUD or the run's menu.
 
 ### Loading screens: the Trail Walk (owner, 2026-11-03; **Confirmed**, implemented)
 
@@ -393,6 +395,7 @@ Only art already in memory shows: before pet selection a treat rolls in the pet'
 Splash ──(~2.5 s or tap)──> Home ──(tap)──> Pet selection ──(START)──> World selection ──(ATLAS / ENDLESS)──> Gameplay
 Gameplay ──(fall)──> Game over ──(ONE MORE STEP!, a tap)──> Gameplay (new run, same world, random climb)
 Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | WARP WORLD | HOME
+          (RESTART, CHANGE PET, WARP WORLD, HOME ask "Leave this climb?" once the timer runs; not in test-plays; owner, 2026-11-03)
 ```
 
 ### 10.5 The run's menu (**Confirmed**, owner, 2026-10-24)
@@ -423,6 +426,19 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 
 Approved since the first draft: more worlds; treats; pet skills; the earned double jump; mana; store platforms; ultimates; atlas/endless climbs; dangers.
 
+## 13b. Ads plan (**Recommended**, owner, 2026-11-03; not built)
+
+Rule: an ad never buys an advantage in a ranked run, nothing plays during a climb, and a retry is never always an ad.
+
+- **Daily treat gift** (opt-in video, world selection): small, fixed, once a day, so watching more can't buy more.
+- **Leaderboard banner** (below the board) and **pause menu banner**: the pause panel may need to move up, so the banner isn't beside the Controls switch.
+- **Occasional retry video** (owner): after a run ends, a tap on retry sometimes plays a video before the new run. Starting limits (mine, temporary): at least 5 minutes since the last ad and at least 3 runs since it; not in a first session; not after a new best or finding the atlas. No ad ready or no network: the retry starts at once, with no waiting.
+- **Later, only if the income is needed:** a video on closing the leaderboard, sharing the retry video's limits, at most about every 10 minutes (a starting guess), never in a first session.
+- **Rejected by the owner (fairness):** double treats at game over; a free store refill.
+- **Advised against, not settled:** forced video on pausing or on opening the leaderboard. A continue after a fall would have to leave the run off the leaderboard.
+
+**Before building (Open):** the ad provider; Google's current rules for a pause menu banner and for a video straight after a retry tap; children's-ad rules for a cute pet game; privacy consent; a test against a no-ads group (players returning after 1 and 7 days). §13 keeps real money out, so no paid "remove ads".
+
 ## 14. Decisions Still Open
 
 Current temporary values for each: `TECH_STACK.md`.
@@ -440,6 +456,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Screens:** logo and prompt; selection screens' wording, look, transitions; any further menu; the menu's look.
 - **Technical:** architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND); the move buttons' 16 mm and the assumed 6 CSS px per mm (phones 5.6–6.4, so ±7%).
 - **Online (2026-11-02):** the panels' look and wording (§10.6).
+- **Ads (2026-11-03):** the plan in §13b is Recommended; its Open points are listed there.
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 
 ## 15. Instructions for Development

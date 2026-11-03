@@ -163,6 +163,7 @@ export const RUN = {
     ultimate: {
       ready: 'ULTIMATE READY!',
       exhausted: 'DIZZY!',
+      tapPrompt: 'TAP TAP!',
       start: { wind: 'WIND DASH!', rocket: 'ROCKET!' } as Record<string, string>,
       tap: { wind: 'TAP TO DASH', rocket: 'TAP TO BOOST' } as Record<string, string>,
     },
@@ -208,6 +209,8 @@ export const RUN = {
       switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',
+      // Asked before leaving a climb that has started (owner, 2026-11-03).
+      leave: { title: 'Leave this climb?', body: "You'll lose your progress on this climb.", stay: 'KEEP CLIMBING' },
       // The Controls switch: which hand JUMP is under.
       hands: { left: 'LEFT', right: 'RIGHT' },
     },

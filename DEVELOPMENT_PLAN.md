@@ -234,12 +234,24 @@ The plain LOADING bar replaced by the pet walking a platform over the home tree 
 - [ ] Measured limits: about 7 frames a second during a climb load and a freeze of about 1.2 s at its end, before and after this change; the screen doesn't change either. The load itself isn't shorter.
 - [ ] Not tried: a browser build on a slow network, landscape windows, memory compared with before.
 
+## Milestone 9z24 — Skip lightning sound, banner shake and glow, tap prompt, leave question, username (2026-11-03)
+
+Owner's plan OK'd. GAME_DESIGN §2, §10.
+
+- [x] `skip-lightning.mp3` moved to the list's path. Browser, calling the landing's own code: +3 played `reward-skip`, +5 played the lightning at volume 2.
+- [x] Banner, browser at phone size, measured over each reward: shake 9 → 30.7 px sideways, tilt 0.026 → 0.089 rad, glow 701 → 1099 px wide and alpha 0.5 → 0.85 from DOUBLE SKIP to MOMENTUM BURST; x4 above x2; screenshots show the glow. With the browser's reduce motion on: no shake or glow. Rule unit-tested (`npm test`, 252 pass).
+- [x] Tap prompt, browser, real update loop with latched presses: on at 517 ms with no tap, off after a JUMP or ultimate tap, off during rapid tapping, back when tapping stops, off when the ultimate ends. Screenshot shows the ring and `TAP TAP!`.
+- [x] Leave question on the owner's phone, real touches: before the first move RESTART just restarts; after a jump it asks; KEEP CLIMBING returns to the menu; HOME shows its own label; RESTART confirmed resets the timer. Username on the phone beside the picture.
+- [ ] Not on the phone: lightning sound, banner, tap prompt (a +5 and a full meter weren't reached by hand). Nobody has heard the lightning sound. CHANGE PET and WARP WORLD's questions and leaving by HOME's question not pressed through. A long username's cut not seen.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Ads plan (2026-11-03): daily gift, leaderboard and pause banners, an occasional video before a retry; no ad buys an advantage (GAME_DESIGN §13b) | Recommended (owner asked to save it); not built. Provider, policy, consent and testing Open. |
+| Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |
 | Sound and music (2026-11-03): the owner's 26 files, what plays when (GAME_DESIGN §2), one Sound switch, silent test-plays | Confirmed (owner OK'd the plan); implemented (9z22). Soft landing at 0.5: owner's OK. Other volumes, step timing, pitch steps, music restarting on retry: mine (temporary). |
 | A height pays once a run for charges and big jumps (2026-11-03) | Confirmed (owner reported the farm; plan OK'd); implemented (9z21). |

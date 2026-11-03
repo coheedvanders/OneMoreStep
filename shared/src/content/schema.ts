@@ -17,7 +17,7 @@ export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
 export type Range = readonly [min: number, max: number];
 
 // The sounds shared by every world and the music the game plays, by what they're for.
-export const SOUND_IDS = ['jump', 'doubleJump', 'landSoft', 'landHeavy', 'step01', 'step02', 'step03', 'wallGrab', 'wallBounce', 'dizzy', 'treat', 'mana', 'ultimateOrb', 'doubleJumpGained', 'comboTick', 'comboEnd', 'auraMin', 'auraMid', 'auraMax', 'skipFloors'] as const;
+export const SOUND_IDS = ['jump', 'doubleJump', 'landSoft', 'landHeavy', 'step01', 'step02', 'step03', 'wallGrab', 'wallBounce', 'dizzy', 'treat', 'mana', 'ultimateOrb', 'doubleJumpGained', 'comboTick', 'comboEnd', 'auraMin', 'auraMid', 'auraMax', 'skipFloors', 'skipLightning'] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 export const GAME_MUSIC_IDS = ['home', 'gameOver', 'celebration'] as const;
 export type GameMusicId = (typeof GAME_MUSIC_IDS)[number];

@@ -54,7 +54,8 @@
     "auraMin": "sfx/aura-min.mp3",
     "auraMid": "sfx/aura-mid.mp3",
     "auraMax": "sfx/aura-max.mp3",
-    "skipFloors": "sfx/reward-skip.mp3"
+    "skipFloors": "sfx/reward-skip.mp3",
+    "skipLightning": "sfx/skip-lightning.mp3"
   },
   "music": {
     "home": "music/music-home-loop.mp3",

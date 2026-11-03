@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE } from '../config/abilityConfig';
+import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
 import { AUDIO } from '../config/audioConfig';
 import { PLACEMENT, RANDOM_RUN } from '../../../shared/src/config/placementConfig';
 import { DEV_FLAGS } from '../config/devFlags';
-import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT } from '../config/effectsConfig';
+import { COMBO_FEEDBACK, EFFECT_DEPTH, JUMP_TRAIL, LANDING_IMPACT, SKIP_FX } from '../config/effectsConfig';
 import { LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { COMBO_AIR_TURN, MOVEMENT, WALL_BOUNCE } from '../config/petConfig';
@@ -247,6 +247,7 @@ export class ClimbScene extends Phaser.Scene {
   private texts: Phaser.GameObjects.Text[] = [];
   private ultimate = new UltimateMeter(ULTIMATE);
   private ultimateRun: UltimateRun | null = null;
+  private ultimateTappedAt = 0; // the last tap of the running ultimate (or its start)
   private dizzy!: DizzyStars;
   // The combo's floors at its last landing (for the "+n" float).
   private comboFloorsShown = 0;
@@ -425,7 +426,7 @@ export class ClimbScene extends Phaser.Scene {
     this.cameraController = new CameraController(this.cameras.main, this.pet.collider, worldHeight, true);
     const skill = this.pet.petSkill;
     const ultimate = this.pet.ultimate?.id ?? null;
-    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined, ultimate, tapLabel: ultimate ? RUN.copy.ultimate.tap[ultimate] : undefined });
+    this.touch = new TouchControls(this, { skillLabel: skill ? RUN.copy.skillButton[skill] : undefined, ultimate, tapLabel: ultimate ? RUN.copy.ultimate.tap[ultimate] : undefined, tapPrompt: RUN.copy.ultimate.tapPrompt });
     this.controls = new InputController(this, this.touch);
     this.abilityHud = new AbilityHud(this, this.itemArt, this.treatTotal(), DOUBLE_JUMP.chargesPerJump, this.mana.value, this.mana.max);
     this.shopButton = this.addShopButton();
@@ -435,7 +436,7 @@ export class ClimbScene extends Phaser.Scene {
     const menuActions: MenuAction[] = playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'warpWorld', 'home'];
     this.atlasArt = prepareAtlasArt(this);
     this.placeAtlas();
-    this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);
+    this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), asksFirst: (a) => this.leavesStartedClimb(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);
     this.warnBubble = new WarnBubble(this);
     this.warnings = new HudWarnings(RUN.warnings);
     // Keyboard: Down or S opens the store on a store platform, and closes it.
@@ -510,7 +511,10 @@ export class ClimbScene extends Phaser.Scene {
     // JUMP) fires the pet's ultimate (Choco's dash, Boba's boost), and the skill rests.
     if (intent.ultimatePressed && !this.pet.stunned && this.ultimateRun && this.ultimate.start()) this.startUltimate();
     if (this.ultimate.active) {
-      if ((intent.ultimatePressed || intent.jumpPressed) && !this.pet.stunned) this.ultimateRun?.tap();
+      if ((intent.ultimatePressed || intent.jumpPressed) && !this.pet.stunned) {
+        this.ultimateRun?.tap();
+        this.ultimateTappedAt = now;
+      }
       intent.jumpPressed = false;
       intent.skillPressed = false;
     }
@@ -1345,7 +1349,7 @@ export class ClimbScene extends Phaser.Scene {
     const b = this.pet.body;
     const n = this.stream.standingNumber();
     const surface = (n !== null && this.stream.liveStandable(n)) || { left: b.left - 40, right: b.right + 40, top: b.bottom };
-    if (tier.prompt > 0) playSound(this, 'skipFloors');
+    if (tier.prompt > 0) playSound(this, floors >= SKIP_FX.lightningFrom ? 'skipLightning' : 'skipFloors');
     this.impact.burst(this.time.now, surface, b.center.x, b.top, floors);
     this.skipFx.land(this.time.now, floors, b.center.x, b.bottom, surface, this.cameras.main.worldView.top);
     this.pet.squashOnLanding(tier.squash, LANDING_IMPACT.squashMs);
@@ -1403,6 +1407,7 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud.pop(b.center.x, b.top - 40, RUN.copy.ultimate.start[id] ?? '', '#bff0ff', false, 56);
     if (this.runStartedAt === null) this.runStartedAt = this.time.now;
     this.ultimateRun?.start();
+    this.ultimateTappedAt = this.time.now;
   }
 
   // What a pet's ultimate may use from the run (pets/ultimate.ts).
@@ -1468,6 +1473,7 @@ export class ClimbScene extends Phaser.Scene {
     this.ultimateRun?.update(now, delta, phase);
     this.dizzy.update(now, b.center.x, b.top, phase === 'exhausted', this.ultimate.fraction);
     this.touch.setUltimateState({ phase, fraction: this.ultimate.fraction });
+    this.touch.setTapPrompt(phase === 'active' && !this.pet.stunned && now - this.ultimateTappedAt >= ULTIMATE_TAP_PROMPT.idleMs);
   }
 
   // The atlas floats over the last platform of an atlas climb, bobbing (owner,
@@ -1626,6 +1632,11 @@ export class ClimbScene extends Phaser.Scene {
     // A press still held from closing can't jump or use the skill.
     this.resumeGuardUntil = this.time.now + RUN.storeResumeGuardMs;
     this.physics.resume();
+  }
+
+  // Once the timer runs, leaving asks first (not in a test-play: that's for trying things).
+  private leavesStartedClimb(action: MenuAction): boolean {
+    return action !== 'resume' && action !== 'openAtlas' && this.runStartedAt !== null && !this.data_.playtest;
   }
 
   private menuAction(action: MenuAction): void {

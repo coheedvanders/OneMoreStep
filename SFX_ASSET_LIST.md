@@ -1,6 +1,6 @@
 # ONE MORE STEP — Sound Asset List
 
-Every sound the game needs today, where each file goes, and how long it should be. Status: **Recommended**. 26 of these files are in place (measurements and problems: `ASSET_INVENTORY.md`, Sound); the game plays those (what plays when: `GAME_DESIGN.md` §2).
+Every sound the game needs today, where each file goes, and how long it should be. Status: **Recommended**. 27 of these files are in place (measurements and problems: `ASSET_INVENTORY.md`, Sound); the game plays those (what plays when: `GAME_DESIGN.md` §2).
 
 Seconds are target lengths, not hard limits. Quick sounds play many times a minute, so keep them short and let the tail fade naturally.
 
@@ -32,7 +32,7 @@ Items 1–4, 22, 32, 35, 36, 38, 42–46, 56, 58, 65 and 67. They cover most of 
 
 ## In the game now
 
-Items 1–6, 8, 9, 14 (the cast only), 15, 32–34, 36, 38–41 and 82–85. Items 82 and 83 are `.mp3` for now, not the `.ogg` listed below. Replace a file at its path to change a sound; a new file also needs its path in the content and a line of code for its moment.
+Items 1–6, 8, 9, 14 (the cast only), 15, 32–34, 36, 38–41, 47 and 82–85. Items 82 and 83 are `.mp3` for now, not the `.ogg` listed below. Replace a file at its path to change a sound; a new file also needs its path in the content and a line of code for its moment.
 
 ## Pet movement: `assets/sfx/`
 
@@ -126,7 +126,7 @@ The banner shows for about 1.9 s, so these should finish within it. A new reward
 | 44 | SUPER SKIP! | `skip-super.mp3` | 1.2 | Cute cozy mobile game sound effect, soft rounded toy-like tone, warm and playful, clean and polished, single isolated sound, no music, no speech, no background noise, no reverb tail. A fast rising run on marimba and bells ending in a bright sparkling hit, thrilling. Duration: 1.2 seconds. |
 | 45 | POWER SURGE! | `skip-power-surge.mp3` | 1.5 | Cute cozy mobile game sound effect, soft rounded toy-like tone, warm and playful, clean and polished, single isolated sound, no music, no speech, no background noise, no reverb tail. A surging magical energy rise ending in a big warm chime and sparkles, powerful but still cute. Duration: 1.5 seconds. |
 | 46 | MOMENTUM BURST! | `skip-momentum-burst.mp3` | 1.8 | Cute cozy mobile game sound effect, soft rounded toy-like tone, warm and playful, clean and polished, single isolated sound, no music, no speech, no background noise, no reverb tail. A big whoosh rising into a triumphant burst of bells, sparkles and a soft cymbal shimmer, the most exciting sound in the game. Duration: 1.8 seconds. |
-| 47 | Sky lightning | `skip-lightning.mp3` | 1 | Cute cozy mobile game sound effect, soft rounded toy-like tone, warm and playful, clean and polished, single isolated sound, no music, no speech, no background noise, no reverb tail. A short soft cartoon lightning zap with a sparkle, playful and not realistic. Duration: 1 second. |
+| 47 | Skip lightning, on a landing of +5 floors or more | `skip-lightning.mp3` | 1.2 | Cute cozy mobile game sound effect, soft rounded toy-like tone, warm and playful, clean and polished, single isolated sound, no music, no speech, no background noise. A hugely satisfying cartoon lightning strike that hits instantly with no wind-up: a crisp electric zap-crack and a punchy, rounded low thump in the very first moment, then a bright cascade of sparkling bells and crackling electric sparkles quickly fading out. Powerful and rewarding, like a jackpot, but playful and not realistic, no harsh noise, no scary thunder. Duration: 1.2 seconds. |
 
 ## Dangers: `assets/world/the-sprout-trail/ambient/`
 

@@ -20,7 +20,7 @@ export const ONLINE = {
   pageSize: { leaderboard: 50, history: 20 },
   // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the
   // size the player's picture is cut to a circle at.
-  buttons: { size: 72, margin: 16, pictureBakePx: 144 },
+  buttons: { size: 72, margin: 16, pictureBakePx: 144, name: { fontSize: 28, gap: 12, strokePx: 5 } },
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
   // The API's limit for a celebration message.
   messageMaxChars: 60,

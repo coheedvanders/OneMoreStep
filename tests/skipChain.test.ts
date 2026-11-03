@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SKIP_CHAIN, type SkipChainConfig } from '../game/src/config/skipChainConfig.ts';
-import { SkipChain, reducedMotion, resolveSkipChain, rewardWords, skipChainLook } from '../game/src/state/skipChain.ts';
+import { SkipChain, reducedMotion, resolveSkipChain, rewardWords, skipChainLook, streakBoost } from '../game/src/state/skipChain.ts';
 
 const clone = (): SkipChainConfig => structuredClone(SKIP_CHAIN);
 
@@ -145,7 +145,7 @@ test('invalid config values are handled safely', () => {
   const ok = resolved[0];
   assert.equal(ok.intensity, cfg.levels.length, 'clamped to the top level');
   assert.equal(ok.timing.popMs, 180, 'a broken pop falls back; a bad speed is 1');
-  assert.equal(ok.timing.holdMs, 1100, 'a negative hold falls back to the default');
+  assert.equal(ok.timing.holdMs, 950, 'a negative hold falls back to the default');
   assert.ok(Object.values(ok.timing).every(Number.isFinite));
 });
 
@@ -155,10 +155,10 @@ test('per-reward overrides of the global defaults', () => {
   cfg.speed = 2;
   const dbl = cfg.rewards.find((r) => r.id === 'double-skip')!;
   dbl.holdMs = 1000;
-  dbl.durationMs = 1000 + 390; // half the moving phases (780)
+  dbl.durationMs = 1000 + 465; // half the moving phases (930)
   dbl.particles = false;
   const r = resolveSkipChain(cfg).find((x) => x.id === 'double-skip')!;
-  assert.deepEqual(r.timing, { popMs: 45, shakeMs: 62.5, holdMs: 500, fadeMs: 87.5 }, 'halved by the override, halved again by speed 2');
+  assert.deepEqual(r.timing, { popMs: 45, shakeMs: 100, holdMs: 500, fadeMs: 87.5 }, 'halved by the override, halved again by speed 2');
   assert.equal(r.particles, false);
   assert.equal(resolveSkipChain(cfg).find((x) => x.id === 'triple-skip')!.particles, true, 'the others keep the global');
   cfg.particles = false;
@@ -177,6 +177,7 @@ test('each reward looks stronger than the one below it', () => {
   for (let i = 1; i < looks.length; i++) {
     assert.ok(looks[i].peak > looks[i - 1].peak, 'a bigger pop');
     assert.ok(looks[i].shakePx > looks[i - 1].shakePx, 'a harder shake');
+    assert.ok(looks[i].glowPx > looks[i - 1].glowPx && looks[i].glowAlpha > looks[i - 1].glowAlpha, 'a bigger, brighter glow');
     assert.ok(looks[i].particles > looks[i - 1].particles, 'more sparkles');
   }
   assert.ok(looks[3].risePx > 0, 'POWER SURGE bursts upward');
@@ -190,7 +191,17 @@ test('reduced motion: a plain fade, nothing moves', () => {
   assert.equal(reducedMotion('never', true), false);
   const top = resolveSkipChain(SKIP_CHAIN)[0];
   const level = SKIP_CHAIN.levels[top.intensity - 1];
-  assert.deepEqual(skipChainLook(top, SKIP_CHAIN, true), { reduced: true, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false });
+  assert.deepEqual(skipChainLook(top, SKIP_CHAIN, true), { reduced: true, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, glowPx: 0, glowAlpha: 0, particles: 0, risePx: 0, floatPx: 0, rays: false });
+});
+
+test('a longer chain shakes and glows more, up to a limit', () => {
+  const r = resolveSkipChain(SKIP_CHAIN).find((x) => x.id === 'double-skip')!;
+  const at = (streak: number) => skipChainLook(r, SKIP_CHAIN, false, streak);
+  assert.equal(streakBoost(2, SKIP_CHAIN), 1, 'no count on the words yet, no boost');
+  assert.ok(at(3).glowPx > at(2).glowPx && at(3).shakePx > at(2).shakePx);
+  assert.ok(at(4).glowPx > at(3).glowPx);
+  assert.equal(streakBoost(99, SKIP_CHAIN), SKIP_CHAIN.streakBoost.max);
+  assert.ok(at(99).glowAlpha <= 1);
 });
 
 test('the intensity multiplier scales the look', () => {

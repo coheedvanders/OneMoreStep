@@ -3,12 +3,14 @@ import { SKIP_CHAIN } from '../config/skipChainConfig';
 import { setting } from '../state/settingsStore';
 import { reducedMotion, rewardWords, skipChainLook, type ResolvedSkipReward, type SkipChainLook } from '../state/skipChain';
 import { prepareEffects, type EffectVisual } from './effectAtlas';
-import { colorOf, ensureHudFont, hudText } from '../ui/hudFont';
+import { colorOf, ensureHudFont, HUD_GLOW, hudText } from '../ui/hudFont';
 
 // The floor-skip chain reward's moment (owner, 2026-10-31, made louder 2026-11-03;
 // config/skipChainConfig.ts): the reward's words and an encouraging line on a dark ribbon at
 // the top centre, fixed to the screen above the play, in the HUD font. It pops in (from 70%,
-// overshooting, settling), shakes once, holds, then floats up and fades; the world's own
+// overshooting, settling), shakes hard once (all ways, with a tilt), holds, then floats up and
+// fades. A glow in the reward's colour breathes behind it, and the shake and glow grow with the
+// reward's level and the chain's count (owner, 2026-11-03). The world's own
 // sparkle effect flies out from it, sun rays turn behind it, the stronger rewards flash the
 // screen and POWER SURGE and MOMENTUM BURST burst up from below its place. Presentation only: it
 // never takes input or touches the run. One instance: a new reward replaces the running
@@ -30,6 +32,9 @@ export class SkipChainBanner {
   private readonly cheer: Phaser.GameObjects.BitmapText;
   private readonly flash: Phaser.GameObjects.Rectangle;
   private readonly rays: Phaser.GameObjects.Graphics;
+  private readonly glow: Phaser.GameObjects.Image;
+  private glowW = 0;
+  private glowH = 0;
   private readonly sparkle: EffectVisual | undefined;
   private readonly sparks: Spark[] = [];
   private activeSparks = 0; // the first this many take part in the current show
@@ -48,6 +53,7 @@ export class SkipChainBanner {
     this.box.setScrollFactor(0, 0, true);
     this.flash = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(DEPTH - 0.75).setVisible(false);
     this.rays = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH - 0.5).setVisible(false);
+    this.glow = scene.add.image(0, 0, HUD_GLOW).setScrollFactor(0).setDepth(DEPTH - 0.25).setVisible(false);
     this.sparkle = prepareEffects(scene).floatingCollide;
     this.systemReduced = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stop());
@@ -62,10 +68,11 @@ export class SkipChainBanner {
 
   show(reward: ResolvedSkipReward, streak = 0): void {
     this.stop();
-    const look = skipChainLook(reward, SKIP_CHAIN, reducedMotion(SKIP_CHAIN.reducedMotion, this.systemReduced?.matches ?? false));
+    const look = skipChainLook(reward, SKIP_CHAIN, reducedMotion(SKIP_CHAIN.reducedMotion, this.systemReduced?.matches ?? false), streak);
     const t = reward.timing;
     this.layoutBox(rewardWords(reward, streak, SKIP_CHAIN), look, reward.color);
-    this.box.setPosition(this.x, this.y).setScale(1).setAlpha(0).setVisible(true);
+    this.box.setPosition(this.x, this.y).setScale(1).setRotation(0).setAlpha(0).setVisible(true);
+    this.glow.setTint(colorOf(reward.color)).setAlpha(0).setVisible(look.glowAlpha > 0);
     this.flash.setSize(this.scene.scale.width, this.scene.scale.height).setVisible(false);
     this.prepareSparks(look);
     if (look.rays) this.drawRays();
@@ -93,6 +100,8 @@ export class SkipChainBanner {
     const cheerHeight = look.cheer ? cheer.height : 0;
     const width = Math.max(text.width, cheer.width) + r.padX * 2;
     const height = text.height + cheerHeight + r.padY * 2;
+    this.glowW = width + look.glowPx * 2;
+    this.glowH = height + look.glowPx * 2;
     text.setPosition(0, -height / 2 + r.padY + text.height / 2);
     cheer.setPosition(0, height / 2 - r.padY - cheerHeight / 2);
     this.ribbon
@@ -111,6 +120,7 @@ export class SkipChainBanner {
     this.box.setVisible(false);
     this.flash.setVisible(false);
     this.rays.setVisible(false);
+    this.glow.setVisible(false);
     for (const s of this.sparks) s.sprite.stop().setVisible(false);
   }
 
@@ -120,6 +130,7 @@ export class SkipChainBanner {
     let y = this.y;
     let scale = 1;
     let alpha = 1;
+    let tilt = 0;
     if (e < impactAt) {
       // Pop: popFrom → peak (60% of the time) → 1, rising from below for a burst.
       const u = e / Math.max(1, t.popMs);
@@ -127,9 +138,13 @@ export class SkipChainBanner {
       y += look.risePx * (1 - ease.Cubic.Out(u));
       alpha = look.reduced ? u : Math.min(1, u * 3);
     } else if (e < impactAt + t.shakeMs) {
-      // Impact: one short sideways shake, dying out, and a little squash bounce.
+      // Impact: one hard shake, all ways with a tilt, dying out, and a little squash bounce.
       const u = (e - impactAt) / Math.max(1, t.shakeMs);
-      x += Math.sin(u * SKIP_CHAIN.shakeCycles * Math.PI * 2) * look.shakePx * (1 - u);
+      const turn = u * SKIP_CHAIN.shakeCycles * Math.PI * 2;
+      const shake = look.shakePx * (1 - u);
+      x += Math.sin(turn) * shake;
+      y += Math.cos(turn * 1.3) * shake * SKIP_CHAIN.shakeUpShare;
+      tilt = Math.sin(turn * 0.8) * shake * SKIP_CHAIN.shakeTiltPerPx;
       scale = 1 + (look.peak - 1) * 0.25 * Math.sin(u * Math.PI) * (1 - u);
     } else if (e >= holdEnd) {
       // Float up and fade out.
@@ -137,7 +152,12 @@ export class SkipChainBanner {
       y -= look.floatPx * ease.Quadratic.Out(u);
       alpha = 1 - u;
     }
-    this.box.setPosition(x, y).setScale(scale).setAlpha(alpha);
+    this.box.setPosition(x, y).setScale(scale).setRotation(tilt).setAlpha(alpha);
+    if (look.glowAlpha > 0) {
+      const grown = e < impactAt ? e / Math.max(1, impactAt) : 1;
+      const breath = grown * (1 + SKIP_CHAIN.glow.pulse * Math.sin((e / SKIP_CHAIN.glow.pulseMs) * Math.PI * 2));
+      this.glow.setPosition(x, y).setDisplaySize(this.glowW * breath, this.glowH * breath).setAlpha(look.glowAlpha * alpha);
+    }
     const flashed = e - impactAt;
     this.flash.setVisible(look.flash > 0 && flashed >= 0 && flashed < SKIP_CHAIN.flashMs).setAlpha(look.flash * (1 - flashed / SKIP_CHAIN.flashMs));
     if (e >= impactAt) this.frameEffects(e - impactAt, holdEnd + t.fadeMs - impactAt, look);

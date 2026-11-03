@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { ONLINE } from '../config/apiConfig';
+import { OPENING } from '../config/openingConfig';
 import { getProfile } from '../online/online';
 
 // The two round buttons on world selection (owner, 2026-11-02; GAME_DESIGN.md §10.6), in the
-// top corners above the title: left the player's picture (Profile), right a cup
+// top corners above the title: left the player's picture (Profile) with their username beside it (2026-11-03), right a cup
 // (Leaderboards). Icons drawn in code (no art for them). The picture loads in the background
 // and the drawn icon stays if it can't. Its link expires after an hour, so it's fetched each
 // time; only the picture cut to a circle is kept, as a texture. Look TEMPORARY.
@@ -13,11 +14,16 @@ const FILL = 0xfff6e6;
 const EDGE = 0x3f7a5a;
 const COIN = 0xe0a92e;
 
+// The username last fetched, so it doesn't pop in again on coming back to the screen.
+let lastUsername = '';
+
 export class OnlineButtons {
   private readonly scene: Phaser.Scene;
   private readonly profile: Phaser.GameObjects.Container;
   private readonly boards: Phaser.GameObjects.Container;
   private picture: Phaser.GameObjects.Image | null = null;
+  private readonly name: Phaser.GameObjects.Text;
+  private nameRoom = 0;
   private alive = true;
 
   constructor(scene: Phaser.Scene, handlers: { onProfile: () => void; onBoards: () => void }) {
@@ -32,8 +38,15 @@ export class OnlineButtons {
       g.fillStyle(COIN, 1).fillRect(-r * 0.08, r * 0.1, r * 0.16, r * 0.24);
       g.fillStyle(EDGE, 1).fillRoundedRect(-r * 0.32, r * 0.32, r * 0.64, r * 0.16, r * 0.05);
     });
+    const { fontSize, strokePx } = ONLINE.buttons.name;
+    this.name = scene.add
+      .text(0, 0, '', { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${fontSize}px`, color: '#fff6e6', stroke: '#2f5a45', strokeThickness: strokePx })
+      .setOrigin(0, 0.5)
+      .setDepth(10)
+      .setInteractive({ useHandCursor: true })
+      .on(Phaser.Input.Events.POINTER_DOWN, handlers.onProfile);
     if (scene.textures.exists(PICTURE_TEXTURE)) this.showPicture();
-    this.refreshPicture();
+    this.refresh();
   }
 
   private button(onPress: () => void, draw: (g: Phaser.GameObjects.Graphics, r: number) => void): Phaser.GameObjects.Container {
@@ -54,13 +67,33 @@ export class OnlineButtons {
     const offset = (margin + size / 2) * scale;
     this.profile.setScale(scale).setPosition(offset, insets.top + offset);
     this.boards.setScale(scale).setPosition(width - offset, insets.top + offset);
+    // Beside the picture, stopping short of the cup.
+    const nameX = offset + (size / 2 + ONLINE.buttons.name.gap) * scale;
+    this.name.setScale(scale).setPosition(nameX, insets.top + offset);
+    this.nameRoom = (width - offset - (size / 2 + ONLINE.buttons.name.gap) * scale - nameX) / scale;
+    this.showName();
   }
 
-  // Fetches the profile again and shows its picture, if there is one and it loads.
-  refreshPicture(): void {
+  // The username, cut with "…" if it would reach the cup.
+  private showName(): void {
+    let text = lastUsername;
+    this.name.setText(text);
+    while (text.length > 1 && this.name.width > this.nameRoom) {
+      text = text.slice(0, -1);
+      this.name.setText(`${text.trimEnd()}…`);
+    }
+  }
+
+  // Fetches the profile again and shows its username and picture, if it has them and it loads.
+  refresh(): void {
     void getProfile().then((result) => {
+      if (!this.alive) return;
+      if (result.ok && result.value?.username) {
+        lastUsername = result.value.username;
+        this.showName();
+      }
       const url = result.ok ? result.value?.profilePictureUrl : null;
-      if (!this.alive || !url) return;
+      if (!url) return;
       const image = new Image();
       image.crossOrigin = 'anonymous';
       image.onload = () => {

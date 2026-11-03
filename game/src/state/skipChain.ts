@@ -143,6 +143,8 @@ export interface SkipChainLook {
   popFrom: number;
   peak: number;
   shakePx: number;
+  glowPx: number;
+  glowAlpha: number;
   particles: number;
   risePx: number;
   floatPx: number;
@@ -153,10 +155,17 @@ export function reducedMotion(mode: ReducedMotion, systemPrefersReduced: boolean
   return mode === 'always' || (mode !== 'never' && systemPrefersReduced);
 }
 
-export function skipChainLook(r: ResolvedSkipReward, cfg: SkipChainConfig, reduced: boolean): SkipChainLook {
-  const level: SkipChainLevel = cfg.levels[r.intensity - 1] ?? { size: cfg.place.size, flash: 0, cheer: '', peak: 1.15, shakePx: 0, particles: 0, risePx: 0, rays: false };
-  if (reduced) return { reduced, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false };
+// How much a chain's count adds to the shake and glow.
+export function streakBoost(streak: number, cfg: SkipChainConfig): number {
+  if (streak < cfg.streakFrom) return 1;
+  return Math.min(cfg.streakBoost.max, 1 + cfg.streakBoost.perLanding * (streak - cfg.streakFrom + 1));
+}
+
+export function skipChainLook(r: ResolvedSkipReward, cfg: SkipChainConfig, reduced: boolean, streak = 0): SkipChainLook {
+  const level: SkipChainLevel = cfg.levels[r.intensity - 1] ?? { glowPx: 0, glowAlpha: 0, size: cfg.place.size, flash: 0, cheer: '', peak: 1.15, shakePx: 0, particles: 0, risePx: 0, rays: false };
+  if (reduced) return { reduced, glowPx: 0, glowAlpha: 0, size: level.size, flash: 0, cheer: level.cheer, popFrom: 1, peak: 1, shakePx: 0, particles: 0, risePx: 0, floatPx: 0, rays: false };
   const m = typeof cfg.intensityMultiplier === 'number' && Number.isFinite(cfg.intensityMultiplier) ? Math.max(0, cfg.intensityMultiplier) : 1;
+  const boost = streakBoost(streak, cfg);
   return {
     reduced,
     size: level.size,
@@ -164,7 +173,9 @@ export function skipChainLook(r: ResolvedSkipReward, cfg: SkipChainConfig, reduc
     cheer: level.cheer,
     popFrom: cfg.popFrom,
     peak: 1 + Math.max(0, level.peak - 1) * m,
-    shakePx: level.shakePx * m,
+    shakePx: level.shakePx * m * boost,
+    glowPx: level.glowPx * Math.min(1, m) * boost,
+    glowAlpha: Math.min(1, level.glowAlpha * Math.min(1, m) * boost),
     particles: r.particles ? Math.round(level.particles * m) : 0,
     risePx: level.risePx * m,
     floatPx: cfg.floatPx,

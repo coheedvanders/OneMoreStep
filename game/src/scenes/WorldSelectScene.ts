@@ -299,9 +299,10 @@ export class WorldSelectScene extends Phaser.Scene {
   private openProfile(): void {
     if (!this.ready || this.onlinePanel) return;
     this.onlinePanel = new ProfilePanel({
-      onPictureChanged: () => this.onlineButtons?.refreshPicture(),
+      onPictureChanged: () => this.onlineButtons?.refresh(),
       onClosed: () => {
         this.onlinePanel = null;
+        this.onlineButtons?.refresh();
       },
     });
   }
