@@ -692,6 +692,56 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
   return raw as GameContent;
 }
 
+// A world's dialogue (owner, 2026-11-03; worlds/<id>/dialogue.json): lines for each pet and NPC,
+// by climb and, in an atlas climb, by whether the atlas has been found. Short enough for a bubble.
+export const DIALOGUE_LINE_MAX = 90;
+export interface DialogueSpeaker {
+  name: string;
+  kind: 'pet' | 'npc';
+  atlas: { notYetFound: string[]; found: string[] };
+  endless: string[];
+}
+export interface DialogueContent {
+  version: 1;
+  world: string;
+  speakers: Record<string, DialogueSpeaker>;
+}
+
+export function validateDialogue(raw: unknown, file: string): DialogueContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const d = raw as Record<string, unknown>;
+  if (d.version !== 1) p.add('version', 'should be 1');
+  id(p, d, 'world', '');
+  const lines = (v: unknown, path: string) => {
+    if (!Array.isArray(v) || v.length === 0) return p.add(path, 'should be a list of lines');
+    v.forEach((line, i) => {
+      if (!isStr(line) || !line.trim()) p.add(`${path}[${i}]`, 'should be text');
+      else if (line.length > DIALOGUE_LINE_MAX) p.add(`${path}[${i}]`, `is over ${DIALOGUE_LINE_MAX} characters`);
+    });
+  };
+  if (!isObj(d.speakers) || Object.keys(d.speakers).length === 0) p.add('speakers', 'should name at least one speaker');
+  else {
+    for (const [key, s] of Object.entries(d.speakers)) {
+      const path = `speakers.${key}`;
+      if (!isObj(s)) {
+        p.add(path, 'should be an object');
+        continue;
+      }
+      str(p, s, 'name', path);
+      if (s.kind !== 'pet' && s.kind !== 'npc') p.add(`${path}.kind`, 'should be pet or npc');
+      lines(isObj(s.atlas) ? s.atlas.notYetFound : undefined, `${path}.atlas.notYetFound`);
+      lines(isObj(s.atlas) ? s.atlas.found : undefined, `${path}.atlas.found`);
+      lines(s.endless, `${path}.endless`);
+    }
+  }
+  p.throwIfAny();
+  return raw as DialogueContent;
+}
+
 export function validatePet(raw: unknown, file: string): PetContent {
   const p = new Problems(file);
   if (!isObj(raw)) {

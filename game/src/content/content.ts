@@ -3,6 +3,7 @@ import {
   crossCheck,
   gameAssetPaths,
   petAssetPaths,
+  validateDialogue,
   validateGame,
   validatePet,
   validateWorld,
@@ -47,6 +48,13 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
         worlds.set(w.id, w);
         continue;
       }
+      // Checked here too, so a bad file is caught at the start; nothing shows dialogue yet.
+      const dialogue = /^content\/worlds\/([^/]+)\/dialogue\.json$/.exec(file);
+      if (dialogue) {
+        const d = validateDialogue(raw, file);
+        if (d.world !== dialogue[1]) problems.push(`${file}: world "${d.world}" should match its folder "${dialogue[1]}"`);
+        continue;
+      }
       const pet = /^content\/pets\/([^/]+)\/pet\.json$/.exec(file);
       if (pet) {
         const p = validatePet(raw, file);
@@ -54,7 +62,7 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
         pets.push(p);
         continue;
       }
-      problems.push(`${file}: not a recognised content file (expected game.json, worlds/<id>/world.json or pets/<id>/pet.json)`);
+      problems.push(`${file}: not a recognised content file (expected game.json, worlds/<id>/world.json, worlds/<id>/dialogue.json or pets/<id>/pet.json)`);
     } catch (e) {
       problems.push(e instanceof Error ? e.message : String(e));
     }

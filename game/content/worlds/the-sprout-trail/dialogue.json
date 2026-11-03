@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "world": "the-sprout-trail",
+  "speakers": {
+    "choco": {
+      "name": "Choco",
+      "kind": "pet",
+      "atlas": {
+        "notYetFound": [
+          "I was in my garden a moment ago. Now there's a tree that touches the sky.",
+          "Espi said to seek the Atlas. So, up we go.",
+          "One root at a time. That's how you climb anything.",
+          "The mushrooms bounce. The leaves move. I've stopped asking why.",
+          "Joji gave us these abilities for a reason. Let's learn them before the tree teaches us.",
+          "Somewhere above those clouds is a way to understand all this."
+        ],
+        "found": [
+          "We found it. Now I want to know how fast we can find it again.",
+          "The Atlas holds more than one journey could cover. Good thing I like climbing.",
+          "I told Boba maybe I'd come back. Here I am. Let's beat that time.",
+          "Joji felt something in the north. While we wait for word, let's get faster.",
+          "Months up here, thirty minutes back home. I have time for one more climb.",
+          "This tree knows us now. There's no excuse for a slow run."
+        ]
+      },
+      "endless": [
+        "The Atlas showed me a lot, but not how high this goes. Let's find out.",
+        "Someone on the leaderboard climbed higher than me. I'm curious how.",
+        "Curiosity got me here. Stubbornness gets me to the next floor.",
+        "The unknown rewards those who seek it. It can reward me with first place.",
+        "Whatever is stirring in the north, I want to be ready. Higher.",
+        "One more step. Then one more after that."
+      ]
+    },
+    "boba": {
+      "name": "Boba",
+      "kind": "pet",
+      "atlas": {
+        "notYetFound": [
+          "Important question first: do they grow carrots at the top of this tree?",
+          "I tried to count the branches. I've given up.",
+          "That mushroom looks suspicious. I take that back. IT BOUNCES!",
+          "I can jump, and then jump AGAIN. Think of all the carrots I can reach!",
+          "We don't know where we're going. Even better! It's a surprise!",
+          "I was hoping for a staircase. I'm still hoping for a staircase."
+        ],
+        "found": [
+          "We found the Atlas! So why are we climbing again? Oh, right. To do it faster.",
+          "I told all of Roru Town how brave I was. Now I have to live up to it.",
+          "We're going to need more journeys. And a much better time on this one.",
+          "Rude pillars, angry clouds, and I still beat my time. Beat yours!",
+          "Choco came back! I knew it! Quick, race me to the top!",
+          "Joji went north to investigate. I stayed here to set a new record."
+        ]
+      },
+      "endless": [
+        "No Atlas up here. No top either. Just me, proving I'm the best rabbit around.",
+        "Somebody is above me on the leaderboard. That is extremely rude.",
+        "The bravest rabbit in the Lands Above doesn't stop at second place.",
+        "One more jump. That's what I said last time. I meant it then, too.",
+        "If I climb high enough, will the north have carrots? Only one way to find out.",
+        "Boba's plan: climb higher than everyone. Very detailed. Excellent plan."
+      ]
+    },
+    "baggus": {
+      "name": "Baggus",
+      "kind": "npc",
+      "atlas": {
+        "notYetFound": [
+          "A traveler shouldn't face an empty stomach as well as an unknown road. Eat first.",
+          "Stay together, watch your footing, and don't trust every strange light you see.",
+          "The forest can be beautiful without being harmless. So can that tree.",
+          "Rest if you need it. The WoodSun will be here when you come back down.",
+          "Travelers look after travelers. Now go on. That Atlas won't find itself.",
+          "Leave your worries at the door. Bring your courage to the tree."
+        ],
+        "found": [
+          "So you really found it! Dinner's on the house. Now go beat that time.",
+          "The whole inn's talking about your climb. Some say they could do it faster.",
+          "Still climbing, after finding what you came for? I'll keep the stew warm.",
+          "Travelers come through boasting about their times. Yours could be better.",
+          "A strange energy in the north, you say? ...Of course there is. Eat something.",
+          "You know the way now. Go show those boasters how it's done."
+        ]
+      },
+      "endless": [
+        "Nobody knows how far up that tree goes. I hear you mean to change that.",
+        "A guest last night swore they'd out-climb you. I told them to prove it.",
+        "A full stomach climbs higher. That's not advice, it's a competitive edge.",
+        "The higher you go, the stranger it gets. I've seen enough strange for one inn.",
+        "I keep a list of who's climbed highest. Your name could use moving up.",
+        "Come back when you've set a record. Or when you're hungry. Probably both."
+      ]
+    },
+    "joji": {
+      "name": "Joji",
+      "kind": "npc",
+      "atlas": {
+        "notYetFound": [
+          "The Oracle foresees this climb. It does not say how it ends.",
+          "I am bound by an oath. The platforms you must understand for yourself.",
+          "Answers given too early can be more dangerous than ignorance.",
+          "The Atlas is a beginning, not an end. Seek it.",
+          "Mana. Double Jump. What you do with these gifts is your own choice.",
+          "So many questions? That is an excellent beginning."
+        ],
+        "found": [
+          "So the Atlas has returned to a seeker. The tree can still teach you speed.",
+          "Reaching the summit was never the hard part. Reaching it swiftly is.",
+          "There is an energy moving through this world. Be quicker than it is.",
+          "I must go north. Sharpen your skills while I am gone. You may need them.",
+          "Well done. Do not mistake that for finished. Your time can be better.",
+          "Some knowledge is hidden. Your best time is not. Everyone can see it."
+        ]
+      },
+      "endless": [
+        "Far above, the path has no end. The Oracle is curious how long you will last.",
+        "Something ancient is stirring. Only those who climb highest may see it coming.",
+        "Others are climbing above you. How interesting. Will you allow that?",
+        "Christmas Island hides something. You, at least, hide nothing. I saw your rank.",
+        "Strength alone will not carry you. Timing, trust, and one more leap might.",
+        "Ask me what lies at the top. I cannot say. Go and take it from those ahead of you."
+      ]
+    },
+    "coral": {
+      "name": "Coral",
+      "kind": "npc",
+      "atlas": {
+        "notYetFound": [
+          "Head southeast, to the Three of Alvatar. You can't miss a tree that size.",
+          "The tree tests those who climb it. Bring your wits, your courage, some luck.",
+          "Learn your abilities now, before the tree teaches you the hard way.",
+          "Are you looking for a book, or for what the book can lead you to?",
+          "The Atlas isn't simply waiting on a shelf. That would be too easy.",
+          "Paths up there don't behave as paths should. Consider that free advice."
+        ],
+        "found": [
+          "You said you'd return with a good story. A better time makes a better one.",
+          "Every merchant on the road has heard your story. Now give them a faster one.",
+          "A find like that is priceless. A record, though? Those change hands daily.",
+          "Stories sell. Stories with a record time sell twice. Off you go.",
+          "Sensible folk would rest after finding the Atlas. You're not sensible, are you?",
+          "I hear a stranger took a minute off your time. Only a rumor. For now."
+        ]
+      },
+      "endless": [
+        "I trade in stories, and everyone wants to hear who climbed the highest.",
+        "Right now, the name on everyone's lips isn't yours. Bad for business.",
+        "Nobody has sold me a map of the upper branches. Bring me one.",
+        "I've put a little wager on you. Do try not to embarrass us both.",
+        "Treats are good for trade. A top rank is better. Climb, then we'll talk.",
+        "People who visit places sensible folk avoid tell the best tales. Go higher."
+      ]
+    }
+  }
+}

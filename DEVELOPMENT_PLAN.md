@@ -267,6 +267,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 
 | Decision | Status |
 |---|---|
+| Dialogue per world (2026-11-03): pets and NPCs, by Atlas not yet found, Atlas found, Endless; World 1 written from the manuscript (GAME_DESIGN §1) | Confirmed (owner asked); content only, not shown in the game. Display, NPC art, Espi Open. Story and game differ on pronouns and Fast Move (owner to settle). |
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). Real IDs, policy, children's rules, consent and testing Open. |
 | Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |

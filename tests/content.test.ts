@@ -7,6 +7,7 @@ import {
   gameAssetPaths,
   petAssetPaths,
   validateGame,
+  validateDialogue,
   validatePet,
   validateWorld,
   worldAssetPaths,
@@ -46,6 +47,16 @@ test('content files validate, and ids match their folders', () => {
   for (const id of dirs('game/content/worlds/')) assert.equal(worlds.find((w) => w.id === id)?.id, id, `content/worlds/${id}: world.json id should be "${id}"`);
   for (const id of dirs('game/content/pets/')) assert.equal(pets.find((p) => p.id === id)?.id, id, `content/pets/${id}: pet.json id should be "${id}"`);
   assert.deepEqual(crossCheck(game, worlds, pets), []);
+});
+
+test('dialogue validates, belongs to its world, and every pet speaks', () => {
+  for (const w of worlds) {
+    const path = `game/content/worlds/${w.id}/dialogue.json`;
+    if (!existsSync(new URL(path, root))) continue;
+    const d = validateDialogue(read(path), path);
+    assert.equal(d.world, w.id);
+    for (const pet of pets) assert.equal(d.speakers[pet.id]?.kind, 'pet', `${path}: ${pet.id}`);
+  }
 });
 
 test('every asset a content file names exists under assets/', () => {

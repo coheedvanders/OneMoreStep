@@ -18,6 +18,10 @@ Content is JSON under `game/content/`, not code:
 
 Assets are named by their path in `assets/`. A new pet or world is a folder + JSON, no code; tests reject wrong fields, missing assets, frame boxes outside the image. Behaviour stays in code, shared by all.
 
+### Dialogue (owner, 2026-11-03; **written, not shown in the game yet**)
+
+`worlds/<id>/dialogue.json`, from the story manuscript: each pet and NPC has lines for Atlas not yet found (the story up to the summit, no later reveals), Atlas found (after the story, pushing to beat a time) and Endless (the story, pushing to climb the ranks). World 1: Choco, Boba, Baggus, Joji, Coral, 6 lines each per case. **Open:** where and when lines show; art for the NPCs (`assets/npc` has only prompts for Baggus and Espi; Joji and Coral have no folder); whether Espi speaks.
+
 ### Worlds (**Confirmed**, owner, 2026-10-22)
 
 - One folder per world; up to 10 climbs of each type (atlas, endless); a run picks one of its type at random. The World Builder numbers them `climb01`–`climb10` and refuses an 11th.
