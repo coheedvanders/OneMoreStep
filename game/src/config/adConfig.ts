@@ -10,8 +10,10 @@ export const ADS = {
     dailyGift: 'ca-app-pub-3940256099942544/5224354917',
   },
   // The occasional video before a retry or after picking a climb type.
-  video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000 },
+  video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },
+  // The game-over banner waits this long, past the first quick taps of a retry.
+  gameOverBannerDelayMs: 1000,
   // Room kept clear for the 50 px banner: under world selection and the leaderboard (CSS px), and how far the pause
   // menu moves up (game px), so the banner isn't right beside its switches.
   bannerRoomPx: 58,

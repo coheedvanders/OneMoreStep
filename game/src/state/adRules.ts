@@ -12,28 +12,32 @@ export interface AdRecord {
   runsSinceAd: number; // runs ended since then
   picksSinceAd: number; // climb types picked since then
   giftDay: string | null; // the local day the daily treat gift was last taken
+  videoDay: string | null; // the local day of the last full-screen video
+  videosOnDay: number; // how many played that day
 }
 
 export interface VideoRules {
   minGapMs: number; // since the last full-screen ad of any kind
   minRuns: number; // before a retry video
   minPicks: number; // before a climb-pick video
-  newPlayerMs: number; // no climb-pick video until a player is this old
+  newPlayerMs: number; // no video until a player is this old
+  maxPerDay: number; // videos a local day, the two kinds together
 }
 
-export const NO_ADS_YET: AdRecord = { sessions: 0, firstSeenAt: null, lastAdAt: null, runsSinceAd: 0, picksSinceAd: 0, giftDay: null };
+export const NO_ADS_YET: AdRecord = { sessions: 0, firstSeenAt: null, lastAdAt: null, runsSinceAd: 0, picksSinceAd: 0, giftDay: null, videoDay: null, videosOnDay: 0 };
 
 export function parseAdRecord(raw: string | null): AdRecord | null {
   if (raw === null) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { v, sessions, firstSeenAt = null, lastAdAt, runsSinceAd, picksSinceAd = 0, giftDay } = value as Record<string, unknown>;
+    const { v, sessions, firstSeenAt = null, lastAdAt, runsSinceAd, picksSinceAd = 0, giftDay, videoDay = null, videosOnDay = 0 } = value as Record<string, unknown>;
     if (v !== VERSION || !isCount(sessions) || !isCount(runsSinceAd) || !isCount(picksSinceAd)) return null;
     if (lastAdAt !== null && !isCount(lastAdAt)) return null;
     if (firstSeenAt !== null && !isCount(firstSeenAt)) return null;
     if (giftDay !== null && typeof giftDay !== 'string') return null;
-    return { sessions, firstSeenAt, lastAdAt, runsSinceAd, picksSinceAd, giftDay };
+    if ((videoDay !== null && typeof videoDay !== 'string') || !isCount(videosOnDay)) return null;
+    return { sessions, firstSeenAt, lastAdAt, runsSinceAd, picksSinceAd, giftDay, videoDay, videosOnDay };
   } catch {
     return null;
   }
@@ -47,25 +51,27 @@ function isCount(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0;
 }
 
-// Sometimes, not always: never in a first session or after a new best, and only with both
-// enough time and enough runs since the last ad, so that quick falls don't bring more ads.
-// A last ad "in the future" (the device's clock moved back) doesn't hold ads off for good.
-export function retryVideoDue(record: AdRecord, now: number, rules: VideoRules, newBest: boolean): boolean {
+// Sometimes, not always: never after a new best, and only with enough runs since the last ad
+// as well as what every video needs, so that quick falls don't bring more ads.
+export function retryVideoDue(record: AdRecord, now: number, today: string, rules: VideoRules, newBest: boolean): boolean {
   if (newBest || record.runsSinceAd < rules.minRuns) return false;
-  return videoAllowed(record, now, rules);
+  return videoAllowed(record, now, today, rules);
 }
 
 // After picking ATLAS or ENDLESS: sometimes too, counted in picks. Players usually pick once a
-// session, so time alone would put an ad at the start of nearly every session. A new player gets
-// none (owner, 2026-11-03). A first-seen time "in the future" (a clock moved back) isn't new.
-export function climbPickVideoDue(record: AdRecord, now: number, rules: VideoRules): boolean {
-  const seen = record.firstSeenAt;
-  if (seen === null || (seen <= now && now - seen < rules.newPlayerMs)) return false;
-  return record.picksSinceAd >= rules.minPicks && videoAllowed(record, now, rules);
+// session, so time alone would put an ad at the start of nearly every session.
+export function climbPickVideoDue(record: AdRecord, now: number, today: string, rules: VideoRules): boolean {
+  return record.picksSinceAd >= rules.minPicks && videoAllowed(record, now, today, rules);
 }
 
-function videoAllowed(record: AdRecord, now: number, rules: VideoRules): boolean {
+// What every video needs (owner, 2026-11-03): not a first session, not a player under 30 minutes
+// old, under the day's limit, and enough time since the last one. A time "in the future" (the
+// device's clock moved back) doesn't hold ads off for good.
+function videoAllowed(record: AdRecord, now: number, today: string, rules: VideoRules): boolean {
   if (record.sessions <= 1) return false;
+  const seen = record.firstSeenAt;
+  if (seen === null || (seen <= now && now - seen < rules.newPlayerMs)) return false;
+  if (record.videoDay === today && record.videosOnDay >= rules.maxPerDay) return false;
   if (record.lastAdAt === null || record.lastAdAt > now) return true;
   return now - record.lastAdAt >= rules.minGapMs;
 }

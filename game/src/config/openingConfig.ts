@@ -90,8 +90,6 @@ export const OPENING = {
     shade: 0x1d3a2b,
     artShadeAlpha: 0.12, // over the home tree; with no art yet, the shade alone
     logo: { width: 380, top: 40 },
-    // A banner below, only on loads this big: a shorter one is over before a banner could show (GAME_DESIGN §13b).
-    bannerFromFiles: 20,
     // Which of the run's tutorial tips (RUN.copy.tips) to show, in turn from a random one.
     tipIds: ['treat', 'mana', 'charge', 'doubleJump', 'combo'] as const,
     tipMs: 2600,

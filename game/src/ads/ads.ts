@@ -109,20 +109,21 @@ export function noteRunEnded(): void {
 }
 
 export function retryVideoReady(newBest: boolean): boolean {
-  return videoLoaded && retryVideoDue(record, Date.now(), ADS.video, newBest);
+  return videoLoaded && retryVideoDue(record, Date.now(), dayOf(new Date()), ADS.video, newBest);
 }
 
 // ATLAS or ENDLESS was picked: counts the pick, and says whether a video should play first.
 export function noteClimbPicked(): boolean {
   if (!adsEnabled) return false;
   save({ picksSinceAd: record.picksSinceAd + 1 });
-  return videoLoaded && climbPickVideoDue(record, Date.now(), ADS.video);
+  return videoLoaded && climbPickVideoDue(record, Date.now(), dayOf(new Date()), ADS.video);
 }
 
 // The occasional video. Resolves when it is over.
 export async function showVideo(game: Phaser.Game): Promise<void> {
   videoLoaded = false;
-  save({ lastAdAt: Date.now(), runsSinceAd: 0, picksSinceAd: 0 });
+  const today = dayOf(new Date());
+  save({ lastAdAt: Date.now(), runsSinceAd: 0, picksSinceAd: 0, videoDay: today, videosOnDay: record.videoDay === today ? record.videosOnDay + 1 : 1 });
   await fullScreen(game, () => AdMob.showInterstitial());
   loadVideo();
 }
@@ -148,8 +149,8 @@ export async function showDailyGift(game: Phaser.Game): Promise<number> {
   return ADS.dailyGift.treats;
 }
 
-// The banner at the screen's bottom: on world selection, Profile, the pause menu, the atlas and
-// long loads. Screens hand over within one tick (hide, then show), which leaves it up; what's
+// The banner at the screen's bottom: on world selection, Profile, the pause menu, game over and
+// the atlas. Screens hand over within one tick (hide, then show), which leaves it up; what's
 // wanted is also checked again when each call comes back.
 export function showBanner(): void {
   if (!adsEnabled) return;
