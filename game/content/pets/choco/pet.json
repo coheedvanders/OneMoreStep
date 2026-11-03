@@ -4,6 +4,7 @@
   "name": "Choco",
   "order": 2,
   "skill": "pawquake",
+  "skillSound": "pets/choco/choco-skill-pawquake-cast.mp3",
   "ultimate": "wind",
   "sizeScale": 0.9,
   "sheets": {

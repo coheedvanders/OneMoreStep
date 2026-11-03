@@ -10,6 +10,7 @@
     "walkableTop": 855,
     "surfaceX": [640, 1720]
   },
+  "skillSound": "pets/boba/boba-skill-carrot-pop.mp3",
   "ultimate": "rocket",
   "ultimateArt": {
     "image": "pets/boba/boba-ultimate-rocket.png",

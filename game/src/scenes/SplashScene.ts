@@ -3,7 +3,7 @@ import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
-import { reportLoadErrors, showLoading } from '../loading';
+import { loadLoadingArt, prepareLoadingArt, reportLoadErrors, showLoading } from '../loading';
 import { coverImage, fitCamera } from '../ui/coverImage';
 import { LOGO_DISPLAY_KEY } from '../ui/logo';
 import { setting } from '../state/settingsStore';
@@ -45,14 +45,16 @@ export class SplashScene extends Phaser.Scene {
       this.input.once(Phaser.Input.Events.POINTER_DOWN, () => this.finish());
     }
 
-    // Load the home background and logo while the splash is showing.
+    // Load the home background, the logo and the loading screen's art while the splash is showing.
     const home = GAME.opening.home;
     if (this.textures.exists(textureKey(home.image)) && (this.textures.exists(textureKey(home.logo.image)) || this.textures.exists(LOGO_DISPLAY_KEY))) {
       this.homeLoaded = true;
     } else {
       loadImage(this, home.image);
       if (!this.textures.exists(LOGO_DISPLAY_KEY)) loadImage(this, home.logo.image);
+      loadLoadingArt(this);
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        prepareLoadingArt(this);
         this.homeLoaded = true;
         this.tryLeave();
       });

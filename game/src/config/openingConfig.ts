@@ -81,16 +81,25 @@ export const OPENING = {
     locked: 'Reach platform {platform} in {world}',
     fadeInMs: 300,
   },
-  // The loading screen every scene shows while its files load (owner, 2026-10-27:
-  // "preloaders for every screen, with the real-time status of what is being loaded";
-  // loading.ts). TEMPORARY wording and look. {done}, {total}, {file} are filled in.
+  // The loading screen every scene shows while its files load, the Trail Walk (owner,
+  // 2026-11-03; loading.ts). TEMPORARY values and look. Sizes in 720-wide game pixels.
   loading: {
-    title: 'LOADING',
-    status: '{done} / {total}  ·  {file}',
     finishing: 'Getting ready…',
     shade: 0x1d3a2b,
-    shadeAlpha: 0.92,
-    bar: { width: 520, height: 34, fill: 0xf6c945, back: 0x0f2419, edge: 0xfff6e6 },
+    artShadeAlpha: 0.12, // over the home tree; with no art yet, the shade alone
+    logo: { width: 380, top: 40 },
+    // Which of the run's tutorial tips (RUN.copy.tips) to show, in turn from a random one.
+    tipIds: ['treat', 'mana', 'charge', 'doubleJump', 'combo'] as const,
+    tipMs: 2600,
+    tip: { centerOfHeight: 0.5, fontSize: 30, maxWidth: 580, padding: 22, radius: 26, fill: 0xfff6e6, edge: 0x4f7d63, color: '#3b2a1e' },
+    platform: { width: 640, topOfHeight: 0.72, bakeWidth: 960 },
+    // How much of the trail the walker can cover in a second, however fast the files load.
+    walkPerSecond: 1.2,
+    rollPerSecond: 8, // radians, the treat that walks before pet selection
+    treat: { width: 52, bakeWidth: 104, count: 5, firstAt: 0.2, lastAt: 0.95, above: 55, bobPx: 8, bobMs: 500, eatGrow: 1.6, eatMs: 180 },
+    hop: { px: 90, ms: 220 },
+    percent: { text: '{percent}%', fontSize: 46, gap: 14 },
+    hint: { text: 'Tap to hop!', fontSize: 30, gap: 6 },
     // (Before the game's code runs, the page shows its own "Loading…": index.html.)
   },
   // TEMPORARY typography; font, sizes, and colours are Open. (The title colours are

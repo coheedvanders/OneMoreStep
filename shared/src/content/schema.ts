@@ -145,6 +145,8 @@ export interface PetContent {
   skill?: PetSkill;
   // Art the skill needs (the carrot), and the ultimate with the art it needs (the rocket).
   skillArt?: CarrotArt;
+  // The sound of casting the skill.
+  skillSound?: string;
   ultimate?: PetUltimate;
   ultimateArt?: RocketArt;
   // Visual-only size multiplier, so pets read as comparable sizes; never physics.
@@ -381,7 +383,7 @@ export function gameAssetPaths(g: GameContent): string[] {
 }
 
 export function petAssetPaths(p: PetContent): string[] {
-  return [...Object.values(p.sheets).map((s) => s.image), ...(p.skillArt ? [p.skillArt.image] : []), ...(p.ultimateArt ? [p.ultimateArt.image] : [])];
+  return [...Object.values(p.sheets).map((s) => s.image), ...(p.skillArt ? [p.skillArt.image] : []), ...(p.skillSound ? [p.skillSound] : []), ...(p.ultimateArt ? [p.ultimateArt.image] : [])];
 }
 
 export function worldAssetPaths(w: WorldContent): string[] {
@@ -706,6 +708,7 @@ export function validatePet(raw: unknown, file: string): PetContent {
   if (pet.ultimate !== undefined && !(PET_ULTIMATES as readonly unknown[]).includes(pet.ultimate)) p.add('ultimate', `should be one of ${PET_ULTIMATES.join(', ')} (or left out)`);
   // The carrot and the rocket need their art.
   if (pet.skill === 'carrot' || pet.skillArt !== undefined) art(p, pet.skillArt, 'skillArt', { box: 'rect', walkableTop: 'num', surfaceX: 'range' });
+  if (pet.skillSound !== undefined) asset(p, pet, 'skillSound', '');
   if (pet.ultimate === 'rocket' || pet.ultimateArt !== undefined) {
     art(p, pet.ultimateArt, 'ultimateArt', { frames: 'rects', top: 'num', nozzle: 'num' });
     const f = isObj(pet.ultimateArt) ? pet.ultimateArt.frames : undefined;

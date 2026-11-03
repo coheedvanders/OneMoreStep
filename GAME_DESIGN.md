@@ -107,13 +107,13 @@ The game plays fully with no network or a failing API; no request ever blocks pl
 ### Sound (2026-11-03)
 
 Confirmed by the owner (plan OK'd); implemented. Files: `SFX_ASSET_LIST.md`. What plays when, by what exists so far:
-- **Pet:** jump (also off a perch); double jump; soft landing, or heavy for a landing that gains 2+ floors; footsteps while walking; wall grab and bounce; dizzy when the ultimate runs out.
+- **Pet:** jump (also off a perch); double jump; soft landing, or heavy for a landing that gains 2+ floors; footsteps while walking; wall grab and bounce; dizzy when the ultimate runs out; each pet's skill sound when the skill is cast (Boba's carrot pop, Choco's Pawquake cast).
 - **Pickups:** treat, mana, ultimate orb, +1 JUMP.
 - **Combo:** one note per gained floor, a semitone higher each floor up to an octave; combo end (not at the end of a run); aura min, mid, max when the stage rises; a sound with "+n FLOORS!".
 - **Music:** one home loop on the home, pet and world screens; the world's climb loop in a run, from its start on every run; on a fall a game-over sting, or the celebration sting on a new best; the celebration sting on finding the atlas. It keeps playing with the menu open.
 - The menu's Sound switch covers it all. Nothing plays on the splash or in the background; music resumes where it was on coming back. In a browser, sound waits for the first touch; the Android app plays the home loop without one. World Builder test-plays are silent.
 - **Temporary (mine):** every volume, the step timing, the pitch steps, the climb music restarting on a retry.
-- **No sound yet:** the other items in the list, whose files don't exist. Skills and ultimates, platforms, dangers, store and menus have none.
+- **No sound yet:** the other items in the list, whose files don't exist. Ultimates, the rest of the skills' sounds, platforms, dangers, store and menus have none.
 
 ## 3. Playable Pets
 
@@ -381,9 +381,11 @@ Separate concepts: welcome splash, home screen, selection screens (pet, then wor
 
 On world selection, top corners above the title: left a round avatar button (Profile, the player's picture or a drawn icon), right a round cup button (the selected world's Leaderboards); hidden when the build has no API. The panels are cards over the screen; CLOSE, Esc or a tap on the shade closes them. **Profile:** picture with CHANGE PICTURE, name with SAVE, country saved on change, "n runs waiting to send"; a **My Runs** tab (unsent runs first, then the API's history with Counted / Not counted, LOAD MORE). **Leaderboards:** ATLAS (opens first) and ENDLESS tabs (owner, 2026-11-03), a bubble after a name with a celebration message, tapped to show it just above the name (not a modal; a tap, scroll or tab change closes it), the message written in Profile (one per player, at most 60 characters as seen, empty removes it, the API filters words and links; report and block still needed before a public release), 50 rows (rank, picture or first letter, name or "Unknown climber", country code or —, floor and time, or time for Atlas), the player's own rows highlighted with YOU. Offline: a message and TRY AGAIN. Nothing added to home, game over, the found card, the HUD or the run's menu.
 
-### Loading screens (owner, 2026-10-27)
+### Loading screens: the Trail Walk (owner, 2026-11-03; **Confirmed**, implemented)
 
-Screens with files to load (splash, home, selections, the run, the live editor) show LOADING, a progress bar and the current file ("18 / 37 · aura-max.png"); none when already loaded; "Loading…" before the code starts. Look temporary (`OPENING.loading`).
+Screens with files to load show the home tree and logo, a game tip on a card (changing every 2.6 s), and the selected pet walking a real platform as the files load, eating treats on the way, with the percent, then "Getting ready…". "Tap to hop!": a tap makes the pet hop, for fun only, with no treats, score or sound. No file names. None when already loaded; "Loading…" before the code starts.
+
+Only art already in memory shows: before pet selection a treat rolls in the pet's place; the very first load and World Builder test-plays have a plain colour, the tip and the percent. Look and timing temporary (`OPENING.loading`).
 
 ### 10.4 Screen-flow summary (**Confirmed**)
 

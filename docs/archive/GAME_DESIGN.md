@@ -1088,3 +1088,9 @@ The owner reported low floors "still getting the max alternate distance": the sm
 - Treats: "No sound (no audio system)."
 - Menu: "**Sound** (no sounds yet)"
 - Open list, under treats, skills, double jump: "sound (no audio system)."
+
+## Superseded 2026-11-03: loading screen with file status
+
+### Loading screens (owner, 2026-10-27)
+
+Screens with files to load (splash, home, selections, the run, the live editor) show LOADING, a progress bar and the current file ("18 / 37 · aura-max.png"); none when already loaded; "Loading…" before the code starts. Look temporary (`OPENING.loading`).

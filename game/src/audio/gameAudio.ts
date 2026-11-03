@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AUDIO } from '../config/audioConfig';
-import { assetUrl, currentWorld, GAME } from '../content/content';
+import { assetUrl, currentWorld, GAME, petContent } from '../content/content';
 import type { GameMusicId, SoundId } from '../../../shared/src/content/schema';
 
 // Everything the game plays (owner, 2026-11-03), through the game's one sound manager, so
@@ -24,9 +24,9 @@ export function setupAudio(game: Phaser.Game): void {
   game.events.on(Phaser.Core.Events.VISIBLE, () => game.sound.resumeAll());
 }
 
-// Queue the effects and stings (call in preload).
-export function loadRunSounds(scene: Phaser.Scene): void {
-  const paths = [...Object.values(GAME.sounds ?? {}), GAME.music?.gameOver, GAME.music?.celebration];
+// Queue the effects, stings and the pet's skill sound (call in preload).
+export function loadRunSounds(scene: Phaser.Scene, petId: string): void {
+  const paths = [...Object.values(GAME.sounds ?? {}), GAME.music?.gameOver, GAME.music?.celebration, petContent(petId).skillSound];
   for (const path of paths) if (path && !scene.cache.audio.exists(key(path))) scene.load.audio(key(path), assetUrl(path));
 }
 
@@ -37,6 +37,13 @@ export function playSound(scene: Phaser.Scene, id: SoundId, rate = 1): void {
   if (now - (lastPlayed.get(id) ?? -Infinity) < (AUDIO.minGapMs[id] ?? 0)) return;
   lastPlayed.set(id, now);
   scene.sound.play(key(path), { rate, volume: AUDIO.volume[id] ?? 1 });
+}
+
+// The pet casting its skill (pet.json `skillSound`).
+export function playSkillSound(scene: Phaser.Scene, petId: string): void {
+  const path = petContent(petId).skillSound;
+  if (!path || scene.sound.locked || !scene.cache.audio.exists(key(path))) return;
+  scene.sound.play(key(path));
 }
 
 export function playHomeMusic(scene: Phaser.Scene): void {

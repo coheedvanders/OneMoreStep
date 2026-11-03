@@ -219,9 +219,20 @@ Owner's 23 files moved from `assets/_temp/` to the list's paths and played by a 
 - [ ] **Not heard by anyone yet:** volumes, timing and whether the `.mp3` loops have an audible gap need the owner's ear. `move-land-soft` (0 dB) is now played at 0.5.
 - [x] Owner's `move-jump.mp3` added and the soft landing halved (it peaked at 1.10 on the phone). Browser, real key: the jump file plays once per jump; landing at volume 0.5.
 - [x] Owner's replaced `move-jump.mp3` (peak -7.7 dB) on the phone, same hash in the APK's files: five real jumps each started the jump and then a landing 0.8 s later; output peak at most 0.53, under the 1.0 limit, on the ground floor with the climb music.
+- [x] Owner's two skill sounds moved to the list's paths and played on a cast (pet.json `skillSound`). On the phone, real touches, jump then skill: Choco's QUAKE started the 0.98 s file, Boba's CARROT the 1.54 s file, each once; output peak at most 0.51 with the climb music. `npm test` 251 pass.
 - [ ] Not triggered on the phone: game-over sting, heavy landing, combo notes, aura, treat, mana, orb, wall grab and bounce, dizzy, double jump, atlas (all but the heavy landing and atlas sting seen in the browser).
 - [ ] One 0.48 s effect started as a retry began (seen once on the phone, probably a landing); not looked into.
 - [ ] Files to replace or supply: `ASSET_INVENTORY.md`, Sound.
+
+## Milestone 9z23 — Loading screen: the Trail Walk (2026-11-03)
+
+The plain LOADING bar replaced by the pet walking a platform over the home tree (GAME_DESIGN §10). No new art.
+
+- [x] On the owner's phone (Samsung SM-A566B, debug APK, real touches): a first climb's load, recorded on video: pet walks, treats go as it passes, percent rises to "Getting ready…", two taps gave two hops, and the climb then started normally with the pet standing. Menu load: the rolling treat. No console errors reported.
+- [x] Startup: the two extra files were in at about 540 ms, inside the 2.5 s splash.
+- [x] World Builder, opening a climb: plain colour, tip and percent, then the editor; no console errors. `npm run build`, `npm test` (251 pass).
+- [ ] Measured limits: about 7 frames a second during a climb load and a freeze of about 1.2 s at its end, before and after this change; the screen doesn't change either. The load itself isn't shorter.
+- [ ] Not tried: a browser build on a slow network, landscape windows, memory compared with before.
 
 ## Open Decisions Log
 
@@ -229,7 +240,8 @@ Current decisions only, newest first; superseded rows and their history are in t
 
 | Decision | Status |
 |---|---|
-| Sound and music (2026-11-03): the owner's 23 files, what plays when (GAME_DESIGN §2), one Sound switch, silent test-plays | Confirmed (owner OK'd the plan); implemented (9z22). Soft landing at 0.5: owner's OK. Other volumes, step timing, pitch steps, music restarting on retry: mine (temporary). |
+| Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |
+| Sound and music (2026-11-03): the owner's 26 files, what plays when (GAME_DESIGN §2), one Sound switch, silent test-plays | Confirmed (owner OK'd the plan); implemented (9z22). Soft landing at 0.5: owner's OK. Other volumes, step timing, pitch steps, music restarting on retry: mine (temporary). |
 | A height pays once a run for charges and big jumps (2026-11-03) | Confirmed (owner reported the farm; plan OK'd); implemented (9z21). |
 | `Charging` for a charge, `+1 JUMP` only for a finished double jump; tabs ATLAS, ENDLESS | Confirmed (owner); implemented (9z21). |
 | Louder skip rewards (2026-11-03): ribbon, sizes, rays, flash, a cheer line, the count | Confirmed (owner asked; plan OK'd); implemented (9z21). Values and wording: mine (temporary). |

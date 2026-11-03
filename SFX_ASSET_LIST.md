@@ -1,6 +1,6 @@
 # ONE MORE STEP — Sound Asset List
 
-Every sound the game needs today, where each file goes, and how long it should be. Status: **Recommended**. 24 of these files are in place (measurements and problems: `ASSET_INVENTORY.md`, Sound); the game plays those (what plays when: `GAME_DESIGN.md` §2).
+Every sound the game needs today, where each file goes, and how long it should be. Status: **Recommended**. 26 of these files are in place (measurements and problems: `ASSET_INVENTORY.md`, Sound); the game plays those (what plays when: `GAME_DESIGN.md` §2).
 
 Seconds are target lengths, not hard limits. Quick sounds play many times a minute, so keep them short and let the tail fade naturally.
 
@@ -32,7 +32,7 @@ Items 1–4, 22, 32, 35, 36, 38, 42–46, 56, 58, 65 and 67. They cover most of 
 
 ## In the game now
 
-Items 1–6, 8, 9, 32–34, 36, 38–41 and 82–85. Items 82 and 83 are `.mp3` for now, not the `.ogg` listed below. Replace a file at its path to change a sound; a new file also needs its path in the content and a line of code for its moment.
+Items 1–6, 8, 9, 14 (the cast only), 15, 32–34, 36, 38–41 and 82–85. Items 82 and 83 are `.mp3` for now, not the `.ogg` listed below. Replace a file at its path to change a sound; a new file also needs its path in the content and a line of code for its moment.
 
 ## Pet movement: `assets/sfx/`
 

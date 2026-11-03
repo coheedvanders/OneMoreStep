@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
-import { loadRunSounds, playClimbMusic, playSound, playSting } from '../audio/gameAudio';
+import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
 import { AUDIO } from '../config/audioConfig';
 import { PLACEMENT, RANDOM_RUN } from '../../../shared/src/config/placementConfig';
@@ -318,7 +318,7 @@ export class ClimbScene extends Phaser.Scene {
     loadAtlasArt(this);
     loadChaserArt(this);
     loadAuraArt(this);
-    loadRunSounds(this);
+    loadRunSounds(this, getSelectedPet());
   }
 
   create(): void {
@@ -1039,6 +1039,7 @@ export class ClimbScene extends Phaser.Scene {
     // The skill's own look (pets/<id>/skills.ts), and its name where it was cast (owner,
     // 2026-10-28).
     if (skill) {
+      playSkillSound(this, pet.petId);
       pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: b.center.x, feetY: b.bottom, facing: pet.facingDirection });
       const name = pet.petSkill && RUN.copy.skillCast[pet.petSkill];
       if (name) this.castPop(name, RUN.castPop.skillColor);
