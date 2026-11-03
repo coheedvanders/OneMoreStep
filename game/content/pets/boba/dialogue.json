@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "pet": "boba",
+  "reward": [
+    "I meant to do that!",
+    "Did you see that? Tell me you saw that!",
+    "Is it a carrot? It's not a carrot. I'll still take it!",
+    "Excellent plan. Very detailed.",
+    "Put that one in the story. Make it bigger.",
+    "I would like to thank my legs.",
+    "Bravely done, by me!",
+    "That's going straight in my carrot fund."
+  ],
+  "momentum": [
+    "I HAVE NEVER MOVED SO FAST IN MY LIFE!",
+    "WHEEEE!",
+    "Nobody stop me! Actually, can anyone stop me?",
+    "My ears can't keep up!",
+    "Fast! So fast! This is fine!",
+    "I'm basically flying. Tell everyone.",
+    "One more jump! And one more! And one more!",
+    "Whoever's behind me, say goodbye!"
+  ],
+  "skill": [
+    "Carrot! Not for eating. Sadly.",
+    "Emergency carrot!",
+    "Standing on food. This is the dream.",
+    "It's a platform AND a snack. Don't tell me which.",
+    "Hold still, carrot. Hold still.",
+    "I would like it noted that this carrot was delicious-looking."
+  ],
+  "ultimate": [
+    "ROCKET TIME!",
+    "I HAVE A ROCKET AND NO PLAN!",
+    "Nobody told me I could do this! I LOVE IT!",
+    "Keep tapping! Keep tapping! KEEP TAPPING!",
+    "Up! Up! All the way up!",
+    "Who needs a staircase now?"
+  ],
+  "ultimateAfter": [
+    "I can see carrots. So many carrots. Oh, those are stars.",
+    "I would like to thank the rocket.",
+    "My ears are still going up.",
+    "Whose idea was that? Mine? Excellent.",
+    "I may need a small rest. And a large carrot.",
+    "Everything is spinning. Very bravely."
+  ]
+}

@@ -261,6 +261,19 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 `assets/app-icon/`: the owner's Icon Kitchen export (51 files, 5.2 MB): `android/res/mipmap-*` (layered icon with monochrome, copied into the Android project at build time), `android/play_store_512.png`, `ios/`, `web/`. Not in the game's bundle.
 
+## NPCs (2026-11-03)
+
+`assets/npc/<id>/<id>-standing.png`, PNG RGBA, 2752 × 1536, six poses. Measured with a Node PNG decoder (alpha ≥ 16; Python isn't installed, so `tools/asset_audit.py` was not re-run). Pose boundaries are the column profile's narrowest points. The game reads these from `game/content/npcs/<id>/npc.json`; `npm test` checks they fit.
+
+| NPC | Frames [x0, y0, x1, y1) |
+|---|---|
+| Baggus | [54,429,490,984] [515,428,942,984] [947,429,1389,984] [1389,428,1835,984] [1845,429,2267,984] [2278,428,2710,984] |
+| Coral | [84,501,509,1126] [531,500,957,1126] [957,501,1390,1126] [1390,501,1847,1126] [1847,504,2261,1128] [2271,501,2696,1128] |
+| Espi | [120,326,547,1262] [547,325,1006,1262] [1006,325,1436,1261] [1436,325,1861,1261] [1861,326,2282,1262] [2282,326,2725,1262] |
+| Joji | [66,435,557,1065] [557,435,992,1065] [992,437,1417,1065] [1417,436,1842,1064] [1842,435,2270,1065] [2270,435,2720,1065] |
+
+**Discrepancy:** in Coral, Espi and Joji neighbouring poses overlap by a few rows of pixels (narrowest columns hold 32–105 visible pixels), so a sliver of a neighbour can show in a frame; not seen at game size.
+
 ## Sound (2026-11-03)
 
 27 of the listed files are in place and played by the game (paths in `game/content`). The list of files, paths and target lengths: `SFX_ASSET_LIST.md`. Measured with ffprobe and ffmpeg `volumedetect`; all stereo.

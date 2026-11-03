@@ -3,12 +3,19 @@ import {
   crossCheck,
   gameAssetPaths,
   petAssetPaths,
+  npcAssetPaths,
+  npcProblems,
   validateDialogue,
+  validateNpc,
+  validatePetDialogue,
   validateGame,
   validatePet,
   validateWorld,
   worldAssetPaths,
+  type DialogueContent,
   type GameContent,
+  type NpcContent,
+  type PetDialogueContent,
   type PetContent,
   type WorldContent,
 } from '../../../shared/src/content/schema';
@@ -29,10 +36,13 @@ const CONTENT_PREFIX = '../../content/';
 const urlByPath = new Map<string, string>();
 for (const [key, url] of Object.entries({ ...ASSET_URLS, ...AUDIO_URLS })) urlByPath.set(key.slice(ASSET_PREFIX.length), url);
 
-function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: PetContent[] } {
+function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: PetContent[]; npcs: NpcContent[]; dialogues: Map<string, DialogueContent>; petDialogues: Map<string, PetDialogueContent> } {
   let game: GameContent | null = null;
   const worlds = new Map<string, WorldContent>();
   const pets: PetContent[] = [];
+  const npcs: NpcContent[] = [];
+  const dialogues = new Map<string, DialogueContent>();
+  const petDialogues = new Map<string, PetDialogueContent>();
   const problems: string[] = [];
   for (const [key, raw] of Object.entries(CONTENT_FILES)) {
     const file = `content/${key.slice(CONTENT_PREFIX.length)}`;
@@ -48,11 +58,25 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
         worlds.set(w.id, w);
         continue;
       }
-      // Checked here too, so a bad file is caught at the start; nothing shows dialogue yet.
+      const petLines = /^content\/pets\/([^/]+)\/dialogue\.json$/.exec(file);
+      if (petLines) {
+        const d = validatePetDialogue(raw, file);
+        if (d.pet !== petLines[1]) problems.push(`${file}: pet "${d.pet}" should match its folder "${petLines[1]}"`);
+        petDialogues.set(d.pet, d);
+        continue;
+      }
+      const npc = /^content\/npcs\/([^/]+)\/npc\.json$/.exec(file);
+      if (npc) {
+        const n = validateNpc(raw, file);
+        if (n.id !== npc[1]) problems.push(`${file}: id "${n.id}" should match its folder "${npc[1]}"`);
+        npcs.push(n);
+        continue;
+      }
       const dialogue = /^content\/worlds\/([^/]+)\/dialogue\.json$/.exec(file);
       if (dialogue) {
         const d = validateDialogue(raw, file);
         if (d.world !== dialogue[1]) problems.push(`${file}: world "${d.world}" should match its folder "${dialogue[1]}"`);
+        dialogues.set(d.world, d);
         continue;
       }
       const pet = /^content\/pets\/([^/]+)\/pet\.json$/.exec(file);
@@ -62,7 +86,7 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
         pets.push(p);
         continue;
       }
-      problems.push(`${file}: not a recognised content file (expected game.json, worlds/<id>/world.json, worlds/<id>/dialogue.json or pets/<id>/pet.json)`);
+      problems.push(`${file}: not a recognised content file (expected game.json, worlds/<id>/world.json, worlds/<id>/dialogue.json, npcs/<id>/npc.json, pets/<id>/pet.json or pets/<id>/dialogue.json)`);
     } catch (e) {
       problems.push(e instanceof Error ? e.message : String(e));
     }
@@ -76,10 +100,14 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
   if (game) check('content/game.json', gameAssetPaths(game));
   for (const w of worlds.values()) check(`content/worlds/${w.id}/world.json`, worldAssetPaths(w));
   for (const p of pets) check(`content/pets/${p.id}/pet.json`, petAssetPaths(p));
+  for (const n of npcs) check(`content/npcs/${n.id}/npc.json`, npcAssetPaths(n));
+  problems.push(...npcProblems([...worlds.values()], npcs, [...dialogues.values()], pets));
   if (problems.length) throw new Error(`Content problems:\n${problems.join('\n')}`);
   pets.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-  return { game: game!, worlds, pets };
+  return { game: game!, worlds, pets, npcs, dialogues, petDialogues };
 }
+
+export type { WorldContent };
 
 const CONTENT = load();
 
@@ -108,6 +136,18 @@ export function currentWorld(): WorldContent {
 export function setActiveWorld(id: string): void {
   worldContent(id); // throws for an unknown world
   activeWorldId = id;
+}
+
+export function npcContent(id: string): NpcContent | undefined {
+  return CONTENT.npcs.find((n) => n.id === id);
+}
+
+export function petDialogue(petId: string): PetDialogueContent | undefined {
+  return CONTENT.petDialogues.get(petId);
+}
+
+export function worldDialogue(worldId: string): DialogueContent | undefined {
+  return CONTENT.dialogues.get(worldId);
 }
 
 // Pets in selection order.

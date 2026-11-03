@@ -12,6 +12,8 @@ export const ADS = {
   // The occasional video before a retry or after picking a climb type.
   video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },
+  // A video that never reports its end: a tap goes on, but only after this long (not the tap that started it).
+  videoFallbackTapMs: 2000,
   // The game-over banner waits this long, past the first quick taps of a retry.
   gameOverBannerDelayMs: 1000,
   // Room kept clear for the 50 px banner: under world selection and the leaderboard (CSS px), and how far the pause

@@ -18,9 +18,17 @@ Content is JSON under `game/content/`, not code:
 
 Assets are named by their path in `assets/`. A new pet or world is a folder + JSON, no code; tests reject wrong fields, missing assets, frame boxes outside the image. Behaviour stays in code, shared by all.
 
-### Dialogue (owner, 2026-11-03; **written, not shown in the game yet**)
+### NPCs and dialogue (owner, 2026-11-03; **Confirmed**, implemented)
 
-`worlds/<id>/dialogue.json`, from the story manuscript: each pet and NPC has lines for Atlas not yet found (the story up to the summit, no later reveals), Atlas found (after the story, pushing to beat a time) and Endless (the story, pushing to climb the ranks). World 1: Choco, Boba, Baggus, Joji, Coral, 6 lines each per case. **Open:** where and when lines show; art for the NPCs (`assets/npc` has only prompts for Baggus and Espi; Joji and Coral have no folder); whether Espi speaks.
+`worlds/<id>/dialogue.json`, from the story manuscript: each pet and NPC has lines for Atlas not yet found (the story up to the summit, no later reveals), Atlas found (after the story, pushing to beat a time) and Endless (the story, pushing to climb the ranks). World 1: Choco, Boba, Baggus, Joji, Coral, Espi, 6 lines each per case.
+
+- **Choosing them:** world.json `npcs`, a list set in the world editor. The editor's list is the folders in `assets/npc` with a `<folder>-standing.png`. Each also needs `content/npcs/<id>/npc.json` with its measured frames: until then the editor shows it as not ready, and `npm test` fails.
+- **Placing them:** at random on each run, on plain standard platforms only, at least 20 platforms apart, the first no earlier than platform 20. Gaps are drawn from 20 to 50 (temporary). Everyone takes a turn before anyone appears again. No collision; they change nothing in the climb.
+- **Speaking:** 1.5 s after coming into view, once each. The NPC plays its `-standing` sheet while its line appears word by word in a bubble over its head, gone 1.5 s after the last word; then the pet answers the same way. Play never pauses. Lines don't repeat until all have been said. Off screen before the 1.5 s: it waits until it is seen again for a full 1.5 s.
+- **The pet talking by itself** (owner): a story line from the world's dialogue at random times (temporary every 25–60 s), and by chance a line of its own, the same in every world (`pets/<id>/dialogue.json`), on a reward (a skip chain, a big jump; temporary 35%), momentum (the combo stage rising, POWER SURGE, MOMENTUM BURST; temporary 50%), casting its skill (temporary 25%), starting its ultimate (temporary 60%) and when the ultimate ends (temporary 60%). Not while someone is talking, nor within 8 s of its last line (the ultimate's end may be, as an ultimate lasts 5 s).
+- **The bubble** (owner): see-through, sized to its text up to a maximum width, at most two rows; a longer line goes on to a next page after a short pause (temporary 0.7 s).
+- **Temporary (`NPCS`):** word speed 0.2 s, sizes, bubble look.
+- **Open:** whether the Atlas's Characters page should list NPCs; the manuscript's Fast Move, which the game doesn't have; pronouns (the story has Choco as she and Boba as he, the game's code comments the reverse; the lines avoid them).
 
 ### Worlds (**Confirmed**, owner, 2026-10-22)
 

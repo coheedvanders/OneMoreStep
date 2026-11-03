@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "pet": "choco",
+  "reward": [
+    "That worked better than I expected.",
+    "I'll take that, thank you.",
+    "See? Paying attention pays off.",
+    "Good landing. I'd like another one.",
+    "Worth every jump.",
+    "Now that's what I call progress.",
+    "I wasn't sure about that one. Now I am.",
+    "One more like that, please."
+  ],
+  "momentum": [
+    "Keep going. Don't think, just keep going.",
+    "Now we're moving!",
+    "I can't stop now, even if I wanted to.",
+    "This feels fast. I like it.",
+    "Whatever I'm doing, it's working.",
+    "Don't slow down. Don't slow down.",
+    "My paws know the way now.",
+    "Higher. Faster. Still curious."
+  ],
+  "skill": [
+    "Stand back. This is a big stomp for a small dog.",
+    "Quake!",
+    "The ground had that coming.",
+    "I felt that one in my ears.",
+    "One stomp, straight up. Simple.",
+    "I don't know how that works. I'm not asking."
+  ],
+  "ultimate": [
+    "Hold on. I'm the wind now.",
+    "Let's see how far this goes!",
+    "Everything is a blur. I love it.",
+    "Tap faster! I can keep up!",
+    "Watch closely. You may miss it.",
+    "Gust coming through!"
+  ],
+  "ultimateAfter": [
+    "Whoa. Why are there so many trees?",
+    "Worth it. Give me a moment.",
+    "My head is still up there somewhere.",
+    "I'll walk it off. Slowly.",
+    "I need to sit down. On a platform, ideally.",
+    "That was incredible. Which way is up?"
+  ]
+}

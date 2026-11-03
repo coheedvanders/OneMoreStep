@@ -261,13 +261,26 @@ The owner's placements (GAME_DESIGN §13b), on Google's public test ads. No real
 - [ ] Not tried: a retry or the gift with no network or no ad loaded (first-session and no-ad paths go through the same plain retry); a real day change; a very long video; the leave question's restart with the banner up.
 - [ ] Before real ads: the checks in §13b. Not checked by anyone yet.
 
+## Milestone 9z26 — NPCs on the climb (2026-11-03)
+
+The owner's four sprites, placed at random, speaking word by word (GAME_DESIGN §1).
+
+- [x] Rules unit-tested (`tests/npcPlacement.test.ts`; content checks in `tests/content.test.ts`; `npm test` 271 pass).
+- [x] On the owner's phone, a temporary build that moved the pet to the NPC (reverted), recorded and timed: Baggus on platform 20, plan 20, 45, 75, 127, 164; first word about 1.6 s after coming into view; one word every 0.2 s; talking animation while the words came, rest pose after; Choco answered with an Endless line; both bubbles gone.
+- [x] World Builder: the list shows Baggus, Coral, Espi and Joji from `assets/npc`; saving changed only `npcs` in world.json; no console errors.
+- [x] Bubble timing fixed after measuring it 1.84 s after the last word: it now starts fading at 1.5 s. Not re-timed on the phone.
+- [x] Bubble rebuilt (see-through, autosized, two rows then pages, smaller text) and the pet's own lines added. `npm test` 276 pass. On the phone, the temporary build: two-row lines at about 400 px, a long line paged, a reward moment spoke at a forced chance and stayed silent at a forced miss, a random line played when its timer ran out. World-specific and reward lines not seen in real play.
+- [x] Bug fixed: the climb-pick video's fallback tap fired on the tap that started it, so the climb began behind the video (found in a recording; 9z25 had reported this as working). The fallback now arms after 2 s. Checked on the phone: the world screen stays until the video is closed.
+- [x] Pet lines on the skill, the ultimate and its end, by chance. `npm test` passes. On the phone, the temporary build with the chance forced: a real skill cast, the ultimate's start and its end each spoke their own list.
+- [ ] Not tried: a new folder appearing in the editor, the not-ready note, Atlas lines, Boba answering, a line during an ultimate or the collapse wave, a real climb up to an NPC by hand, memory compared with before.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
-| Dialogue per world (2026-11-03): pets and NPCs, by Atlas not yet found, Atlas found, Endless; World 1 written from the manuscript (GAME_DESIGN §1) | Confirmed (owner asked); content only, not shown in the game. Display, NPC art, Espi Open. Story and game differ on pronouns and Fast Move (owner to settle). |
+| NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random at least 20 platforms apart, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, gaps up to 50, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). Real IDs, policy, children's rules, consent and testing Open. |
 | Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |

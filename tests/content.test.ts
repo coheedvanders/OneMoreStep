@@ -7,8 +7,12 @@ import {
   gameAssetPaths,
   petAssetPaths,
   validateGame,
+  npcAssetPaths,
+  npcProblems,
   validateDialogue,
+  validateNpc,
   validatePet,
+  validatePetDialogue,
   validateWorld,
   worldAssetPaths,
   type PetContent,
@@ -56,6 +60,26 @@ test('dialogue validates, belongs to its world, and every pet speaks', () => {
     const d = validateDialogue(read(path), path);
     assert.equal(d.world, w.id);
     for (const pet of pets) assert.equal(d.speakers[pet.id]?.kind, 'pet', `${path}: ${pet.id}`);
+  }
+});
+
+test('every assets/npc folder with a standing sheet has its npc.json, and every name resolves', () => {
+  const folders = dirs('assets/npc/').filter((id) => existsSync(new URL(`assets/npc/${id}/${id}-standing.png`, root)));
+  assert.ok(folders.length >= 1);
+  const npcs = dirs('game/content/npcs/').map((id) => validateNpc(read(`game/content/npcs/${id}/npc.json`), `content/npcs/${id}/npc.json`));
+  for (const id of folders) assert.ok(npcs.some((n) => n.id === id), `no game/content/npcs/${id}/npc.json`);
+  for (const n of npcs) for (const p of npcAssetPaths(n)) assert.ok(existsSync(new URL(`assets/${p}`, root)), p);
+  const dialogues = worlds.flatMap((w) => {
+    const path = `game/content/worlds/${w.id}/dialogue.json`;
+    return existsSync(new URL(path, root)) ? [validateDialogue(read(path), path)] : [];
+  });
+  assert.deepEqual(npcProblems(worlds, npcs, dialogues, pets), []);
+});
+
+test('every pet has its own reward and momentum lines', () => {
+  for (const pet of pets) {
+    const path = `game/content/pets/${pet.id}/dialogue.json`;
+    assert.equal(validatePetDialogue(read(path), path).pet, pet.id);
   }
 });
 

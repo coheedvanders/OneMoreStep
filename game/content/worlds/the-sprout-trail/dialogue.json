@@ -151,6 +151,36 @@
         "Treats are good for trade. A top rank is better. Climb, then we'll talk.",
         "People who visit places sensible folk avoid tell the best tales. Go higher."
       ]
+    },
+    "espi": {
+      "name": "Espi",
+      "kind": "npc",
+      "atlas": {
+        "notYetFound": [
+          "You've arrived. The unknown has chosen another visitor.",
+          "Begin by exploring. Learn what you can. The Atlas waits above.",
+          "There are wonders in this world that have never been recorded. Climb.",
+          "Knowledge is not always a safe road to follow. Watch your step.",
+          "You always have a choice. What will you do with the path before you?",
+          "May courage remain with you when the way becomes uncertain."
+        ],
+        "found": [
+          "You have done more than you realize. The tree has yet to see your fastest climb.",
+          "Roru Town celebrated the Atlas for weeks. Give them another reason.",
+          "The Atlas has returned. Now climb again, with all that you have learned.",
+          "A journey does not lose its meaning when it ends. Your time can still improve.",
+          "You know the way now. Knowledge should make the road shorter. Prove it.",
+          "This world will not forget you. Let it remember your best time too."
+        ]
+      },
+      "endless": [
+        "The Atlas records much. It does not record how high you can climb. Not yet.",
+        "Above are places no one has ever seen. Others are climbing toward them.",
+        "Others have gone higher, little traveler. What will you choose to do about it?",
+        "Curiosity has led you far. Let it lead you past those ahead of you.",
+        "Something stirs in the north. The Lands Above will need its strongest climbers.",
+        "Seek the highest branch. Then seek the one above it."
+      ]
     }
   }
 }

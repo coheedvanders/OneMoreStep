@@ -1,4 +1,4 @@
-import { allWorlds, assetPaths, assetUrl, GAME } from '../../../game/src/content/content';
+import { allWorlds, assetPaths, assetUrl, GAME, npcContent, worldDialogue } from '../../../game/src/content/content';
 import { DEFAULT_STAGE_GAPS, STAGE_DANGERS, STAGE_GAPS, STAGE_PLATFORMS, validateWorld, WORLD_PLATFORM_KEYS, type StageGap } from '../../../shared/src/content/schema';
 import { el, Modal } from './editorDom';
 import { DEFAULT_STAGE_FLOORS } from './editorModel';
@@ -497,6 +497,33 @@ export class WorldEditor {
     return [el('h2', {}, 'Effects'), ...Object.entries(fx).filter(([, v]) => isObj(v)).map(([key, v]) => this.block(...this.asset(key, v as Obj)))];
   }
 
+  // The NPCs this world's climbs place at random (owner, 2026-11-03). The list comes from the
+  // folders in assets/npc that hold a <folder>-standing sheet, so a new folder shows up by itself.
+  private npcs(): Node[] {
+    const ids = assetPaths().flatMap((p) => {
+      const m = /^npc\/([^/]+)\/([^/]+)-standing\.png$/.exec(p);
+      return m && m[1] === m[2] ? [m[1]] : [];
+    });
+    const chosen = () => (Array.isArray(this.w.npcs) ? (this.w.npcs as string[]) : []);
+    const rows = ids.map((id) => {
+      const ready = !!npcContent(id);
+      const box = el('input', { type: 'checkbox', checked: chosen().includes(id), disabled: !ready });
+      box.addEventListener('change', () => {
+        const next = ids.filter((x) => (x === id ? box.checked : chosen().includes(x)));
+        if (next.length) this.w.npcs = next;
+        else delete this.w.npcs;
+      });
+      const hasLines = !!worldDialogue(String(this.w.uniqueName))?.speakers[id];
+      const note = !ready ? ` (needs game/content/npcs/${id}/npc.json with its measured frames)` : hasLines ? '' : " (no lines in this world's dialogue.json: stands silently)";
+      return el('label', { className: 'row' }, box, `${npcContent(id)?.name ?? id}${note}`);
+    });
+    return [
+      el('h2', {}, 'NPCs'),
+      el('div', { className: 'muted' }, 'Placed at random on each run, at least 20 platforms apart. The list is the folders in assets/npc.'),
+      this.block(...(rows.length ? rows : [el('div', { className: 'muted' }, 'No NPC sheets in assets/npc.')])),
+    ];
+  }
+
   private atlas(): Node[] {
     if (!isObj(this.w.atlas)) return [];
     const atlas = this.w.atlas;
@@ -576,6 +603,7 @@ export class WorldEditor {
       ...this.stages(),
       ...this.ambients(),
       ...this.dangers(),
+      ...this.npcs(),
       ...this.effects(),
       ...this.atlas(),
       ...this.store(),

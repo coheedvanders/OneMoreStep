@@ -498,7 +498,7 @@ export class WorldSelectScene extends Phaser.Scene {
     // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
     if (!noteClimbPicked()) return go();
     void showVideo(this.game).then(go);
-    this.input.once(Phaser.Input.Events.POINTER_DOWN, go);
+    this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
   }
 
   // Show which world is selected: a bold outline and slightly larger; open worlds not

@@ -367,6 +367,8 @@ export interface WorldContent {
   pusher?: PusherArt;
   // The world's shop (store platforms). Without it the world places no stores.
   store?: StoreContent;
+  // The NPCs placed at random on this world's climbs (owner, 2026-11-03), by their folder in assets/npc.
+  npcs?: string[];
   // Since 2026-10-26 (world.json version 2): a description, the chaser bees, the atlas
   // and the names and descriptions its pages show.
   description?: string;
@@ -515,6 +517,7 @@ export function normalizeWorld(raw: Obj): Obj {
     info,
   };
   if (raw.unlockPlatform !== undefined) out.unlockPlatform = raw.unlockPlatform;
+  if (raw.npcs !== undefined) out.npcs = raw.npcs;
   if (raw.tints !== undefined) out.stages = raw.tints;
   if (store) out.store = { title: store.title, items: Array.isArray(store.items) ? store.items.map((i) => (isObj(i) ? { id: i.id, price: i.price, amount: i.amount } : i)) : store.items };
   if (punisher) out.storm = punisher.main_asset;
@@ -707,6 +710,32 @@ export interface DialogueContent {
   speakers: Record<string, DialogueSpeaker>;
 }
 
+// A pet's own lines, the same in every world (owner, 2026-11-03; pets/<id>/dialogue.json).
+export const PET_MOMENTS = ['reward', 'momentum', 'skill', 'ultimate', 'ultimateAfter'] as const;
+export type PetMoment = (typeof PET_MOMENTS)[number];
+export type PetDialogueContent = { version: 1; pet: string } & Record<PetMoment, string[]>;
+
+export function validatePetDialogue(raw: unknown, file: string): PetDialogueContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const d = raw as Record<string, unknown>;
+  if (d.version !== 1) p.add('version', 'should be 1');
+  id(p, d, 'pet', '');
+  for (const key of PET_MOMENTS) {
+    const lines = d[key];
+    if (!Array.isArray(lines) || lines.length === 0) p.add(key, 'should be a list of lines');
+    else lines.forEach((line, i) => {
+      if (!isStr(line) || !line.trim()) p.add(`${key}[${i}]`, 'should be text');
+      else if (line.length > DIALOGUE_LINE_MAX) p.add(`${key}[${i}]`, `is over ${DIALOGUE_LINE_MAX} characters`);
+    });
+  }
+  p.throwIfAny();
+  return raw as PetDialogueContent;
+}
+
 export function validateDialogue(raw: unknown, file: string): DialogueContent {
   const p = new Problems(file);
   if (!isObj(raw)) {
@@ -740,6 +769,58 @@ export function validateDialogue(raw: unknown, file: string): DialogueContent {
   }
   p.throwIfAny();
   return raw as DialogueContent;
+}
+
+// An NPC (owner, 2026-11-03; content/npcs/<id>/npc.json): its one sheet is always
+// assets/npc/<id>/<id>-standing.png, the talking animation, with its measured frame boxes.
+export interface NpcContent {
+  version: 1;
+  id: string;
+  name: string;
+  order: number;
+  sizeScale: number; // visual only, on top of the pet-like standing height
+  sheet: { image: string; frames: Rect[] };
+}
+
+export const npcSheetPath = (id: string) => `npc/${id}/${id}-standing.png`;
+
+export function npcAssetPaths(n: NpcContent): string[] {
+  return [n.sheet.image];
+}
+
+export function validateNpc(raw: unknown, file: string): NpcContent {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const n = raw as Record<string, unknown>;
+  if (n.version !== 1) p.add('version', 'should be 1');
+  id(p, n, 'id', '');
+  str(p, n, 'name', '');
+  num(p, n, 'order', '');
+  num(p, n, 'sizeScale', '', 0.1, 10);
+  if (!isObj(n.sheet)) p.add('sheet', 'should be an object');
+  else {
+    if (n.sheet.image !== npcSheetPath(String(n.id))) p.add('sheet.image', `should be "${npcSheetPath(String(n.id))}"`);
+    rects(p, n.sheet.frames, 'sheet.frames');
+  }
+  p.throwIfAny();
+  return raw as NpcContent;
+}
+
+// Every NPC a world names must have its npc.json; every line's speaker must be a pet or NPC.
+export function npcProblems(worlds: readonly WorldContent[], npcs: readonly NpcContent[], dialogues: readonly DialogueContent[], pets: readonly PetContent[]): string[] {
+  const problems: string[] = [];
+  const known = new Set(npcs.map((n) => n.id));
+  for (const w of worlds) for (const id of w.npcs ?? []) if (!known.has(id)) problems.push(`content/worlds/${w.id}/world.json: no content/npcs/${id}/npc.json for NPC "${id}"`);
+  for (const d of dialogues) {
+    for (const [id, s] of Object.entries(d.speakers)) {
+      const found = s.kind === 'pet' ? pets.some((p) => p.id === id) : known.has(id);
+      if (!found) problems.push(`content/worlds/${d.world}/dialogue.json: no ${s.kind} "${id}"`);
+    }
+  }
+  return problems;
 }
 
 export function validatePet(raw: unknown, file: string): PetContent {
@@ -859,6 +940,7 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
   if (w.unlockPlatform !== undefined && !(Number.isInteger(w.unlockPlatform) && (w.unlockPlatform as number) >= 1)) p.add('unlockPlatform', 'should be a whole platform number ≥ 1 (or left out)');
   if (w.stages !== undefined) stagesCheck(p, w.stages);
   audioPaths(p, w.music, ['climb'], 'music');
+  if (w.npcs !== undefined && !(Array.isArray(w.npcs) && w.npcs.every((n) => isStr(n) && ID.test(n)))) p.add('npcs', 'should be a list of NPC ids (their folders in assets/npc)');
   const tiers = w.tiers;
   if (!Array.isArray(tiers) || tiers.length < 2) p.add('tiers', 'should list at least two tiers (the last one endless)');
   else {

@@ -22,6 +22,7 @@ import { loadStormCloud, prepareStormCloud, StormCloud } from '../effects/StormC
 import { impactFor, LandingImpact } from '../effects/LandingImpact';
 import { SkipEffects } from '../effects/SkipEffects';
 import { SkipChainBanner } from '../effects/SkipChainBanner';
+import { loadNpcArt, NpcField } from '../systems/NpcField';
 import { SKIP_CHAIN } from '../config/skipChainConfig';
 import { resolveSkipChain, SkipChain } from '../state/skipChain';
 import { pickSkip, UltimateMeter } from '../state/ultimate';
@@ -249,6 +250,7 @@ export class ClimbScene extends Phaser.Scene {
   private texts: Phaser.GameObjects.Text[] = [];
   private ultimate = new UltimateMeter(ULTIMATE);
   private ultimateRun: UltimateRun | null = null;
+  private npcs!: NpcField;
   private ultimateTappedAt = 0; // the last tap of the running ultimate (or its start)
   private dizzy!: DizzyStars;
   // The combo's floors at its last landing (for the "+n" float).
@@ -322,6 +324,7 @@ export class ClimbScene extends Phaser.Scene {
     loadChaserArt(this);
     loadAuraArt(this);
     loadRunSounds(this, getSelectedPet());
+    loadNpcArt(this, currentWorld());
   }
 
   create(): void {
@@ -377,6 +380,19 @@ export class ClimbScene extends Phaser.Scene {
 
     // Starting mid-climb: begin with the platforms just below the start too (anything
     // far below is removed on the first update).
+    this.npcs = new NpcField(
+      this,
+      {
+        platforms: () => this.stream.platforms,
+        surface: (n) => this.stream.liveSurface(n),
+        petHead: () => ({ x: this.pet.body.center.x, y: this.pet.body.top }),
+        view: () => this.cameras.main.worldView,
+      },
+      currentWorld(),
+      getSelectedPet(),
+      this.mode === 'endless' ? 'endless' : hasAtlas(currentWorld().id) ? 'atlasFound' : 'atlasNotYetFound',
+      startAt,
+    );
     this.stream = new ClimbStream(this, this.pet, this.climb, BASE_Y, Math.max(0, startAt - 15), this.streamOptions());
     // Every run starts fresh: all treats back, the starting double-jump charges and mana.
     this.collectedTreats = new Set();
@@ -594,6 +610,7 @@ export class ClimbScene extends Phaser.Scene {
     this.skipFx.track(this.pet.grounded, b.center.x, b.bottom);
     this.skipFx.update(now, delta);
     this.updateUltimate(now, delta);
+    this.npcs.update(delta);
     this.updateStore();
     this.backgrounds.follow(this.progressFor(this.standing), dt);
     this.backgrounds.followTint(stageTints(Math.max(1, this.standing), currentWorld().stages).background, dt);
@@ -887,6 +904,7 @@ export class ClimbScene extends Phaser.Scene {
   // A big jump (owner, 2026-10-31; RUN.jumpReward): landed 7 m or more above its take-off.
   private bigJumpReward(): void {
     this.giveManaAndCharges(RUN.jumpReward.mana, RUN.jumpReward.charges, RUN.copy.bigJump);
+    this.npcs.petMoment('reward');
   }
 
   // Mana and double-jump charges (within their caps), `label` at the pet and what was given
@@ -1046,6 +1064,7 @@ export class ClimbScene extends Phaser.Scene {
     // 2026-10-28).
     if (skill) {
       playSkillSound(this, pet.petId);
+      this.npcs.petMoment('skill');
       pet.signatureSkill?.effect({ scene: this, fx: this.skillFx, x: b.center.x, feetY: b.bottom, facing: pet.facingDirection });
       const name = pet.petSkill && RUN.copy.skillCast[pet.petSkill];
       if (name) this.castPop(name, RUN.castPop.skillColor);
@@ -1316,7 +1335,10 @@ export class ClimbScene extends Phaser.Scene {
     }
     const stage = comboStage(this.combo.floors, COMBO_FEEDBACK.stageFrom);
     const rise = auraRise(this.heardAura, stage);
-    if (rise) playSound(this, rise === 'min' ? 'auraMin' : rise === 'mid' ? 'auraMid' : 'auraMax');
+    if (rise) {
+      playSound(this, rise === 'min' ? 'auraMin' : rise === 'mid' ? 'auraMid' : 'auraMax');
+      this.npcs.petMoment('momentum');
+    }
     this.heardAura = stage;
     this.run.hud.setCombo(this.combo.floors, this.combo.windowLeft, stage);
     if (stage !== 'none') {
@@ -1360,7 +1382,10 @@ export class ClimbScene extends Phaser.Scene {
     if (this.ultimate.active) this.skipChain.reset();
     else {
       const chained = this.skipChain.landing(++this.skipLandings, floors);
-      if (chained) this.skipChainBanner.show(chained, this.skipChain.streak);
+      if (chained) {
+        this.skipChainBanner.show(chained, this.skipChain.streak);
+        this.npcs.petMoment(chained.id === 'momentum-burst' || chained.id === 'power-surge' ? 'momentum' : 'reward');
+      }
     }
     // Skip rewards (owner, 2026-10-24): a treat from +4, mana from +5. They pop beside the
     // pet, clear of the "+n FLOORS!" prompt above it.
@@ -1409,6 +1434,7 @@ export class ClimbScene extends Phaser.Scene {
     this.abilityHud.pop(b.center.x, b.top - 40, RUN.copy.ultimate.start[id] ?? '', '#bff0ff', false, 56);
     if (this.runStartedAt === null) this.runStartedAt = this.time.now;
     this.ultimateRun?.start();
+    this.npcs.petMoment('ultimate');
     this.ultimateTappedAt = this.time.now;
   }
 
@@ -1467,6 +1493,7 @@ export class ClimbScene extends Phaser.Scene {
     const b = this.pet.body;
     if (change === 'exhausted') {
       playSound(this, 'dizzy');
+      this.npcs.petMoment('ultimateAfter');
       this.ultimateRun?.end();
       this.pet.setWeakness(this.ultimate.moveScale, this.ultimate.jumpScale);
       this.abilityHud.pop(b.center.x, b.top - 60, RUN.copy.ultimate.exhausted, '#ffd34d', false);
@@ -1503,6 +1530,7 @@ export class ClimbScene extends Phaser.Scene {
     this.atlasFound = true;
     playSting(this, 'celebration');
     state.end();
+    this.npcs.hush();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
@@ -1556,6 +1584,7 @@ export class ClimbScene extends Phaser.Scene {
     const { state } = this.run;
     if (state.status !== 'running') return;
     state.end();
+    this.npcs.hush();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
@@ -1593,7 +1622,7 @@ export class ClimbScene extends Phaser.Scene {
           pressed = true;
           if (!retryVideoReady(keepsRecords && state.isNewBest)) return go();
           void showVideo(this.game).then(go);
-          this.input.once(Phaser.Input.Events.POINTER_DOWN, go);
+          this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
         };
         this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
         this.input.keyboard?.once('keydown-SPACE', retry);

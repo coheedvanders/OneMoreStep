@@ -4,6 +4,12 @@
   "name": "The Sprout Trail",
   "description": "A cozy pastel forest that winds up a giant magical tree, from its roots and canopy, through the clouds, to the vine-wrapped peak.",
   "order": 1,
+  "npcs": [
+    "baggus",
+    "joji",
+    "coral",
+    "espi"
+  ],
   "falling": [
     {
       "main_asset": {
