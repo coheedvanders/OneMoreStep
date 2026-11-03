@@ -1,3 +1,5 @@
+import { adsEnabled } from '../ads/ads';
+import { ADS } from '../config/adConfig';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 
@@ -51,6 +53,12 @@ export class StoryReader {
     root.className = 'story-reader';
     const card = document.createElement('div');
     card.className = 'card';
+    // The atlas's banner stays up below the story (GAME_DESIGN §13b).
+    if (adsEnabled) {
+      root.style.paddingBottom = `${ADS.bannerRoomPx}px`;
+      root.style.boxSizing = 'border-box';
+      card.style.height = `calc(100dvh - 16px - ${ADS.bannerRoomPx}px)`;
+    }
     const head = document.createElement('div');
     head.className = 'head';
     const name = document.createElement('div');

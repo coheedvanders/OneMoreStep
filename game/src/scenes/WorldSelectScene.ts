@@ -1,3 +1,4 @@
+import { ADS } from '../config/adConfig';
 import Phaser from 'phaser';
 import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
@@ -18,6 +19,8 @@ import { safeAreaInsets } from '../ui/safeArea';
 import { OnlineButtons } from '../ui/OnlineButtons';
 import { onlineEnabled } from '../online/online';
 import { ProfilePanel } from '../ui/ProfilePanel';
+import { adsEnabled, dailyGiftReady, hideBanner, noteClimbPicked, showBanner, showDailyGift, showVideo } from '../ads/ads';
+import { TREAT_KEY } from '../loading';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
@@ -68,6 +71,9 @@ export class WorldSelectScene extends Phaser.Scene {
   private guideBubble: Phaser.GameObjects.Container | null = null;
   private guideTimer?: Phaser.Time.TimerEvent;
   private onlineButtons: OnlineButtons | null = null;
+  private gift: Phaser.GameObjects.Container | null = null;
+  private giftLabel: Phaser.GameObjects.Text | null = null;
+  private giftBusy = false;
   private onlinePanel: { close(): void } | null = null;
 
   constructor() {
@@ -118,9 +124,14 @@ export class WorldSelectScene extends Phaser.Scene {
     // Every world's atlas baked now, so its large sheet is freed at once.
     for (const { world } of worldsWithAccess()) prepareAtlasArt(this, world);
     this.onlineButtons = onlineEnabled() ? new OnlineButtons(this, { onProfile: () => this.openProfile(), onBoards: () => this.openBoards() }) : null;
+    this.giftBusy = false;
+    this.createGift();
     this.layout();
+    showBanner();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      dailyGiftReady(null);
+      hideBanner();
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
       this.onlinePanel?.close();
       this.onlineButtons?.destroy();
@@ -296,13 +307,62 @@ export class WorldSelectScene extends Phaser.Scene {
     return tile;
   }
 
+  // The daily treat gift: a button under the title, shown once its video has loaded.
+  private createGift(): void {
+    this.gift = null;
+    this.giftLabel = null;
+    if (!adsEnabled) return;
+    const cfg = OPENING.worldSelect.gift;
+    const g = this.add.graphics();
+    g.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-cfg.width / 2, -cfg.height / 2, cfg.width, cfg.height, cfg.height / 2);
+    g.lineStyle(4, 0x3f7a5a, 1).strokeRoundedRect(-cfg.width / 2, -cfg.height / 2, cfg.width, cfg.height, cfg.height / 2);
+    const label = this.add
+      .text(cfg.treatSize / 2, 0, cfg.offer.replace('{n}', String(ADS.dailyGift.treats)), { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${cfg.fontSize}px`, color: '#3f2a1a' })
+      .setOrigin(0.5);
+    const parts: Phaser.GameObjects.GameObject[] = [g, label];
+    if (this.textures.exists(TREAT_KEY)) {
+      const treat = this.add.image(label.x - label.width / 2 - cfg.treatSize / 2 - 6, 0, TREAT_KEY);
+      treat.setScale(cfg.treatSize / treat.width);
+      parts.push(treat);
+    }
+    this.gift = this.add.container(0, 0, parts).setDepth(10).setVisible(false);
+    this.gift.setSize(cfg.width, cfg.height).setInteractive({ useHandCursor: true });
+    this.gift.on(Phaser.Input.Events.POINTER_DOWN, () => void this.takeGift());
+    this.giftLabel = label;
+    const show = () => this.gift?.setVisible(true);
+    if (dailyGiftReady(show)) show();
+  }
+
+  private async takeGift(): Promise<void> {
+    if (!this.ready || this.onlinePanel || this.giftBusy) return;
+    this.giftBusy = true;
+    const given = await showDailyGift(this.game);
+    this.giftBusy = false;
+    const gift = this.gift;
+    if (!gift || !gift.scene) return;
+    if (!given) {
+      gift.setVisible(dailyGiftReady(() => gift.scene && gift.setVisible(true)));
+      return;
+    }
+    const cfg = OPENING.worldSelect.gift;
+    gift.disableInteractive();
+    this.giftLabel?.setText(cfg.got.replace('{n}', String(given)));
+    this.time.delayedCall(cfg.gotMs, () => gift.setVisible(false));
+  }
+
   private openProfile(): void {
     if (!this.ready || this.onlinePanel) return;
     this.onlinePanel = new ProfilePanel({
       onPictureChanged: () => this.onlineButtons?.refresh(),
+      onTyping: (typing) => {
+        if (!this.scene.isActive()) return;
+        if (typing) hideBanner();
+        else showBanner();
+      },
       onClosed: () => {
         this.onlinePanel = null;
         this.onlineButtons?.refresh();
+        if (this.scene.isActive()) showBanner();
       },
     });
   }
@@ -429,7 +489,16 @@ export class WorldSelectScene extends Phaser.Scene {
     this.ready = false;
     // Saving here too means a first-time player who keeps the start world is remembered.
     setSelectedWorld(this.selected);
-    this.scene.start(OPENING.worldSelect.destination, { mode });
+    let started = false;
+    const go = () => {
+      if (started) return;
+      started = true;
+      this.scene.start(OPENING.worldSelect.destination, { mode });
+    };
+    // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
+    if (!noteClimbPicked()) return go();
+    void showVideo(this.game).then(go);
+    this.input.once(Phaser.Input.Events.POINTER_DOWN, go);
   }
 
   // Show which world is selected: a bold outline and slightly larger; open worlds not
@@ -481,13 +550,17 @@ export class WorldSelectScene extends Phaser.Scene {
     // The ATLAS and ENDLESS tiles at the bottom (two side by side fit the logical width).
     const t = OPENING.worldSelect.modeTile;
     const tileScale = Math.min(scale, (width - 32) / (2 * t.width + t.gap));
-    const tilesY = height - insets.bottom - (t.height / 2 + 36) * tileScale;
+    const bannerRoom = adsEnabled ? ADS.bannerRoomPx * this.scale.displayScale.y : 0;
+    const tilesY = height - insets.bottom - bannerRoom - (t.height / 2 + 36) * tileScale;
     this.tileArea = { y: tilesY, scale: tileScale };
 
     // One card per row between the title and the tiles, shrunk to fit when there are
     // more worlds than room.
     const rows = this.cards.length + 1; // and the coming-soon card
-    const top = this.title.y + this.title.displayHeight + 30 * scale;
+    // The gift's button, when ads are on, sits in its own row under the title.
+    const giftRoom = this.gift ? OPENING.worldSelect.gift.roomPx * scale : 0;
+    this.gift?.setScale(scale).setPosition(width / 2, this.title.y + this.title.displayHeight + (10 + OPENING.worldSelect.gift.height / 2) * scale);
+    const top = this.title.y + this.title.displayHeight + 30 * scale + giftRoom;
     const bottom = tilesY - (t.height / 2 + 30) * tileScale;
     const fit = Math.min(1, (bottom - top) / ((rows * CARD.height + (rows - 1) * CARD.gap) * scale));
     this.layoutScale = scale * fit;

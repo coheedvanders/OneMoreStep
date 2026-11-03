@@ -1094,3 +1094,7 @@ The owner reported low floors "still getting the max alternate distance": the sm
 ### Loading screens (owner, 2026-10-27)
 
 Screens with files to load (splash, home, selections, the run, the live editor) show LOADING, a progress bar and the current file ("18 / 37 · aura-max.png"); none when already loaded; "Loading…" before the code starts. Look temporary (`OPENING.loading`).
+
+## Superseded 2026-11-03: out of scope before ads
+
+- Anything between game over and retry.

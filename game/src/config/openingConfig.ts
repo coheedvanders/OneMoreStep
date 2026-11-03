@@ -41,6 +41,8 @@ export const OPENING = {
     destination: SCENE_KEYS.climb as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR WORLD',
+    // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.
+    gift: { offer: 'Watch a video: +{n} treats', got: '+{n} treats!', roomPx: 72, width: 460, height: 56, fontSize: 28, treatSize: 40, gotMs: 1600 },
     startButton: 'START',
     // The world's two kinds of climb (owner, 2026-10-26), as two picture tiles
     // (owner, 2026-10-27: "not just dull buttons"; WorldSelectScene). {floors}, {best}
@@ -88,6 +90,8 @@ export const OPENING = {
     shade: 0x1d3a2b,
     artShadeAlpha: 0.12, // over the home tree; with no art yet, the shade alone
     logo: { width: 380, top: 40 },
+    // A banner below, only on loads this big: a shorter one is over before a banner could show (GAME_DESIGN §13b).
+    bannerFromFiles: 20,
     // Which of the run's tutorial tips (RUN.copy.tips) to show, in turn from a random one.
     tipIds: ['treat', 'mana', 'charge', 'doubleJump', 'combo'] as const,
     tipMs: 2600,

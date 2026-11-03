@@ -420,24 +420,30 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 - Multiplayer; online features beyond §2 "Online"; interactive cloud vines; any use of `tricks` beyond the momentum flip.
 - Leaf respawn within a run.
 - Checkpoints, saves or progression systems. **Confirmed exceptions** (saved locally): selected pet and world, best platform per world, treat balance, best combo and longest run, tips shown, found atlases, menu switches, world unlocks. Starting from a reached tier is Recommended only.
-- Anything between game over and retry.
+- Anything between game over and retry, except the occasional retry video (§13b).
 - Menus beyond pet/world selection, the store panel, the run's menu and the online panels (§10.6).
 - Text, logos, characters or UI baked into the home art or added to the splash (its own logo is accepted).
 
 Approved since the first draft: more worlds; treats; pet skills; the earned double jump; mana; store platforms; ultimates; atlas/endless climbs; dangers.
 
-## 13b. Ads plan (**Recommended**, owner, 2026-11-03; not built)
+## 13b. Ads (**Confirmed** placements, owner, 2026-11-03; implemented with test ads only)
 
 Rule: an ad never buys an advantage in a ranked run, nothing plays during a climb, and a retry is never always an ad.
 
-- **Daily treat gift** (opt-in video, world selection): small, fixed, once a day, so watching more can't buy more.
-- **Leaderboard banner** (below the board) and **pause menu banner**: the pause panel may need to move up, so the banner isn't beside the Controls switch.
+- **Only in the Android app:** browsers and the World Builder show none. Temporary: AdMob with Google's public test IDs, so only test ads show and nothing is earned.
+- **Daily treat gift** (opt-in video, a button under the world selection title, shown once its video has loaded): +10 treats (temporary), once a local day, so watching more can't buy more. Paid only for a video watched to its end.
+- **World selection banner** (owner): at the screen's bottom, with the climb tiles moved up to leave it room. It stays up below the leaderboard and Profile; while typing in Profile it goes, as it would sit right above the keyboard.
+- **Atlas banner** (owner): below the open atlas book and its story reader.
+- **Loading screen banner** (owner): below the Trail Walk, on loads of 20 files or more (in practice a first climb; a shorter load is over before a banner could show).
+- **Pause menu banner** (the panel moves up 40 px to clear it); it goes when the menu closes.
+- **Game-over banner** (owner): below the card, the card moving up to clear it; it goes when the next run starts. A tap on the banner is the ad's, not a retry.
 - **Occasional retry video** (owner): after a run ends, a tap on retry sometimes plays a video before the new run. Starting limits (mine, temporary): at least 5 minutes since the last ad and at least 3 runs since it; not in a first session; not after a new best or finding the atlas. No ad ready or no network: the retry starts at once, with no waiting.
-- **Later, only if the income is needed:** a video on closing the leaderboard, sharing the retry video's limits, at most about every 10 minutes (a starting guess), never in a first session.
+- **Occasional climb-pick video** (owner): after tapping ATLAS or ENDLESS, sometimes a video before the climb loads. Starting limits (mine, temporary): not for a player under 30 minutes old, counted from when this device first ran the game with ads (owner); the 3rd pick since the last ad, shares the 5 minutes with the retry video, not in a first session; an ad of either kind resets both counts. No ad ready: the climb starts at once.
+- **Not built; later, only if the income is needed:** a video on closing the leaderboard, sharing the retry video's limits, at most about every 10 minutes (a starting guess), never in a first session.
 - **Rejected by the owner (fairness):** double treats at game over; a free store refill.
 - **Advised against, not settled:** forced video on pausing or on opening the leaderboard. A continue after a fall would have to leave the run off the leaderboard.
 
-**Before building (Open):** the ad provider; Google's current rules for a pause menu banner and for a video straight after a retry tap; children's-ad rules for a cute pet game; privacy consent; a test against a no-ads group (players returning after 1 and 7 days). §13 keeps real money out, so no paid "remove ads".
+**Before real ads (Open):** the ad provider and the owner's AdMob IDs; Google's current rules for a pause menu banner, a game-over banner (the whole screen takes the retry tap, so accidental clicks are likely; a short delay before it shows is Recommended), a loading screen banner (not clearly allowed or barred in what I could find; "Tap to hop!" invites taps near it) and a video straight after a retry tap; children's-ad rules for a cute pet game; privacy consent; a test against a no-ads group (players returning after 1 and 7 days). §13 keeps real money out, so no paid "remove ads".
 
 ## 14. Decisions Still Open
 
@@ -456,7 +462,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Screens:** logo and prompt; selection screens' wording, look, transitions; any further menu; the menu's look.
 - **Technical:** architecture beyond Phaser 3 + TypeScript + Vite; logical resolution (temporary 720 × 1280, EXPAND); the move buttons' 16 mm and the assumed 6 CSS px per mm (phones 5.6–6.4, so ±7%).
 - **Online (2026-11-02):** the panels' look and wording (§10.6).
-- **Ads (2026-11-03):** the plan in §13b is Recommended; its Open points are listed there.
+- **Ads (2026-11-03):** the checks before real ads, and all the temporary values, in §13b.
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 
 ## 15. Instructions for Development

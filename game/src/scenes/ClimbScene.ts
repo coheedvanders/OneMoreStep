@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
+import { noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
 import { AUDIO } from '../config/audioConfig';
@@ -1563,6 +1564,7 @@ export class ClimbScene extends Phaser.Scene {
     playSting(this, keepsRecords && state.isNewBest ? 'celebration' : 'gameOver');
     const { run } = this.saveRunRecords();
     this.reportEndlessRun();
+    noteRunEnded();
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
       // time; a new best where records are kept.
@@ -1574,9 +1576,24 @@ export class ClimbScene extends Phaser.Scene {
         pet: this.pet.petId,
         treat: this.itemArt.treat,
       });
+      showBanner();
       // One tap (or Space/Enter) starts a new run (a new best's stamp is seen first).
       this.time.delayedCall(this.gameOver.readyInMs, () => {
-        const retry = () => this.restartRun();
+        // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
+        let restarted = false;
+        const go = () => {
+          if (restarted) return;
+          restarted = true;
+          this.restartRun();
+        };
+        let pressed = false;
+        const retry = () => {
+          if (pressed) return;
+          pressed = true;
+          if (!retryVideoReady(keepsRecords && state.isNewBest)) return go();
+          void showVideo(this.game).then(go);
+          this.input.once(Phaser.Input.Events.POINTER_DOWN, go);
+        };
         this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
         this.input.keyboard?.once('keydown-SPACE', retry);
         this.input.keyboard?.once('keydown-ENTER', retry);

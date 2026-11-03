@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { adsEnabled, hideBanner, showBanner } from './ads/ads';
+import { ADS } from './config/adConfig';
 import { OPENING } from './config/openingConfig';
 import { RUN } from './config/runConfig';
 import { currentWorld, GAME, loadImage, textureKey } from './content/content';
@@ -16,7 +18,7 @@ export function reportLoadErrors(scene: Phaser.Scene): void {
 }
 
 const PLATFORM_KEY = 'loading-platform';
-const TREAT_KEY = 'loading-treat';
+export const TREAT_KEY = 'loading-treat';
 const DEPTH = 100000;
 
 // Queue the art the loading screen needs of its own (call once, at the game's start).
@@ -62,6 +64,10 @@ export function showLoading(scene: Phaser.Scene): void {
   scene.load.once(Phaser.Loader.Events.START, (loader: Phaser.Loader.LoaderPlugin) => {
     const { width, height } = scene.scale;
     const scale = Math.min(width, (height * 9) / 16) / 720;
+    const withBanner = adsEnabled && loader.list.size >= cfg.bannerFromFiles;
+    if (withBanner) showBanner();
+    // The tip and the trail keep above the banner.
+    const room = height - (withBanner ? ADS.bannerRoomPx * scene.scale.displayScale.y : 0);
     const parts: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth)[] = [];
     const add = <T extends (typeof parts)[number]>(o: T): T => {
       o.setScrollFactor(0).setDepth(DEPTH);
@@ -83,7 +89,7 @@ export function showLoading(scene: Phaser.Scene): void {
     }
 
     // The tip, on a card.
-    const tipY = height * cfg.tip.centerOfHeight;
+    const tipY = room * cfg.tip.centerOfHeight;
     const card = add(scene.add.graphics());
     const tipText = add(
       scene.add
@@ -103,7 +109,7 @@ export function showLoading(scene: Phaser.Scene): void {
     showTip();
 
     // The trail: a platform with treats along it, and the pet (or a rolling treat) walking it.
-    const platformTop = height * cfg.platform.topOfHeight;
+    const platformTop = room * cfg.platform.topOfHeight;
     const platformW = Math.min(cfg.platform.width * scale, width - 40 * scale);
     const std = currentWorld().platforms.standard;
     const sourceScale = platformW / (std.bbox[2] - std.bbox[0]);
@@ -188,6 +194,7 @@ export function showLoading(scene: Phaser.Scene): void {
     scene.input.on(Phaser.Input.Events.POINTER_DOWN, hop);
     scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
     const finish = () => {
+      if (withBanner) hideBanner();
       loader.off(Phaser.Loader.Events.PROGRESS, onProgress);
       loader.off(Phaser.Loader.Events.COMPLETE, finish);
       scene.input.off(Phaser.Input.Events.POINTER_DOWN, hop);

@@ -1,3 +1,5 @@
+import { adsEnabled, hideBanner, showBanner } from '../ads/ads';
+import { ADS } from '../config/adConfig';
 import Phaser from 'phaser';
 import type { PetUltimate, WorldContent } from '../../../shared/src/content/schema';
 import { OPENING } from '../config/openingConfig';
@@ -241,6 +243,7 @@ export class AtlasBook {
     this.world = world;
     this.art = art;
     this.onClosed = onClosed;
+    showBanner();
     // The pages' pictures load while the book opens; a page already shown gets them when ready.
     preparePreviews(scene, world, () => {
       this.previewsReady = true;
@@ -255,9 +258,11 @@ export class AtlasBook {
     } else this.show('directory');
   }
 
+  // Centred in the room above the banner.
   layout(width: number, height: number): void {
-    this.base.layout(width, height);
-    this.pages.layout(width, height);
+    const room = height - (adsEnabled ? ADS.bannerRoomPx * this.scene.scale.displayScale.y : 0);
+    this.base.layout(width, room);
+    this.pages.layout(width, room);
   }
 
   // The poses the opening plays (world.json `atlas.open`), as frame names.
@@ -296,6 +301,7 @@ export class AtlasBook {
   private finish(): void {
     this.pages.clear();
     this.base.clear();
+    hideBanner();
     this.onClosed();
   }
 

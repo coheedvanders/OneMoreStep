@@ -244,13 +244,29 @@ Owner's plan OK'd. GAME_DESIGN §2, §10.
 - [x] Leave question on the owner's phone, real touches: before the first move RESTART just restarts; after a jump it asks; KEEP CLIMBING returns to the menu; HOME shows its own label; RESTART confirmed resets the timer. Username on the phone beside the picture.
 - [ ] Not on the phone: lightning sound, banner, tap prompt (a +5 and a full meter weren't reached by hand). Nobody has heard the lightning sound. CHANGE PET and WARP WORLD's questions and leaving by HOME's question not pressed through. A long username's cut not seen.
 
+## Milestone 9z25 — Ads with test IDs (2026-11-03)
+
+The owner's placements (GAME_DESIGN §13b), on Google's public test ads. No real ads or earnings yet.
+
+- [x] Rules unit-tested (`tests/adRules.test.ts`; `npm test` 258 pass).
+- [x] Daily gift on the owner's phone, real touches: button under the title; test video played; treats 658 → 668 after it ended; marked taken for the day, and the button gone afterwards (coming back to the screen not tried).
+- [x] Banners on the phone: under the leaderboard, clear of the board; on the pause menu, clear of the lifted panel, gone on RESUME.
+- [x] Retry video on the phone, using a temporary build that could end a run on command (reverted; the retry tap and ad were real): retries 1 and 2 no ad, retry 3 the test video; closing it started the run with the climb loop playing; retries 4–7 no ad (under 5 minutes).
+- [x] Climb-pick video on the phone, real tile taps, with the last ad's time set back 10 minutes on the device to skip the wait: picks 1 and 2 went straight to the climb, pick 3 played the test video, and closing it opened the climb. `npm test` 260 pass.
+- [x] New player rule on the phone, real tile taps, with the record's times set on the device: with enough picks and time, under 30 minutes no video, past 30 minutes the video. Unit-tested (`npm test` 261 pass).
+- [x] World selection banner on the phone: the tiles and their glow clear of it; it stays under the leaderboard, and goes on entering a climb. Layout seen on this phone (1080 × 2340) only.
+- [x] More banners on the phone (owner): Profile, clear of the panel, gone while the keyboard is up and back afterwards; atlas book and story reader, clear of both, handed back to the pause menu on closing; a first climb's load, with the tip and trail above it, gone once the climb starts. Hiding it for the keyboard checked after install.
+- [x] Game-over banner on the phone (a temporary build ended the run on command; reverted): card clear of it; retry gone with the banner gone.
+- [ ] Not tried: a retry or the gift with no network or no ad loaded (first-session and no-ad paths go through the same plain retry); a real day change; a very long video; the leave question's restart with the banner up.
+- [ ] Before real ads: the checks in §13b. Not checked by anyone yet.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
-| Ads plan (2026-11-03): daily gift, leaderboard and pause banners, an occasional video before a retry; no ad buys an advantage (GAME_DESIGN §13b) | Recommended (owner asked to save it); not built. Provider, policy, consent and testing Open. |
+| Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over, atlas and long loads, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). Real IDs, policy, children's rules, consent and testing Open. |
 | Skip lightning sound in place of the skip sound from +5 at volume 2; banner shake and glow growing with level and chain; `TAP TAP!` after 0.5 s untapped; "Leave this climb?" once the timer runs; username by the picture (2026-11-03) | Confirmed (owner OK'd the plan); implemented (9z24). Values and wording: mine (temporary). |
 | Loading screen, the Trail Walk (2026-11-03): pet walks a platform over the home tree, tips, tap to hop for fun only, percent instead of file names (replaces the 2026-10-27 file status) | Confirmed (owner OK'd the plan and mockup); implemented (9z23). Values and layout: mine (temporary). |
 | Sound and music (2026-11-03): the owner's 26 files, what plays when (GAME_DESIGN §2), one Sound switch, silent test-plays | Confirmed (owner OK'd the plan); implemented (9z22). Soft landing at 0.5: owner's OK. Other volumes, step timing, pitch steps, music restarting on retry: mine (temporary). |

@@ -1,3 +1,5 @@
+import { adsEnabled } from '../ads/ads';
+import { ADS } from '../config/adConfig';
 import type { LeaderboardEntryModel } from '../../../shared/src/services/OperationService';
 import { ONLINE } from '../config/apiConfig';
 import type { ApiResult } from '../online/apiCall';
@@ -23,6 +25,8 @@ export class LeaderboardPanel {
     const copy = ONLINE.copy.boards;
     this.worldId = worldId;
     this.panel = new OnlinePanel(copy.title, worldName, onClosed);
+    // World selection's banner stays up below the board (GAME_DESIGN §13b).
+    if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
     this.panel.tabs([copy.atlas, copy.endless], (i) => void this.show(TABS[i]));
     void this.show('Atlas');
   }

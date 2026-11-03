@@ -1,3 +1,5 @@
+import { adsEnabled } from '../ads/ads';
+import { ADS } from '../config/adConfig';
 import type { GuestProfileModel } from '../../../shared/src/services/GuestService';
 import type { RunModel } from '../../../shared/src/services/OperationService';
 import { ONLINE } from '../config/apiConfig';
@@ -18,11 +20,21 @@ export class ProfilePanel {
   private tab = 0;
   private uploading = false;
 
-  constructor(handlers: { onPictureChanged: () => void; onClosed: () => void }) {
+  constructor(handlers: { onPictureChanged: () => void; onClosed: () => void; onTyping?: (typing: boolean) => void }) {
     this.onPictureChanged = handlers.onPictureChanged;
     this.onClosed = handlers.onClosed;
     const copy = ONLINE.copy.profile;
     this.panel = new OnlinePanel(copy.title, '', this.onClosed);
+    // World selection's banner stays up below the panel (GAME_DESIGN §13b).
+    if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
+    // A text field up means the keyboard is, with the banner right above it.
+    const isField = (event: Event) => event.target instanceof HTMLInputElement && event.target.type !== 'file';
+    this.panel.body.addEventListener('focusin', (event) => {
+      if (isField(event)) handlers.onTyping?.(true);
+    });
+    this.panel.body.addEventListener('focusout', (event) => {
+      if (isField(event)) handlers.onTyping?.(false);
+    });
     this.panel.tabs([copy.tabProfile, copy.tabRuns], (i) => {
       this.tab = i;
       void (i === 0 ? this.showProfile() : this.showRuns());

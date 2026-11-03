@@ -11,6 +11,7 @@ import { loadTextFonts } from './ui/textFonts';
 import { startOnline } from './online/online';
 import { prepareSaves } from './state/nativeSaves';
 import { setupAudio } from './audio/gameAudio';
+import { startAds } from './ads/ads';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
@@ -48,5 +49,6 @@ function start(): void {
 void prepareSaves().then(() => {
   // The guest and the unsent runs, in the background: play never waits on them.
   startOnline();
+  startAds();
   start();
 });

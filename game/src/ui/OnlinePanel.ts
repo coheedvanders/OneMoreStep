@@ -83,6 +83,13 @@ export class OnlinePanel {
   private closed = false;
   private popUpOf: { anchor: HTMLElement; node: HTMLElement } | null = null;
   private readonly onClosed: () => void;
+  // Keeps this much clear below the card (the banner's room).
+  leaveRoomBelow(px: number): void {
+    this.root.style.paddingBottom = `${px}px`;
+    this.root.style.boxSizing = 'border-box';
+    this.card.style.height = `calc(100dvh - 32px - ${px}px)`;
+  }
+
   private readonly onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.stopImmediatePropagation();
