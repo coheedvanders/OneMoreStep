@@ -259,6 +259,7 @@ The owner's placements (GAME_DESIGN §13b), on Google's public test ads. No real
 - [x] Game-over banner on the phone (a temporary build ended the run on command; reverted): card clear of it; retry gone with the banner gone.
 - [x] Fixes after the owner's review (2026-11-03): loading banner removed; game-over banner 1 s late; 4 videos a day; the 30 minutes for every video. Rules unit-tested (`npm test` 262 pass). On the phone, a temporary end-run build (reverted) with the record's times and counts set on the device: under 30 minutes no retry video; 4 today no retry video; 3 today the video, then 4. Screen recordings: no new banner during a first climb's load (world selection's goes in its first moments); game-over banner about 2 s after the card (the delay plus the ad loading).
 - [ ] Not tried: a retry or the gift with no network or no ad loaded (first-session and no-ad paths go through the same plain retry); a real day change; a very long video; the leave question's restart with the banner up.
+- [x] The owner's AdMob ad unit IDs saved in `config/adConfig.ts`; test ads stay on, so nothing changes in the game.
 - [ ] Before real ads: the checks in §13b. Not checked by anyone yet.
 
 ## Milestone 9z26 — NPCs on the climb (2026-11-03)
