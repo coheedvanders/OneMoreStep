@@ -50,12 +50,17 @@ export const OPENING = {
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',
       dexUrl: 'https://onemorestep-adventurereader.pages.dev/dex',
-      aboutText: [
-        'One More Step is a climbing game about going a little higher than last time.',
-        'Choco was asleep at home when a strange light in the garden opened a way to the Lands Above. Now Choco and Boba, a rabbit with strong opinions about carrots, climb the giant tree of Alvatar in search of the Atlas.',
-        'Atlas climbs have a top: find the book, then beat your time. Endless climbs have no top: go as high as you can and climb the ranks.',
-        'Fall, tap, and try again. It only ever takes one more step.',
-      ],
+      // The owner's words (2026-11-03). The memorial link's address is a dummy for now.
+      aboutPage: {
+        title: 'About ONE MORE STEP',
+        text: [
+          'ONE MORE STEP is a 2D platformer adventure about exploration, discovery, and the little moments that make every journey meaningful. Step into a world filled with charming characters, hidden places, and unexpected encounters. Every level brings a new challenge, every interaction tells a story, and every step takes you somewhere new.',
+          "More than just a game, ONE MORE STEP is a personal creative journey. It is built out of a love for games, storytelling, and the belief that even the smallest adventures can leave lasting memories. Whether you're exploring the world, meeting its characters, or overcoming challenges, there's always one more step to take.",
+        ],
+        dedicationTitle: 'A Special Dedication',
+        dedication: "This game is dedicated to Choco, our beloved companion, who crossed the rainbow bridge on October 4, 2026. You may no longer be walking beside us, but you'll always be part of our journey.",
+        memorial: { text: 'In Loving Memory of Choco — The Little Companion Behind ONE MORE STEP', title: 'In Loving Memory of Choco', url: 'https://example.com' },
+      },
     },
     // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.
     gift: { offer: 'Watch a video: +{n} treats', got: '+{n} treats!', roomPx: 72, width: 460, height: 56, fontSize: 28, treatSize: 40, gotMs: 1600 },

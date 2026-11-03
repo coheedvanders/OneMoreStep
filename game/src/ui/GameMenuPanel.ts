@@ -21,6 +21,9 @@ const CSS = `
 .online-panel .menu-back { background: #e3d3b6; color: #3f2a1a; }
 .online-panel .menu-tip { padding: 10px 2px; border-bottom: 2px solid #f0e4cc; color: #3f2a1a; line-height: 1.35; }
 .online-panel .menu-text { color: #3f2a1a; line-height: 1.45; margin: 0; }
+.online-panel .menu-heading { color: #3f7a5a; font-size: 22px; font-weight: 800; margin: 4px 0 0; }
+.online-panel .menu-subheading { color: #3f2a1a; font-weight: 800; margin: 8px 0 0; }
+.online-panel .menu-page .menu-memorial { text-align: left; line-height: 1.35; padding: 4px 0 12px; }
 `;
 
 export class GameMenuPanel {
@@ -96,6 +99,9 @@ export class GameMenuPanel {
     const copy = OPENING.worldSelect.menu;
     const top = el('div', 'menu-top');
     top.append(this.button(copy.back, () => this.showMenu(), 'menu-back'));
-    this.page(top, ...copy.aboutText.map((text) => el('p', 'menu-text', text)));
+    const about = copy.aboutPage;
+    const { memorial } = about;
+    const link = this.button(memorial.text, () => new StoryReader(memorial.url, memorial.title, () => undefined), 'menu-link menu-memorial');
+    this.page(top, el('h2', 'menu-heading', about.title), ...about.text.map((text) => el('p', 'menu-text', text)), el('h3', 'menu-subheading', about.dedicationTitle), el('p', 'menu-text', about.dedication), link);
   }
 }

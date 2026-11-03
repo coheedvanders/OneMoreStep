@@ -288,7 +288,7 @@ Show these as a friendly list. Use this wording exactly, as it matches the game'
 17. High up, the climb starts falling away beneath you. Keep moving.
 18. Bees chase you and sting your mana. Keep climbing to lose them.
 
-Screenshots: `screen-menu.jpg`, `screen-menu-tips.jpg`, `screen-menu-about.jpg`.
+Screenshots: `screen-menu.jpg`, `screen-menu-tips.jpg`, `screen-menu-about.jpg`, `screen-menu-about-dedication.jpg`.
 
 ## 5. Keeping numbers easy to change
 
@@ -329,7 +329,8 @@ Every file is a JPEG in `screenshots/`. Unless noted, each is **720 px wide and 
 | `screen-pause-menu.jpg` | basics | Pause menu and its switches | Panel |
 | `screen-menu.jpg` | tips | World screen menu: Tips, About and switches | Panel |
 | `screen-menu-tips.jpg` | tips | Tips page, with the View Adventure Dex link | Panel |
-| `screen-menu-about.jpg` | tips | About page | Panel |
+| `screen-menu-about.jpg` | tips | About page: what the game is | Panel |
+| `screen-menu-about-dedication.jpg` | tips | About page, scrolled: the dedication to Choco and the memorial link | Panel |
 | `screen-store-panel.jpg` | shop | Sprout Trail Shop: three items and prices | Panel |
 | `run-hud-start.jpg` | basics | A run starting: floor, best bubble, treats, timer, buttons | Whole image |
 | `run-game-over.jpg` | basics, rewards | Game over: NICE CLIMB!, floor, time, ONE MORE STEP! | Card |
