@@ -16,8 +16,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Only `npm run android:release` sets these (tools/android.mjs). The key and its password stay out of the repo.
+    def uploadKey = System.getenv('ONE_MORE_STEP_KEYSTORE')
+    if (uploadKey) {
+        signingConfigs {
+            release {
+                storeFile file(uploadKey)
+                storePassword System.getenv('ONE_MORE_STEP_KEYSTORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('ONE_MORE_STEP_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKey) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

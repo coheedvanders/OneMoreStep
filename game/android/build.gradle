@@ -24,6 +24,13 @@ allprojects {
     }
 }
 
+// Runs the bundle tool that builds come with, for the checks in tools/android.mjs.
+task bundletool(type: JavaExec) {
+    classpath = buildscript.configurations.classpath
+    mainClass = 'com.android.tools.build.bundletool.BundleToolMain'
+    args = (System.getenv('ONE_MORE_STEP_BUNDLETOOL_ARGS') ?: '').readLines()
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

@@ -22,6 +22,8 @@
     "dev:admin": "npm run dev -w admin --",
     "android:build": "node tools/android.mjs build",
     "android:install": "node tools/android.mjs install",
+    "android:release": "node tools/android.mjs release",
+    "android:check-release": "node tools/android.mjs check-release",
     "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p game && tsc --noEmit -p world-builder && tsc --noEmit -p admin && tsc --noEmit -p api",
     "build": "npm run typecheck && npm run build -w game",
     "build:release": "npm run typecheck && npm run build:release -w game",

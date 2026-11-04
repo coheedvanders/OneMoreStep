@@ -874,3 +874,7 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 ## Superseded 2026-11-04: leaderboard timing before the API's cache
 
 - a new best usually shows within seconds of the 202
+
+## Superseded 2026-11-04: the debug-only Android build
+
+Temporary: app ID `com.onemorestepatlas.game`, portrait lock, debug APK.
