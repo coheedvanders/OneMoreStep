@@ -1,5 +1,5 @@
-// The owner's settings: stage, key, MAC address, actor. Temporary (handover, section A): kept
-// in localStorage, in this browser only, until the forget button. Missing, invalid or blocked
+// The owner's settings: stage, key, MAC address, actor. Kept in localStorage (owner, 2026-11-04),
+// in this browser only, until the forget button. Missing, invalid or blocked
 // storage falls back to empty settings, kept in memory only. Never logged, and no message
 // repeats a value.
 import { ADMIN, type StageId } from './config.ts';
