@@ -52,6 +52,15 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:admin"
+      ],
+      "port": 4175
     }
   ]
 }

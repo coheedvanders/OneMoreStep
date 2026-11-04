@@ -51,7 +51,7 @@ const local = {
 export default defineConfig({
   base: '/',
   // Nothing comes in from environment files or variables: no prefix matches this.
-  envPrefix: 'ONE_MORE_STEP_ADMIN_READS_NO_ENV_',
+  envPrefix: 'OMS_ADMIN_READS_NO_ENV_',
   plugins: [adminShell()],
   server: { host: local.host, port: local.port, strictPort: local.strictPort },
   preview: local,
