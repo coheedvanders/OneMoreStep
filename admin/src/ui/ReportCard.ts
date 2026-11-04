@@ -13,6 +13,8 @@ export interface ReportCardContext {
   onFailure: (failure: AdminFailure) => void;
   // A decision went through.
   onDecided: () => void;
+  // A new decision starts: an earlier note no longer applies.
+  clearNotice: () => void;
   // The list is out of date: load it again, then say this.
   reloadSaying: (text: string) => void;
 }
@@ -43,6 +45,7 @@ export function reportCard(start: ReportViewModel, context: ReportCardContext): 
     busy = true;
     confirming = null;
     message = null;
+    context.clearNotice();
     render();
     const answer = await api.decide(action, report.reportId ?? '');
     busy = false;

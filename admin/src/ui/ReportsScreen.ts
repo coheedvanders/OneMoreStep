@@ -32,6 +32,7 @@ export class ReportsScreen {
         if (this.openAtLoad !== null) this.openAtLoad -= 1;
         void this.checkSummary();
       },
+      clearNotice: () => this.say('', ''),
       reloadSaying: (text) => void this.reloadList().then(() => this.say(text, 'notice')),
     };
     this.element.append(this.summaryBox, this.messageBox, this.listBox, this.moreBox);

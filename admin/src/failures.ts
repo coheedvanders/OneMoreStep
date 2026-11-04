@@ -69,7 +69,7 @@ export function classifyFailure(status: number | null, retryAfter: string | null
   if (status === 400) return failure('invalid', 'The API refused this: a bad report ID, player ID, page, cursor or actor, or an action that doesn’t fit the report’s reason.');
   if (status === 404) return failure('notFound', code === 'USER_NOT_FOUND' ? 'No such player.' : code === 'REPORT_NOT_FOUND' ? 'No such report.' : 'Not found.');
   if (status === 409) {
-    if (code === 'REPORT_CLOSED') return failure('closed', 'A decision has already been made on this report. Refreshing the list.');
+    if (code === 'REPORT_CLOSED') return failure('closed', 'A decision has already been made on this report. The list has been refreshed.');
     if (code === 'REPORT_CONTENT_CHANGED') return failure('contentChanged', 'The player no longer has the reported text, so there’s nothing to replace or clear. Dismiss it instead.');
     if (code === 'REPORT_NOT_HIDDEN') return failure('notHidden', 'This content isn’t hidden, so there’s nothing to restore.');
     return failure('server', 'The API reported a conflict. Refresh and try again.');
