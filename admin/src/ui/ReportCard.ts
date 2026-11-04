@@ -117,7 +117,7 @@ export function reportCard(start: ReportViewModel, context: ReportCardContext): 
         { className: 'row' },
         ...actions.map(actionButton),
         button('Report audit', () => auditBox.replaceChildren(auditList('Report audit', () => api.reportAudit(report.reportId ?? ''), onFailure))),
-        button('Player audit', () => auditBox.replaceChildren(auditList('Player audit', () => api.playerAudit(report.targetUserId ?? ''), onFailure))),
+        button('Player audit', () => auditBox.replaceChildren(auditList('Player audit (deletions only)', () => api.playerAudit(report.targetUserId ?? ''), onFailure))),
       ),
       ...(confirming ? [confirmBox(confirming)] : []),
       auditBox,

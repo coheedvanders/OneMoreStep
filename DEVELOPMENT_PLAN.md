@@ -291,7 +291,7 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 
 **Part 1, the API** (the separate `OneMoreStep_API` project; dev first, then prod). The API session reports all but the last item live on dev at `eff7472`. Ticked where checked against dev on 2026-11-04 with throwaway guests in the world `test-world-9z28`:
 - [x] No photos: upload routes and S3 pictures gone; each player has a `profilePictureRef`, assigned automatically from an allowed list and returned in place of a picture link. New guests got `choco` or `pawquake`; profile and leaderboard carry the ref.
-- [ ] Reports of a player's name or celebration message: an endpoint, saved reports, and a private way for the owner to review them and to remove content. The endpoint, repeats and hiding after 3 reporters with runs checked on dev; the owner's review is Part 2b.
+- [x] Reports of a player's name or celebration message: an endpoint, saved reports, and a private way for the owner to review them and to remove content. The endpoint, repeats and hiding after 3 reporters with runs checked on dev; the owner's review through the admin app on dev (Part 2b).
 - [x] Terms accepted before a typed name or message. `TERMS_NOT_ACCEPTED` before, `TERMS_VERSION_MISMATCH` for a wrong version, 200 after, on dev.
 - [x] Delete my data: the guest, picture, runs and leaderboard rows. 202, own routes 404 at once, off the test board within about 6 s, `DELETION_PENDING` then a new guest within 5 s, on dev.
 - [ ] Name and message filter tested against common tricks, and existing names and messages checked once.
@@ -319,7 +319,9 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 - [x] Settings: dev by default, prod marked by a banner, the title and the confirm wording; Forget empties storage. In the browser and by unit test.
 - [x] A wrong key on dev: fake values got a real 401 through CORS, exactly one call was made, and the app went to settings and stopped.
 - [x] Screens, against a stand-in `fetch` in the browser: paging, the actions offered, confirmations, every error's words, a 401 from an action, delete and audit lookups, phone width.
-- [ ] On dev with the real key, on throwaway guests: summary and list, dismiss, replace name, clear message, restore, audit records, player delete. Waiting for the owner to type the key and MAC address.
+- [x] On dev with the real key, typed by the owner, on 6 throwaway guests (all deleted after), checked from the player's side through the guest API: summary and list; restore (hidden name shows again); clear message (null); replace name (`Climber_fpzc6z`); dismiss; each report's audit has one record with actor `owner`, source IP and correlation ID, and no player text; player delete 202, then the guest's routes 404 and `DeletePlayer` in the player's audit.
+- [x] Real errors on dev: `REPORT_CONTENT_CHANGED` (name changed after the list loaded; only dismiss offered after the refresh), `REPORT_CLOSED` (a stale second tab), `USER_NOT_FOUND`, `VALIDATION_FAILED`, 401.
+- [ ] Not verified: pressing Install in a browser (only Chrome's own check); a real `REPORT_NOT_HIDDEN`, 429, 5xx or network failure (stand-in only); an actor other than `owner` on the real API; prod, on purpose.
 
 **Part 3, the build for the Play Store:**
 - [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.

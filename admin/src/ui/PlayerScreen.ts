@@ -61,7 +61,7 @@ export function playerScreen(api: AdminApi, onFailure: (failure: AdminFailure) =
         { className: 'row' },
         button('Player audit', () => {
           const id = need(playerId, playerBox, 'player ID');
-          if (id) playerBox.replaceChildren(auditList('Player audit', () => api.playerAudit(id), onFailure));
+          if (id) playerBox.replaceChildren(auditList('Player audit (deletions only)', () => api.playerAudit(id), onFailure));
         }),
         ADMIN.showPlayerDelete ? button('Delete player…', askDelete, 'danger') : '',
       ),

@@ -189,6 +189,7 @@ The real layout is §3. Keep it small; no abstraction without a real problem; no
 - **Errors (`failures.ts`):** `callAdmin` notes status and `Retry-After`, as the game's `callApi` does. A 401 from any call stops the poller and goes to settings; the first load asks for the summary before the list, so a wrong key costs one failed attempt.
 - **Page:** `dom.ts` builds everything with text nodes only, so player text can't become HTML. `reportActions.ts` decides which decisions a report offers.
 - **PWA:** hand-written `public/manifest.webmanifest` and `public/sw.js`. The worker answers only GETs of its own listed files, network first, so API requests are never touched. Output names are fixed so it can list them; `tests/adminBuild.test.ts` runs the real worker and checks the list against a real build. Icons are read from `assets/admin-icon/` and emitted into `dist/icons/`. The game's asset glob leaves that folder out.
+- **API behaviour (dev, 2026-11-04):** a player's audit records only `DeletePlayer`; decisions are in the report's audit. Audit for an unknown report ID in the right shape answers 400, not 404. A second admin delete straight after the first still answers 202; the player's routes then answer 404.
 - **Tests:** Node can't load the generated client, so `adminFailures.test.ts` uses a fake one; the real one runs in the browser.
 
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2)
