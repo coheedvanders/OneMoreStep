@@ -170,11 +170,12 @@ export async function getRunStatus(runId: string): Promise<ApiResult<RunModel | 
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
-// The public leaderboards, first page only: each world has its own Atlas and Endless board.
-export async function getLeaderboard(type: WorldType, worldId: string): Promise<ApiResult<LeaderboardModel | null>> {
+// The public leaderboards: each world has its own Atlas and Endless board. Pass back nextCursor
+// for the next page; null means the last page. Only on the player's asking: each page costs reads.
+export async function getLeaderboard(type: WorldType, worldId: string, cursor?: string | null): Promise<ApiResult<LeaderboardModel | null>> {
   if (!operationUrl) return NOT_READY;
   const { leaderboard } = ONLINE.pageSize;
-  const result = await boards((c) => (type === 'Atlas' ? c.getAtlas(worldId, leaderboard) : c.getEndless(worldId, leaderboard)));
+  const result = await boards((c) => (type === 'Atlas' ? c.getAtlas(worldId, leaderboard, cursor) : c.getEndless(worldId, leaderboard, cursor)));
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 

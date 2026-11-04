@@ -17,6 +17,8 @@ export const ONLINE = {
   // sends are at least sendGapMs apart.
   retry: { baseMs: 30_000, maxMs: 900_000, jitter: 0.25, sendGapMs: 1_000 },
   pageSize: { leaderboard: 50, history: 20 },
+  // The API shows each board's top 500 only (owner, 2026-11-04).
+  boardTop: 500,
   // The size a player's picture is drawn at, once per picture (ui/profilePictures.ts).
   pictureBakePx: 400,
   // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the
@@ -101,6 +103,10 @@ export const ONLINE = {
       empty: 'No climbs here yet. Be the first!',
       unknown: 'Unknown climber',
       you: 'YOU',
+      // The "your rank" bar when the player's row isn't loaded. Temporary wording.
+      youNotLoaded: 'YOU: not in these rows. LOAD MORE to look further.',
+      youNotInTop: (top: number) => `YOU: not in the top ${top}.`,
+      youNotOnBoard: 'YOU: not on this board yet.',
       messageFrom: (name: string) => `Message from ${name}`,
       noCountry: '—',
       more: (name: string) => `Options for ${name}`,

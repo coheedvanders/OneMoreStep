@@ -10,9 +10,9 @@
 
 export interface ILeaderboardClient {
 
-    getAtlas(worldId: string, pageSize: number | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
+    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
 
-    getEndless(worldId: string, pageSize: number | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
+    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
 }
 
 export class LeaderboardClient implements ILeaderboardClient {
@@ -25,7 +25,7 @@ export class LeaderboardClient implements ILeaderboardClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    getAtlas(worldId: string, pageSize: number | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
+    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
         let url_ = this.baseUrl + "/v1/leaderboards/atlas?";
         if (worldId === undefined || worldId === null)
             throw new Error("The parameter 'worldId' must be defined and cannot be null.");
@@ -33,6 +33,8 @@ export class LeaderboardClient implements ILeaderboardClient {
             url_ += "worldId=" + encodeURIComponent("" + worldId) + "&";
         if (pageSize !== undefined && pageSize !== null)
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (cursor !== undefined && cursor !== null)
+            url_ += "cursor=" + encodeURIComponent("" + cursor) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -72,7 +74,7 @@ export class LeaderboardClient implements ILeaderboardClient {
         return Promise.resolve<ResponseBaseModelOfLeaderboardModel>(null as any);
     }
 
-    getEndless(worldId: string, pageSize: number | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
+    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
         let url_ = this.baseUrl + "/v1/leaderboards/endless?";
         if (worldId === undefined || worldId === null)
             throw new Error("The parameter 'worldId' must be defined and cannot be null.");
@@ -80,6 +82,8 @@ export class LeaderboardClient implements ILeaderboardClient {
             url_ += "worldId=" + encodeURIComponent("" + worldId) + "&";
         if (pageSize !== undefined && pageSize !== null)
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (cursor !== undefined && cursor !== null)
+            url_ += "cursor=" + encodeURIComponent("" + cursor) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -473,6 +477,8 @@ export class LeaderboardModel implements ILeaderboardModel {
     worldId?: string;
     worldType?: string;
     entries?: LeaderboardEntryModel[];
+    /** Pass back as cursor for the next page. Null on the last page. */
+    nextCursor?: string | null;
 
     constructor(data?: ILeaderboardModel) {
         if (data) {
@@ -495,6 +501,7 @@ export class LeaderboardModel implements ILeaderboardModel {
             else {
                 this.entries = <any>null;
             }
+            this.nextCursor = _data["nextCursor"] !== undefined ? _data["nextCursor"] : <any>null;
         }
     }
 
@@ -514,6 +521,7 @@ export class LeaderboardModel implements ILeaderboardModel {
             for (let item of this.entries)
                 data["entries"].push(item ? item.toJSON() : <any>null);
         }
+        data["nextCursor"] = this.nextCursor !== undefined ? this.nextCursor : <any>null;
         return data;
     }
 }
@@ -522,6 +530,8 @@ export interface ILeaderboardModel {
     worldId?: string;
     worldType?: string;
     entries?: LeaderboardEntryModel[];
+    /** Pass back as cursor for the next page. Null on the last page. */
+    nextCursor?: string | null;
 }
 
 export class LeaderboardEntryModel implements ILeaderboardEntryModel {

@@ -27,6 +27,10 @@ const CSS = `
 .online-panel .tabs button { flex: 1; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
 .online-panel .tabs button.on { background: #3f7a5a; color: #fff; }
 .online-panel .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 12px; }
+.online-panel .foot { flex: none; padding: 6px 12px; border-top: 3px solid #e3d3b6; }
+.online-panel .foot:empty { display: none; }
+.online-panel .foot .row { border-bottom: 0; }
+.online-panel .foot .line-only { padding: 8px; text-align: center; color: #7a6a55; }
 .online-panel .note { padding: 18px 8px; text-align: center; color: #7a6a55; }
 .online-panel .note button { display: block; margin: 12px auto 0; }
 .online-panel .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #e3d3b6; color: #3f7a5a; display: flex; align-items: center; justify-content: center; font-size: 20px; }
@@ -100,6 +104,8 @@ export function failureText(failure: ApiFailure): string {
 export class OnlinePanel {
   readonly body: HTMLDivElement;
   readonly head: HTMLDivElement;
+  // Under the body, not scrolling; hidden while empty.
+  readonly foot: HTMLDivElement;
   private readonly root: HTMLDivElement;
   private readonly card: HTMLDivElement;
   private closed = false;
@@ -136,7 +142,8 @@ export class OnlinePanel {
     close.addEventListener('click', () => this.close());
     this.head.append(name, close);
     this.body = el('div', 'body');
-    this.card.append(this.head, this.body);
+    this.foot = el('div', 'foot');
+    this.card.append(this.head, this.body, this.foot);
     this.root.append(this.card);
     // Phaser listens on the window, so without this a press here would also press what's
     // behind the panel, and a key it has bound (WASD, Space) would never reach a text field.
