@@ -10,7 +10,7 @@ export type FailureKind =
   | 'closed' // 409 REPORT_CLOSED: refresh the list
   | 'contentChanged' // 409 REPORT_CONTENT_CHANGED: offer dismiss
   | 'notHidden' // 409 REPORT_NOT_HIDDEN
-  | 'notFound' // 404 REPORT_NOT_FOUND or USER_NOT_FOUND
+  | 'notFound' // 404 REPORT_NOT_FOUND, USER_NOT_FOUND or ISSUE_NOT_FOUND
   | 'invalid' // 400 VALIDATION_FAILED
   | 'server' // 5xx, or an answer not expected
   | 'network'; // no answer: offline, CORS, or API Gateway's throttling, which the browser hides
@@ -66,8 +66,8 @@ export function classifyFailure(status: number | null, retryAfter: string | null
     const wait = parseRetryAfter(retryAfter, now);
     return failure('rateLimited', `Too many failed attempts from this address. The right values keep working. ${waitWords(wait)}`, wait);
   }
-  if (status === 400) return failure('invalid', 'The API refused this: a bad report ID, player ID, page, cursor or actor, or an action that doesn’t fit the report’s reason.');
-  if (status === 404) return failure('notFound', code === 'USER_NOT_FOUND' ? 'No such player.' : code === 'REPORT_NOT_FOUND' ? 'No such report.' : 'Not found.');
+  if (status === 400) return failure('invalid', 'The API refused this: a bad report ID, player ID, issue ID, status, page, cursor or actor, or an action that doesn’t fit the report’s reason.');
+  if (status === 404) return failure('notFound', code === 'USER_NOT_FOUND' ? 'No such player.' : code === 'REPORT_NOT_FOUND' ? 'No such report.' : code === 'ISSUE_NOT_FOUND' ? 'No such issue.' : 'Not found.');
   if (status === 409) {
     if (code === 'REPORT_CLOSED') return failure('closed', 'A decision has already been made on this report. The list has been refreshed.');
     if (code === 'REPORT_CONTENT_CHANGED') return failure('contentChanged', 'The player no longer has the reported text, so there’s nothing to replace or clear. Dismiss it instead.');
