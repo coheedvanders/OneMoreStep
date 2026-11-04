@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
-import { noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
+import { hideBanner, noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
@@ -1615,6 +1615,7 @@ export class ClimbScene extends Phaser.Scene {
         boards: !this.practice && onlineEnabled(),
       });
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, hideBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
       this.time.delayedCall(this.gameOver.readyInMs, () => {
         // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.

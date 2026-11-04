@@ -26,10 +26,13 @@ export const ADS = {
   dailyGift: { treats: 10 },
   // A video that never reports its end: a tap goes on, but only after this long (not the tap that started it).
   videoFallbackTapMs: 2000,
+  // The wait between the tap and a video, so a quick second tap can't land on the ad (Google's
+  // guidance for screens with repeated tapping; owner, 2026-11-04). The banner goes at the tap.
+  videoTapPauseMs: 1000,
   // The game-over banner waits this long, past the first quick taps of a retry.
   gameOverBannerDelayMs: 1000,
-  // Room kept clear for the 50 px banner: under world selection and the leaderboard (CSS px), and how far the pause
-  // menu moves up (game px), so the banner isn't right beside its switches.
+  // Room kept clear for the 50 px banner, under world selection and the leaderboard (CSS px).
   bannerRoomPx: 58,
-  pauseMenuLiftPx: 40,
+  // More room above it on world selection, so a tap on a climb tile can't land on the ad (owner, 2026-11-04).
+  worldTilesExtraRoomPx: 16,
 } as const;

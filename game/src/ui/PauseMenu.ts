@@ -1,6 +1,4 @@
 import Phaser from 'phaser';
-import { adsEnabled, hideBanner, showBanner } from '../ads/ads';
-import { ADS } from '../config/adConfig';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
 import { PAUSE_SETTINGS, type GameSettings, type SettingId } from '../state/settingsStore';
@@ -68,7 +66,6 @@ export class PauseMenu {
     bg.fillStyle(0xfff6e6, 1).fillRoundedRect(-size * 0.17, -size * 0.2, size * 0.12, size * 0.4, 3).fillRoundedRect(size * 0.05, -size * 0.2, size * 0.12, size * 0.4, 3);
     this.button = scene.add.container(0, 0, [bg]).setScrollFactor(0).setDepth(150).setSize(size, size);
     this.button.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.POINTER_DOWN, () => this.handlers.open());
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, hideBanner);
   }
 
   get isOpen(): boolean {
@@ -124,7 +121,6 @@ export class PauseMenu {
     }
     this.drawSwitches(settings);
     this.placeAll();
-    showBanner();
   }
 
   // Over the menu: leave the climb, or go back to the menu.
@@ -160,7 +156,6 @@ export class PauseMenu {
   }
 
   hide(): void {
-    hideBanner();
     for (const { o } of this.placed) o.destroy();
     this.placed.length = 0;
     this.switches.length = 0;
@@ -196,7 +191,7 @@ export class PauseMenu {
 
   private placeAll(): void {
     const cx = this.width / 2;
-    const cy = this.height * 0.5 - (adsEnabled ? ADS.pauseMenuLiftPx : 0);
+    const cy = this.height * 0.5;
     for (const { o, dx, dy } of this.placed) o.setPosition(cx + dx, cy + dy);
   }
 

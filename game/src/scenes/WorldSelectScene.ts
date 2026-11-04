@@ -582,7 +582,7 @@ export class WorldSelectScene extends Phaser.Scene {
     // The ATLAS and ENDLESS tiles at the bottom (two side by side fit the logical width).
     const t = OPENING.worldSelect.modeTile;
     const tileScale = Math.min(scale, (width - 32) / (2 * t.width + t.gap));
-    const bannerRoom = adsEnabled ? ADS.bannerRoomPx * this.scale.displayScale.y : 0;
+    const bannerRoom = adsEnabled ? (ADS.bannerRoomPx + ADS.worldTilesExtraRoomPx) * this.scale.displayScale.y : 0;
     const tilesY = height - insets.bottom - bannerRoom - (t.height / 2 + 36) * tileScale;
     this.tileArea = { y: tilesY, scale: tileScale };
 

@@ -1154,3 +1154,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 ## Superseded 2026-11-04: the ad ID permission still to check
 
 - while the policy's Ads wording and the ad ID permission the ad library adds are still to check;
+
+## Superseded 2026-11-04: the pause menu banner
+
+- **Pause menu banner** (the panel moves up 40 px to clear it); it goes when the menu closes.
