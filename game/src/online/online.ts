@@ -1,11 +1,10 @@
-import { CreateProfilePictureUploadDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
+import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
 import { ONLINE } from '../config/apiConfig.ts';
 import { callApi, type ApiResult } from './apiCall.ts';
 import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
 import { countryFromLocales } from './identity.ts';
 import { OnlineSync, type SyncApi } from './onlineSync.ts';
-import { uploadPicture, type PictureApi, type PictureOutcome } from './picture.ts';
 import { makeRun, RunQueue, type WorldType } from './runQueue.ts';
 
 // The game's one door to the API (owner, 2026-11-02; GAME_DESIGN.md §13). The game must
@@ -67,22 +66,25 @@ function identity(): { userId: string; device: string } | null {
   return userId && deviceId && !unusable ? { userId, device: deviceId } : null;
 }
 
-// A 403 or 404 on the stored guest: stop for good (owner, 2026-11-02). getRun's 404 isn't one.
+// A 403 on the stored guest: stop for good (owner, 2026-11-02). A 404 USER_NOT_FOUND: it's gone,
+// deleted through the web page, so start again as a new guest (owner, 2026-11-04). getRun's 404
+// isn't about the guest, nor is a report's, so those two don't come through here.
 function noteGuestFailure<T>(result: ApiResult<T>): ApiResult<T> {
-  if (!result.ok && (result.failure.kind === 'mismatch' || result.failure.kind === 'notFound')) saveGuest({ ...loadGuest(), unusable: true });
+  if (!result.ok && result.failure.kind === 'mismatch') saveGuest({ ...loadGuest(), unusable: true });
+  if (!result.ok && result.failure.kind === 'notFound' && result.failure.code === 'USER_NOT_FOUND') sync?.startOver();
   return result;
 }
 
 // For the UI: whether this build has an API at all, and how the guest stands.
 export const onlineEnabled = () => sync !== null;
 export const onlineState = () => sync?.state ?? 'off';
+export const isDeletionPending = () => sync?.deletionPending ?? false;
 export const isGuestUnusable = () => loadGuest().unusable;
 export const myUserId = () => identity()?.userId ?? null;
 export const pendingRuns = () => queue?.pending(Date.now()) ?? [];
 // The player asked to try now (a 429's wait still holds).
 export const retryNow = () => sync?.online();
 
-// The profile. Its picture link expires after an hour: fetch it again, never keep it.
 export async function getProfile(): Promise<ApiResult<GuestProfileModel | null>> {
   const me = identity();
   if (!me) return NOT_READY;
@@ -104,6 +106,14 @@ export async function changeCountry(countryCode: string): Promise<ApiResult<Gues
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
+// Accepting the same version again keeps the first date.
+export async function acceptTerms(termsVersion: string): Promise<ApiResult<GuestProfileModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await users((c) => c.acceptTerms(me.userId, me.device, new AcceptTermsDTO({ termsVersion }))));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
 // A null or blank message removes it. It never touches rank, score or the best run.
 export async function changeCelebrationMessage(message: string | null): Promise<ApiResult<GuestProfileModel | null>> {
   const me = identity();
@@ -112,25 +122,25 @@ export async function changeCelebrationMessage(message: string | null): Promise<
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
-export async function changePicture(file: File): Promise<PictureOutcome> {
+// Reports a name or message (owner, 2026-11-04). The API keeps its own copy of the text. A 404
+// here is about the target, so it doesn't count against this guest; only the 403 does.
+export async function reportPlayer(targetUserId: string, reason: 'USERNAME' | 'CELEBRATION_MESSAGE'): Promise<ApiResult<unknown>> {
   const me = identity();
-  if (!me) return 'failed';
-  const api: PictureApi = {
-    createUpload: async (contentType) => {
-      const result = await users((c) => c.createProfilePictureUploadUrl(me.userId, me.device, new CreateProfilePictureUploadDTO({ contentType })));
-      return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
-    },
-    queuePicture: (objectKey) => users((c) => c.updateProfilePicture(me.userId, me.device, new UpdateProfilePictureDTO({ objectKey }))),
-    pictureVersion: async () => {
-      const result = await users((c) => c.getGuest(me.userId, me.device));
-      if (!result.ok) return result;
-      const profile = result.value?.result;
-      return { ok: true, value: profile?.profilePictureKey ? `${profile.profilePictureKey} ${profile.dateTimeModified?.getTime()}` : null };
-    },
-  };
-  const outcome = await uploadPicture(api, file, send as typeof fetch, (ms) => new Promise((done) => setTimeout(done, ms)));
-  if (outcome === 'unusable') saveGuest({ ...loadGuest(), unusable: true });
-  return outcome;
+  if (!me) return NOT_READY;
+  const result = await users((c) => c.createReport(me.userId, me.device, new CreateReportDTO({ targetUserId, reason })));
+  if (!result.ok && result.failure.kind === 'mismatch') saveGuest({ ...loadGuest(), unusable: true });
+  return result;
+}
+
+// Delete my data (owner, 2026-11-04): online data only, game progress stays on the device. Once
+// the API has it (or already has no such guest) this device starts as a new guest, without the
+// stored guest or waiting runs. It can't be undone.
+export async function deleteMyData(): Promise<ApiResult<unknown>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = await users((c) => c.deleteData(me.userId, me.device));
+  if (result.ok) sync?.startOver();
+  return noteGuestFailure(result);
 }
 
 // The player's runs, newest first. Pass back nextCursor; null means the last page.
@@ -158,4 +168,4 @@ export async function getLeaderboard(type: WorldType, worldId: string): Promise<
 }
 
 // Dev-server-only hook for checks in the browser (never in builds).
-if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeUsername, changeCountry, changePicture, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState };
+if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState };

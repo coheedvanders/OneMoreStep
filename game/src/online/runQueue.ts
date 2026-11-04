@@ -96,4 +96,14 @@ export class RunQueue {
   remove(runId: string): void {
     this.write(this.read().filter((r) => r.runId !== runId));
   }
+
+  // Forgets every run, here and in the Android app's native copy (state/savesMirror.ts).
+  clear(): void {
+    this.session = [];
+    try {
+      this.storage?.removeItem(RUN_QUEUE_KEY);
+    } catch {
+      // Blocked: the session's copy was all there was.
+    }
+  }
 }

@@ -1,23 +1,28 @@
 import { ONLINE } from '../config/apiConfig';
 import { OPENING } from '../config/openingConfig';
 import type { ApiFailure } from '../online/apiCall';
+import { profilePictureUrl } from './profilePictures';
 
 // The shell of the online panels (owner, 2026-11-02; GAME_DESIGN.md §10.6): a DOM card over
-// the screen, like the story reader, because Phaser has no text input, file picker or
-// scrolling list. A title, CLOSE (or Esc, or a tap on the shade), optional tabs, and a body
+// the screen, like the story reader, because Phaser has no text input or scrolling
+// list. A title, CLOSE (or Esc, or a tap on the shade), optional tabs, and a body
 // that scrolls. Names and everything else from the API go in as text, never as markup. Look
 // TEMPORARY, in the run menu's colours.
 
 const CSS = `
 .online-panel { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
   background: rgba(29, 58, 43, 0.72); touch-action: auto; }
-.online-panel .card { box-sizing: border-box; width: min(600px, calc(100vw - 16px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-height: 960px;
+.online-panel .card { position: relative; box-sizing: border-box; width: min(600px, calc(100vw - 16px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-height: 960px;
   display: flex; flex-direction: column; background: #fff6e6; border: 5px solid #3f7a5a; border-radius: 22px; overflow: hidden;
   font: 700 16px/1.3 ${OPENING.text.fontFamily}; color: #3f2a1a; }
 .online-panel .head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-bottom: 3px solid #e3d3b6; }
 .online-panel .title { flex: 1; min-width: 0; font-size: 22px; color: #3f7a5a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .online-panel .sub { display: block; font-size: 14px; color: #7a6a55; overflow: hidden; text-overflow: ellipsis; }
 .online-panel button { font: inherit; background: #3f7a5a; color: #fff; border: 0; border-radius: 16px; padding: 10px 16px; min-height: 44px; cursor: pointer; }
+.online-panel button.plain { background: #e3d3b6; color: #3f2a1a; }
+.online-panel button.danger { background: #b4472f; }
+.online-panel .account { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 28px 4px 16px; }
+.online-panel .account a { color: #7a6a55; font-size: 14px; }
 .online-panel button:disabled { opacity: 0.5; cursor: default; }
 .online-panel .tabs { display: flex; gap: 6px; padding: 8px 10px 0; border-bottom: 3px solid #e3d3b6; }
 .online-panel .tabs button { flex: 1; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
@@ -48,6 +53,13 @@ const CSS = `
   user-select: text; -webkit-user-select: text; touch-action: auto; }
 .online-panel .picture { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
 .online-panel .picture .avatar { width: 120px; height: 120px; font-size: 48px; }
+.online-panel .sheet-shade { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(29, 58, 43, 0.6); }
+.online-panel .sheet { box-sizing: border-box; width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #fff6e6; border: 4px solid #3f7a5a; border-radius: 18px; touch-action: pan-y; }
+.online-panel .sheet h3 { margin: 0; font-size: 19px; color: #3f7a5a; overflow-wrap: anywhere; }
+.online-panel .sheet p { margin: 0; font-weight: 600; }
+.online-panel .sheet a { color: #3f7a5a; }
+.online-panel .sheet .small:empty { display: none; }
+.online-panel button.more { flex: none; width: 26px; margin-left: -6px; padding: 0; background: none; color: #7a6a55; font-size: 20px; }
 .online-panel .status { min-height: 21px; font-size: 14px; color: #7a6a55; text-align: center; }
 `;
 
@@ -58,21 +70,26 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return node;
 }
 
-// A round picture, or the name's first letter when there's none or it won't load.
-export function avatar(url: string | null | undefined, name: string): HTMLElement {
-  const letter = () => el('div', 'avatar', (name.trim()[0] ?? '?').toUpperCase());
-  if (!url) return letter();
-  const image = el('img', 'avatar');
-  image.alt = '';
-  image.loading = 'lazy';
-  image.referrerPolicy = 'no-referrer';
-  image.addEventListener('error', () => image.replaceWith(letter()));
-  image.src = url;
-  return image;
+// The player's round picture. Until it's drawn, and when the name is missing, unknown or its
+// art won't load, the name's first letter.
+export function avatar(ref: string | null | undefined, name: string): HTMLElement {
+  const letter = el('div', 'avatar', (name.trim()[0] ?? '?').toUpperCase());
+  void profilePictureUrl(ref).then((url) => {
+    if (!url) return;
+    const image = el('img', 'avatar');
+    image.alt = '';
+    image.src = url;
+    letter.replaceWith(image);
+  });
+  return letter;
 }
 
 export function failureText(failure: ApiFailure): string {
-  return failure.kind === 'rateLimited' ? ONLINE.copy.failure.busy : ONLINE.copy.failure.offline;
+  const copy = ONLINE.copy.failure;
+  if (failure.kind === 'rateLimited') return copy.busy;
+  if (failure.kind === 'conflict') return copy.conflict;
+  if (failure.kind === 'temporary' || failure.kind === 'deletionPending') return copy.offline;
+  return copy.server;
 }
 
 export class OnlinePanel {
@@ -82,6 +99,7 @@ export class OnlinePanel {
   private readonly card: HTMLDivElement;
   private closed = false;
   private popUpOf: { anchor: HTMLElement; node: HTMLElement } | null = null;
+  private dismissSheet: (() => void) | null = null;
   private readonly onClosed: () => void;
   // Keeps this much clear below the card (the banner's room).
   leaveRoomBelow(px: number): void {
@@ -93,7 +111,8 @@ export class OnlinePanel {
   private readonly onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.stopImmediatePropagation();
-    this.close();
+    if (this.dismissSheet) this.dismissSheet();
+    else this.close();
   };
 
   constructor(title: string, subtitle: string, onClosed: () => void) {
@@ -167,6 +186,29 @@ export class OnlinePanel {
   closePopUp(): void {
     this.popUpOf?.node.remove();
     this.popUpOf = null;
+  }
+
+  // A card over the panel with a title, for a question: what's under it, a typed name say,
+  // stays as it is. A tap beside it or Esc is onDismiss. Returns what closes it without that.
+  sheet(title: string, parts: HTMLElement[], onDismiss?: () => void): () => void {
+    this.dismissSheet?.();
+    const shade = el('div', 'sheet-shade');
+    const sheet = el('div', 'sheet');
+    sheet.append(el('h3', '', title), ...parts);
+    shade.append(sheet);
+    const close = () => {
+      shade.remove();
+      this.dismissSheet = null;
+    };
+    this.dismissSheet = () => {
+      close();
+      onDismiss?.();
+    };
+    shade.addEventListener('click', (event) => {
+      if (event.target === shade) this.dismissSheet?.();
+    });
+    this.card.append(shade);
+    return close;
   }
 
   // A message in the body, with a button to try again if given.

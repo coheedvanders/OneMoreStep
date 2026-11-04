@@ -7,10 +7,15 @@
 export type ApiFailure =
   | { kind: 'invalid'; message: string | null; code?: string } // 400: fix the input, don't retry
   | { kind: 'mismatch' } // 403 DEVICE_MISMATCH: this device doesn't own the user
-  | { kind: 'notFound' } // 404
+  | { kind: 'notFound'; code?: string } // 404: USER_NOT_FOUND, RUN_NOT_FOUND, or the gateway's own with no code
   | { kind: 'taken' } // 409 USERNAME_TAKEN
+  | { kind: 'deletionPending' } // 409 DELETION_PENDING: this device's old guest is still going. Wait; the name is fine
+  | { kind: 'termsOutdated' } // 409 TERMS_VERSION_MISMATCH: show the current terms again
+  | { kind: 'nothingToReport' } // 409 NOTHING_TO_REPORT: nothing to do
+  | { kind: 'conflict' } // any other 409, such as CONFLICT: the profile changed meanwhile, try again
   | { kind: 'rateLimited'; retryAfterMs: number | null } // 429
-  | { kind: 'temporary' }; // 5xx, the network, anything unexpected: retry later
+  | { kind: 'server' } // the server answered: 5xx or anything unexpected. Retry later
+  | { kind: 'temporary' }; // no answer: offline, or a failure the browser hides (CORS, the gateway's throttling). Retry later
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
 
@@ -32,13 +37,21 @@ export function parseRetryAfter(value: string | null, now: number): number | nul
 
 export function classifyFailure(status: number | null, retryAfter: string | null, thrown: unknown, now: number): ApiFailure {
   const body = thrown as { message?: unknown; result?: { errorCode?: unknown } | null } | null;
-  const code = body?.result?.errorCode;
+  const code = typeof body?.result?.errorCode === 'string' ? body.result.errorCode : undefined;
+  if (status === null) return { kind: 'temporary' };
   if (status === 429) return { kind: 'rateLimited', retryAfterMs: parseRetryAfter(retryAfter, now) };
-  if (status === 400) return { kind: 'invalid', message: typeof body?.message === 'string' ? body.message : null, ...(typeof code === 'string' ? { code } : {}) };
-  if (status === 404) return { kind: 'notFound' };
+  if (status === 400) return { kind: 'invalid', message: typeof body?.message === 'string' ? body.message : null, ...(code ? { code } : {}) };
+  if (status === 413) return { kind: 'invalid', message: null, code: 'REQUEST_TOO_LARGE' };
+  if (status === 404) return { kind: 'notFound', ...(code ? { code } : {}) };
   if (status === 403 && code === 'DEVICE_MISMATCH') return { kind: 'mismatch' };
-  if (status === 409 && code === 'USERNAME_TAKEN') return { kind: 'taken' };
-  return { kind: 'temporary' };
+  if (status === 409) {
+    if (code === 'USERNAME_TAKEN') return { kind: 'taken' };
+    if (code === 'DELETION_PENDING') return { kind: 'deletionPending' };
+    if (code === 'TERMS_VERSION_MISMATCH') return { kind: 'termsOutdated' };
+    if (code === 'NOTHING_TO_REPORT') return { kind: 'nothingToReport' };
+    return { kind: 'conflict' };
+  }
+  return { kind: 'server' };
 }
 
 export async function callApi<C, T>(makeClient: (http: Http) => C, fetchFn: FetchFn, use: (client: C) => Promise<T>, now: () => number = Date.now): Promise<ApiResult<T | null>> {

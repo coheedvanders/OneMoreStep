@@ -289,18 +289,23 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 
 Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 
-**Part 1, the API** (the separate `OneMoreStep_API` project; dev first, then prod). The API session reports all but the last item live on dev at `eff7472`; not yet verified from the game, so unticked:
-- [ ] No photos: upload routes and S3 pictures gone; each player has a `profilePictureRef`, assigned automatically from an allowed list and returned in place of a picture link.
-- [ ] Reports of a player's name or celebration message: an endpoint, saved reports, and a private way for the owner to review them and to remove content.
-- [ ] Terms accepted before a typed name or message.
-- [ ] Delete my data: the guest, picture, runs and leaderboard rows.
+**Part 1, the API** (the separate `OneMoreStep_API` project; dev first, then prod). The API session reports all but the last item live on dev at `eff7472`. Ticked where checked against dev on 2026-11-04 with throwaway guests in the world `test-world-9z28`:
+- [x] No photos: upload routes and S3 pictures gone; each player has a `profilePictureRef`, assigned automatically from an allowed list and returned in place of a picture link. New guests got `choco` or `pawquake`; profile and leaderboard carry the ref.
+- [ ] Reports of a player's name or celebration message: an endpoint, saved reports, and a private way for the owner to review them and to remove content. The endpoint, repeats and hiding after 3 reporters with runs checked on dev; the owner's review is Part 2b.
+- [x] Terms accepted before a typed name or message. `TERMS_NOT_ACCEPTED` before, `TERMS_VERSION_MISMATCH` for a wrong version, 200 after, on dev.
+- [x] Delete my data: the guest, picture, runs and leaderboard rows. 202, own routes 404 at once, off the test board within about 6 s, `DELETION_PENDING` then a new guest within 5 s, on dev.
 - [ ] Name and message filter tested against common tricks, and existing names and messages checked once.
 - [ ] Prod deployed and smoke-tested with these changes.
 
 **Part 2, the game:**
-- [ ] Pictures: dummies of all six characters on a background, from content JSON; every avatar drawn from `profilePictureRef`; the upload code removed from Profile.
-- [ ] Choosing a picture from the available ones. Needs a new API route.
-- [ ] Terms screen (no adult check), report and block on the leaderboard, delete my data.
+- [x] Pictures: dummies of all six characters on a background, from content JSON; every avatar drawn from `profilePictureRef`; the upload code removed from Profile. `picture.ts` and its tests gone, no file input; six draw in the browser, null, `pawquake`, `Choco` and `constructor` fall back; the world selection button seen with a picture and its icon; `npm test` checks names and boxes.
+- [ ] Choosing a picture from the available ones. Waiting: needs a new API route, which the owner is requesting.
+- [x] Terms screen (no adult check). In the browser on dev: asked before a typed name and message, NOT NOW keeps the typed text, I AGREE saves, asked again on the API's refusal, none for clearing a message.
+- [x] Report and block on the leaderboard. In the browser on dev: options hidden for a generated name, no message and the own row; the same thanks each time; block, its row, reopening and unblock.
+- [x] Delete my data. In the browser on dev: warning, keep, delete, then a new guest, with the queue cleared and other saves kept; `DELETION_PENDING` (stood in for) and a real web-style delete both recover; 403 stays unusable; unit test for the native copy.
+- [x] Hidden content explained. In the browser on dev, hidden by 3 real reporters: both notes, the same name stays hidden, a new name and message show.
+- [x] Every API error has its words. Real on dev: terms, link, taken, 404, 403. Stood in for by a fake `fetch`: too long, characters, word filter, conflict, 413, 429 with and without a body, 500, 503, offline.
+- [ ] Not verified: on the Android app or a phone (the native copy only by unit test); a real 429 or a truly offline device; the owner's final picture names on the API (`boba`, `baggus`, `coral`, `espi`, `joji` not yet assigned there, so only `choco` came from the API; the others were drawn directly or by a stood-in ref). The terms page isn't up, so its link was checked only as an address.
 - [ ] Ads for all ages: child-directed requests, the consent step as Google requires it for them, placements checked against Google's rules. Test ads stay on.
 - [ ] Privacy policy and terms on migslab.com, reviewed and published by the owner.
 
@@ -320,7 +325,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 | Decision | Status |
 |---|---|
 | Audience (2026-11-03): all ages, including under 13 (the owner's 5-year-old plays it) | Confirmed (owner). How ads comply: Open (GAME_DESIGN §13b). |
-| No photo uploads: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev by its session's report, game not built (9z28). Dummy pictures: temporary. The legal check, deletion page's address, admin key storage and report email: Open (GAME_DESIGN §13b). |
+| No photo uploads: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev; game implemented against dev (9z28 Part 2), the chooser waiting on an API route. Dummy pictures: temporary. Wording: mine (temporary). The legal check, deletion page's address, admin key storage and report email: Open (GAME_DESIGN §13b). |
 | NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random, the first on platforms 1–10 then every 50–80 floors, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
 | Atlas Characters page (2026-11-03): the pets and NPCs with their art and a line from the story | Confirmed (owner asked); implemented. Words mine. |
 | Adventure Dex prompt (2026-11-03): `dex/GAME_ADVENTURE_DEX.md` and 71 screenshots in `dex/screenshots/`, for an AI to build the web page the menu links to | Owner asked; written, page not built. Its numbers are a copy of today's values, so update it when they change. |

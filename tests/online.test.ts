@@ -5,23 +5,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ONLINE } from '../game/src/config/apiConfig.ts';
 import { callApi, parseRetryAfter, type ApiFailure, type ApiResult, type Http } from '../game/src/online/apiCall.ts';
-import { DEVICE_KEY, GUEST_KEY, loadGuest, loadOrCreateDeviceId, parseGuest, saveGuest } from '../game/src/online/guestStore.ts';
+import { BlockList, BLOCKED_KEY, parseBlocked } from '../game/src/online/blockStore.ts';
+import { clearGuest, DEVICE_KEY, GUEST_KEY, loadGuest, loadOrCreateDeviceId, parseGuest, saveGuest } from '../game/src/online/guestStore.ts';
 import { countryOptions } from '../game/src/online/countries.ts';
-import { countryFromLocales, isDeviceId, isUsername, messageLength, newUsername, newUuid } from '../game/src/online/identity.ts';
+import { countryFromLocales, isDeviceId, isGeneratedName, isUsername, messageLength, newUsername, newUuid } from '../game/src/online/identity.ts';
 import { OnlineSync, type SyncApi } from '../game/src/online/onlineSync.ts';
-import { pictureProblem, uploadForm, uploadPicture, type PictureApi } from '../game/src/online/picture.ts';
+import { isTermsFailure, termsNeeded } from '../game/src/online/terms.ts';
+import { mirrorSaves } from '../game/src/state/savesMirror.ts';
 import { makeRun, parseQueue, RunQueue, runFits, RUN_QUEUE_KEY, type QueuedRun } from '../game/src/online/runQueue.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const memory = () => {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
 };
 const blocked = {
   getItem: () => {
     throw new Error('blocked');
   },
   setItem: () => {
+    throw new Error('blocked');
+  },
+  removeItem: () => {
     throw new Error('blocked');
   },
 };
@@ -43,6 +48,22 @@ test('usernames keep to the API rules', () => {
   for (let i = 0; i < 50; i++) assert.ok(isUsername(newUsername()));
   assert.ok(newUsername().startsWith('Climber_'));
   for (const name of ['ab', 'x'.repeat(17), 'has space', 'dash-ed']) assert.equal(isUsername(name), false, name);
+});
+
+test('generated names: what newUsername makes, and nothing else', () => {
+  for (let i = 0; i < 50; i++) assert.ok(isGeneratedName(newUsername()));
+  for (const name of ['Climber_', 'Climber_abc', 'Climber_abcdefg', 'climber_abcdef', 'Climber_ABCDEF', 'Climber_abcde1', 'Climber_abcdel', 'Migs_abcdef']) assert.equal(isGeneratedName(name), false, name);
+});
+
+test('terms: asked until the current version is accepted, the profile being the source', () => {
+  assert.equal(termsNeeded({ termsVersionAccepted: null, currentTermsVersion: 'v1' }), true);
+  assert.equal(termsNeeded({ termsVersionAccepted: 'v1', currentTermsVersion: 'v2' }), true);
+  assert.equal(termsNeeded({ termsVersionAccepted: 'v2', currentTermsVersion: 'v2' }), false);
+  assert.equal(termsNeeded({ termsVersionAccepted: null, currentTermsVersion: null }), false, 'nothing to accept: the API decides');
+  assert.equal(isTermsFailure({ kind: 'invalid', message: null, code: 'TERMS_NOT_ACCEPTED' }), true);
+  assert.equal(isTermsFailure({ kind: 'termsOutdated' }), true);
+  assert.equal(isTermsFailure({ kind: 'invalid', message: null, code: 'USERNAME_NOT_ALLOWED' }), false);
+  assert.equal(isTermsFailure({ kind: 'taken' }), false);
 });
 
 test('country: the first region named, or none', () => {
@@ -80,6 +101,27 @@ test('guest store: bad values mean no guest', () => {
   assert.deepEqual(loadGuest(blocked), { userId: null, pendingUsername: null, unusable: false });
   assert.equal(saveGuest({ userId: 'u', pendingUsername: null, unusable: false }, blocked), false);
   assert.equal(parseGuest('{"v":1,"userId":"u","pendingUsername":"bad name"}')?.pendingUsername, null);
+});
+
+test('block list: kept on the device, undone, and safe with bad or blocked storage', () => {
+  const s = memory();
+  const list = new BlockList(s);
+  assert.equal(list.has('usr-1'), false);
+  list.set('usr-1', true);
+  list.set('usr-2', true);
+  assert.ok(new BlockList(s).has('usr-1'));
+  list.set('usr-1', false);
+  assert.equal(new BlockList(s).has('usr-1'), false);
+  assert.ok(new BlockList(s).has('usr-2'));
+  for (const raw of ['nope', '{}', '{"v":2,"ids":["a"]}', 'null', '{"v":1,"ids":"a"}']) assert.deepEqual(parseBlocked(raw), [], raw);
+  assert.deepEqual(parseBlocked('{"v":1,"ids":["a",3,""]}'), ['a']);
+  s.m.set(BLOCKED_KEY, 'junk');
+  assert.equal(new BlockList(s).has('usr-2'), false);
+  for (const storage of [null, blocked]) {
+    const session = new BlockList(storage);
+    session.set('usr-1', true);
+    assert.ok(session.has('usr-1'), 'lasts for the session');
+  }
 });
 
 test('run limits', () => {
@@ -317,22 +359,108 @@ test('sync: a 400 drops that run and goes on; the API would refuse it for ever',
   assert.deepEqual(h.queue.pending(3000), []);
 });
 
-for (const kind of ['mismatch', 'notFound'] as const) {
-  test(`sync: ${kind} marks the guest unusable and stops for good`, async () => {
-    const h = harness({ submitRun: async () => bad({ kind }) });
-    saveGuest({ userId: 'usr-1', pendingUsername: null, unusable: false }, h.storage);
-    h.queue.add(run('a', 1000));
-    h.sync.kick();
-    await h.settle();
-    assert.equal(h.sync.state, 'unusable');
-    assert.equal(loadGuest(h.storage).unusable, true);
-    assert.equal(h.timerCount(), 0);
-    h.sync.kick();
-    await h.settle();
-    assert.equal(h.calls.submit.length, 1, 'no retry');
-    assert.match(h.storage.m.get(GUEST_KEY)!, /"unusable":true/);
-  });
-}
+test('sync: a device mismatch marks the guest unusable and stops for good', async () => {
+  const h = harness({ submitRun: async () => bad({ kind: 'mismatch' }) });
+  saveGuest({ userId: 'usr-1', pendingUsername: null, unusable: false }, h.storage);
+  h.queue.add(run('a', 1000));
+  h.sync.kick();
+  await h.settle();
+  assert.equal(h.sync.state, 'unusable');
+  assert.equal(loadGuest(h.storage).unusable, true);
+  assert.equal(h.timerCount(), 0);
+  h.sync.kick();
+  await h.settle();
+  assert.equal(h.calls.submit.length, 1, 'no retry');
+  assert.match(h.storage.m.get(GUEST_KEY)!, /"unusable":true/);
+});
+
+test('sync: USER_NOT_FOUND on the stored guest starts again as a new guest, without its runs', async () => {
+  const h = harness({ submitRun: async (_d, u) => (u === 'usr-old' ? bad({ kind: 'notFound', code: 'USER_NOT_FOUND' }) : ok({})), register: async () => ok({ userId: 'usr-new' }) });
+  saveGuest({ userId: 'usr-old', pendingUsername: null, unusable: false }, h.storage);
+  h.queue.add(run('a', 1000));
+  h.sync.kick();
+  await h.settle();
+  assert.equal(loadGuest(h.storage).userId, 'usr-new');
+  assert.equal(loadGuest(h.storage).unusable, false);
+  assert.deepEqual(h.queue.pending(h.clock.now), []);
+  assert.equal(h.calls.register.length, 1);
+});
+
+test('sync: a 404 that names no player is only tried again', async () => {
+  const h = harness({ submitRun: async () => bad({ kind: 'notFound' }) });
+  saveGuest({ userId: 'usr-1', pendingUsername: null, unusable: false }, h.storage);
+  h.queue.add(run('a', 1000));
+  h.sync.kick();
+  await h.settle();
+  assert.equal(loadGuest(h.storage).userId, 'usr-1');
+  assert.equal(h.sync.state, 'waiting');
+  assert.equal(h.queue.pending(h.clock.now).length, 1);
+});
+
+test('sync: DELETION_PENDING waits and keeps the same name; it never picks a new one', async () => {
+  let pending = true;
+  const h = harness({ register: async () => (pending ? bad({ kind: 'deletionPending' }) : ok({ userId: 'usr-new' })) });
+  h.sync.kick();
+  await h.settle();
+  assert.equal(h.sync.deletionPending, true);
+  assert.equal(h.sync.state, 'waiting');
+  const name = loadGuest(h.storage).pendingUsername;
+  assert.ok(name);
+  await h.advance(ONLINE.retry.baseMs);
+  assert.deepEqual(h.calls.register, [name, name]);
+  pending = false;
+  await h.advance(ONLINE.retry.baseMs * 2);
+  assert.equal(loadGuest(h.storage).userId, 'usr-new');
+  assert.equal(h.sync.deletionPending, false);
+  assert.ok(h.calls.register.every((n) => n === name));
+});
+
+test('sync: starting over forgets the guest and the runs, drops a wait, and registers again', async () => {
+  const h = harness({ submitRun: async () => bad({ kind: 'rateLimited', retryAfterMs: 600_000 }), register: async () => ok({ userId: 'usr-new' }) });
+  saveGuest({ userId: 'usr-old', pendingUsername: null, unusable: false }, h.storage);
+  h.queue.add(run('a', 1000));
+  h.sync.kick();
+  await h.settle();
+  assert.equal(h.calls.submit.length, 1);
+  h.sync.startOver();
+  await h.settle();
+  assert.equal(loadGuest(h.storage).userId, 'usr-new');
+  assert.equal(h.storage.m.has(RUN_QUEUE_KEY), false, 'the queue key is removed');
+  assert.equal(h.calls.submit.length, 1, "the old guest's run isn't sent");
+  assert.equal(h.timerCount(), 0);
+});
+
+test('sync: an in-flight send for a guest already started over does not touch the new guest', async () => {
+  let answer: (r: ApiResult<unknown>) => void = () => undefined;
+  const h = harness({ submitRun: (_d, u) => (u === 'usr-old' ? new Promise((done) => (answer = done)) : Promise.resolve(ok({}))), register: async () => ok({ userId: 'usr-new' }) });
+  saveGuest({ userId: 'usr-old', pendingUsername: null, unusable: false }, h.storage);
+  h.queue.add(run('a', 1000));
+  h.sync.kick();
+  await h.settle();
+  h.sync.startOver();
+  answer(bad({ kind: 'notFound', code: 'USER_NOT_FOUND' }));
+  await h.settle();
+  assert.equal(loadGuest(h.storage).userId, 'usr-new');
+  assert.equal(h.calls.register.length, 1);
+});
+
+test('forgetting the guest and the queue reaches the native copy, so a restart cannot bring them back', async () => {
+  const proto = { setItem(this: { m: Map<string, string> }, k: string, v: string) { this.m.set(k, v); }, removeItem(this: { m: Map<string, string> }, k: string) { this.m.delete(k); } };
+  const local = Object.assign(Object.create(proto) as Storage, { m: new Map<string, string>(), getItem(this: { m: Map<string, string> }, k: string) { return this.m.get(k) ?? null; } });
+  const native = new Map<string, string>();
+  mirrorSaves(proto as unknown as Storage, local, { keys: async () => [...native.keys()], get: async (k) => native.get(k) ?? null, set: async (k, v) => void native.set(k, v), remove: async (k) => void native.delete(k) });
+  saveGuest({ userId: 'usr-old', pendingUsername: null, unusable: false }, local);
+  const queue = new RunQueue(local);
+  queue.add(run('a', 1000));
+  assert.ok(native.has(GUEST_KEY) && native.has(RUN_QUEUE_KEY));
+  clearGuest(local);
+  queue.clear();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(native.has(GUEST_KEY), false);
+  assert.equal(native.has(RUN_QUEUE_KEY), false);
+  assert.equal(loadGuest(local).userId, null);
+  assert.deepEqual(queue.pending(2000), []);
+});
 
 test('sync: a 429 waits as the API asked, even when coming online', async () => {
   const h = harness({ submitRun: async () => bad({ kind: 'rateLimited', retryAfterMs: 120_000 }) });
@@ -396,11 +524,18 @@ test('callApi: works out each failure, with or without the own body of the API',
   assert.deepEqual(await asFailure(400, failureBody('VALIDATION_FAILED')), { kind: 'invalid', message: 'no', code: 'VALIDATION_FAILED' });
   assert.equal(((await asFailure(400, failureBody('MESSAGE_CONTAINS_LINK'))) as { code?: string }).code, 'MESSAGE_CONTAINS_LINK');
   assert.equal((await asFailure(403, failureBody('DEVICE_MISMATCH'))).kind, 'mismatch');
-  assert.equal((await asFailure(403, '{"message":"Forbidden"}')).kind, 'temporary', "the gateway's own 403");
-  assert.equal((await asFailure(404, failureBody('USER_NOT_FOUND'))).kind, 'notFound');
+  assert.equal((await asFailure(403, '{"message":"Forbidden"}')).kind, 'server', "the gateway's own 403");
+  assert.deepEqual(await asFailure(404, failureBody('USER_NOT_FOUND')), { kind: 'notFound', code: 'USER_NOT_FOUND' });
+  assert.deepEqual(await asFailure(404, '{"message":"Not Found"}'), { kind: 'notFound' }, "the gateway's own 404");
   assert.equal((await asFailure(409, failureBody('USERNAME_TAKEN'))).kind, 'taken');
-  assert.equal((await asFailure(500, 'oops')).kind, 'temporary');
-  assert.equal((await asFailure(503, '')).kind, 'temporary');
+  assert.equal((await asFailure(409, failureBody('DELETION_PENDING'))).kind, 'deletionPending', 'never a taken name');
+  assert.equal((await asFailure(409, failureBody('TERMS_VERSION_MISMATCH'))).kind, 'termsOutdated');
+  assert.equal((await asFailure(409, failureBody('NOTHING_TO_REPORT'))).kind, 'nothingToReport');
+  assert.equal((await asFailure(409, failureBody('CONFLICT'))).kind, 'conflict');
+  assert.deepEqual(await asFailure(400, failureBody('TERMS_NOT_ACCEPTED')), { kind: 'invalid', message: 'no', code: 'TERMS_NOT_ACCEPTED' });
+  assert.equal(((await asFailure(413, 'too big')) as { code?: string }).code, 'REQUEST_TOO_LARGE');
+  assert.equal((await asFailure(500, 'oops')).kind, 'server');
+  assert.equal((await asFailure(503, '')).kind, 'server');
   assert.deepEqual(await asFailure(429, failureBody('RATE_LIMITED'), { 'Retry-After': '30' }), { kind: 'rateLimited', retryAfterMs: 30_000 });
   assert.deepEqual(await asFailure(429, '{"message":"Too Many Requests"}'), { kind: 'rateLimited', retryAfterMs: null }, 'gateway 429: no result');
   assert.deepEqual(await asFailure(429, '<html>not json</html>'), { kind: 'rateLimited', retryAfterMs: null });
@@ -420,66 +555,4 @@ test('parseRetryAfter: seconds, a date, or nothing', () => {
   assert.equal(parseRetryAfter('soon', 0), null);
   assert.equal(parseRetryAfter(null, 0), null);
   assert.equal(parseRetryAfter('-1', 0), null);
-});
-
-test('picture: checks the file, and the file goes last in the form', () => {
-  assert.equal(pictureProblem({ type: 'image/gif', size: 10 }), 'badFile');
-  assert.equal(pictureProblem({ type: 'image/png', size: ONLINE.picture.maxBytes + 1 }), 'tooBig');
-  assert.equal(pictureProblem({ type: 'image/webp', size: ONLINE.picture.maxBytes }), null);
-  const form = uploadForm({ key: 'k', policy: 'p' }, new Blob(['x']));
-  assert.deepEqual([...form.keys()], ['key', 'policy', 'file']);
-});
-
-const pngFile = () => new File(['x'], 'me.png', { type: 'image/png' });
-function pictureApi(keys: (string | null)[], overrides: Partial<PictureApi> = {}) {
-  const log: string[] = [];
-  let looks = 0;
-  const api: PictureApi = {
-    createUpload: async (type) => {
-      log.push(`create ${type}`);
-      return ok({ uploadUrl: 'https://s3.test/up', fields: { key: 'k' }, objectKey: 'obj', maxFileSizeBytes: 1000 });
-    },
-    queuePicture: async (key) => {
-      log.push(`queue ${key}`);
-      return ok({});
-    },
-    pictureVersion: async () => ok(keys[Math.min(looks++, keys.length - 1)]),
-    ...overrides,
-  };
-  return { api, log, looks: () => looks };
-}
-const posted = (async () => new Response(null, { status: 204 })) as typeof fetch;
-const noWait = async () => {};
-
-test('picture: uploads directly, queues, and looks until the picture changes', async () => {
-  const p = pictureApi(['old', 'old', 'new']);
-  const urls: string[] = [];
-  const post = (async (url: string) => {
-    urls.push(url);
-    return new Response(null, { status: 204 });
-  }) as unknown as typeof fetch;
-  assert.equal(await uploadPicture(p.api, pngFile(), post, noWait), 'done');
-  assert.deepEqual(p.log, ['create image/png', 'queue obj']);
-  assert.deepEqual(urls, ['https://s3.test/up']);
-});
-
-test('picture: no change after the limited looks means try another', async () => {
-  const p = pictureApi(['old']);
-  assert.equal(await uploadPicture(p.api, pngFile(), posted, noWait), 'tryAnother');
-  assert.equal(p.looks(), ONLINE.picture.pollTimes + 1);
-});
-
-test('picture: failures', async () => {
-  assert.equal(await uploadPicture(pictureApi(['old']).api, new File(['x'], 'a.gif', { type: 'image/gif' }), posted, noWait), 'badFile');
-  const rejected = (async () => new Response('denied', { status: 403 })) as typeof fetch;
-  const p = pictureApi(['old']);
-  assert.equal(await uploadPicture(p.api, pngFile(), rejected, noWait), 'failed');
-  assert.deepEqual(p.log, ['create image/png'], 'a failed upload is not queued');
-  const offline = (async () => {
-    throw new TypeError('offline');
-  }) as typeof fetch;
-  assert.equal(await uploadPicture(pictureApi(['old']).api, pngFile(), offline, noWait), 'failed');
-  assert.equal(await uploadPicture(pictureApi(['old'], { createUpload: async () => bad({ kind: 'mismatch' }) }).api, pngFile(), posted, noWait), 'unusable');
-  const big = new File([new Uint8Array(2000)], 'b.png', { type: 'image/png' });
-  assert.equal(await uploadPicture(pictureApi(['old']).api, big, posted, noWait), 'tooBig', "the ticket's own limit");
 });

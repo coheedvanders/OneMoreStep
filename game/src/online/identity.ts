@@ -25,9 +25,18 @@ export function isUsername(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(value);
 }
 
+const NAME_LETTERS = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+// A name of the shape the API counts as generated: it needs no terms, and can't be reported.
+export function isGeneratedName(name: string): boolean {
+  const { prefix, suffixLength } = ONLINE.username;
+  const suffix = name.slice(prefix.length);
+  return name.startsWith(prefix) && suffix.length === suffixLength && [...suffix].every((c) => NAME_LETTERS.includes(c));
+}
+
 export function newUsername(random: () => number = Math.random): string {
   const { prefix, suffixLength } = ONLINE.username;
-  const letters = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const letters = NAME_LETTERS;
   let suffix = '';
   for (let i = 0; i < suffixLength; i++) suffix += letters[Math.floor(random() * letters.length)];
   return prefix + suffix;

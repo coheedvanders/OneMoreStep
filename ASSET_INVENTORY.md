@@ -274,6 +274,19 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 **Discrepancy:** in Coral, Espi and Joji neighbouring poses overlap by a few rows of pixels (narrowest columns hold 32–105 visible pixels), so a sliver of a neighbour can show in a frame; not seen at game size.
 
+## Profile pictures (2026-11-04)
+
+Dummies (temporary), read by the game from `game.json` `profilePictures`; no new files. Each box is a square around the head in the first pose of an existing sheet (a crop chosen by eye on the sheet, checked drawn in the game, not measured from alpha), so it doesn't come from the frame boxes above and may cut a pose's edges.
+
+| Name | Image | Box [x0, y0, x1, y1) | Background |
+|---|---|---|---|
+| choco | `pets/choco/choco-idle.png` | 215, 600, 495, 880 | #f7e3b5 |
+| boba | `pets/boba/boba-idle.png` | 151, 455, 550, 854 | #bfe3c8 |
+| baggus | `npc/baggus/baggus-standing.png` | 151, 420, 358, 627 | #bcdff0 |
+| coral | `npc/coral/coral-standing.png` | 124, 482, 413, 771 | #f9d8c4 |
+| espi | `npc/espi/espi-standing.png` | 158, 316, 447, 605 | #d9e7c4 |
+| joji | `npc/joji/joji-standing.png` | 186, 427, 502, 743 | #d9cdf0 |
+
 ## Sound (2026-11-03)
 
 27 of the listed files are in place and played by the game (paths in `game/content`). The list of files, paths and target lengths: `SFX_ASSET_LIST.md`. Measured with ffprobe and ffmpeg `volumedetect`; all stereo.

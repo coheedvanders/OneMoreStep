@@ -16,21 +16,31 @@ export interface IUserClient {
 
     updateProfile(userId: string, deviceId: string | null | undefined, updateProfileDto: UpdateProfileDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
 
+    /**
+     * Deletes the player's data. The player is unavailable at once, and the data is removed from the queue.
+     * @param deviceId (optional) 
+     */
+    deleteData(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfOperationAcceptedModel>;
+
     updateUsername(userId: string, deviceId: string | null | undefined, updateUsernameDto: UpdateUsernameDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
+
+    /**
+     * Records that the player accepted the current terms, which typed names and messages require.
+     * @param deviceId (optional) 
+     */
+    acceptTerms(userId: string, deviceId: string | null | undefined, acceptTermsDto: AcceptTermsDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
+
+    /**
+     * Reports another player's current name or message. A repeated report gets the same answer.
+     * @param deviceId (optional) 
+     */
+    createReport(userId: string, deviceId: string | null | undefined, createReportDto: CreateReportDTO): Promise<ResponseBaseModelOfReportReceivedModel>;
 
     /**
      * Sets the player's public message. A null or empty message clears it.
      * @param deviceId (optional) 
      */
     updateCelebrationMessage(userId: string, deviceId: string | null | undefined, updateMessageDto: UpdateCelebrationMessageDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
-
-    createProfilePictureUploadUrl(userId: string, deviceId: string | null | undefined, uploadDto: CreateProfilePictureUploadDTO): Promise<ResponseBaseModelOfProfilePictureUploadModel>;
-
-    /**
-     * Queues the uploaded picture for resizing. The profile shows the new picture once that finishes.
-     * @param deviceId (optional) 
-     */
-    updateProfilePicture(userId: string, deviceId: string | null | undefined, updatePictureDto: UpdateProfilePictureDTO): Promise<ResponseBaseModelOfOperationAcceptedModel>;
 }
 
 export class UserClient implements IUserClient {
@@ -238,6 +248,76 @@ export class UserClient implements IUserClient {
         return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
     }
 
+    /**
+     * Deletes the player's data. The player is unavailable at once, and the data is removed from the queue.
+     * @param deviceId (optional) 
+     */
+    deleteData(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfOperationAcceptedModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDeleteData(_response);
+        });
+    }
+
+    protected processDeleteData(response: Response): Promise<ResponseBaseModelOfOperationAcceptedModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 202) {
+            return response.text().then((_responseText) => {
+            let result202: any = null;
+            let resultData202 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result202 = ResponseBaseModelOfOperationAcceptedModel.fromJS(resultData202);
+            return result202;
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfOperationAcceptedModel>(null as any);
+    }
+
     updateUsername(userId: string, deviceId: string | null | undefined, updateUsernameDto: UpdateUsernameDTO): Promise<ResponseBaseModelOfGuestProfileModel> {
         let url_ = this.baseUrl + "/v1/users/{userId}/username";
         if (userId === undefined || userId === null)
@@ -316,6 +396,168 @@ export class UserClient implements IUserClient {
     }
 
     /**
+     * Records that the player accepted the current terms, which typed names and messages require.
+     * @param deviceId (optional) 
+     */
+    acceptTerms(userId: string, deviceId: string | null | undefined, acceptTermsDto: AcceptTermsDTO): Promise<ResponseBaseModelOfGuestProfileModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/terms";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(acceptTermsDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAcceptTerms(_response);
+        });
+    }
+
+    protected processAcceptTerms(response: Response): Promise<ResponseBaseModelOfGuestProfileModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfGuestProfileModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
+    }
+
+    /**
+     * Reports another player's current name or message. A repeated report gets the same answer.
+     * @param deviceId (optional) 
+     */
+    createReport(userId: string, deviceId: string | null | undefined, createReportDto: CreateReportDTO): Promise<ResponseBaseModelOfReportReceivedModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/reports";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(createReportDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateReport(_response);
+        });
+    }
+
+    protected processCreateReport(response: Response): Promise<ResponseBaseModelOfReportReceivedModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 202) {
+            return response.text().then((_responseText) => {
+            let result202: any = null;
+            let resultData202 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result202 = ResponseBaseModelOfReportReceivedModel.fromJS(resultData202);
+            return result202;
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfReportReceivedModel>(null as any);
+    }
+
+    /**
      * Sets the player's public message. A null or empty message clears it.
      * @param deviceId (optional) 
      */
@@ -387,150 +629,6 @@ export class UserClient implements IUserClient {
             });
         }
         return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
-    }
-
-    createProfilePictureUploadUrl(userId: string, deviceId: string | null | undefined, uploadDto: CreateProfilePictureUploadDTO): Promise<ResponseBaseModelOfProfilePictureUploadModel> {
-        let url_ = this.baseUrl + "/v1/users/{userId}/profile-picture/upload-url";
-        if (userId === undefined || userId === null)
-            throw new Error("The parameter 'userId' must be defined.");
-        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
-        url_ = url_.replace(/[?&]$/, "");
-
-        const content_ = JSON.stringify(uploadDto);
-
-        let options_: RequestInit = {
-            body: content_,
-            method: "POST",
-            headers: {
-                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            }
-        };
-
-        return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processCreateProfilePictureUploadUrl(_response);
-        });
-    }
-
-    protected processCreateProfilePictureUploadUrl(response: Response): Promise<ResponseBaseModelOfProfilePictureUploadModel> {
-        const status = response.status;
-        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
-        if (status === 400) {
-            return response.text().then((_responseText) => {
-            let result400: any = null;
-            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
-            });
-        } else if (status === 429) {
-            return response.text().then((_responseText) => {
-            let result429: any = null;
-            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
-            });
-        } else if (status === 200) {
-            return response.text().then((_responseText) => {
-            let result200: any = null;
-            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result200 = ResponseBaseModelOfProfilePictureUploadModel.fromJS(resultData200);
-            return result200;
-            });
-        } else if (status === 403) {
-            return response.text().then((_responseText) => {
-            let result403: any = null;
-            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
-            });
-        } else if (status === 404) {
-            return response.text().then((_responseText) => {
-            let result404: any = null;
-            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
-            });
-        } else if (status !== 200 && status !== 204) {
-            return response.text().then((_responseText) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            });
-        }
-        return Promise.resolve<ResponseBaseModelOfProfilePictureUploadModel>(null as any);
-    }
-
-    /**
-     * Queues the uploaded picture for resizing. The profile shows the new picture once that finishes.
-     * @param deviceId (optional) 
-     */
-    updateProfilePicture(userId: string, deviceId: string | null | undefined, updatePictureDto: UpdateProfilePictureDTO): Promise<ResponseBaseModelOfOperationAcceptedModel> {
-        let url_ = this.baseUrl + "/v1/users/{userId}/profile-picture";
-        if (userId === undefined || userId === null)
-            throw new Error("The parameter 'userId' must be defined.");
-        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
-        url_ = url_.replace(/[?&]$/, "");
-
-        const content_ = JSON.stringify(updatePictureDto);
-
-        let options_: RequestInit = {
-            body: content_,
-            method: "PATCH",
-            headers: {
-                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            }
-        };
-
-        return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processUpdateProfilePicture(_response);
-        });
-    }
-
-    protected processUpdateProfilePicture(response: Response): Promise<ResponseBaseModelOfOperationAcceptedModel> {
-        const status = response.status;
-        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
-        if (status === 400) {
-            return response.text().then((_responseText) => {
-            let result400: any = null;
-            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
-            });
-        } else if (status === 429) {
-            return response.text().then((_responseText) => {
-            let result429: any = null;
-            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
-            });
-        } else if (status === 202) {
-            return response.text().then((_responseText) => {
-            let result202: any = null;
-            let resultData202 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result202 = ResponseBaseModelOfOperationAcceptedModel.fromJS(resultData202);
-            return result202;
-            });
-        } else if (status === 403) {
-            return response.text().then((_responseText) => {
-            let result403: any = null;
-            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
-            });
-        } else if (status === 404) {
-            return response.text().then((_responseText) => {
-            let result404: any = null;
-            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
-            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
-            });
-        } else if (status !== 200 && status !== 204) {
-            return response.text().then((_responseText) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            });
-        }
-        return Promise.resolve<ResponseBaseModelOfOperationAcceptedModel>(null as any);
     }
 }
 
@@ -663,12 +761,21 @@ export class GuestProfileModel implements IGuestProfileModel {
     userType?: string;
     username?: string;
     countryCode?: string | null;
-    profilePictureKey?: string | null;
-    profilePictureUrl?: string | null;
+    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    profilePictureRef?: string | null;
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
     celebrationMessage?: string | null;
+    /** The player's name is hidden until reviewed, so Username holds a generated name. */
+    isUsernameHidden?: boolean;
+    /** The player's message is hidden until reviewed, so CelebrationMessage is null. */
+    isCelebrationMessageHidden?: boolean;
     petPlayedCount?: number;
+    /** The version this player accepted, or null. */
+    termsVersionAccepted?: string | null;
+    dateTimeTermsAccepted?: Date | null;
+    /** Typed names and messages need this version accepted. */
+    currentTermsVersion?: string;
     dateTimeCreated?: Date;
     dateTimeModified?: Date;
 
@@ -687,8 +794,7 @@ export class GuestProfileModel implements IGuestProfileModel {
             this.userType = _data["userType"] !== undefined ? _data["userType"] : <any>null;
             this.username = _data["username"] !== undefined ? _data["username"] : <any>null;
             this.countryCode = _data["countryCode"] !== undefined ? _data["countryCode"] : <any>null;
-            this.profilePictureKey = _data["profilePictureKey"] !== undefined ? _data["profilePictureKey"] : <any>null;
-            this.profilePictureUrl = _data["profilePictureUrl"] !== undefined ? _data["profilePictureUrl"] : <any>null;
+            this.profilePictureRef = _data["profilePictureRef"] !== undefined ? _data["profilePictureRef"] : <any>null;
             this.deviceType = _data["deviceType"] !== undefined ? _data["deviceType"] : <any>null;
             if (Array.isArray(_data["usernameHistory"])) {
                 this.usernameHistory = [] as any;
@@ -699,7 +805,12 @@ export class GuestProfileModel implements IGuestProfileModel {
                 this.usernameHistory = <any>null;
             }
             this.celebrationMessage = _data["celebrationMessage"] !== undefined ? _data["celebrationMessage"] : <any>null;
+            this.isUsernameHidden = _data["isUsernameHidden"] !== undefined ? _data["isUsernameHidden"] : <any>null;
+            this.isCelebrationMessageHidden = _data["isCelebrationMessageHidden"] !== undefined ? _data["isCelebrationMessageHidden"] : <any>null;
             this.petPlayedCount = _data["petPlayedCount"] !== undefined ? _data["petPlayedCount"] : <any>null;
+            this.termsVersionAccepted = _data["termsVersionAccepted"] !== undefined ? _data["termsVersionAccepted"] : <any>null;
+            this.dateTimeTermsAccepted = _data["dateTimeTermsAccepted"] ? new Date(_data["dateTimeTermsAccepted"].toString()) : <any>null;
+            this.currentTermsVersion = _data["currentTermsVersion"] !== undefined ? _data["currentTermsVersion"] : <any>null;
             this.dateTimeCreated = _data["dateTimeCreated"] ? new Date(_data["dateTimeCreated"].toString()) : <any>null;
             this.dateTimeModified = _data["dateTimeModified"] ? new Date(_data["dateTimeModified"].toString()) : <any>null;
         }
@@ -718,8 +829,7 @@ export class GuestProfileModel implements IGuestProfileModel {
         data["userType"] = this.userType !== undefined ? this.userType : <any>null;
         data["username"] = this.username !== undefined ? this.username : <any>null;
         data["countryCode"] = this.countryCode !== undefined ? this.countryCode : <any>null;
-        data["profilePictureKey"] = this.profilePictureKey !== undefined ? this.profilePictureKey : <any>null;
-        data["profilePictureUrl"] = this.profilePictureUrl !== undefined ? this.profilePictureUrl : <any>null;
+        data["profilePictureRef"] = this.profilePictureRef !== undefined ? this.profilePictureRef : <any>null;
         data["deviceType"] = this.deviceType !== undefined ? this.deviceType : <any>null;
         if (Array.isArray(this.usernameHistory)) {
             data["usernameHistory"] = [];
@@ -727,7 +837,12 @@ export class GuestProfileModel implements IGuestProfileModel {
                 data["usernameHistory"].push(item ? item.toJSON() : <any>null);
         }
         data["celebrationMessage"] = this.celebrationMessage !== undefined ? this.celebrationMessage : <any>null;
+        data["isUsernameHidden"] = this.isUsernameHidden !== undefined ? this.isUsernameHidden : <any>null;
+        data["isCelebrationMessageHidden"] = this.isCelebrationMessageHidden !== undefined ? this.isCelebrationMessageHidden : <any>null;
         data["petPlayedCount"] = this.petPlayedCount !== undefined ? this.petPlayedCount : <any>null;
+        data["termsVersionAccepted"] = this.termsVersionAccepted !== undefined ? this.termsVersionAccepted : <any>null;
+        data["dateTimeTermsAccepted"] = this.dateTimeTermsAccepted ? this.dateTimeTermsAccepted.toISOString() : <any>null;
+        data["currentTermsVersion"] = this.currentTermsVersion !== undefined ? this.currentTermsVersion : <any>null;
         data["dateTimeCreated"] = this.dateTimeCreated ? this.dateTimeCreated.toISOString() : <any>null;
         data["dateTimeModified"] = this.dateTimeModified ? this.dateTimeModified.toISOString() : <any>null;
         return data;
@@ -739,12 +854,21 @@ export interface IGuestProfileModel {
     userType?: string;
     username?: string;
     countryCode?: string | null;
-    profilePictureKey?: string | null;
-    profilePictureUrl?: string | null;
+    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    profilePictureRef?: string | null;
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
     celebrationMessage?: string | null;
+    /** The player's name is hidden until reviewed, so Username holds a generated name. */
+    isUsernameHidden?: boolean;
+    /** The player's message is hidden until reviewed, so CelebrationMessage is null. */
+    isCelebrationMessageHidden?: boolean;
     petPlayedCount?: number;
+    /** The version this player accepted, or null. */
+    termsVersionAccepted?: string | null;
+    dateTimeTermsAccepted?: Date | null;
+    /** Typed names and messages need this version accepted. */
+    currentTermsVersion?: string;
     dateTimeCreated?: Date;
     dateTimeModified?: Date;
 }
@@ -795,6 +919,8 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
+    /** Optional. The terms version the player accepted. Required for a typed username. */
+    acceptedTermsVersion?: string | null;
 
     constructor(data?: IRegisterGuestDTO) {
         if (data) {
@@ -811,6 +937,7 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
             this.deviceType = _data["deviceType"] !== undefined ? _data["deviceType"] : <any>null;
             this.countryCode = _data["countryCode"] !== undefined ? _data["countryCode"] : <any>null;
             this.username = _data["username"] !== undefined ? _data["username"] : <any>null;
+            this.acceptedTermsVersion = _data["acceptedTermsVersion"] !== undefined ? _data["acceptedTermsVersion"] : <any>null;
         }
     }
 
@@ -827,6 +954,7 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
         data["deviceType"] = this.deviceType !== undefined ? this.deviceType : <any>null;
         data["countryCode"] = this.countryCode !== undefined ? this.countryCode : <any>null;
         data["username"] = this.username !== undefined ? this.username : <any>null;
+        data["acceptedTermsVersion"] = this.acceptedTermsVersion !== undefined ? this.acceptedTermsVersion : <any>null;
         return data;
     }
 }
@@ -837,6 +965,8 @@ export interface IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
+    /** Optional. The terms version the player accepted. Required for a typed username. */
+    acceptedTermsVersion?: string | null;
 }
 
 /** The only profile fields a client may change. Anything else in the request is ignored. */
@@ -913,11 +1043,11 @@ export interface IUpdateUsernameDTO {
     username?: string;
 }
 
-export class UpdateCelebrationMessageDTO implements IUpdateCelebrationMessageDTO {
-    /** The new message. Null, empty or only whitespace clears it. */
-    message?: string | null;
+export class AcceptTermsDTO implements IAcceptTermsDTO {
+    /** The version the player was shown. It must be the current one. */
+    termsVersion?: string;
 
-    constructor(data?: IUpdateCelebrationMessageDTO) {
+    constructor(data?: IAcceptTermsDTO) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -928,176 +1058,27 @@ export class UpdateCelebrationMessageDTO implements IUpdateCelebrationMessageDTO
 
     init(_data?: any) {
         if (_data) {
-            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.termsVersion = _data["termsVersion"] !== undefined ? _data["termsVersion"] : <any>null;
         }
     }
 
-    static fromJS(data: any): UpdateCelebrationMessageDTO {
+    static fromJS(data: any): AcceptTermsDTO {
         data = typeof data === 'object' ? data : {};
-        let result = new UpdateCelebrationMessageDTO();
+        let result = new AcceptTermsDTO();
         result.init(data);
         return result;
     }
 
     toJSON(data?: any) {
         data = typeof data === 'object' ? data : {};
-        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["termsVersion"] = this.termsVersion !== undefined ? this.termsVersion : <any>null;
         return data;
     }
 }
 
-export interface IUpdateCelebrationMessageDTO {
-    /** The new message. Null, empty or only whitespace clears it. */
-    message?: string | null;
-}
-
-export class ResponseBaseModelOfProfilePictureUploadModel implements IResponseBaseModelOfProfilePictureUploadModel {
-    isSuccess?: boolean;
-    message?: string;
-    result?: ProfilePictureUploadModel | null;
-
-    constructor(data?: IResponseBaseModelOfProfilePictureUploadModel) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (<any>this)[property] = (<any>data)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
-            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
-            this.result = _data["result"] ? ProfilePictureUploadModel.fromJS(_data["result"]) : <any>null;
-        }
-    }
-
-    static fromJS(data: any): ResponseBaseModelOfProfilePictureUploadModel {
-        data = typeof data === 'object' ? data : {};
-        let result = new ResponseBaseModelOfProfilePictureUploadModel();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
-        data["message"] = this.message !== undefined ? this.message : <any>null;
-        data["result"] = this.result ? this.result.toJSON() : <any>null;
-        return data;
-    }
-}
-
-export interface IResponseBaseModelOfProfilePictureUploadModel {
-    isSuccess?: boolean;
-    message?: string;
-    result?: ProfilePictureUploadModel | null;
-}
-
-export class ProfilePictureUploadModel implements IProfilePictureUploadModel {
-    uploadUrl?: string;
-    /** Form fields to send with the multipart POST, ahead of the file field. */
-    fields?: { [key: string]: string; };
-    objectKey?: string;
-    maxFileSizeBytes?: number;
-    dateTimeExpires?: Date;
-
-    constructor(data?: IProfilePictureUploadModel) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (<any>this)[property] = (<any>data)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.uploadUrl = _data["uploadUrl"] !== undefined ? _data["uploadUrl"] : <any>null;
-            if (_data["fields"]) {
-                this.fields = {} as any;
-                for (let key in _data["fields"]) {
-                    if (_data["fields"].hasOwnProperty(key))
-                        (<any>this.fields)![key] = _data["fields"][key] !== undefined ? _data["fields"][key] : <any>null;
-                }
-            }
-            else {
-                this.fields = <any>null;
-            }
-            this.objectKey = _data["objectKey"] !== undefined ? _data["objectKey"] : <any>null;
-            this.maxFileSizeBytes = _data["maxFileSizeBytes"] !== undefined ? _data["maxFileSizeBytes"] : <any>null;
-            this.dateTimeExpires = _data["dateTimeExpires"] ? new Date(_data["dateTimeExpires"].toString()) : <any>null;
-        }
-    }
-
-    static fromJS(data: any): ProfilePictureUploadModel {
-        data = typeof data === 'object' ? data : {};
-        let result = new ProfilePictureUploadModel();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["uploadUrl"] = this.uploadUrl !== undefined ? this.uploadUrl : <any>null;
-        if (this.fields) {
-            data["fields"] = {};
-            for (let key in this.fields) {
-                if (this.fields.hasOwnProperty(key))
-                    (<any>data["fields"])[key] = this.fields[key] !== undefined ? this.fields[key] : <any>null;
-            }
-        }
-        data["objectKey"] = this.objectKey !== undefined ? this.objectKey : <any>null;
-        data["maxFileSizeBytes"] = this.maxFileSizeBytes !== undefined ? this.maxFileSizeBytes : <any>null;
-        data["dateTimeExpires"] = this.dateTimeExpires ? this.dateTimeExpires.toISOString() : <any>null;
-        return data;
-    }
-}
-
-export interface IProfilePictureUploadModel {
-    uploadUrl?: string;
-    /** Form fields to send with the multipart POST, ahead of the file field. */
-    fields?: { [key: string]: string; };
-    objectKey?: string;
-    maxFileSizeBytes?: number;
-    dateTimeExpires?: Date;
-}
-
-export class CreateProfilePictureUploadDTO implements ICreateProfilePictureUploadDTO {
-    contentType?: string;
-
-    constructor(data?: ICreateProfilePictureUploadDTO) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (<any>this)[property] = (<any>data)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.contentType = _data["contentType"] !== undefined ? _data["contentType"] : <any>null;
-        }
-    }
-
-    static fromJS(data: any): CreateProfilePictureUploadDTO {
-        data = typeof data === 'object' ? data : {};
-        let result = new CreateProfilePictureUploadDTO();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["contentType"] = this.contentType !== undefined ? this.contentType : <any>null;
-        return data;
-    }
-}
-
-export interface ICreateProfilePictureUploadDTO {
-    contentType?: string;
+export interface IAcceptTermsDTO {
+    /** The version the player was shown. It must be the current one. */
+    termsVersion?: string;
 }
 
 export class ResponseBaseModelOfOperationAcceptedModel implements IResponseBaseModelOfOperationAcceptedModel {
@@ -1186,10 +1167,12 @@ export interface IOperationAcceptedModel {
     status?: string;
 }
 
-export class UpdateProfilePictureDTO implements IUpdateProfilePictureDTO {
-    objectKey?: string;
+export class ResponseBaseModelOfReportReceivedModel implements IResponseBaseModelOfReportReceivedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ReportReceivedModel | null;
 
-    constructor(data?: IUpdateProfilePictureDTO) {
+    constructor(data?: IResponseBaseModelOfReportReceivedModel) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -1200,26 +1183,150 @@ export class UpdateProfilePictureDTO implements IUpdateProfilePictureDTO {
 
     init(_data?: any) {
         if (_data) {
-            this.objectKey = _data["objectKey"] !== undefined ? _data["objectKey"] : <any>null;
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? ReportReceivedModel.fromJS(_data["result"]) : <any>null;
         }
     }
 
-    static fromJS(data: any): UpdateProfilePictureDTO {
+    static fromJS(data: any): ResponseBaseModelOfReportReceivedModel {
         data = typeof data === 'object' ? data : {};
-        let result = new UpdateProfilePictureDTO();
+        let result = new ResponseBaseModelOfReportReceivedModel();
         result.init(data);
         return result;
     }
 
     toJSON(data?: any) {
         data = typeof data === 'object' ? data : {};
-        data["objectKey"] = this.objectKey !== undefined ? this.objectKey : <any>null;
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
         return data;
     }
 }
 
-export interface IUpdateProfilePictureDTO {
-    objectKey?: string;
+export interface IResponseBaseModelOfReportReceivedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ReportReceivedModel | null;
+}
+
+/** The same answer for a new report and a repeated one, so a player can't tell how a report was counted. */
+export class ReportReceivedModel implements IReportReceivedModel {
+    status?: string;
+
+    constructor(data?: IReportReceivedModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.status = _data["status"] !== undefined ? _data["status"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ReportReceivedModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportReceivedModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["status"] = this.status !== undefined ? this.status : <any>null;
+        return data;
+    }
+}
+
+/** The same answer for a new report and a repeated one, so a player can't tell how a report was counted. */
+export interface IReportReceivedModel {
+    status?: string;
+}
+
+export class CreateReportDTO implements ICreateReportDTO {
+    targetUserId?: string;
+    /** USERNAME or CELEBRATION_MESSAGE. */
+    reason?: string;
+
+    constructor(data?: ICreateReportDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.targetUserId = _data["targetUserId"] !== undefined ? _data["targetUserId"] : <any>null;
+            this.reason = _data["reason"] !== undefined ? _data["reason"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): CreateReportDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateReportDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["targetUserId"] = this.targetUserId !== undefined ? this.targetUserId : <any>null;
+        data["reason"] = this.reason !== undefined ? this.reason : <any>null;
+        return data;
+    }
+}
+
+export interface ICreateReportDTO {
+    targetUserId?: string;
+    /** USERNAME or CELEBRATION_MESSAGE. */
+    reason?: string;
+}
+
+export class UpdateCelebrationMessageDTO implements IUpdateCelebrationMessageDTO {
+    /** The new message. Null, empty or only whitespace clears it. */
+    message?: string | null;
+
+    constructor(data?: IUpdateCelebrationMessageDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): UpdateCelebrationMessageDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateCelebrationMessageDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        return data;
+    }
+}
+
+export interface IUpdateCelebrationMessageDTO {
+    /** The new message. Null, empty or only whitespace clears it. */
+    message?: string | null;
 }
 
 export class SwaggerException extends Error {

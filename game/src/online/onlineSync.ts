@@ -1,6 +1,6 @@
 import { ONLINE } from '../config/apiConfig.ts';
 import type { ApiFailure, ApiResult } from './apiCall.ts';
-import { loadGuest, saveGuest, type KeyValueStorage } from './guestStore.ts';
+import { clearGuest, loadGuest, saveGuest, type KeyValueStorage } from './guestStore.ts';
 import { newUsername } from './identity.ts';
 import type { QueuedRun, RunQueue } from './runQueue.ts';
 
@@ -41,6 +41,8 @@ export class OnlineSync {
   private hardWait = false; // the API asked for this wait (429): not shortened by coming online
   private timer: unknown = null;
   state: SyncState = 'idle';
+  // Registering was told this device's old guest is still being deleted (for the panels).
+  deletionPending = false;
 
   constructor(deps: SyncDeps) {
     this.deps = deps;
@@ -110,6 +112,20 @@ export class OnlineSync {
     this.backoff(failure?.kind === 'rateLimited' ? failure.retryAfterMs : null);
   }
 
+  // This device starts as a new guest: delete my data, or the API no longer has the stored
+  // guest (owner, 2026-11-04). Its waiting runs go with it. Nothing the old guest was backing
+  // off for still applies, and a kick while this is running comes back round to register.
+  startOver(): void {
+    clearGuest(this.storage);
+    this.deps.queue.clear();
+    this.failures = 0;
+    this.notBefore = 0;
+    this.hardWait = false;
+    if (this.timer !== null) this.clearTimer(this.timer);
+    this.timer = null;
+    this.kick();
+  }
+
   private markUnusable(): void {
     saveGuest({ ...loadGuest(this.storage), unusable: true }, this.storage);
     this.state = 'unusable';
@@ -125,6 +141,7 @@ export class OnlineSync {
       if (!run) return;
       if (!first) await new Promise<void>((done) => this.setTimer(done, ONLINE.retry.sendGapMs));
       first = false;
+      if (loadGuest(this.storage).userId !== userId) return void (this.again = true); // started over meanwhile
       const result = await api.submitRun(deviceId!, userId, run);
       if (result.ok) {
         if (result.value === null) return this.retryLater(null);
@@ -134,8 +151,12 @@ export class OnlineSync {
       }
       const { failure } = result;
       if (failure.kind === 'invalid') queue.remove(run.runId);
-      else if (failure.kind === 'mismatch' || failure.kind === 'notFound') return this.markUnusable();
-      else return this.retryLater(failure);
+      else if (failure.kind === 'mismatch') return this.markUnusable();
+      else if (failure.kind === 'notFound' && failure.code === 'USER_NOT_FOUND') {
+        if (loadGuest(this.storage).userId === userId) this.startOver();
+        else this.again = true;
+        return;
+      } else return this.retryLater(failure);
     }
   }
 
@@ -158,6 +179,7 @@ export class OnlineSync {
       const username = guest.pendingUsername ?? newUsername(this.random);
       saveGuest({ ...guest, pendingUsername: username }, this.storage);
       const result = await api.register(deviceId, username, country);
+      this.deletionPending = !result.ok && result.failure.kind === 'deletionPending';
       if (result.ok) {
         // The API's answer is the truth: a device already registered gets its existing guest
         // back, whatever name and country were sent.

@@ -16,12 +16,17 @@ export const ONLINE = {
   // Failed requests wait baseMs, doubling up to maxMs, plus up to `jitter` of that wait;
   // sends are at least sendGapMs apart.
   retry: { baseMs: 30_000, maxMs: 900_000, jitter: 0.25, sendGapMs: 1_000 },
-  picture: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 25 * 1024 * 1024, pollTimes: 8, pollDelayMs: 4_000 },
   pageSize: { leaderboard: 50, history: 20 },
+  // The size a player's picture is drawn at, once per picture (ui/profilePictures.ts).
+  pictureBakePx: 240,
   // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the
   // size the player's picture is cut to a circle at.
   buttons: { size: 72, margin: 16, pictureBakePx: 144, name: { fontSize: 28, gap: 12, strokePx: 5 } },
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
+  // Where the terms are read (owner, 2026-11-04; the page isn't up yet).
+  termsUrl: 'https://migslab.com/onemorestep/terms',
+  // The web page for deleting data: hidden until it has an address (owner, 2026-11-04).
+  deletionPageUrl: null as string | null,
   // The API's limit for a celebration message.
   messageMaxChars: 60,
   copy: {
@@ -32,7 +37,6 @@ export const ONLINE = {
       title: 'PROFILE',
       tabProfile: 'PROFILE',
       tabRuns: 'MY RUNS',
-      changePicture: 'CHANGE PICTURE',
       name: 'Name',
       save: 'SAVE',
       country: 'Country',
@@ -41,9 +45,32 @@ export const ONLINE = {
       nameRule: 'Use 3 to 16 letters, digits or underscores.',
       nameTaken: 'That name is taken. Try another.',
       nameNotAllowed: "That name isn't allowed. Try another.",
+      tooLarge: 'That was too long to send.',
       message: 'Celebration message',
       messagePlaceholder: 'Shown on the leaderboards',
       messageCleared: 'Message removed.',
+      nameHidden: "Your name was reported, so others see this one until it's reviewed. Choose a different name and it shows straight away.",
+      messageHidden: "Your message was reported, so it's hidden until it's reviewed. Write a different one and it shows straight away.",
+      deleteData: 'DELETE MY DATA',
+      deleteWeb: 'Delete on the web',
+      deleteConfirm: {
+        title: 'Delete your online data?',
+        body: "This removes your name, message, picture, runs and leaderboard rows from our servers. It can't be undone.",
+        keeps: 'Your game progress on this device stays. You will start again online as a new player.',
+        confirm: 'DELETE',
+        keep: 'KEEP MY DATA',
+      },
+      deleting: 'Your data is being removed. You will start again online as a new player soon.',
+      terms: {
+        title: 'Before you type',
+        body: 'Your name and message can be seen by everyone playing. Agree to the terms to use your own.',
+        safety: "Stay safe: never share your real name, address, school, phone number or passwords. Be kind. Other players can report what you write.",
+        read: 'Read the terms',
+        accept: 'I AGREE',
+        notNow: 'NOT NOW',
+        changed: 'The terms just changed. Read them again.',
+        declined: 'You need to agree to the terms for that.',
+      },
       messageErrors: {
         MESSAGE_TOO_LONG: 'That message is over the limit.',
         MESSAGE_INVALID_CHARACTERS: 'Use one line, without special characters.',
@@ -55,14 +82,6 @@ export const ONLINE = {
       unusable: "This profile can't be used on this device. You can still play and see the leaderboards.",
       noStorage: "This device can't save a profile, so your climbs stay on this device.",
       notReady: "Your profile isn't ready yet. It will be once you're online.",
-      picture: {
-        uploading: 'Sending your picture…',
-        tryAnother: "That picture didn't work. Try another picture.",
-        badFile: 'Pick a JPEG, PNG or WebP picture.',
-        tooBig: 'That picture is too big. The limit is 25 MB.',
-        failed: "Couldn't send the picture. Try again.",
-        unusable: "This profile can't be used on this device.",
-      },
     },
     runs: {
       empty: 'No climbs sent yet. Finish a climb!',
@@ -81,10 +100,24 @@ export const ONLINE = {
       you: 'YOU',
       messageFrom: (name: string) => `Message from ${name}`,
       noCountry: '—',
+      more: (name: string) => `Options for ${name}`,
+      reportName: 'REPORT NAME',
+      reportMessage: 'REPORT MESSAGE',
+      block: 'BLOCK',
+      unblock: 'UNBLOCK',
+      blocked: 'Blocked player',
+      blockNote: "Block hides this player's name, message and picture on this device.",
+      unblockNote: "You've blocked this player on this device.",
+      thanks: 'Thanks for telling us.',
+      reportGone: "That player isn't here any more.",
+      reportNothing: "There's nothing to report there any more.",
+      back: 'BACK',
     },
     failure: {
       offline: "Can't reach the server. Check your connection and try again.",
       busy: 'Too many tries. Wait a moment and try again.',
+      conflict: "That didn't save because something changed. Try again.",
+      server: 'Something went wrong on our side. Try again soon.',
     },
   },
 } as const;

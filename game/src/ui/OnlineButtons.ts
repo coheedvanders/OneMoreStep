@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import { ONLINE } from '../config/apiConfig';
 import { OPENING } from '../config/openingConfig';
-import { getProfile } from '../online/online';
+import { getProfile, myUserId } from '../online/online';
+import { profilePictureUrl } from './profilePictures';
 
 // The two round buttons on world selection (owner, 2026-11-02; GAME_DESIGN.md §10.6), in the
 // top corners above the title: left the player's picture (Profile) with their username beside it (2026-11-03), right a cup
-// (Leaderboards). Icons drawn in code (no art for them). The picture loads in the background
-// and the drawn icon stays if it can't. Its link expires after an hour, so it's fetched each
-// time; only the picture cut to a circle is kept, as a texture. Look TEMPORARY.
+// (Leaderboards). Icons drawn in code (no art for them). The picture comes from the profile's
+// profilePictureRef; the drawn icon stays for a missing or unknown one. Only the picture cut to
+// a circle is kept, as a texture. Look TEMPORARY.
 
 const PICTURE_TEXTURE = 'online-profile-picture';
 const FILL = 0xfff6e6;
@@ -89,18 +90,27 @@ export class OnlineButtons {
   refresh(): void {
     void getProfile().then((result) => {
       if (!this.alive) return;
-      if (result.ok && result.value?.username) {
+      // No guest any more (their data was deleted): nothing of theirs stays up.
+      if (!myUserId()) {
+        lastUsername = '';
+        this.showName();
+        this.clearPicture();
+        return;
+      }
+      if (!result.ok) return; // offline: what's showing stays
+      if (result.value?.username) {
         lastUsername = result.value.username;
         this.showName();
       }
-      const url = result.ok ? result.value?.profilePictureUrl : null;
-      if (!url) return;
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.onload = () => {
-        if (this.alive) this.bake(image);
-      };
-      image.src = url;
+      void profilePictureUrl(result.value?.profilePictureRef).then((url) => {
+        if (!this.alive) return;
+        if (!url) return this.clearPicture();
+        const image = new Image();
+        image.onload = () => {
+          if (this.alive) this.bake(image);
+        };
+        image.src = url;
+      });
     });
   }
 
@@ -116,12 +126,16 @@ export class OnlineButtons {
     context.clip();
     const side = Math.min(image.width, image.height);
     context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, px, px);
+    this.clearPicture();
+    this.scene.textures.addCanvas(PICTURE_TEXTURE, canvas);
+    this.showPicture();
+  }
+
+  private clearPicture(): void {
     this.picture?.destroy();
     this.picture = null;
     const { textures } = this.scene;
     if (textures.exists(PICTURE_TEXTURE)) textures.remove(PICTURE_TEXTURE);
-    textures.addCanvas(PICTURE_TEXTURE, canvas);
-    this.showPicture();
   }
 
   private showPicture(): void {

@@ -45,6 +45,7 @@ export interface GameContent {
     manaFlask: { image: string; visibleBox: Rect };
     doubleJump: { image: string; visibleBox: Rect };
   };
+  profilePictures: Record<string, ProfilePicture>;
   // The combo aura (assets/aura, owner 2026-10-23), optional: three six-pose loop
   // sheets, one per combo stage, with equal frame boxes centred on each pose's ring;
   // `ringHole` is the ring's inner diameter in source px (it sizes the aura to the pet).
@@ -380,9 +381,24 @@ export interface WorldContent {
   music?: { climb?: string };
 }
 
+// A player's picture (owner, 2026-11-04): a square of existing art on a background colour,
+// named by the API's profilePictureRef. The names are this map's own: exact and
+// case-sensitive, nothing to do with the pets list. TEMPORARY values, until the owner's asset.
+export interface ProfilePicture {
+  image: string;
+  box: Rect;
+  background: string;
+}
+
+// The name's picture, or null for a missing or unknown one: the caller draws its fallback.
+// Only the map's own keys count, so "constructor" or "__proto__" find nothing.
+export function profilePictureOf(pictures: Record<string, ProfilePicture>, ref: string | null | undefined): ProfilePicture | null {
+  return typeof ref === 'string' && Object.hasOwn(pictures, ref) ? pictures[ref] : null;
+}
+
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
-  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];
+  return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...Object.values(g.profilePictures).map((p) => p.image), ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];
 }
 
 export function petAssetPaths(p: PetContent): string[] {
@@ -671,6 +687,21 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
       else {
         asset(p, icon, 'image', `items.${key}`);
         rect(p, icon.visibleBox, `items.${key}.visibleBox`);
+      }
+    }
+  }
+  const pictures = g.profilePictures;
+  if (!isObj(pictures) || Object.keys(pictures).length === 0) p.add('profilePictures', 'should be an object with at least one picture');
+  else {
+    for (const [name, picture] of Object.entries(pictures)) {
+      const path = `profilePictures.${name}`;
+      // What the API accepts as a name.
+      if (name.length > 64 || /[,/\\:]/.test(name)) p.add(path, 'a name is at most 64 characters, with no comma, /, \\ or :');
+      if (!isObj(picture)) p.add(path, 'should be an object');
+      else {
+        asset(p, picture, 'image', path);
+        rect(p, picture.box, `${path}.box`);
+        if (!isStr(picture.background) || !/^#[0-9a-f]{6}$/i.test(picture.background)) p.add(`${path}.background`, 'should be a colour like "#bfe3c8"');
       }
     }
   }

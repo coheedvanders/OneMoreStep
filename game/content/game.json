@@ -28,6 +28,14 @@
     "manaFlask": { "image": "item/mana-flask.png", "visibleBox": [451, 215, 1598, 1816] },
     "doubleJump": { "image": "item/double-jump.png", "visibleBox": [493, 371, 1559, 1713] }
   },
+  "profilePictures": {
+    "choco": { "image": "pets/choco/choco-idle.png", "box": [215, 600, 495, 880], "background": "#f7e3b5" },
+    "boba": { "image": "pets/boba/boba-idle.png", "box": [151, 455, 550, 854], "background": "#bfe3c8" },
+    "baggus": { "image": "npc/baggus/baggus-standing.png", "box": [151, 420, 358, 627], "background": "#bcdff0" },
+    "coral": { "image": "npc/coral/coral-standing.png", "box": [124, 482, 413, 771], "background": "#f9d8c4" },
+    "espi": { "image": "npc/espi/espi-standing.png", "box": [158, 316, 447, 605], "background": "#d9e7c4" },
+    "joji": { "image": "npc/joji/joji-standing.png", "box": [186, 427, 502, 743], "background": "#d9cdf0" }
+  },
   "aura": {
     "ringHole": 220,
     "min": { "image": "aura/aura-min.png", "fps": 10, "frames": [[3, 522, 461, 1012], [457, 522, 915, 1012], [918, 521, 1376, 1011], [1376, 520, 1834, 1010], [1837, 521, 2295, 1011], [2290, 522, 2748, 1012]] },

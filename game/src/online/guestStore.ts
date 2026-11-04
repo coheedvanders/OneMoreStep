@@ -14,13 +14,13 @@ export interface StoredGuest {
   userId: string | null;
   // The name being registered: kept so a retry after a lost response asks for the same one.
   pendingUsername: string | null;
-  // The API said 403 or 404 for this guest: nothing is sent any more (owner, 2026-11-02).
+  // The API said 403 DEVICE_MISMATCH for this guest: nothing is sent any more (owner, 2026-11-02).
   unusable: boolean;
 }
 
 const EMPTY: StoredGuest = { userId: null, pendingUsername: null, unusable: false };
 
-export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export function defaultStorage(): KeyValueStorage | null {
   try {
@@ -83,5 +83,15 @@ export function saveGuest(guest: StoredGuest, storage: KeyValueStorage | null = 
     return true;
   } catch {
     return false;
+  }
+}
+
+// Forgets the guest, here and in the Android app's native copy: the packaged app's mirror
+// (state/savesMirror.ts) passes a removeItem on. The device ID stays: it's permanent.
+export function clearGuest(storage: KeyValueStorage | null = defaultStorage()): void {
+  try {
+    storage?.removeItem(GUEST_KEY);
+  } catch {
+    // Blocked storage has no guest to forget.
   }
 }

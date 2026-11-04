@@ -6,6 +6,7 @@ import {
   crossCheck,
   gameAssetPaths,
   petAssetPaths,
+  profilePictureOf,
   validateGame,
   npcAssetPaths,
   npcProblems,
@@ -51,6 +52,42 @@ test('content files validate, and ids match their folders', () => {
   for (const id of dirs('game/content/worlds/')) assert.equal(worlds.find((w) => w.id === id)?.id, id, `content/worlds/${id}: world.json id should be "${id}"`);
   for (const id of dirs('game/content/pets/')) assert.equal(pets.find((p) => p.id === id)?.id, id, `content/pets/${id}: pet.json id should be "${id}"`);
   assert.deepEqual(crossCheck(game, worlds, pets), []);
+});
+
+test('profile pictures: all six characters, with names the API accepts and boxes that fit', () => {
+  const names = Object.keys(game.profilePictures).sort();
+  assert.deepEqual(names, ['baggus', 'boba', 'choco', 'coral', 'espi', 'joji']);
+  for (const name of names) {
+    assert.ok(name.length <= 64 && !/[,/\\:]/.test(name), name);
+    const { image, box } = game.profilePictures[name];
+    assertBoxesFit(image, [box], `profilePictures.${name}`);
+    assert.equal(box[2] - box[0], box[3] - box[1], `profilePictures.${name} should be square`);
+  }
+});
+
+test('profile pictures: an exact, case-sensitive key into the map, or nothing', () => {
+  const { profilePictures: map } = game;
+  assert.equal(profilePictureOf(map, 'choco'), map.choco);
+  for (const ref of [null, undefined, '', 'Choco', 'CHOCO', 'choco ', 'pawquake', 'constructor', '__proto__', 'toString', '../choco']) assert.equal(profilePictureOf(map, ref), null, String(ref));
+});
+
+test('profile pictures: a name the API would refuse, a bad box or a bad colour fails validation', () => {
+  const copy = () => JSON.parse(JSON.stringify(game));
+  const picture = { image: 'pets/choco/choco-idle.png', box: [0, 0, 10, 10], background: '#ffffff' };
+  for (const name of ['a,b', 'a/b', 'a\\b', 'a:b', 'x'.repeat(65)]) {
+    const g = copy();
+    g.profilePictures[name] = picture;
+    assert.throws(() => validateGame(g, 'broken.json'), /profilePictures/, name);
+  }
+  const box = copy();
+  box.profilePictures.choco.box = [1, 2];
+  assert.throws(() => validateGame(box, 'broken.json'), /profilePictures\.choco\.box/);
+  const colour = copy();
+  colour.profilePictures.choco.background = 'red';
+  assert.throws(() => validateGame(colour, 'broken.json'), /profilePictures\.choco\.background/);
+  const none = copy();
+  delete none.profilePictures;
+  assert.throws(() => validateGame(none, 'broken.json'), /profilePictures/);
 });
 
 test('dialogue validates, belongs to its world, and every pet speaks', () => {
