@@ -194,7 +194,7 @@ export class IssuesScreen {
     };
     this.controls.replaceChildren(
       el('h2', {}, 'Issues and suggestions'),
-      el('p', { className: 'muted' }, 'Private messages from players. Nothing filters them, and they may hold personal details: if one does, delete it.'),
+      el('p', { className: 'muted' }, 'Private messages from players. Nothing filters them, and they may hold personal details: if one does, delete it. Resolved messages expire after 90 days, and a player’s messages go when their data is deleted.'),
       el('div', { className: 'row' }, el('div', { className: 'tabs' }, ...ISSUE_STATUSES.map(statusButton)), button('Refresh', () => void this.reload())),
     );
   }
