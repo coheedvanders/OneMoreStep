@@ -181,7 +181,7 @@ function adb(...args) {
 function install() {
   if (!existsSync(APK)) throw new Error('No APK yet: run npm run android:build first.');
   adb('install', '-r', `"${APK}"`);
-  adb('shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`);
+  adb('shell', 'am', 'start', '-n', `${APP_ID}.debug/${APP_ID}.MainActivity`);
 }
 
 const command = process.argv[2];

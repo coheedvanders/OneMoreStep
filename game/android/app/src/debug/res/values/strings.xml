@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The debug app installs next to the Play version (applicationIdSuffix), so it gets its own name. -->
+<resources>
+    <string name="app_name">OMS Dev</string>
+    <string name="title_activity_main">OMS Dev</string>
+</resources>
