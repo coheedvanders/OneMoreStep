@@ -19,7 +19,7 @@ export const RUN = {
   // and treats, turns sun rays behind the card and has the pet celebrate on it. Sizes in
   // logical px, times in ms. TEMPORARY look and values.
   gameOver: {
-    card: { width: 600, height: 560, radius: 40 },
+    card: { width: 600, height: 660, radius: 40 },
     countMs: { min: 450, perFloor: 2, max: 1300 }, // the floor's count-up
     nearMiss: { floors: 10, share: 0.1 }, // within this many floors (or share of the best): "SO CLOSE!"
     confetti: { count: 46, speed: [420, 900], gravity: 1100, lifeMs: 1700, size: [8, 16] },
@@ -28,7 +28,10 @@ export const RUN = {
     petScale: 1.15, // the pet standing on the card, × its in-run size
     // The play-again pill (its centre below the card's) and its label, shrunk to fit
     // inside `padX` from each end when a phone's font draws it wider (owner, 2026-10-31).
-    pill: { dy: 168, width: 460, height: 104, labelSize: 52, padX: 34 },
+    pill: { dy: 138, width: 460, height: 104, labelSize: 52, padX: 34 },
+    // VIEW LEADERBOARD under it, smaller (owner, 2026-11-04), and the line under them.
+    boards: { dy: 232, width: 320, height: 68, labelSize: 30, padX: 24 },
+    sublineDy: { withBoards: 298, alone: 228 },
     colors: { confetti: [0x9be3c4, 0xfff3d6, 0xff8fa3, 0x9fd0ff, 0xf6c453, 0xc9b6ff], ribbon: 0xff8fa3, ribbonTail: 0xe86a82, rays: 0xffe08a, pill: 0x3f7a5a },
   },
   retryGuardMs: 300,
@@ -121,7 +124,7 @@ export const RUN = {
       again: 'ONE MORE STEP!',
       toBeat: (floors: number, close: boolean) => `${close ? 'Just ' : ''}${floors} floor${floors === 1 ? '' : 's'} to beat your best!`,
       higher: 'Can you climb even higher?',
-      tap: 'Tap anywhere to climb again',
+      boards: 'VIEW LEADERBOARD',
     },
     platform: 'PLATFORM',
     best: 'BEST',

@@ -90,7 +90,8 @@ import { AbilityHud } from '../ui/AbilityHud';
 import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { GameOverPanel } from '../ui/GameOverPanel';
-import { reportRun } from '../online/online';
+import { LeaderboardPanel } from '../ui/LeaderboardPanel';
+import { onlineEnabled, reportRun } from '../online/online';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
@@ -243,6 +244,7 @@ export class ClimbScene extends Phaser.Scene {
   private foundPanel?: AtlasFoundPanel;
   private atlasBook?: AtlasBook;
   private gameOver?: GameOverPanel;
+  private boardsPanel?: LeaderboardPanel;
   // The chaser bees and their schedule, the side anchors already landed on, and the
   // ultimate orbs they shook loose (owner, 2026-10-26).
   private bees!: ChaserBees;
@@ -338,6 +340,7 @@ export class ClimbScene extends Phaser.Scene {
     this.foundPanel = undefined;
     this.atlasBook = undefined;
     this.gameOver = undefined;
+    this.boardsPanel = undefined;
     const startAt = Math.min(this.data_.startAt ?? 0, this.climb.platforms.length);
     const worldHeight = BASE_Y + FLOOR_FROM_BOTTOM;
     this.physics.world.setBounds(0, 0, LOGICAL_WIDTH, worldHeight);
@@ -1609,9 +1612,10 @@ export class ClimbScene extends Phaser.Scene {
         newBest: keepsRecords && state.isNewBest,
         pet: this.pet.petId,
         treat: this.itemArt.treat,
+        boards: !this.practice && onlineEnabled(),
       });
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
-      // One tap (or Space/Enter) starts a new run (a new best's stamp is seen first).
+      // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
       this.time.delayedCall(this.gameOver.readyInMs, () => {
         // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
         let restarted = false;
@@ -1622,17 +1626,24 @@ export class ClimbScene extends Phaser.Scene {
         };
         let pressed = false;
         const retry = () => {
-          if (pressed) return;
+          if (pressed || this.boardsPanel) return;
           pressed = true;
           if (!retryVideoReady(keepsRecords && state.isNewBest)) return go();
           void showVideo(this.game).then(go);
           this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
         };
-        this.input.once(Phaser.Input.Events.POINTER_DOWN, retry);
-        this.input.keyboard?.once('keydown-SPACE', retry);
-        this.input.keyboard?.once('keydown-ENTER', retry);
+        this.gameOver?.enable({ again: retry, boards: () => this.openBoards() });
+        this.input.keyboard?.on('keydown-SPACE', retry);
+        this.input.keyboard?.on('keydown-ENTER', retry);
       });
     });
+  }
+
+  // The leaderboard of the climb type just played, over the game-over screen.
+  private openBoards(): void {
+    if (this.boardsPanel) return;
+    const world = currentWorld();
+    this.boardsPanel = new LeaderboardPanel(world.id, world.name, () => (this.boardsPanel = undefined), this.mode === 'endless' ? 'Endless' : 'Atlas');
   }
 
   // The run's best floor, best combo and time, saved for the world (once; a test-play

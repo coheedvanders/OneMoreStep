@@ -152,10 +152,10 @@ export class OnlinePanel {
   }
 
   // Tabs under the head; pressing one calls onTab with its index (the first is shown by the caller).
-  tabs(labels: string[], onTab: (index: number) => void): void {
+  tabs(labels: string[], onTab: (index: number) => void, active = 0): void {
     const bar = el('div', 'tabs');
     const buttons = labels.map((label, i) => {
-      const button = el('button', i === 0 ? 'on' : '', label);
+      const button = el('button', i === active ? 'on' : '', label);
       button.addEventListener('click', () => {
         buttons.forEach((b, j) => b.classList.toggle('on', j === i));
         onTab(i);

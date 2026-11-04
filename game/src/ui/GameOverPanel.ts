@@ -20,7 +20,8 @@ import type { ItemArt } from './itemArt';
 //   short of the best, and the line under the button says how many floors would have
 //   beaten it. Near misses are the strongest pull to try again in the studies we found.
 // - The call to play again is the game's own name, ONE MORE STEP!, on a big breathing
-//   button; a tap anywhere still starts the next run at once (the run loop's rule).
+//   button, the only tap that starts the next run (owner, 2026-11-04); VIEW LEADERBOARD,
+//   smaller, sits under it.
 // - A new best is a moment: the count turns gold as it passes the old best, a coral
 //   ribbon stamps NEW BEST! onto the card with a jolt, pastel confetti bursts from it in
 //   straight lines (a burst reads cleanly that way), treats (the game's own art) fly out
@@ -40,13 +41,17 @@ export interface GameOverInfo {
   newBest: boolean;
   pet: PetId;
   treat: ItemArt['treat'];
+  // Whether this run has a leaderboard to show (online, not practice).
+  boards: boolean;
 }
 
 export class GameOverPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly celebrate: boolean;
   private readonly fx: Celebration;
-  // When a tap may start the next run (a new best's stamp is seen first).
+  private readonly again: Phaser.GameObjects.Container;
+  private readonly boards: Phaser.GameObjects.Container | null;
+  // When the buttons start to work (a new best's stamp is seen first).
   readonly readyInMs: number;
 
   constructor(scene: Phaser.Scene, info: GameOverInfo) {
@@ -96,26 +101,29 @@ export class GameOverPanel {
     fitWidth(headline, w - 80);
     card.add(headline);
 
-    const floorLabel = hudText(scene, copy.floor, 30, '#c9b49a').setOrigin(0.5).setPosition(0, -110);
-    const number = hudText(scene, '0', 150, '#fff6e6').setOrigin(0.5).setPosition(0, -30);
-    const time = hudText(scene, `${copy.time}  ${formatRunTime(info.timeMs)}`, 40, '#bfe6ff').setOrigin(0.5).setPosition(0, 70).setAlpha(0);
+    const floorLabel = hudText(scene, copy.floor, 30, '#c9b49a').setOrigin(0.5).setPosition(0, -140);
+    const number = hudText(scene, '0', 150, '#fff6e6').setOrigin(0.5).setPosition(0, -60);
+    const time = hudText(scene, `${copy.time}  ${formatRunTime(info.timeMs)}`, 40, '#bfe6ff').setOrigin(0.5).setPosition(0, 40).setAlpha(0);
     fitWidth(time, w - 80);
     card.add([floorLabel, number, time]);
 
-    // The button to play again (the whole screen takes the tap; this is where to look).
-    // Its label always inside it (owner, 2026-10-31: it spilled out on an iPhone).
-    const pc = cfg.pill;
-    const pill = scene.add.container(0, pc.dy).setAlpha(0);
-    const pillBg = scene.add.graphics();
-    pillBg.fillStyle(cfg.colors.pill, 1).fillRoundedRect(-pc.width / 2, -pc.height / 2, pc.width, pc.height, pc.height / 2);
-    pillBg.lineStyle(6, 0xfff6e6, 1).strokeRoundedRect(-pc.width / 2, -pc.height / 2, pc.width, pc.height, pc.height / 2);
-    pill.add([pillBg, fitWidth(hudText(scene, copy.again, pc.labelSize, '#ffffff').setOrigin(0.5), pc.width - pc.padX * 2)]);
-    const under = gap !== null ? copy.toBeat(gap + 1, close) : this.celebrate ? copy.higher : copy.tap;
+    // The buttons. Their labels always inside them (owner, 2026-10-31: one spilled out on an iPhone).
+    const button = (size: { dy: number; width: number; height: number; labelSize: number; padX: number }, label: string) => {
+      const out = scene.add.container(0, size.dy).setAlpha(0).setSize(size.width, size.height);
+      const bg = scene.add.graphics();
+      bg.fillStyle(cfg.colors.pill, 1).fillRoundedRect(-size.width / 2, -size.height / 2, size.width, size.height, size.height / 2);
+      bg.lineStyle(6, 0xfff6e6, 1).strokeRoundedRect(-size.width / 2, -size.height / 2, size.width, size.height, size.height / 2);
+      out.add([bg, fitWidth(hudText(scene, label, size.labelSize, '#ffffff').setOrigin(0.5), size.width - size.padX * 2)]);
+      return out;
+    };
+    const pill = (this.again = button(cfg.pill, copy.again));
+    this.boards = info.boards ? button(cfg.boards, copy.boards) : null;
+    const under = gap !== null ? copy.toBeat(gap + 1, close) : this.celebrate ? copy.higher : '';
     const subline = scene.add
-      .text(0, 246, under, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: '26px', color: close ? '#c98a00' : '#7a6a55', align: 'center', wordWrap: { width: w - 60 } })
+      .text(0, info.boards ? cfg.sublineDy.withBoards : cfg.sublineDy.alone, under, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: '26px', color: close ? '#c98a00' : '#7a6a55', align: 'center', wordWrap: { width: w - 60 } })
       .setOrigin(0.5)
       .setAlpha(0);
-    card.add([pill, subline]);
+    card.add([pill, ...(this.boards ? [this.boards] : []), subline]);
 
     // The card pops in.
     card.setScale(0.6).setAlpha(0);
@@ -142,8 +150,8 @@ export class GameOverPanel {
       onComplete: () => {
         number.setText(String(info.platform));
         scene.tweens.add({ targets: number, scale: 1.18, duration: 110, yoyo: true, ease: 'Quad.Out' });
-        scene.tweens.add({ targets: time, alpha: 1, y: { from: 92, to: 70 }, duration: 260, ease: 'Quad.Out' });
-        scene.tweens.add({ targets: [pill, subline], alpha: 1, duration: 260, delay: 120 });
+        scene.tweens.add({ targets: time, alpha: 1, y: { from: 62, to: 40 }, duration: 260, ease: 'Quad.Out' });
+        scene.tweens.add({ targets: [pill, ...(this.boards ? [this.boards] : []), subline], alpha: 1, duration: 260, delay: 120 });
         scene.tweens.add({ targets: pill, scale: 1.06, duration: 620, delay: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
         // The new best's moment: the ribbon stamps NEW BEST! on where the headline is.
         if (this.celebrate) this.fx.stamp(headline.y, RUN.copy.newBest);
@@ -152,6 +160,15 @@ export class GameOverPanel {
 
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
     this.layout(scene.scale.width, scene.scale.height);
+  }
+
+  // Makes the buttons work. Scroll factor 0 on each: a press is tested against the camera.
+  enable(handlers: { again: () => void; boards: () => void }): void {
+    const live = (target: Phaser.GameObjects.Container, press: () => void) => {
+      target.setScrollFactor(0, 0).setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.POINTER_DOWN, press);
+    };
+    live(this.again, handlers.again);
+    if (this.boards) live(this.boards, handlers.boards);
   }
 
   layout(width: number, height: number): void {
