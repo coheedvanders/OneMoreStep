@@ -19,6 +19,9 @@ export const ONLINE = {
   pageSize: { leaderboard: 50, history: 20 },
   // The API shows each board's top 500 only (owner, 2026-11-04).
   boardTop: 500,
+  // How long the player's own change is laid over their board row. The API caches pages for about
+  // 30 seconds; after this the board's own values show, such as a name hidden since (2026-11-04).
+  myChangeOverBoardMs: 60_000,
   // The size a player's picture is drawn at, once per picture (ui/profilePictures.ts).
   pictureBakePx: 400,
   // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the

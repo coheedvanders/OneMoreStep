@@ -870,3 +870,7 @@ The summary's text before Milestone 9z13 (the ramp was `PLACEMENT.rules.ramp` `{
 
 - **Errors (`apiCall.ts`):** the generated clients throw only the parsed body, losing status and headers, and a SyntaxError on non-JSON. `callApi` gives each call its own `http` object (the clients' constructor argument) that notes them. 400 drops the run; `DEVICE_MISMATCH` or a 404 sets `unusable` (`noteGuestFailure` for the panels' calls too; `getRun`'s 404 doesn't); a gateway 403 without `errorCode` counts as temporary. A 429's `Retry-After` is honoured; API Gateway's own throttling sends no CORS headers and looks like a network failure, so the backoff stays for that.
 - **Pictures (`picture.ts`):** `profilePictureKey` is the same for every upload, so the poll compares key + `dateTimeModified`; 8 looks 4 s apart (`ONLINE.picture`), then "try another". The link expires after an hour, so never keep it. `OnlineButtons` loads it with `Image.crossOrigin = 'anonymous'` and bakes a 144 px circle into the texture `online-profile-picture`, kept for the session; the panels use plain `<img>`, falling back to the name's first letter.
+
+## Superseded 2026-11-04: leaderboard timing before the API's cache
+
+- a new best usually shows within seconds of the 202

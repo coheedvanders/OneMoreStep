@@ -5,8 +5,8 @@ import { ONLINE } from '../config/apiConfig';
 import type { ApiFailure, ApiResult } from '../online/apiCall';
 import { BlockList } from '../online/blockStore';
 import { isGeneratedName } from '../online/identity';
-import { addPage, emptyPages, rankBar, type BoardPages } from '../online/leaderboardPages';
-import { getLeaderboard, myUserId, reportPlayer } from '../online/online';
+import { addPage, emptyPages, rankBar, withMyChange, type BoardPages } from '../online/leaderboardPages';
+import { getLeaderboard, myRecentChange, myUserId, reportPlayer } from '../online/online';
 import type { WorldType } from '../online/runQueue';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
@@ -165,9 +165,11 @@ export class LeaderboardPanel {
     this.drawBar(type);
   }
 
-  private row(type: WorldType, entry: LeaderboardEntryModel): HTMLElement {
+  private row(type: WorldType, fromBoard: LeaderboardEntryModel): HTMLElement {
     const copy = ONLINE.copy.boards;
     const me = myUserId();
+    // The board can be up to about 30 seconds behind the player's own change.
+    const entry = withMyChange(fromBoard, me, myRecentChange(), Date.now(), ONLINE.myChangeOverBoardMs);
     const mine = !!me && entry.userId === me;
     const row = el('div', mine ? 'row mine' : 'row');
     if (mine && !this.myRow) this.myRow = row;

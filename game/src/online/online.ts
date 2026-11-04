@@ -1,3 +1,4 @@
+import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
@@ -88,6 +89,16 @@ export const pendingRuns = () => queue?.pending(Date.now()) ?? [];
 // The player asked to try now (a 429's wait still holds).
 export const retryNow = () => sync?.online();
 
+// The player's latest change, in memory. A board can hold the old details for a while (the API
+// caches its pages), so the player's own row and rank bar lay this over them.
+let myChange: MyChange | null = null;
+export const myRecentChange = () => myChange;
+
+function noteMyChange(result: ApiResult<GuestProfileModel | null>): ApiResult<GuestProfileModel | null> {
+  if (result.ok && result.value) myChange = { details: result.value, at: Date.now() };
+  return result;
+}
+
 export async function getProfile(): Promise<ApiResult<GuestProfileModel | null>> {
   const me = identity();
   if (!me) return NOT_READY;
@@ -99,14 +110,14 @@ export async function changeUsername(username: string): Promise<ApiResult<GuestP
   const me = identity();
   if (!me) return NOT_READY;
   const result = noteGuestFailure(await users((c) => c.updateUsername(me.userId, me.device, new UpdateUsernameDTO({ username }))));
-  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  return noteMyChange(result.ok ? { ok: true, value: result.value?.result ?? null } : result);
 }
 
 export async function changeCountry(countryCode: string): Promise<ApiResult<GuestProfileModel | null>> {
   const me = identity();
   if (!me) return NOT_READY;
   const result = noteGuestFailure(await users((c) => c.updateProfile(me.userId, me.device, new UpdateProfileDTO({ countryCode }))));
-  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  return noteMyChange(result.ok ? { ok: true, value: result.value?.result ?? null } : result);
 }
 
 // The name always comes from the game's own list (ui/ProfilePanel.ts).
@@ -114,7 +125,7 @@ export async function changeProfilePicture(profilePictureRef: string): Promise<A
   const me = identity();
   if (!me) return NOT_READY;
   const result = noteGuestFailure(await users((c) => c.updateProfilePicture(me.userId, me.device, new UpdateProfilePictureDTO({ profilePictureRef }))));
-  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  return noteMyChange(result.ok ? { ok: true, value: result.value?.result ?? null } : result);
 }
 
 // Accepting the same version again keeps the first date.
@@ -130,7 +141,7 @@ export async function changeCelebrationMessage(message: string | null): Promise<
   const me = identity();
   if (!me) return NOT_READY;
   const result = noteGuestFailure(await users((c) => c.updateCelebrationMessage(me.userId, me.device, new UpdateCelebrationMessageDTO({ message }))));
-  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  return noteMyChange(result.ok ? { ok: true, value: result.value?.result ?? null } : result);
 }
 
 // Reports a name or message (owner, 2026-11-04). The API keeps its own copy of the text. A 404

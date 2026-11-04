@@ -1,7 +1,7 @@
 // The leaderboard's paging and "your rank" rules, with no API or DOM.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addPage, emptyPages, rankBar, type BoardEntry, type BoardPages } from '../game/src/online/leaderboardPages.ts';
+import { addPage, emptyPages, rankBar, withMyChange, type BoardEntry, type BoardPages } from '../game/src/online/leaderboardPages.ts';
 
 const row = (userId: string | null, rank: number): BoardEntry => ({ userId, rank });
 const load = (...pages: { entries?: BoardEntry[]; nextCursor?: string | null }[]): BoardPages<BoardEntry> =>
@@ -62,4 +62,39 @@ test('reaching the top counts a dropped repeat, since the API did send that rank
 test('no bar without a guest, or on a board with nothing on it', () => {
   assert.equal(rankBar(load({ entries: [row('a', 1)] }), null, 500), null);
   assert.equal(rankBar(load({ entries: [] }), 'me', 500), null);
+});
+
+const mine = { userId: 'me', rank: 7, durationMilliseconds: 90_000, username: 'Old', celebrationMessage: 'old words', profilePictureRef: 'old-1', countryCode: 'PH' };
+const change = (details: object, at = 1000) => ({ details: { userId: 'me', ...details }, at });
+
+test('a recent change shows on the own row, and rank and score stay the API\'s', () => {
+  const details = { username: 'New', celebrationMessage: 'new words', profilePictureRef: 'new-1', countryCode: 'JP', rank: 1, durationMilliseconds: 1 };
+  const row = withMyChange(mine, 'me', change(details), 1500, 60_000);
+  assert.equal(row.username, 'New');
+  assert.equal(row.celebrationMessage, 'new words');
+  assert.equal(row.profilePictureRef, 'new-1');
+  assert.equal(row.countryCode, 'JP');
+  assert.equal(row.rank, 7);
+  assert.equal(row.durationMilliseconds, 90_000);
+});
+
+test('a removed message or picture counts, and a field the response lacks keeps the board\'s', () => {
+  const row = withMyChange(mine, 'me', change({ celebrationMessage: null, profilePictureRef: null }), 1500, 60_000);
+  assert.equal(row.celebrationMessage, null);
+  assert.equal(row.profilePictureRef, null);
+  assert.equal(row.username, 'Old');
+  assert.equal(row.countryCode, 'PH');
+});
+
+test('the board\'s own values come back when the time is up', () => {
+  assert.equal(withMyChange(mine, 'me', change({ username: 'New' }, 1000), 60_999, 60_000).username, 'New');
+  assert.equal(withMyChange(mine, 'me', change({ username: 'New' }, 1000), 61_000, 60_000), mine);
+});
+
+test('only the player\'s own row, and only their own change', () => {
+  const other = { ...mine, userId: 'other' };
+  assert.equal(withMyChange(other, 'me', change({ username: 'New' }), 1500, 60_000), other);
+  assert.equal(withMyChange(mine, null, change({ username: 'New' }), 1500, 60_000), mine);
+  assert.equal(withMyChange(mine, 'me', null, 1500, 60_000), mine);
+  assert.equal(withMyChange(mine, 'me', { details: { userId: 'gone', username: 'New' }, at: 1000 }, 1500, 60_000), mine);
 });

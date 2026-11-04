@@ -53,3 +53,34 @@ export function rankBar<E extends BoardEntry>(pages: BoardPages<E>, me: string |
   if (pages.nextCursor) return { line: 'notLoaded' };
   return { line: pages.lastRank >= top ? 'notInTop' : 'notOnBoard' };
 }
+
+// The player's own details as a change just returned them. The API caches a board's pages for
+// about 30 seconds (2026-11-04), so for a while a board can hold the old ones.
+export interface MyDetails {
+  userId?: string;
+  username?: string | null;
+  celebrationMessage?: string | null;
+  profilePictureRef?: string | null;
+  countryCode?: string | null;
+}
+
+export interface MyChange {
+  details: MyDetails;
+  at: number;
+}
+
+// The player's own row with their recent change over it. Rank and score stay the API's. The
+// board's own values come back after keepMs, so a name hidden later doesn't stay up here. A null
+// is a value (a message removed), and a field the response didn't have keeps the board's.
+export function withMyChange<E extends BoardEntry & MyDetails>(entry: E, me: string | null | undefined, change: MyChange | null, now: number, keepMs: number): E {
+  if (!change || !me || entry.userId !== me || change.details.userId !== me) return entry;
+  if (now - change.at >= keepMs) return entry;
+  const { username, celebrationMessage, profilePictureRef, countryCode } = change.details;
+  return {
+    ...entry,
+    ...(username !== undefined ? { username } : {}),
+    ...(celebrationMessage !== undefined ? { celebrationMessage } : {}),
+    ...(profilePictureRef !== undefined ? { profilePictureRef } : {}),
+    ...(countryCode !== undefined ? { countryCode } : {}),
+  };
+}
