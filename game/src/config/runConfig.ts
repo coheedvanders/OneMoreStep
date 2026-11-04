@@ -229,7 +229,7 @@ export const RUN = {
     },
     menu: {
       title: 'PAUSED',
-      actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', warpWorld: 'WARP WORLD', home: 'HOME' },
+      actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', home: 'HOME' },
       switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', showNpcs: 'Show NPC', showDialogues: 'Show Dialogues', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',

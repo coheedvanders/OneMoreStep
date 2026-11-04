@@ -457,7 +457,7 @@ export class ClimbScene extends Phaser.Scene {
     this.tips = new TipBubble(this);
     // A test-play has no home, pet or world screens: only resume, restart and the switches.
     const atlas: MenuAction[] = hasAtlas(currentWorld().id) && currentWorld().atlas ? ['openAtlas'] : [];
-    const menuActions: MenuAction[] = playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'warpWorld', 'home'];
+    const menuActions: MenuAction[] = playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'home'];
     this.atlasArt = prepareAtlasArt(this);
     this.placeAtlas();
     this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), asksFirst: (a) => this.leavesStartedClimb(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);

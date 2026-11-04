@@ -418,9 +418,9 @@ The menu is a panel: **Tips**, **About**, **Update Notes** and **Issues / Sugges
 ```text
 Splash ──(~2.5 s or tap)──> Home ──(tap)──> Pet selection ──(START)──> World selection ──(ATLAS / ENDLESS)──> Gameplay
 Gameplay ──(fall)──> Game over ──(ONE MORE STEP!, a tap)──> Gameplay (new run, same world, random climb)
-Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | WARP WORLD | HOME
-          (HOME goes to world selection, not the tap-to-start screen; owner, 2026-11-04. WARP WORLD goes there too.)
-          (RESTART, CHANGE PET, WARP WORLD, HOME ask "Leave this climb?" once the timer runs; not in test-plays; owner, 2026-11-03)
+Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | HOME
+          (HOME goes to world selection, not the tap-to-start screen; owner, 2026-11-04)
+          (RESTART, CHANGE PET, HOME ask "Leave this climb?" once the timer runs; not in test-plays; owner, 2026-11-03)
 ```
 
 ### 10.5 The run's menu (**Confirmed**, owner, 2026-10-24)

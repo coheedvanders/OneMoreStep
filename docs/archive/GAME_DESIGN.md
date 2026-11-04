@@ -1141,3 +1141,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 
 - **About** is the owner's text, with the dedication to Choco and a memorial link to `https://onemorestep-adventurereader.pages.dev/for-choco`, opening in the same reader.
 - The pause menu's HOME went to the home screen.
+
+## Superseded 2026-11-04: the pause menu's WARP WORLD
+
+- Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | WARP WORLD | HOME. WARP WORLD went to world selection; removed when HOME began to go there too (owner, 2026-11-04).

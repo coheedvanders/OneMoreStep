@@ -9,7 +9,7 @@ const SETTING_ROWS = PAUSE_SETTINGS;
 
 // The run's menu (owner, 2026-10-24): a pause button in the top-right corner, and a
 // panel that freezes the run and its timer (the scene does the freezing): RESUME,
-// RESTART, CHANGE PET, WARP WORLD (change world) and HOME, then the switches: sound,
+// RESTART, CHANGE PET and HOME (to world selection), then the switches: sound,
 // screen shake, tips messages (the mana and double-jump bubbles) and floors to best.
 // A World Generator test-play has no home, pet or world screens, so it shows only
 // RESUME, RESTART and the switches. Look and wording TEMPORARY (RUN.menu,
@@ -20,7 +20,7 @@ const BOX_W = 600;
 const CONFIRM_GUARD_MS = 300; // a double tap on the menu can't also press the question's buttons
 const COLORS = { primary: 0x3f7a5a, plain: 0x7a6a55, on: 0x3f7a5a, off: 0x9a9a8c, ink: '#3f2a1a' } as const;
 
-export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'warpWorld' | 'home';
+export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'home';
 
 export interface PauseMenuHandlers {
   open(): void;
