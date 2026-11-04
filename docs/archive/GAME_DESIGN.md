@@ -1145,3 +1145,8 @@ On world selection, top corners above the title: left a round avatar button (Pro
 ## Superseded 2026-11-04: the pause menu's WARP WORLD
 
 - Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | WARP WORLD | HOME. WARP WORLD went to world selection; removed when HOME began to go there too (owner, 2026-11-04).
+
+## Superseded 2026-11-04: Issues / Suggestions as a button only, and child-directed ads Open
+
+- **Issues / Suggestions** is only a button for now and does nothing; the owner will send its design.
+- child-directed ad requests are still Open;

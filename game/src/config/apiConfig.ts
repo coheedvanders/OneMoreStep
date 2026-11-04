@@ -30,8 +30,11 @@ export const ONLINE = {
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
   // Where the terms are read (owner, 2026-11-04).
   termsUrl: 'https://migslab.com/onemorestep/terms',
+  privacyUrl: 'https://migslab.com/onemorestep/privacy',
   // The API's limit for a celebration message.
   messageMaxChars: 60,
+  // The API's limit for an issue or suggestion.
+  issueMaxChars: 2000,
   copy: {
     close: 'CLOSE',
     tryAgain: 'TRY AGAIN',
@@ -124,6 +127,20 @@ export const ONLINE = {
       reportGone: "That player isn't here any more.",
       reportNothing: "There's nothing to report there any more.",
       back: 'BACK',
+    },
+    // The menu's Issues / Suggestions (owner, 2026-11-04). The note follows the privacy policy.
+    issues: {
+      intro: 'Tell us about a problem with the game, or an idea for it. Only we read this.',
+      note: "Please don't include your real name, address, phone number, school or anything else about you or your family.",
+      help: "We can't reply here. If you are hurt, scared or not safe, please tell a parent, teacher or another adult you trust, or call your local emergency number.",
+      placeholder: 'Type your message here',
+      send: 'SEND',
+      sending: 'Sending…',
+      thanks: 'Thank you! We got your message.',
+      rateLimited: (minutes: number | null) => (minutes === null ? "That's a lot of messages! Please try again later." : `That's a lot of messages! Please try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`),
+      invalid: "That message can't be sent. Check its length and try again.",
+      device: "This device can't send messages for this player.",
+      notFound: "We couldn't find your player. Please try again in a moment.",
     },
     failure: {
       offline: "Can't reach the server. Check your connection and try again.",

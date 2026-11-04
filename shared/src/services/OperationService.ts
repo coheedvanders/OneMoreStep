@@ -8,6 +8,92 @@
 /* eslint-disable */
 // ReSharper disable InconsistentNaming
 
+export interface IIssueClient {
+
+    createIssue(userId: string, deviceId: string | null | undefined, createIssueDto: CreateIssueDTO): Promise<ResponseBaseModelOfIssueCreatedModel>;
+}
+
+export class IssueClient implements IIssueClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    createIssue(userId: string, deviceId: string | null | undefined, createIssueDto: CreateIssueDTO): Promise<ResponseBaseModelOfIssueCreatedModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/issues";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(createIssueDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateIssue(_response);
+        });
+    }
+
+    protected processCreateIssue(response: Response): Promise<ResponseBaseModelOfIssueCreatedModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result201 = ResponseBaseModelOfIssueCreatedModel.fromJS(resultData201);
+            return result201;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfIssueCreatedModel>(null as any);
+    }
+}
+
 export interface ILeaderboardClient {
 
     getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
@@ -427,6 +513,134 @@ export class ErrorModel implements IErrorModel {
 
 export interface IErrorModel {
     errorCode?: string;
+}
+
+export class ResponseBaseModelOfIssueCreatedModel implements IResponseBaseModelOfIssueCreatedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: IssueCreatedModel | null;
+
+    constructor(data?: IResponseBaseModelOfIssueCreatedModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? IssueCreatedModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfIssueCreatedModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfIssueCreatedModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfIssueCreatedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: IssueCreatedModel | null;
+}
+
+/** What a player gets back after sending an issue or suggestion. */
+export class IssueCreatedModel implements IIssueCreatedModel {
+    issueId?: string;
+    status?: string;
+    dateTimeCreated?: Date;
+
+    constructor(data?: IIssueCreatedModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.issueId = _data["issueId"] !== undefined ? _data["issueId"] : <any>null;
+            this.status = _data["status"] !== undefined ? _data["status"] : <any>null;
+            this.dateTimeCreated = _data["dateTimeCreated"] ? new Date(_data["dateTimeCreated"].toString()) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): IssueCreatedModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new IssueCreatedModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["issueId"] = this.issueId !== undefined ? this.issueId : <any>null;
+        data["status"] = this.status !== undefined ? this.status : <any>null;
+        data["dateTimeCreated"] = this.dateTimeCreated ? this.dateTimeCreated.toISOString() : <any>null;
+        return data;
+    }
+}
+
+/** What a player gets back after sending an issue or suggestion. */
+export interface IIssueCreatedModel {
+    issueId?: string;
+    status?: string;
+    dateTimeCreated?: Date;
+}
+
+export class CreateIssueDTO implements ICreateIssueDTO {
+    /** The player's issue or suggestion, as plain text. */
+    text?: string | null;
+
+    constructor(data?: ICreateIssueDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.text = _data["text"] !== undefined ? _data["text"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): CreateIssueDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateIssueDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["text"] = this.text !== undefined ? this.text : <any>null;
+        return data;
+    }
+}
+
+export interface ICreateIssueDTO {
+    /** The player's issue or suggestion, as plain text. */
+    text?: string | null;
 }
 
 export class ResponseBaseModelOfLeaderboardModel implements IResponseBaseModelOfLeaderboardModel {

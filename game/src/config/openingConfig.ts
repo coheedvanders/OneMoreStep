@@ -47,8 +47,8 @@ export const OPENING = {
       tips: 'Tips',
       about: 'About',
       updateNotes: 'Update Notes',
-      // Only a button for now: the owner sends its design later (2026-11-04).
       issues: 'Issues / Suggestions',
+      privacy: 'Privacy Policy',
       back: '‹ Back',
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',

@@ -1,6 +1,6 @@
 import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
-import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
+import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
@@ -23,6 +23,7 @@ const send = (url: RequestInfo, init?: RequestInit) => fetch(url, init);
 const users = <T>(use: (client: UserClient) => Promise<T>) => callApi((http) => new UserClient(guestUrl, http), send, use);
 const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => new RunClient(operationUrl, http), send, use);
 const boards = <T>(use: (client: LeaderboardClient) => Promise<T>) => callApi((http) => new LeaderboardClient(operationUrl, http), send, use);
+const issues = <T>(use: (client: IssueClient) => Promise<T>) => callApi((http) => new IssueClient(operationUrl, http), send, use);
 
 const NOT_READY = { ok: false, failure: { kind: 'temporary' } } as const;
 
@@ -152,6 +153,15 @@ export async function reportPlayer(targetUserId: string, reason: 'USERNAME' | 'C
   const result = await users((c) => c.createReport(me.userId, me.device, new CreateReportDTO({ targetUserId, reason })));
   if (!result.ok && result.failure.kind === 'mismatch') saveGuest({ ...loadGuest(), unusable: true });
   return result;
+}
+
+// A private message to the owner (owner, 2026-11-04). It needs a guest, but no terms; nothing
+// reads it back in the game.
+export async function sendIssue(text: string): Promise<ApiResult<unknown>> {
+  if (loadGuest().unusable) return { ok: false, failure: { kind: 'mismatch' } };
+  const me = identity();
+  if (!me) return NOT_READY;
+  return noteGuestFailure(await issues((c) => c.createIssue(me.userId, me.device, new CreateIssueDTO({ text }))));
 }
 
 // Delete my data (owner, 2026-11-04): online data only, game progress stays on the device. Once

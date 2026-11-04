@@ -367,8 +367,14 @@ export class WorldSelectScene extends Phaser.Scene {
       onSound: (on) => {
         this.sound.mute = !on;
       },
+      onTyping: (typing) => {
+        if (!this.scene.isActive()) return;
+        if (typing) hideBanner();
+        else showBanner();
+      },
       onClosed: () => {
         this.onlinePanel = null;
+        if (this.scene.isActive()) showBanner();
       },
     });
   }

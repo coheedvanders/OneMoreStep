@@ -47,7 +47,7 @@ export function startAds(): void {
   save({ sessions: record.sessions + 1, firstSeenAt: record.firstSeenAt ?? Date.now() });
   void (async () => {
     try {
-      await AdMob.initialize({ initializeForTesting: ADS.testing, maxAdContentRating: MaxAdContentRating.General });
+      await AdMob.initialize({ initializeForTesting: ADS.testing, tagForChildDirectedTreatment: ADS.childDirected, maxAdContentRating: MaxAdContentRating.General });
       const end = () => endFullScreen?.();
       await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, end);
       await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, end);

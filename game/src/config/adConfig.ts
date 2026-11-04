@@ -18,6 +18,8 @@ const testing = true;
 // Every other value here is a starting guess, to be tested.
 export const ADS = {
   testing,
+  // Ad requests are child-directed: the audience is all ages, including under 13 (owner, 2026-11-04).
+  childDirected: true,
   ids: testing ? TEST_IDS : OWNER_IDS,
   // The occasional video before a retry or after picking a climb type.
   video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
