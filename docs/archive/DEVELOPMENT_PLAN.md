@@ -1162,3 +1162,7 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 - [ ] Choosing a picture from the available ones. Waiting: a new API route to change the picture (owner, 2026-11-04), requested from the API session; the API takes one only at registration (`0d6a6ee`). Several pictures per character (`choco-1`, `choco-2`) work in `game.json`, by unit test.
 - [ ] Prod deployed and smoke-tested with these changes. The owner reports prod live (2026-11-04) and chose no smoke test; nothing here has called it, so its API commit, and whether it allows the Android app's origin, are unchecked.
 - [ ] Not verified: the game on a phone beyond starting (installed on an SM-A566B on dev, home screen shown); the native copy only by unit test; `deviceType` `Android` from the app itself (dev accepted the value from a script); a real 429 or a truly offline device.
+
+## Superseded 2026-11-04: the Android upgrade, before it was done
+
+- [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.

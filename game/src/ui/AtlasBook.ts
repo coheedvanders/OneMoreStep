@@ -1,5 +1,6 @@
 import { adsEnabled, hideBanner, showBanner } from '../ads/ads';
 import { ADS } from '../config/adConfig';
+import { safeAreaInsets } from './safeArea';
 import Phaser from 'phaser';
 import type { PetUltimate, WorldContent } from '../../../shared/src/content/schema';
 import { OPENING } from '../config/openingConfig';
@@ -260,7 +261,7 @@ export class AtlasBook {
 
   // Centred in the room above the banner.
   layout(width: number, height: number): void {
-    const room = height - (adsEnabled ? ADS.bannerRoomPx * this.scene.scale.displayScale.y : 0);
+    const room = height - safeAreaInsets(this.scene.scale).bottom - (adsEnabled ? ADS.bannerRoomPx * this.scene.scale.displayScale.y : 0);
     this.base.layout(width, room);
     this.pages.layout(width, room);
   }

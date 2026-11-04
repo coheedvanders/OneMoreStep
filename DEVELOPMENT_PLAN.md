@@ -327,7 +327,10 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 - [ ] Not verified: pressing Install in a browser (only Chrome's own check); a real `REPORT_NOT_HIDDEN`, 429, 5xx or network failure (stand-in only); an actor other than `owner` on the real API; prod, on purpose.
 
 **Part 3, the build for the Play Store:**
-- [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.
+- [x] Android: Capacitor 8.6.0 and `@capacitor-community/admob` 8.3.0, API 36, built with JDK 21 and the SDK at `C:\Android`. On a Galaxy A56 (Android 16), installed over the old app: saves and the guest kept, origin `https://localhost` and allowed by dev, no crash in the log.
+- [x] Edge to edge on that phone: the panels and story reader moved inside the safe area and above the banner (the Profile panel had run under the status bar and the banner), game over and the atlas given the same room in code. Seen right: home, pet and world selection, Profile with the keyboard up, a climb's HUD and controls, the pause menu.
+- [x] Ads on that phone, test ads: world selection and pause banners; the daily gift video played to "Reward granted", and its button went.
+- [ ] The whole game and every ad placement rechecked on the phone by the owner: not seen yet: the game-over card and its banner, the atlas book and story reader with theirs, the retry and climb-pick videos, feel of the controls.
 - [ ] Release build: a signed Play bundle command pointing at the prod API (config ready: `build:release`); the key kept outside the repo and backed up by the owner; version numbers set.
 - [ ] Play Console: the app, its forms and internal test; then the closed test with 12 testers for 14 days.
 - [ ] Production access, publish, then the AdMob link, `app-ads.txt` and real ads (`testing` false and the owner's app ID together).

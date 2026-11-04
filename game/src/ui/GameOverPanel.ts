@@ -1,5 +1,6 @@
 import { adsEnabled } from '../ads/ads';
 import { ADS } from '../config/adConfig';
+import { safeAreaInsets } from './safeArea';
 import Phaser from 'phaser';
 import { OPENING } from '../config/openingConfig';
 import { RUN } from '../config/runConfig';
@@ -156,7 +157,7 @@ export class GameOverPanel {
   layout(width: number, height: number): void {
     // Shrunk to fit a short or narrow screen, centred a little high (the pet stands on top).
     // In the room above the banner.
-    const room = height - (adsEnabled ? ADS.bannerRoomPx * this.root.scene.scale.displayScale.y : 0);
+    const room = height - safeAreaInsets(this.root.scene.scale).bottom - (adsEnabled ? ADS.bannerRoomPx * this.root.scene.scale.displayScale.y : 0);
     const s = Math.min(1, (width - 40) / RUN.gameOver.card.width, (room - 160) / (RUN.gameOver.card.height + 140));
     this.root.setScale(s).setPosition(width / 2, room * 0.5 + 30 * s);
   }

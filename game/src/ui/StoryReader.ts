@@ -13,9 +13,9 @@ import { RUN } from '../config/runConfig';
 // menu's colours.
 
 const CSS = `
-.story-reader { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+.story-reader { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   background: rgba(29, 58, 43, 0.82); touch-action: auto; }
-.story-reader .card { box-sizing: border-box; width: min(760px, calc(100vw - 16px)); height: calc(100vh - 16px); height: calc(100dvh - 16px);
+.story-reader .card { box-sizing: border-box; width: min(760px, calc(100vw - 16px)); height: calc(100vh - 16px); height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   display: flex; flex-direction: column; background: #fff6e6; border: 5px solid #3f7a5a; border-radius: 22px; overflow: hidden;
   font: 700 16px/1.3 ${OPENING.text.fontFamily}; color: #3f2a1a; }
 .story-reader .head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-bottom: 3px solid #e3d3b6; }
@@ -55,9 +55,8 @@ export class StoryReader {
     card.className = 'card';
     // The atlas's banner stays up below the story (GAME_DESIGN §13b).
     if (adsEnabled) {
-      root.style.paddingBottom = `${ADS.bannerRoomPx}px`;
-      root.style.boxSizing = 'border-box';
-      card.style.height = `calc(100dvh - 16px - ${ADS.bannerRoomPx}px)`;
+      root.style.paddingBottom = `calc(${ADS.bannerRoomPx}px + env(safe-area-inset-bottom, 0px))`;
+      card.style.height = `calc(100dvh - 16px - ${ADS.bannerRoomPx}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
     }
     const head = document.createElement('div');
     head.className = 'head';

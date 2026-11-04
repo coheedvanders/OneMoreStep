@@ -10,9 +10,9 @@ import { profilePictureUrl } from './profilePictures';
 // TEMPORARY, in the run menu's colours.
 
 const CSS = `
-.online-panel { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+.online-panel { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   background: rgba(29, 58, 43, 0.72); touch-action: auto; }
-.online-panel .card { position: relative; box-sizing: border-box; width: min(600px, calc(100vw - 16px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-height: 960px;
+.online-panel .card { position: relative; box-sizing: border-box; width: min(600px, calc(100vw - 16px)); height: calc(100vh - 32px); height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); max-height: 960px;
   display: flex; flex-direction: column; background: #fff6e6; border: 5px solid #3f7a5a; border-radius: 22px; overflow: hidden;
   font: 700 16px/1.3 ${OPENING.text.fontFamily}; color: #3f2a1a; }
 .online-panel .head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-bottom: 3px solid #e3d3b6; }
@@ -52,10 +52,10 @@ const CSS = `
   user-select: text; -webkit-user-select: text; touch-action: auto; }
 .online-panel .picture { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
 .online-panel .picture .avatar { width: 120px; height: 120px; font-size: 48px; }
-.online-panel .picture-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.online-panel .picture-grid button { padding: 0; border: 3px solid transparent; border-radius: 50%; background: none; }
+.online-panel .picture-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.online-panel .picture-grid button { min-height: 0; padding: 0; border: 3px solid transparent; border-radius: 50%; background: none; }
 .online-panel .picture-grid button.picked { border-color: #3f7a5a; }
-.online-panel .picture-grid .avatar { width: 44px; height: 44px; font-size: 18px; }
+.online-panel .picture-grid .avatar { width: 40px; height: 40px; font-size: 16px; }
 .online-panel .sheet-shade { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(29, 58, 43, 0.6); }
 .online-panel .sheet { box-sizing: border-box; width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #fff6e6; border: 4px solid #3f7a5a; border-radius: 18px; touch-action: pan-y; }
 .online-panel .sheet h3 { margin: 0; font-size: 19px; color: #3f7a5a; overflow-wrap: anywhere; }
@@ -106,9 +106,8 @@ export class OnlinePanel {
   private readonly onClosed: () => void;
   // Keeps this much clear below the card (the banner's room).
   leaveRoomBelow(px: number): void {
-    this.root.style.paddingBottom = `${px}px`;
-    this.root.style.boxSizing = 'border-box';
-    this.card.style.height = `calc(100dvh - 32px - ${px}px)`;
+    this.root.style.paddingBottom = `calc(${px}px + env(safe-area-inset-bottom, 0px))`;
+    this.card.style.height = `calc(100dvh - 32px - ${px}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
   }
 
   private readonly onKey = (event: KeyboardEvent) => {
