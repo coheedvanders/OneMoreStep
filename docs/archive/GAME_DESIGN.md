@@ -1136,3 +1136,8 @@ On world selection, top corners above the title: left a round avatar button (Pro
 
 - Pages beyond the first aren't built.
 - Leaderboards panel: 50 rows (rank, picture or first letter, ...).
+
+## Superseded 2026-11-04: About's memorial link, and the pause menu's HOME
+
+- **About** is the owner's text, with the dedication to Choco and a memorial link to `https://onemorestep-adventurereader.pages.dev/for-choco`, opening in the same reader.
+- The pause menu's HOME went to the home screen.

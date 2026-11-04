@@ -411,7 +411,7 @@ Only art already in memory shows: before pet selection a treat rolls in the pet'
 
 Top right, from the corner: the leaderboard cup (with an API), the menu, then the selected pet's picture, which goes back to pet selection.
 
-The menu is a panel: **Tips** and **About**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). **About** is the owner's text, with the dedication to Choco and a memorial link to `https://onemorestep-adventurereader.pages.dev/for-choco`, opening in the same reader. Temporary: the menu's other wording.
+The menu is a panel: **Tips**, **About**, **Update Notes** and **Issues / Suggestions**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). **About** is the owner's text, with the dedication to Choco (the memorial link removed, owner, 2026-11-04). **Update Notes** (owner, 2026-11-04; implemented, look temporary) shows `game/content/update-notes.md`, newest first: the newest open, older ones closed until tapped; it ships with the app, so a new note needs a new build. **Issues / Suggestions** is only a button for now and does nothing; the owner will send its design. Temporary: the menu's other wording.
 
 ### 10.4 Screen-flow summary (**Confirmed**)
 
@@ -419,6 +419,7 @@ The menu is a panel: **Tips** and **About**, then the switches Sound, Screen sha
 Splash ──(~2.5 s or tap)──> Home ──(tap)──> Pet selection ──(START)──> World selection ──(ATLAS / ENDLESS)──> Gameplay
 Gameplay ──(fall)──> Game over ──(ONE MORE STEP!, a tap)──> Gameplay (new run, same world, random climb)
 Gameplay ──(pause)──> Menu ──> RESUME | OPEN ATLAS | RESTART | CHANGE PET | WARP WORLD | HOME
+          (HOME goes to world selection, not the tap-to-start screen; owner, 2026-11-04. WARP WORLD goes there too.)
           (RESTART, CHANGE PET, WARP WORLD, HOME ask "Leave this climb?" once the timer runs; not in test-plays; owner, 2026-11-03)
 ```
 

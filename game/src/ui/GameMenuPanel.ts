@@ -1,12 +1,15 @@
 import { adsEnabled } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { OPENING } from '../config/openingConfig';
+import updateNotes from '../../content/update-notes.md?raw';
+import { parseUpdateNotes } from '../content/updateNotes';
 import { RUN } from '../config/runConfig';
 import { MENU_SETTINGS, setSetting, setting, type SettingId } from '../state/settingsStore';
 import { el, OnlinePanel } from './OnlinePanel';
 import { StoryReader } from './StoryReader';
 
-// The menu on world selection (owner, 2026-11-03; GAME_DESIGN §10.6): Tips and About, then the
+// The menu on world selection (owner, 2026-11-03; GAME_DESIGN §10.6): Tips, About, Update Notes
+// (game/content/update-notes.md) and Issues / Suggestions (only a button so far), then the
 // switches, the same ones the pause menu uses. Tips links to the Adventure Dex, shown like the
 // atlas's story. Look and wording TEMPORARY (OPENING.worldSelect.menu, RUN.copy.tipList).
 
@@ -23,7 +26,11 @@ const CSS = `
 .online-panel .menu-text { color: #3f2a1a; line-height: 1.45; margin: 0; }
 .online-panel .menu-heading { color: #3f7a5a; font-size: 22px; font-weight: 800; margin: 4px 0 0; }
 .online-panel .menu-subheading { color: #3f2a1a; font-weight: 800; margin: 8px 0 0; }
-.online-panel .menu-page .menu-memorial { text-align: left; line-height: 1.35; padding: 4px 0 12px; }
+.online-panel .menu-note { border-bottom: 2px solid #f0e4cc; color: #3f2a1a; }
+.online-panel .menu-note summary { padding: 12px 2px; color: #3f7a5a; font-weight: 800; cursor: pointer; }
+.online-panel .menu-note ul { margin: 0 0 12px; padding-left: 22px; }
+.online-panel .menu-note li { line-height: 1.4; margin-bottom: 6px; }
+.online-panel .menu-note p { margin: 0 2px 10px; line-height: 1.4; }
 `;
 
 export class GameMenuPanel {
@@ -63,7 +70,7 @@ export class GameMenuPanel {
 
   private showMenu(): void {
     const copy = OPENING.worldSelect.menu;
-    this.page(this.button(copy.tips, () => this.showTips()), this.button(copy.about, () => this.showAbout()), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
+    this.page(this.button(copy.tips, () => this.showTips()), this.button(copy.about, () => this.showAbout()), this.button(copy.updateNotes, () => this.showUpdateNotes()), el('button', '', copy.issues), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
   }
 
   private switchRow(id: SettingId): HTMLElement {
@@ -100,8 +107,30 @@ export class GameMenuPanel {
     const top = el('div', 'menu-top');
     top.append(this.button(copy.back, () => this.showMenu(), 'menu-back'));
     const about = copy.aboutPage;
-    const { memorial } = about;
-    const link = this.button(memorial.text, () => new StoryReader(memorial.url, memorial.title, () => undefined), 'menu-link menu-memorial');
-    this.page(top, el('h2', 'menu-heading', about.title), ...about.text.map((text) => el('p', 'menu-text', text)), el('h3', 'menu-subheading', about.dedicationTitle), el('p', 'menu-text', about.dedication), link);
+    this.page(top, el('h2', 'menu-heading', about.title), ...about.text.map((text) => el('p', 'menu-text', text)), el('h3', 'menu-subheading', about.dedicationTitle), el('p', 'menu-text', about.dedication));
+  }
+
+  // Every note, newest first: the newest open, the older ones a tap away.
+  private showUpdateNotes(): void {
+    const copy = OPENING.worldSelect.menu;
+    const top = el('div', 'menu-top');
+    top.append(this.button(copy.back, () => this.showMenu(), 'menu-back'));
+    const notes = parseUpdateNotes(updateNotes).map((note, i) => {
+      const box = el('details', 'menu-note');
+      box.open = i === 0;
+      box.append(el('summary', '', note.title));
+      let list: HTMLElement | null = null;
+      for (const line of note.lines) {
+        if (!line.bullet) {
+          list = null;
+          box.append(el('p', '', line.text));
+          continue;
+        }
+        if (!list) box.append((list = el('ul')));
+        list.append(el('li', '', line.text));
+      }
+      return box;
+    });
+    this.page(top, el('h2', 'menu-heading', copy.updateNotes), ...notes);
   }
 }

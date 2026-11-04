@@ -46,6 +46,9 @@ export const OPENING = {
       title: 'MENU',
       tips: 'Tips',
       about: 'About',
+      updateNotes: 'Update Notes',
+      // Only a button for now: the owner sends its design later (2026-11-04).
+      issues: 'Issues / Suggestions',
       back: '‹ Back',
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',
@@ -59,7 +62,6 @@ export const OPENING = {
         ],
         dedicationTitle: 'A Special Dedication',
         dedication: "This game is dedicated to Choco, our beloved companion, who crossed the rainbow bridge on October 4, 2026. You may no longer be walking beside us, but you'll always be part of our journey.",
-        memorial: { text: 'In Loving Memory of Choco — The Little Companion Behind ONE MORE STEP', title: 'In Loving Memory of Choco', url: 'https://onemorestep-adventurereader.pages.dev/for-choco' },
       },
     },
     // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.

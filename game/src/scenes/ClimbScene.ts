@@ -1711,7 +1711,8 @@ export class ClimbScene extends Phaser.Scene {
     this.saveRunRecords();
     this.reportEndlessRun();
     if (action === 'restart') return this.restartRun();
-    this.scene.start(action === 'home' ? SCENE_KEYS.home : action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
+    // HOME goes to world selection, not the tap-to-start screen (owner, 2026-11-04).
+    this.scene.start(action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
   }
 
   private toggleSetting(id: SettingId, on: boolean): GameSettings {
