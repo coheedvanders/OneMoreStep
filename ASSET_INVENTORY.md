@@ -276,16 +276,7 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 ## Profile pictures (2026-11-04)
 
-Dummies (temporary), read by the game from `game.json` `profilePictures`; no new files. Each box is a square around the head in the first pose of an existing sheet (a crop chosen by eye on the sheet, checked drawn in the game, not measured from alpha), so it doesn't come from the frame boxes above and may cut a pose's edges.
-
-| Name | Image | Box [x0, y0, x1, y1) | Background |
-|---|---|---|---|
-| choco-1 | `pets/choco/choco-idle.png` | 215, 600, 495, 880 | #f7e3b5 |
-| boba-1 | `pets/boba/boba-idle.png` | 151, 455, 550, 854 | #bfe3c8 |
-| baggus-1 | `npc/baggus/baggus-standing.png` | 151, 420, 358, 627 | #bcdff0 |
-| coral-1 | `npc/coral/coral-standing.png` | 124, 482, 413, 771 | #f9d8c4 |
-| espi-1 | `npc/espi/espi-standing.png` | 158, 316, 447, 605 | #d9e7c4 |
-| joji-1 | `npc/joji/joji-standing.png` | 186, 427, 502, 743 | #d9cdf0 |
+`assets/profile-pictures/`, the owner's art, read by the game from `game.json` `profilePictures`: six JPEGs, all measured 512 × 512: `baggus-1.JPG`, `boba-1.JPG`, `choco-1.JPG`, `coral-1.JPG`, `espi-1.JPG`, `joji-1.JPG`. The owner's stated format is `.jpg`; the files' extension is capitals, so the game's paths and asset glob use `.JPG`, keeping the files as they are.
 
 ## Sound (2026-11-03)
 

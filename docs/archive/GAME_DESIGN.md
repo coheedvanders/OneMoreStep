@@ -1127,3 +1127,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 ## Superseded 2026-11-04: choosing a picture from a grid in Profile
 
 - **Choosing** (owner, 2026-11-04; implemented, look and wording temporary): Profile shows every picture in that map under the current one, marked; a tap saves at once, needing no terms. On a failure the current picture stays, with a message.
+
+## Superseded 2026-11-04: dummy profile pictures cut from character art
+
+- existing art of all six characters (`choco-1`, `boba-1`, `baggus-1`, `coral-1`, `espi-1`, `joji-1`) on a background colour, until the owner's own art: files in `assets/profile-pictures/` named `{name}-{increment}.jpg`, each listed in `profilePictures` under that name (owner, 2026-11-04). The folder is empty so far; the dummies stay until replaced.

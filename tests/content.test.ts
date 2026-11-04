@@ -62,16 +62,10 @@ test('the shop limits per climb: ultimate 4, mana 6, double jump 25', () => {
   assert.deepEqual(Object.fromEntries(items.map((item) => [item.id, item.limit])), { mana: 6, doubleJump: 25, ultimate: 4 });
 });
 
-test('profile pictures: names the API accepts, and boxes that fit where there are boxes', () => {
+test('profile pictures: all six, with names the API accepts', () => {
   const names = Object.keys(game.profilePictures).sort();
-  assert.ok(names.length > 0);
-  for (const name of names) {
-    assert.ok(name.length <= 64 && !/[,/\\:]/.test(name), name);
-    const { image, box } = game.profilePictures[name];
-    if (!box) continue;
-    assertBoxesFit(image, [box], `profilePictures.${name}`);
-    assert.equal(box[2] - box[0], box[3] - box[1], `profilePictures.${name} should be square`);
-  }
+  assert.deepEqual(names, ['baggus-1', 'boba-1', 'choco-1', 'coral-1', 'espi-1', 'joji-1']);
+  for (const name of names) assert.ok(name.length <= 64 && !/[,/\\:]/.test(name), name);
 });
 
 test('profile pictures: a file in the folder is {name}-{increment}.jpg, listed under that name', () => {
@@ -83,14 +77,15 @@ test('profile pictures: a file in the folder is {name}-{increment}.jpg, listed u
   assert.throws(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-2.jpg' }), 'broken.json'), /profilePictures\.choco-9\.image/);
   assert.throws(() => validateGame(withEntry('choco', { image: 'profile-pictures/choco.jpg' }), 'broken.json'), /profilePictures\.choco/);
   assert.throws(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-9.png' }), 'broken.json'), /profilePictures\.choco-9\.image/);
-  assert.throws(() => validateGame(withEntry('choco-9', { image: 'pets/choco/choco-idle.png' }), 'broken.json'), /profilePictures\.choco-9\.box/);
+  assert.throws(() => validateGame(withEntry('choco-9', { image: 'pets/choco/choco-idle.png' }), 'broken.json'), /profilePictures\.choco-9\.image/);
+  assert.doesNotThrow(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-9.jpg' }), 'fine.json'));
+  assert.doesNotThrow(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-9.JPG' }), 'fine.json'));
 });
 
-test('profile pictures: drawn from the box, or the largest centred square', () => {
-  assert.deepEqual(pictureCrop({ image: 'x', box: [1, 2, 3, 4] }, 100, 100), [1, 2, 3, 4]);
-  assert.deepEqual(pictureCrop({ image: 'x' }, 300, 300), [0, 0, 300, 300]);
-  assert.deepEqual(pictureCrop({ image: 'x' }, 400, 200), [100, 0, 300, 200]);
-  assert.deepEqual(pictureCrop({ image: 'x' }, 200, 401), [0, 100, 200, 300]);
+test('profile pictures: drawn from the largest centred square', () => {
+  assert.deepEqual(pictureCrop(512, 512), [0, 0, 512, 512]);
+  assert.deepEqual(pictureCrop(400, 200), [100, 0, 300, 200]);
+  assert.deepEqual(pictureCrop(200, 401), [0, 100, 200, 300]);
 });
 
 test('profile pictures: an exact, case-sensitive key into the map, or nothing', () => {
@@ -115,9 +110,9 @@ test('profile pictures: the chooser offers every name, marking only an exact mat
   for (const ref of [null, undefined, '', 'Boba-1', 'pawquake', 'constructor']) assert.ok(pictureChoices(map, ref).every((c) => !c.current), String(ref));
 });
 
-test('profile pictures: a name the API would refuse, a bad box or a bad colour fails validation', () => {
+test('profile pictures: a name the API would refuse fails validation', () => {
   const copy = () => JSON.parse(JSON.stringify(game));
-  const picture = { image: 'pets/choco/choco-idle.png', box: [0, 0, 10, 10], background: '#ffffff' };
+  const picture = { image: 'profile-pictures/choco-2.jpg' };
   for (const name of ['a,b', 'a/b', 'a\\b', 'a:b', 'x'.repeat(65)]) {
     const g = copy();
     g.profilePictures[name] = picture;
@@ -126,12 +121,6 @@ test('profile pictures: a name the API would refuse, a bad box or a bad colour f
   const several = copy();
   several.profilePictures['choco-2'] = picture; // a character can have several pictures
   assert.equal(profilePictureOf(validateGame(several, 'several.json').profilePictures, 'choco-2'), picture);
-  const box = copy();
-  box.profilePictures['choco-1'].box = [1, 2];
-  assert.throws(() => validateGame(box, 'broken.json'), /profilePictures\.choco-1\.box/);
-  const colour = copy();
-  colour.profilePictures['choco-1'].background = 'red';
-  assert.throws(() => validateGame(colour, 'broken.json'), /profilePictures\.choco-1\.background/);
   const none = copy();
   delete none.profilePictures;
   assert.throws(() => validateGame(none, 'broken.json'), /profilePictures/);

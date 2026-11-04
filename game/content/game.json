@@ -29,12 +29,12 @@
     "doubleJump": { "image": "item/double-jump.png", "visibleBox": [493, 371, 1559, 1713] }
   },
   "profilePictures": {
-    "choco-1": { "image": "pets/choco/choco-idle.png", "box": [215, 600, 495, 880], "background": "#f7e3b5" },
-    "boba-1": { "image": "pets/boba/boba-idle.png", "box": [151, 455, 550, 854], "background": "#bfe3c8" },
-    "baggus-1": { "image": "npc/baggus/baggus-standing.png", "box": [151, 420, 358, 627], "background": "#bcdff0" },
-    "coral-1": { "image": "npc/coral/coral-standing.png", "box": [124, 482, 413, 771], "background": "#f9d8c4" },
-    "espi-1": { "image": "npc/espi/espi-standing.png", "box": [158, 316, 447, 605], "background": "#d9e7c4" },
-    "joji-1": { "image": "npc/joji/joji-standing.png", "box": [186, 427, 502, 743], "background": "#d9cdf0" }
+    "choco-1": { "image": "profile-pictures/choco-1.JPG" },
+    "boba-1": { "image": "profile-pictures/boba-1.JPG" },
+    "baggus-1": { "image": "profile-pictures/baggus-1.JPG" },
+    "coral-1": { "image": "profile-pictures/coral-1.JPG" },
+    "espi-1": { "image": "profile-pictures/espi-1.JPG" },
+    "joji-1": { "image": "profile-pictures/joji-1.JPG" }
   },
   "aura": {
     "ringHole": 220,
