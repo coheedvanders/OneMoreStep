@@ -232,7 +232,7 @@ export const STORE_ITEMS = ['mana', 'doubleJump', 'ultimate'] as const;
 export type StoreItemId = (typeof STORE_ITEMS)[number];
 export interface StoreContent {
   title: string;
-  items: { id: StoreItemId; price: number; amount: number }[];
+  items: { id: StoreItemId; price: number; amount: number; limit?: number }[];
 }
 
 // The wall pusher (owner, 2026-10-24; high-floor progression, phase D): the arm's
@@ -548,7 +548,7 @@ export function normalizeWorld(raw: Obj): Obj {
   if (raw.unlockPlatform !== undefined) out.unlockPlatform = raw.unlockPlatform;
   if (raw.npcs !== undefined) out.npcs = raw.npcs;
   if (raw.tints !== undefined) out.stages = raw.tints;
-  if (store) out.store = { title: store.title, items: Array.isArray(store.items) ? store.items.map((i) => (isObj(i) ? { id: i.id, price: i.price, amount: i.amount } : i)) : store.items };
+  if (store) out.store = { title: store.title, items: Array.isArray(store.items) ? store.items.map((i) => (isObj(i) ? { id: i.id, price: i.price, amount: i.amount, ...(i.limit === undefined ? {} : { limit: i.limit }) } : i)) : store.items };
   if (punisher) out.storm = punisher.main_asset;
   if (chaser) out.chaser = chaser.main_asset;
   if (pusher) out.pusher = { arm: { image: pusher.image, box: pusher.box }, ...(isObj(pusher.base) ? { base: pusher.base } : {}) };
@@ -1057,6 +1057,10 @@ export function validateWorld(raw: unknown, file: string): WorldContent {
           if (!(STORE_ITEMS as readonly unknown[]).includes(item.id)) p.add(`${path}.id`, `should be one of ${STORE_ITEMS.join(', ')}`);
           num(p, item, 'price', path, 1, 1_000_000);
           num(p, item, 'amount', path, 1, 1_000_000);
+          if (item.limit !== undefined) {
+            num(p, item, 'limit', path, 1, 1_000_000);
+            if (!Number.isInteger(item.limit)) p.add(`${path}.limit`, 'should be a whole number');
+          }
         });
     }
   }

@@ -251,6 +251,8 @@ export const RUN = {
       buy: 'BUY',
       close: 'CLOSE',
       full: 'FULL',
+      soldOut: 'SOLD OUT',
+      left: (n: number) => `${n} left`,
       tooPoor: 'NEED',
       items: { mana: 'Mana refill', doubleJump: 'Double jump', ultimate: 'Ultimate charge' } as Record<string, string>,
       restores: {

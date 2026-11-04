@@ -89,40 +89,13 @@ export class ProfilePanel {
     const pictureBox = el('div', 'picture');
     const pictureNow = el('div');
     pictureNow.append(avatar(profile.profilePictureRef, name));
-    const pictureStatus = el('div', 'small', copy.choosePicture);
-    const choices = el('div', 'picture-grid');
-    const showChoices = () => {
-      choices.replaceChildren(
-        ...pictureChoices(GAME.profilePictures, this.profile?.profilePictureRef).map((choice) => {
-          const option = el('button', choice.current ? 'picked' : '');
-          option.setAttribute('aria-label', copy.pictureOption);
-          option.setAttribute('aria-pressed', String(choice.current));
-          option.append(avatar(choice.name, ''));
-          option.addEventListener('click', () => void choose(choice.name));
-          return option;
-        }),
-      );
-    };
-    const setBusy = (busy: boolean) => {
-      for (const option of choices.querySelectorAll('button')) option.disabled = busy;
-    };
-    // The 200's profile updates what shows; on a failure the current picture stays.
-    const choose = async (ref: string) => {
-      if (ref === this.profile?.profilePictureRef) return;
-      setBusy(true);
-      this.say(pictureStatus, ONLINE.copy.loading);
-      const result = await changeProfilePicture(ref);
-      if (this.panel.isClosed) return;
-      setBusy(false);
-      if (!result.ok) return this.showFailure(pictureStatus, result.failure);
-      this.profile = result.value ?? this.profile;
-      pictureNow.replaceChildren(avatar(this.profile?.profilePictureRef, this.profile?.username ?? ''));
-      showChoices();
-      this.onPictureChosen(this.profile?.profilePictureRef);
-      this.say(pictureStatus, copy.saved);
-    };
-    showChoices();
-    pictureBox.append(pictureNow, choices, pictureStatus);
+    const pictureStatus = el('div', 'small');
+    const changePicture = el('button', 'plain', copy.changePicture);
+    changePicture.addEventListener('click', () => {
+      this.say(pictureStatus, '');
+      this.openPictures(pictureNow, pictureStatus);
+    });
+    pictureBox.append(pictureNow, changePicture, pictureStatus);
 
     // The name.
     const nameField = el('div', 'field');
@@ -299,6 +272,63 @@ export class ProfilePanel {
 
   // A failure with the right words. When it means this guest is gone or can't be used any
   // more, the whole profile changes to say so.
+  // The available pictures with a large preview: a tap only previews, SELECT saves. The 200's
+  // profile updates what shows; on a failure the modal and the current picture stay.
+  private openPictures(pictureNow: HTMLElement, pictureStatus: HTMLElement): void {
+    const copy = ONLINE.copy.profile;
+    const current = this.profile?.profilePictureRef;
+    let chosen = current;
+    const preview = el('div', 'picture-preview');
+    const choices = el('div', 'picture-grid');
+    const status = el('div', 'small');
+    const select = el('button', '', copy.selectPicture);
+    const cancel = el('button', 'plain', copy.cancelPicture);
+    const show = () => {
+      preview.replaceChildren(avatar(chosen, this.profile?.username ?? ''));
+      choices.replaceChildren(
+        ...pictureChoices(GAME.profilePictures, chosen).map((choice) => {
+          const option = el('button', choice.current ? 'picked' : '');
+          option.setAttribute('aria-label', copy.pictureOption);
+          option.setAttribute('aria-pressed', String(choice.current));
+          option.append(avatar(choice.name, ''));
+          option.addEventListener('click', () => {
+            chosen = choice.name;
+            this.say(status, '');
+            show();
+          });
+          return option;
+        }),
+      );
+      select.disabled = !chosen || chosen === current;
+    };
+    const setBusy = (busy: boolean) => {
+      for (const button of [select, cancel, ...choices.querySelectorAll('button')]) button.disabled = busy;
+    };
+    const close = this.panel.sheet(copy.picturesTitle, [preview, choices, status, select, cancel]);
+    cancel.addEventListener('click', close);
+    select.addEventListener('click', () => {
+      void (async () => {
+        if (!chosen) return;
+        setBusy(true);
+        this.say(status, ONLINE.copy.loading);
+        const result = await changeProfilePicture(chosen);
+        if (this.panel.isClosed) return;
+        if (!result.ok) {
+          setBusy(false);
+          select.disabled = false;
+          if (!myUserId()) close();
+          return this.showFailure(status, result.failure);
+        }
+        this.profile = result.value ?? this.profile;
+        pictureNow.replaceChildren(avatar(this.profile?.profilePictureRef, this.profile?.username ?? ''));
+        this.onPictureChosen(this.profile?.profilePictureRef);
+        this.say(pictureStatus, copy.saved);
+        close();
+      })();
+    });
+    show();
+  }
+
   private showFailure(where: HTMLElement, failure: ApiFailure): void {
     if (!myUserId()) void this.showProfile();
     else this.say(where, failureText(failure), true);

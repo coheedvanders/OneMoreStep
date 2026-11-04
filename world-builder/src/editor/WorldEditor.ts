@@ -547,7 +547,7 @@ export class WorldEditor {
     const store = this.w.store;
     if (!isObj(store)) return [];
     const items = (store.items as Obj[]).map((item) =>
-      this.block(el('div', { className: 'row' }, el('strong', {}, String(item.id)), 'Price', this.num(item, 'price'), 'Amount', this.num(item, 'amount')), ...this.info(item)),
+      this.block(el('div', { className: 'row' }, el('strong', {}, String(item.id)), 'Price', this.num(item, 'price'), 'Amount', this.num(item, 'amount'), 'Limit per climb', this.num(item, 'limit', true)), ...this.info(item)),
     );
     return [el('h2', {}, 'Store'), el('label', {}, 'Title', this.text(store, 'title')), ...items];
   }

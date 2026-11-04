@@ -56,6 +56,11 @@ test('content files validate, and ids match their folders', () => {
   assert.deepEqual(crossCheck(game, worlds, pets), []);
 });
 
+test('the shop limits per climb: ultimate 4, mana 6, double jump 25', () => {
+  const items = worlds.find((w) => w.id === 'the-sprout-trail')?.store?.items ?? [];
+  assert.deepEqual(Object.fromEntries(items.map((item) => [item.id, item.limit])), { mana: 6, doubleJump: 25, ultimate: 4 });
+});
+
 test('profile pictures: all six characters, with names the API accepts and boxes that fit', () => {
   const names = Object.keys(game.profilePictures).sort();
   assert.deepEqual(names, ['baggus-1', 'boba-1', 'choco-1', 'coral-1', 'espi-1', 'joji-1']);

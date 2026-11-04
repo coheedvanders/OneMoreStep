@@ -52,10 +52,12 @@ const CSS = `
   user-select: text; -webkit-user-select: text; touch-action: auto; }
 .online-panel .picture { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
 .online-panel .picture .avatar { width: 120px; height: 120px; font-size: 48px; }
-.online-panel .picture-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.online-panel .picture-preview { display: flex; justify-content: center; }
+.online-panel .picture-preview .avatar { width: 180px; height: 180px; font-size: 64px; }
+.online-panel .picture-grid { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 8px; }
 .online-panel .picture-grid button { min-height: 0; padding: 0; border: 3px solid transparent; border-radius: 50%; background: none; }
 .online-panel .picture-grid button.picked { border-color: #3f7a5a; }
-.online-panel .picture-grid .avatar { width: 40px; height: 40px; font-size: 16px; }
+.online-panel .picture-grid .avatar { width: 64px; height: 64px; font-size: 24px; }
 .online-panel .sheet-shade { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(29, 58, 43, 0.6); }
 .online-panel .sheet { box-sizing: border-box; width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #fff6e6; border: 4px solid #3f7a5a; border-radius: 18px; touch-action: pan-y; }
 .online-panel .sheet h3 { margin: 0; font-size: 19px; color: #3f7a5a; overflow-wrap: anywhere; }

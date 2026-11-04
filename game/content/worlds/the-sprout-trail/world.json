@@ -493,6 +493,7 @@
         "id": "mana",
         "price": 10,
         "amount": 50,
+        "limit": 6,
         "name": "Mana refill",
         "description": "Restores 50 mana for your skill."
       },
@@ -500,6 +501,7 @@
         "id": "doubleJump",
         "price": 15,
         "amount": 1,
+        "limit": 25,
         "name": "Double jump",
         "description": "One whole double jump, ready to use in the air."
       },
@@ -507,6 +509,7 @@
         "id": "ultimate",
         "price": 25,
         "amount": 25,
+        "limit": 4,
         "name": "Ultimate charge",
         "description": "Fills 25 of the ultimate meter's 75."
       }

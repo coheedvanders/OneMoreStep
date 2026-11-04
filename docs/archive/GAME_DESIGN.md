@@ -1123,3 +1123,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 ## Superseded 2026-11-04: choosing a picture, waiting on an API route
 
 - **Choosing** from the available pictures: Confirmed (owner, 2026-11-04), not built. It needs an API route to change the picture (owner, 2026-11-04), since the API takes one only at registration and every player registers automatically at start (`0d6a6ee`); the owner is asking the API session for it.
+
+## Superseded 2026-11-04: choosing a picture from a grid in Profile
+
+- **Choosing** (owner, 2026-11-04; implemented, look and wording temporary): Profile shows every picture in that map under the current one, marked; a tap saves at once, needing no terms. On a failure the current picture stays, with a message.

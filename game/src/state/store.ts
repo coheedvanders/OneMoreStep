@@ -14,6 +14,8 @@
 // - The ultimate charge (owner, 2026-10-24 as fast play's; 2026-10-25: +25 of the 75)
 //   adds to the ultimate's meter, only while it is charging and up to full (`ultimateRoom`,
 //   0 otherwise: ready, running or exhausted is FULL).
+// - An item's `limit` is how many can be bought per climb (owner, 2026-11-04); `bought` counts
+//   them for the climb, and the scene starts it empty. A purchase counts whatever it restored.
 // - Nothing is taken or added when it can't be bought, so balances never go negative.
 
 export type StoreItemKind = 'mana' | 'doubleJump' | 'ultimate';
@@ -22,6 +24,7 @@ export interface StoreItem {
   id: StoreItemKind;
   price: number; // treats
   amount: number; // mana, double jumps, or ultimate charge
+  limit?: number; // how many per climb; none means no limit
 }
 
 export interface StoreBalances {
@@ -33,6 +36,7 @@ export interface StoreBalances {
   chargesPerJump: number;
   ultimateCharge?: number;
   ultimateRoom?: number; // ultimate charge that can be added now
+  bought?: Partial<Record<StoreItemKind, number>>; // how many of each this climb
 }
 
 export interface StoreOffer {
@@ -40,6 +44,8 @@ export interface StoreOffer {
   restores: number; // what buying now would add (mana, double jumps, or ultimate charge)
   affordable: boolean;
   full: boolean; // no room for any of it
+  left: number | null; // how many more this climb; null: no limit
+  soldOut: boolean;
   canBuy: boolean;
 }
 
@@ -50,7 +56,9 @@ export function storeOffer(item: StoreItem, b: StoreBalances): StoreOffer {
   const restores = Math.max(0, Math.min(item.amount, room));
   const affordable = b.treats >= item.price;
   const full = restores <= 0;
-  return { item, restores, affordable, full, canBuy: affordable && !full };
+  const left = item.limit === undefined ? null : Math.max(0, item.limit - (b.bought?.[item.id] ?? 0));
+  const soldOut = left === 0;
+  return { item, restores, affordable, full, left, soldOut, canBuy: affordable && !full && !soldOut };
 }
 
 // The balances after buying, or null if it can't be bought.
@@ -61,6 +69,7 @@ export function buyItem(item: StoreItem, b: StoreBalances): StoreBalances | null
   return {
     ...b,
     treats: b.treats - item.price,
+    bought: { ...b.bought, [item.id]: (b.bought?.[item.id] ?? 0) + 1 },
     mana: item.id === 'mana' ? b.mana + offer.restores : b.mana,
     charges: item.id === 'doubleJump' ? Math.min(b.chargesMax, b.charges + offer.restores * per) : b.charges,
     ...(item.id === 'ultimate' ? { ultimateCharge: (b.ultimateCharge ?? 0) + offer.restores, ultimateRoom: (b.ultimateRoom ?? 0) - offer.restores } : {}),

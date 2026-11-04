@@ -83,7 +83,7 @@ test('room: what is left to fill, only while charging', () => {
 test('the ultimate store item: 25 treats for +25, cut short at full, FULL unless charging', () => {
   const item = { id: 'ultimate' as const, price: 25, amount: 25 };
   const b = { treats: 60, mana: 0, manaMax: 100, charges: 0, chargesMax: 125, chargesPerJump: 5, ultimateCharge: 10, ultimateRoom: 65 };
-  assert.deepEqual(storeOffer(item, b), { item, restores: 25, affordable: true, full: false, canBuy: true });
+  assert.deepEqual(storeOffer(item, b), { item, restores: 25, affordable: true, full: false, left: null, soldOut: false, canBuy: true });
   const one = buyItem(item, b)!;
   assert.equal(one.treats, 35);
   assert.equal(one.ultimateCharge, 35);

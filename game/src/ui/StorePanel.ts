@@ -63,7 +63,7 @@ export interface StorePanelHandlers {
 export class StorePanel {
   private readonly placed: Placed[] = [];
   private readonly balanceTexts: Phaser.GameObjects.Text[] = [];
-  private readonly cards: { item: StoreItem; restore: Phaser.GameObjects.Text; price: Phaser.GameObjects.Text; buy: Button }[] = [];
+  private readonly cards: { item: StoreItem; restore: Phaser.GameObjects.Text; price: Phaser.GameObjects.Text; left: Phaser.GameObjects.Text; buy: Button }[] = [];
   private busy = false;
 
   constructor(
@@ -123,8 +123,10 @@ export class StorePanel {
       this.add(addIcon(scene, art.treat, 30), -130, dy + 44);
       const price = scene.add.text(0, 0, String(item.price), textStyle(26, COLORS.ink, false)).setOrigin(0, 0.5);
       this.add(price, -108, dy + 44);
+      const left = scene.add.text(0, 0, '', textStyle(22, COLORS.ink, false)).setOrigin(0, 0.5);
+      this.add(left, -30, dy + 44);
       const buy = this.button(150, 84, copy.buy, 175, dy, () => this.press(item));
-      this.cards.push({ item, restore, price, buy });
+      this.cards.push({ item, restore, price, left, buy });
     });
 
     this.drawButton(this.button(260, 90, copy.close, 0, closeY, () => this.handlers.close()), COLORS.buy, copy.close);
@@ -142,9 +144,10 @@ export class StorePanel {
     for (const card of this.cards) {
       const offer = storeOffer(card.item, b);
       const copy = RUN.copy.shop;
-      card.restore.setText(copy.restores[card.item.id]?.(offer.full ? card.item.amount : offer.restores) ?? '');
+      card.restore.setText(copy.restores[card.item.id]?.(offer.full || offer.soldOut ? card.item.amount : offer.restores) ?? '');
+      card.left.setText(offer.left === null ? '' : copy.left(offer.left));
       card.price.setColor(offer.affordable ? COLORS.ink : COLORS.poor);
-      this.drawButton(card.buy, offer.canBuy ? COLORS.buy : COLORS.off, offer.full ? copy.full : copy.buy);
+      this.drawButton(card.buy, offer.canBuy ? COLORS.buy : COLORS.off, offer.soldOut ? copy.soldOut : offer.full ? copy.full : copy.buy);
     }
   }
 
@@ -187,6 +190,7 @@ export class StorePanel {
     bg.clear();
     bg.fillStyle(color, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 26);
     bg.lineStyle(4, 0xfff6e6, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 26);
-    button.label.setText(label);
+    // A long word still fits the button.
+    button.label.setText(label).setFontSize(label.length > 5 ? 24 : 32);
   }
 }

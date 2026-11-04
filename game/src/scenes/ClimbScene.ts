@@ -171,6 +171,8 @@ export class ClimbScene extends Phaser.Scene {
   private bigJumpHeights = new HeightRecord();
   private lastGround: { key: string; feetH: number } | null = null;
   private mana!: ManaPool;
+  // What the shop has sold this climb.
+  private storeBought: StoreBalances['bought'] = {};
   // One double jump per air time (owner, 2026-10-27); several only in a test-play with
   // the unlimited double jumps helper. Cleared by a real landing, or by resting on a wall
   // (owner, 2026-10-30; once per grab: the grab that last gave it back).
@@ -400,6 +402,7 @@ export class ClimbScene extends Phaser.Scene {
     this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
     this.mana = new ManaPool(MANA.start, MANA.max);
+    this.storeBought = {};
     this.doubleJumpedThisAir = false;
     this.restedGrab = -1;
     this.heardGrab = -1;
@@ -1216,7 +1219,7 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   private storeBalances(): StoreBalances {
-    return { treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()), chargesPerJump: this.charges.chargesPerJump, ultimateCharge: this.ultimate.charge, ultimateRoom: this.ultimateRun ? this.ultimate.room : 0 };
+    return { bought: this.storeBought, treats: this.treatTotal(), mana: this.mana.value, manaMax: this.mana.max, charges: this.charges.charges, chargesMax: this.charges.maxCharges(this.doubleJumpRules()), chargesPerJump: this.charges.chargesPerJump, ultimateCharge: this.ultimate.charge, ultimateRoom: this.ultimateRun ? this.ultimate.room : 0 };
   }
 
   // Buy one item: the treats are taken once, the restore never goes past capacity.
@@ -1226,6 +1229,7 @@ export class ClimbScene extends Phaser.Scene {
     if (!after) return;
     if (this.practice) this.playtestTreats -= item.price;
     else if (spendTreats(item.price) === null) return;
+    this.storeBought = after.bought;
     this.mana.restore(after.mana - before.mana);
     this.charges.restore(after.charges - before.charges, this.doubleJumpRules());
     if (this.ultimate.add((after.ultimateCharge ?? 0) - (before.ultimateCharge ?? 0))) this.ultimateReadyPop();

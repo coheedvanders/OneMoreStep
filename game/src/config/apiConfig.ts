@@ -18,7 +18,7 @@ export const ONLINE = {
   retry: { baseMs: 30_000, maxMs: 900_000, jitter: 0.25, sendGapMs: 1_000 },
   pageSize: { leaderboard: 50, history: 20 },
   // The size a player's picture is drawn at, once per picture (ui/profilePictures.ts).
-  pictureBakePx: 240,
+  pictureBakePx: 400,
   // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the
   // size the player's picture is cut to a circle at.
   buttons: { size: 72, margin: 16, pictureBakePx: 144, name: { fontSize: 28, gap: 12, strokePx: 5 } },
@@ -35,7 +35,10 @@ export const ONLINE = {
       title: 'PROFILE',
       tabProfile: 'PROFILE',
       tabRuns: 'MY RUNS',
-      choosePicture: 'Tap a picture to choose it',
+      changePicture: 'CHANGE PICTURE',
+      picturesTitle: 'Choose your picture',
+      selectPicture: 'SELECT',
+      cancelPicture: 'CANCEL',
       pictureOption: 'Choose this picture',
       name: 'Name',
       save: 'SAVE',
