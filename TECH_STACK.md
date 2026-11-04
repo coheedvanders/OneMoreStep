@@ -184,7 +184,7 @@ The real layout is §3. Keep it small; no abstraction without a real problem; no
 
 ### Admin app (owner, 2026-11-04; GAME_DESIGN §2 "Reviewing reports")
 
-- **Config (`admin/src/config.ts`, `ADMIN`):** stages and Admin API URLs (dev by default), and these temporary values: poll every 60 s, 60 s wait after a 429 with no readable `Retry-After`, page size 50, `showPlayerDelete`. `contentSecurityPolicy()` allows only the app's own files and those API origins; the build puts it in a meta tag and `vite preview` also sends it as a header.
+- **Config (`admin/src/config.ts`, `ADMIN`):** stages and Admin API URLs (dev by default), and these temporary values: poll every 60 s, 60 s wait after a 429 with no readable `Retry-After`, page size 50. `showPlayerDelete` is on (owner, 2026-11-04). `contentSecurityPolicy()` allows only the app's own files and those API origins; the build puts it in a meta tag and `vite preview` also sends it as a header.
 - **Secrets (`settings.ts`):** key, MAC address and actor are typed in at runtime and kept under `one-more-step-admin:settings` in this browser only, until Forget. Vite reads no environment (`envPrefix` matches nothing). Nothing logs, and messages are the app's own words (`failures.ts`), so no request, header or server text is repeated. Requests go with `cache: 'no-store'` and `credentials: 'omit'`.
 - **Errors (`failures.ts`):** `callAdmin` notes status and `Retry-After`, as the game's `callApi` does. A 401 from any call stops the poller and goes to settings; the first load asks for the summary before the list, so a wrong key costs one failed attempt.
 - **Page:** `dom.ts` builds everything with text nodes only, so player text can't become HTML. `reportActions.ts` decides which decisions a report offers.

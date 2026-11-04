@@ -17,8 +17,7 @@ export const ADMIN = {
   // Temporary: the wait after a 429 when Retry-After can't be read.
   rateLimitWaitMs: 60_000,
   pageSize: 50,
-  // Temporary (2026-11-04): the player delete route existed for requests through a web
-  // deletion page, and the owner has since decided on no such page. Shown until they decide.
+  // Kept with no web deletion page (owner, 2026-11-04).
   showPlayerDelete: true,
 };
 
