@@ -26,7 +26,7 @@ import { sortWorlds } from '../../../shared/src/content/worldOrder';
 // URL: every image and sound under assets/ is bundled (fingerprinted in builds), and a
 // path no file matches fails at startup with the file and field that named it.
 
-const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**'], { eager: true, query: '?url', import: 'default' });
+const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**', '!../../../assets/store-registration/**'], { eager: true, query: '?url', import: 'default' });
 const AUDIO_URLS = import.meta.glob<string>('../../../assets/**/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' });
 const CONTENT_FILES = import.meta.glob<unknown>(['../../content/**/*.json', '!../../content/worlds/*/climb/*.json'], { eager: true, import: 'default' });
 

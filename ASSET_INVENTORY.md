@@ -274,6 +274,10 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 **Discrepancy:** in Coral, Espi and Joji neighbouring poses overlap by a few rows of pixels (narrowest columns hold 32–105 visible pixels), so a sliver of a neighbour can show in a frame; not seen at game size.
 
+## Store screenshots (2026-11-04)
+
+`assets/store-registration/`: not game art, kept out of the game's build by the glob in `game/src/content/content.ts`. Eight JPEGs per folder, 9:16, for Google Play: `phone/` and `tablet-7in/` 1080 × 1920, `tablet-10in/` 1440 × 2560. Captured from the game on the dev server in headless Chrome: its dev buttons hidden, no ads (the browser shows none), climbs started partway with the run timer set by script, so floors and times are illustrative. No feature graphic yet.
+
 ## Profile pictures (2026-11-04)
 
 `assets/profile-pictures/`, the owner's art, read by the game from `game.json` `profilePictures`: six JPEGs, all measured 512 × 512: `baggus-1.JPG`, `boba-1.JPG`, `choco-1.JPG`, `coral-1.JPG`, `espi-1.JPG`, `joji-1.JPG`. The owner's stated format is `.jpg`; the files' extension is capitals, so the game's paths and asset glob use `.JPG`, keeping the files as they are.
