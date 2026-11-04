@@ -384,10 +384,22 @@ export interface WorldContent {
 // A player's picture (owner, 2026-11-04): a square of existing art on a background colour,
 // named by the API's profilePictureRef. The names are this map's own: exact and
 // case-sensitive, nothing to do with the pets list. TEMPORARY values, until the owner's asset.
+// A file in assets/profile-pictures/ needs only its `image`, drawn whole from its centre. The
+// temporary dummies are cut from character art, with a box and a background colour behind them.
+export const PROFILE_PICTURES_FOLDER = 'profile-pictures/';
 export interface ProfilePicture {
   image: string;
-  box: Rect;
-  background: string;
+  box?: Rect;
+  background?: string;
+}
+
+// The part of the image to draw: the box, or the largest centred square.
+export function pictureCrop(picture: ProfilePicture, width: number, height: number): Rect {
+  if (picture.box) return picture.box;
+  const side = Math.min(width, height);
+  const x = Math.floor((width - side) / 2);
+  const y = Math.floor((height - side) / 2);
+  return [x, y, x + side, y + side];
 }
 
 // The name's picture, or null for a missing or unknown one: the caller draws its fallback.
@@ -712,8 +724,14 @@ export function validateGame(raw: unknown, file = 'content/game.json'): GameCont
       if (!isObj(picture)) p.add(path, 'should be an object');
       else {
         asset(p, picture, 'image', path);
-        rect(p, picture.box, `${path}.box`);
-        if (!isStr(picture.background) || !/^#[0-9a-f]{6}$/i.test(picture.background)) p.add(`${path}.background`, 'should be a colour like "#bfe3c8"');
+        if (isStr(picture.image) && picture.image.startsWith(PROFILE_PICTURES_FOLDER)) {
+          // The owner's format (2026-11-04): {name}-{increment}.jpg, listed under that name.
+          if (!/^.+-\d+$/.test(name)) p.add(path, 'a name in the folder is {name}-{increment}');
+          if (picture.image !== `${PROFILE_PICTURES_FOLDER}${name}.jpg`) p.add(`${path}.image`, `should be ${PROFILE_PICTURES_FOLDER}${name}.jpg`);
+        } else {
+          rect(p, picture.box, `${path}.box`);
+          if (!isStr(picture.background) || !/^#[0-9a-f]{6}$/i.test(picture.background)) p.add(`${path}.background`, 'should be a colour like "#bfe3c8"');
+        }
       }
     }
   }

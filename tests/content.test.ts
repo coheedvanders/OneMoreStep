@@ -7,6 +7,7 @@ import {
   gameAssetPaths,
   petAssetPaths,
   pictureChoices,
+  pictureCrop,
   profilePictureOf,
   randomProfilePicture,
   validateGame,
@@ -61,15 +62,35 @@ test('the shop limits per climb: ultimate 4, mana 6, double jump 25', () => {
   assert.deepEqual(Object.fromEntries(items.map((item) => [item.id, item.limit])), { mana: 6, doubleJump: 25, ultimate: 4 });
 });
 
-test('profile pictures: all six characters, with names the API accepts and boxes that fit', () => {
+test('profile pictures: names the API accepts, and boxes that fit where there are boxes', () => {
   const names = Object.keys(game.profilePictures).sort();
-  assert.deepEqual(names, ['baggus-1', 'boba-1', 'choco-1', 'coral-1', 'espi-1', 'joji-1']);
+  assert.ok(names.length > 0);
   for (const name of names) {
     assert.ok(name.length <= 64 && !/[,/\\:]/.test(name), name);
     const { image, box } = game.profilePictures[name];
+    if (!box) continue;
     assertBoxesFit(image, [box], `profilePictures.${name}`);
     assert.equal(box[2] - box[0], box[3] - box[1], `profilePictures.${name} should be square`);
   }
+});
+
+test('profile pictures: a file in the folder is {name}-{increment}.jpg, listed under that name', () => {
+  const withEntry = (name: string, picture: object) => {
+    const g = JSON.parse(JSON.stringify(read('game/content/game.json')));
+    g.profilePictures[name] = picture;
+    return g;
+  };
+  assert.throws(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-2.jpg' }), 'broken.json'), /profilePictures\.choco-9\.image/);
+  assert.throws(() => validateGame(withEntry('choco', { image: 'profile-pictures/choco.jpg' }), 'broken.json'), /profilePictures\.choco/);
+  assert.throws(() => validateGame(withEntry('choco-9', { image: 'profile-pictures/choco-9.png' }), 'broken.json'), /profilePictures\.choco-9\.image/);
+  assert.throws(() => validateGame(withEntry('choco-9', { image: 'pets/choco/choco-idle.png' }), 'broken.json'), /profilePictures\.choco-9\.box/);
+});
+
+test('profile pictures: drawn from the box, or the largest centred square', () => {
+  assert.deepEqual(pictureCrop({ image: 'x', box: [1, 2, 3, 4] }, 100, 100), [1, 2, 3, 4]);
+  assert.deepEqual(pictureCrop({ image: 'x' }, 300, 300), [0, 0, 300, 300]);
+  assert.deepEqual(pictureCrop({ image: 'x' }, 400, 200), [100, 0, 300, 200]);
+  assert.deepEqual(pictureCrop({ image: 'x' }, 200, 401), [0, 100, 200, 300]);
 });
 
 test('profile pictures: an exact, case-sensitive key into the map, or nothing', () => {
