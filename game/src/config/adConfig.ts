@@ -35,4 +35,6 @@ export const ADS = {
   bannerRoomPx: 58,
   // More room above it on world selection, so a tap on a climb tile can't land on the ad (owner, 2026-11-04).
   worldTilesExtraRoomPx: 16,
+  // The pause menu's banner is at the screen's top (owner, 2026-11-04), so the menu moves down (game px).
+  pauseMenuDropPx: 40,
 } as const;
