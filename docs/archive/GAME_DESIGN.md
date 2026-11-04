@@ -1114,3 +1114,8 @@ On world selection, top corners above the title: left a round avatar button (Pro
 - **Terms** (owner, 2026-11-04; implemented, wording temporary): every player starts with a generated name and no message, needing no terms. Before a typed name or a message: the terms' link (`ONLINE.termsUrl`, page not up yet) and an online-safety reminder, then I AGREE or NOT NOW. Asked again when the API's current version differs; what a player already has stays until they change it. No adult check; this needs the legal check before public release (§13b).
 - **Delete my data** (owner, 2026-11-04; implemented, wording temporary): in Profile, after a warning and a second press. Online data only: game progress and the device's block list stay. It forgets the stored guest (with the Android native copy) and waiting runs, then registers as a new guest, waiting while the old one is still being removed. A web deletion page's link stays hidden until it has an address (`ONLINE.deletionPageUrl`, Open).
 - **Online (2026-11-02):** the panels' look and wording (§10.6). **2026-11-04:** the legal check for no adult check; the terms page's content; the web deletion page's address; the final picture art. Temporary until then: dummy pictures, terms and safety wording.
+
+## Superseded 2026-11-04: pictures assigned by the API
+
+- The API assigns each player a name (`profilePictureRef`) from its allowed list, and the game draws it from `game.json` `profilePictures`:
+- **Choosing** from the available pictures: Confirmed, not built: the API has no route for a player to set their picture yet (checked at its `351b929`).

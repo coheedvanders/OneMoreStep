@@ -345,7 +345,7 @@ export class ProfilePanel {
     }
     list.append(...(result.value?.runs ?? []).map((run) => this.historyRow(run)));
     if (list.childElementCount === 0) return this.panel.note(ONLINE.copy.runs.empty);
-    body.replaceChildren(list);
+    body.replaceChildren(el('div', 'note', ONLINE.copy.runs.keptFor), list);
     this.addMore(list, result.value?.nextCursor);
   }
 

@@ -761,7 +761,7 @@ export class GuestProfileModel implements IGuestProfileModel {
     userType?: string;
     username?: string;
     countryCode?: string | null;
-    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    /** The name of a game asset, as open text. Null when the player has none. */
     profilePictureRef?: string | null;
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
@@ -854,7 +854,7 @@ export interface IGuestProfileModel {
     userType?: string;
     username?: string;
     countryCode?: string | null;
-    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    /** The name of a game asset, as open text. Null when the player has none. */
     profilePictureRef?: string | null;
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
@@ -919,6 +919,8 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
+    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, and only set here. */
+    profilePictureRef?: string | null;
     /** Optional. The terms version the player accepted. Required for a typed username. */
     acceptedTermsVersion?: string | null;
 
@@ -937,6 +939,7 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
             this.deviceType = _data["deviceType"] !== undefined ? _data["deviceType"] : <any>null;
             this.countryCode = _data["countryCode"] !== undefined ? _data["countryCode"] : <any>null;
             this.username = _data["username"] !== undefined ? _data["username"] : <any>null;
+            this.profilePictureRef = _data["profilePictureRef"] !== undefined ? _data["profilePictureRef"] : <any>null;
             this.acceptedTermsVersion = _data["acceptedTermsVersion"] !== undefined ? _data["acceptedTermsVersion"] : <any>null;
         }
     }
@@ -954,6 +957,7 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
         data["deviceType"] = this.deviceType !== undefined ? this.deviceType : <any>null;
         data["countryCode"] = this.countryCode !== undefined ? this.countryCode : <any>null;
         data["username"] = this.username !== undefined ? this.username : <any>null;
+        data["profilePictureRef"] = this.profilePictureRef !== undefined ? this.profilePictureRef : <any>null;
         data["acceptedTermsVersion"] = this.acceptedTermsVersion !== undefined ? this.acceptedTermsVersion : <any>null;
         return data;
     }
@@ -965,6 +969,8 @@ export interface IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
+    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, and only set here. */
+    profilePictureRef?: string | null;
     /** Optional. The terms version the player accepted. Required for a typed username. */
     acceptedTermsVersion?: string | null;
 }

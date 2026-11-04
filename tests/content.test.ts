@@ -7,6 +7,7 @@ import {
   gameAssetPaths,
   petAssetPaths,
   profilePictureOf,
+  randomProfilePicture,
   validateGame,
   npcAssetPaths,
   npcProblems,
@@ -69,6 +70,14 @@ test('profile pictures: an exact, case-sensitive key into the map, or nothing', 
   const { profilePictures: map } = game;
   assert.equal(profilePictureOf(map, 'choco-1'), map['choco-1']);
   for (const ref of [null, undefined, '', 'choco', 'Choco-1', 'CHOCO-1', 'choco-1 ', 'pawquake', 'constructor', '__proto__', 'toString', '../choco']) assert.equal(profilePictureOf(map, ref), null, String(ref));
+});
+
+test('profile pictures: a new player gets any name in the map, or none from an empty map', () => {
+  const { profilePictures: map } = game;
+  const names = Object.keys(map);
+  assert.equal(randomProfilePicture(map, () => 0), names[0]);
+  assert.equal(randomProfilePicture(map, () => 0.999999), names[names.length - 1]);
+  assert.equal(randomProfilePicture({}, () => 0.5), null);
 });
 
 test('profile pictures: a name the API would refuse, a bad box or a bad colour fails validation', () => {

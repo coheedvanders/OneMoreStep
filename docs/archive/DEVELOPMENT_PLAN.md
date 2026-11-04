@@ -1148,3 +1148,11 @@ The plan's text before Milestone 9z13:
 - Log, 9z12: ""Platforms starting falling. . ." when passing a start, nothing at a stop (2026-10-30)".
 - Log, 9z11: "combo window at half speed in the air; sleeping z's on idle dangers; same wall re-grabbable; 1 s wall rest gives back the double jump ("Rested"); …" and "metres (100 px), 1 s hold: mine (temporary)".
 - Log, 9z10: "Dangers placed by platforms with a trigger (time visible, passed through, platform touched, collision) and a side; …" and "default Platform touched".
+
+## Superseded 2026-11-04: pictures assigned by the API
+
+Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
+- [x] No photos: upload routes and S3 pictures gone; each player has a `profilePictureRef`, assigned automatically from an allowed list and returned in place of a picture link. New guests got `choco` or `pawquake`; profile and leaderboard carry the ref.
+- [ ] Choosing a picture from the available ones. Waiting: the API at `351b929` has no route for it and ignores `profilePictureRef` in requests. Several pictures per character (`choco-1`, `choco-2`) work in `game.json`, by unit test.
+- [ ] Not verified: on the Android app or a phone (the native copy only by unit test); a real 429 or a truly offline device; the final picture names on the API (`choco-1`, `boba-1`, `baggus-1`, `coral-1`, `espi-1`, `joji-1` are not set there yet, and until they are every API name falls back; only the old `choco` came from the API, the others were drawn directly or by a stood-in ref).
+- Log: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; game implemented against dev (9z28 Part 2), the chooser waiting on an API route.

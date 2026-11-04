@@ -531,7 +531,7 @@ export class LeaderboardEntryModel implements ILeaderboardEntryModel {
     /** Null when the user's profile could not be found. */
     username?: string | null;
     countryCode?: string | null;
-    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    /** The name of a game asset, as open text. Null when the player has none. */
     profilePictureRef?: string | null;
     /** The player's current message, or null. Plain text, as the player wrote it. */
     celebrationMessage?: string | null;
@@ -593,7 +593,7 @@ export interface ILeaderboardEntryModel {
     /** Null when the user's profile could not be found. */
     username?: string | null;
     countryCode?: string | null;
-    /** The name of a game asset, as plain text. Null when none is assigned or it is no longer allowed. */
+    /** The name of a game asset, as open text. Null when the player has none. */
     profilePictureRef?: string | null;
     /** The player's current message, or null. Plain text, as the player wrote it. */
     celebrationMessage?: string | null;

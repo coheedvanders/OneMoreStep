@@ -396,6 +396,12 @@ export function profilePictureOf(pictures: Record<string, ProfilePicture>, ref: 
   return typeof ref === 'string' && Object.hasOwn(pictures, ref) ? pictures[ref] : null;
 }
 
+// A new player's picture, sent once at registration: any name in the map, at random.
+export function randomProfilePicture(pictures: Record<string, ProfilePicture>, random: () => number): string | null {
+  const names = Object.keys(pictures);
+  return names[Math.floor(random() * names.length)] ?? null;
+}
+
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
   return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...Object.values(g.profilePictures).map((p) => p.image), ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];

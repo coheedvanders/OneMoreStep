@@ -1,6 +1,9 @@
 import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
+import { Capacitor } from '@capacitor/core';
+import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
+import { GAME } from '../content/content.ts';
 import { callApi, type ApiResult } from './apiCall.ts';
 import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
 import { countryFromLocales } from './identity.ts';
@@ -28,7 +31,7 @@ let deviceId: string | null = null;
 
 const syncApi: SyncApi = {
   register: async (device, username, countryCode) => {
-    const result = await users((c) => c.registerGuest(new RegisterGuestDTO({ deviceId: device, deviceType: ONLINE.deviceType, countryCode, username })));
+    const result = await users((c) => c.registerGuest(new RegisterGuestDTO({ deviceId: device, deviceType: Capacitor.isNativePlatform() ? ONLINE.deviceType.native : ONLINE.deviceType.web, countryCode, username, profilePictureRef: randomProfilePicture(GAME.profilePictures, Math.random) })));
     return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
   },
   submitRun: (device, userId, run) =>

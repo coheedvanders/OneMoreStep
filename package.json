@@ -24,6 +24,7 @@
     "android:install": "node tools/android.mjs install",
     "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p game && tsc --noEmit -p world-builder && tsc --noEmit -p admin && tsc --noEmit -p api",
     "build": "npm run typecheck && npm run build -w game",
+    "build:release": "npm run typecheck && npm run build:release -w game",
     "build:builder": "npm run build -w world-builder",
     "build:admin": "npm run build -w admin",
     "preview": "npm run preview -w game --",
