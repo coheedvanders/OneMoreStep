@@ -310,7 +310,16 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 - [ ] Privacy policy and terms on migslab.com, reviewed and published by the owner.
 
 **Part 2b, the admin app** (`admin/`, local only, never published):
-- [ ] A PWA for the owner to review reports at `http://localhost:4175`, with its icons from `assets/admin-icon/`; the game and World Builder can't import it.
+- [x] Runs at exactly `http://localhost:4175`. `npm run dev:admin` serves the build there; a second start fails on the taken port instead of moving.
+- [x] The game and World Builder can't import it. `tests/adminBoundaries.test.ts` covers every import form and the asset globs. It found the game's glob bundling `assets/admin-icon/`, now left out (`game/dist` has none of them).
+- [x] No secrets in the build. `tests/adminBuild.test.ts` builds with stand-in secrets in the environment and finds none, nor anything shaped like a MAC address; the app's source has no logging, environment reads or HTML writing.
+- [x] Installable as a PWA, by Chrome's own check rather than an actual install: headless Chrome's `Page.getInstallabilityErrors` returned none, the manifest had no errors, and the app reopened offline. Icons match `assets/admin-icon/` byte for byte.
+- [x] The service worker caches no API calls. The real `sw.js` under test ignores all API requests; in the browser, after a real dev call, the cache held only the app's files.
+- [x] Strict security policy: header and meta tag, with no third-party or inline resources; in the browser, hostile text from a stand-in API showed as plain text with no elements created.
+- [x] Settings: dev by default, prod marked by a banner, the title and the confirm wording; Forget empties storage. In the browser and by unit test.
+- [x] A wrong key on dev: fake values got a real 401 through CORS, exactly one call was made, and the app went to settings and stopped.
+- [x] Screens, against a stand-in `fetch` in the browser: paging, the actions offered, confirmations, every error's words, a 401 from an action, delete and audit lookups, phone width.
+- [ ] On dev with the real key, on throwaway guests: summary and list, dismiss, replace name, clear message, restore, audit records, player delete. Waiting for the owner to type the key and MAC address.
 
 **Part 3, the build for the Play Store:**
 - [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.
@@ -325,7 +334,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 | Decision | Status |
 |---|---|
 | Audience (2026-11-03): all ages, including under 13 (the owner's 5-year-old plays it) | Confirmed (owner). How ads comply: Open (GAME_DESIGN §13b). |
-| No photo uploads: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev; game implemented against dev (9z28 Part 2), the chooser waiting on an API route. Dummy pictures: temporary. Wording: mine (temporary). Terms page live; no legal check and no web deletion page (owner, 2026-11-04). Admin key storage and report email: Open (GAME_DESIGN §13b). |
+| No photo uploads: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev; game implemented against dev (9z28 Part 2), the chooser waiting on an API route. Dummy pictures: temporary. Wording: mine (temporary). Terms page live; no legal check and no web deletion page (owner, 2026-11-04). Admin key storage, report email and the delete-a-player screen: Open, temporary defaults in use (GAME_DESIGN §14). |
 | NPCs and dialogue (2026-11-03): chosen per world from `assets/npc` folders, placed at random, the first on platforms 1–10 then every 50–80 floors, speaking 1.5 s after coming into view, word by word, gone 1.5 s after the last word, the pet answering; the pet talking at random and by chance on rewards and momentum (GAME_DESIGN §1) | Confirmed (owner); implemented (9z26). The pet answering, sizes, word speed, chances and what counts as a reward or momentum: mine (temporary). Story and game differ on pronouns and Fast Move (owner to settle). |
 | Atlas Characters page (2026-11-03): the pets and NPCs with their art and a line from the story | Confirmed (owner asked); implemented. Words mine. |
 | Adventure Dex prompt (2026-11-03): `dex/GAME_ADVENTURE_DEX.md` and 71 screenshots in `dex/screenshots/`, for an AI to build the web page the menu links to | Owner asked; written, page not built. Its numbers are a copy of today's values, so update it when they change. |

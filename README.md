@@ -10,6 +10,7 @@ One repository, npm workspaces (owner, 2026-10-25):
 | `assets/` | The art (never moved or edited; both apps read it from here). |
 | `game/` | The game, the only app that is published. Its content JSON is in `game/content/`. |
 | `world-builder/` | The World Builder: the World Generator and the live builder. A development tool, never published with the game. It saves climbs into `game/content/`. |
+| `admin/` | The owner's report review app: a local PWA at `http://localhost:4175` (`npm run dev:admin`). Never published. |
 | `shared/` | Engine-free code both apps use: the content schema, climbs, generation, placement rules, the checker. |
 | `api/` | Prepared for a future API (a scaffold; nothing uses it yet). |
 | `tests/` | Unit tests for all of it (`npm test`). |

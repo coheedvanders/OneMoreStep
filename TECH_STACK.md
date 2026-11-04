@@ -29,6 +29,7 @@ npm workspaces (owner, 2026-10-25):
 | `assets/` | The art, untouched; both apps read it from here. |
 | `game/` | The game, the only published app: `src/` and `content/` (the JSON the World Builder writes). |
 | `world-builder/` | The World Builder (start screen, world editor, live editor), never published; imports game code; writes `game/content/worlds/…` through its dev server. The game never imports it. |
+| `admin/` | The owner's report review PWA, plain TypeScript with no dependencies of its own. Never published; only built and run locally. It may import `shared/` only, and only it may import `shared/src/services/AdminService.ts` (`tests/adminBoundaries.test.ts`). See §7 "Admin app". |
 | `shared/` | Engine-free code both use (no Phaser, no Vite): `src/content/` (schema, world order), `src/levels/` (climb format, reach/checker, generator, placement, treats, stages, stage lists, collapse, hazards, storm, pushers, dangers, wall anchors, side anchors, chaser), `src/config/` (`placementConfig.ts`, `dangerConfig.ts`), `src/services/` (the API's generated clients: never edit, every API build overwrites them). |
 | `api/` | A Node `http` scaffold (`GET /health`, port 5180). The deployed backend is separate; its generated clients are in `shared/src/services/`. |
 | `tests/` | Unit tests for all packages. |
@@ -41,7 +42,9 @@ Packages import each other by relative paths with `.ts` extensions (Node's type 
 | `npm run dev` / `dev:game` | The game at `http://localhost:5173` (network: `npx vite game --host`). |
 | `npm run dev:builder` | The World Builder at `http://localhost:5174` (network: `npx vite world-builder --host`). |
 | `npm run dev:api` | The API scaffold at `:5180`. |
-| `npm run typecheck` | `tsc --noEmit` for shared, game, world-builder, api. |
+| `npm run dev:admin` | Build the admin app and serve the build at exactly `http://localhost:4175`; fails if the port is taken. There is no hot-reload mode, so what runs is what is tested. |
+| `npm run build:admin` | Build the admin app into `admin/dist/` (git-ignored). |
+| `npm run typecheck` | `tsc --noEmit` for shared, game, world-builder, admin, api. |
 | `npm run build` | Typecheck all, then the game's production build into **`game/dist/`** (git-ignored). Cloudflare Pages: build command `npm run build`, output `game/dist`, root = repo root, no framework preset. |
 | `npm run build:builder` | Build the World Builder into `world-builder/dist/` (a check only). |
 | `npm run preview` | Serve the built game at `:4173`. |
@@ -178,6 +181,15 @@ The real layout is §3. Keep it small; no abstraction without a real problem; no
 - **Report, block, delete:** `reportPlayer` (no reported text sent), `BlockList` (device only), `deleteMyData`. Forgetting uses `removeItem`, which `savesMirror` passes on to Android's native copy, so a restart can't restore them; if that copy ever failed, the 404 rule still starts over. The device ID stays, so the API can answer `DELETION_PENDING`.
 - **Panels:** DOM cards (`OnlinePanel`: head, tabs, a scrolling body, in the story reader's way), since Phaser has no text input or scrolling list. API text goes in by `textContent` only. The body's `touch-action`/`user-select` are off for the game, so the panel turns them back on for its inputs and list. Phaser listens on the window: it hit-tests presses made anywhere on the page and `preventDefault`s its bound keys (kept after a run), so `OnlinePanel` stops `keydown`, `mousedown` and `touchstart` at its root and closes on `click`, not the press. `StoryReader` does the same for presses, and takes every key in its window capture listener (a key pressed with nothing focused never passes through its root). Check DOM panels with real input: a scripted `.click()` doesn't show this. `WorldSelectScene` holds one panel at a time and closes it on shutdown. A leaderboard tab loads once per opening. `OnlinePanel.sheet` is a card over the panel for a question, so typed text under it stays; Esc or a tap beside it dismisses only the card.
 - **Tests:** Node's type stripping can't load the generated clients (`<any>` casts), so `tests/online.test.ts` uses a fake client copying how they answer; `window.__online` (dev server only) drives the real ones in a browser. A hidden Browser pane stops the game loop: show it before driving scenes.
+
+### Admin app (owner, 2026-11-04; GAME_DESIGN §2 "Reviewing reports")
+
+- **Config (`admin/src/config.ts`, `ADMIN`):** stages and Admin API URLs (dev by default), and these temporary values: poll every 60 s, 60 s wait after a 429 with no readable `Retry-After`, page size 50, `showPlayerDelete`. `contentSecurityPolicy()` allows only the app's own files and those API origins; the build puts it in a meta tag and `vite preview` also sends it as a header.
+- **Secrets (`settings.ts`):** key, MAC address and actor are typed in at runtime and kept under `one-more-step-admin:settings` in this browser only, until Forget. Vite reads no environment (`envPrefix` matches nothing). Nothing logs, and messages are the app's own words (`failures.ts`), so no request, header or server text is repeated. Requests go with `cache: 'no-store'` and `credentials: 'omit'`.
+- **Errors (`failures.ts`):** `callAdmin` notes status and `Retry-After`, as the game's `callApi` does. A 401 from any call stops the poller and goes to settings; the first load asks for the summary before the list, so a wrong key costs one failed attempt.
+- **Page:** `dom.ts` builds everything with text nodes only, so player text can't become HTML. `reportActions.ts` decides which decisions a report offers.
+- **PWA:** hand-written `public/manifest.webmanifest` and `public/sw.js`. The worker answers only GETs of its own listed files, network first, so API requests are never touched. Output names are fixed so it can list them; `tests/adminBuild.test.ts` runs the real worker and checks the list against a real build. Icons are read from `assets/admin-icon/` and emitted into `dist/icons/`. The game's asset glob leaves that folder out.
+- **Tests:** Node can't load the generated client, so `adminFailures.test.ts` uses a fake one; the real one runs in the browser.
 
 ### Run loop: game over, retry, and rewards (Confirmed 2026-10-21, endless 2026-10-22; GAME_DESIGN §2)
 
