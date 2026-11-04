@@ -318,8 +318,9 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 - [x] Hidden content explained. In the browser on dev, hidden by 3 real reporters: both notes, the same name stays hidden, a new name and message show.
 - [x] Every API error has its words. Real on dev: terms, link, taken, 404, 403. Stood in for by a fake `fetch`: too long, characters, word filter, conflict, 413, 429 with and without a body, 500, 503, offline.
 - [ ] Not verified: the owner's play through on a phone, and the chooser's look there; a new guest registering as `Android` from the app itself; prod's allowed origins (the API session reports `https://localhost` allowed); the native copy only by unit test; a truly offline device. The terms link was not opened from inside the game; the page itself answers 200 and shows version `2026-11-draft`, the same as the API's.
-- [ ] Ads for all ages: child-directed requests, the consent step as Google requires it for them, placements checked against Google's rules. Test ads stay on.
-- [ ] Before real ads: the privacy policy's Ads section against child-directed ads, and whether to remove the `AD_ID` permission the ad library adds to the app (it's in the merged manifest).
+- [ ] Ads for all ages: placements against Google's rules, awaiting the owner's choice (pause banner, a short wait before the retry and climb-pick videos, the room above world selection's banner). Test ads stay on.
+- [x] Advertising ID out of the app (owner, 2026-11-04; Google Play's Families policy). `aapt dump permissions` on the debug APK and the phone's package list: no `AD_ID` or `ACCESS_ADSERVICES_AD_ID`; the phone logs the failed Ad ID check, as expected; the test banner still loads. The plugin sets child-directed and rating G once at start, for every request (read in its code). `ACCESS_ADSERVICES_ATTRIBUTION` and `_TOPICS` remain. The real ads' behaviour not seen.
+- [ ] Before real ads: the privacy policy's Ads section reworded for child-directed ads; legal check that no consent form is right with every request child-tagged.
 - [ ] Privacy policy and terms on migslab.com, reviewed and published by the owner; then the API's terms version changed from its `2026-11-draft` placeholder.
 
 **Part 2b, the admin app** (`admin/`, local only, never published):

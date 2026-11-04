@@ -1150,3 +1150,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 
 - **Issues / Suggestions** is only a button for now and does nothing; the owner will send its design.
 - child-directed ad requests are still Open;
+
+## Superseded 2026-11-04: the ad ID permission still to check
+
+- while the policy's Ads wording and the ad ID permission the ad library adds are still to check;
