@@ -1,4 +1,4 @@
-package com.onemorestep.game;
+package com.onemorestepatlas.game;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -13,7 +13,7 @@ const ANDROID = join(ROOT, 'game/android');
 const RES = join(ANDROID, 'app/src/main/res');
 const ICONS = join(ROOT, 'assets/app-icon/android/res');
 const APK = join(ANDROID, 'app/build/outputs/apk/debug/app-debug.apk');
-const APP_ID = 'com.onemorestep.game';
+const APP_ID = 'com.onemorestepatlas.game';
 const JDK_21_WINDOWS = 'C:/Program Files/Java/jdk-21.0.12.1';
 // This PC's SDK, with API 36. It comes before ANDROID_HOME, which may name an older one.
 const SDK_WINDOWS = 'C:/Android';
