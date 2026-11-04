@@ -26,14 +26,16 @@ export class LeaderboardPanel {
   private showing: WorldType = 'Atlas';
   private drawn: WorldType | null = null;
 
-  constructor(worldId: string, worldName: string, onClosed: () => void, start: WorldType = 'Atlas') {
+  // `only`: just that climb type's board, with no tabs (owner, 2026-11-04: from the end of a climb).
+  constructor(worldId: string, worldName: string, onClosed: () => void, only?: WorldType) {
     const copy = ONLINE.copy.boards;
     this.worldId = worldId;
-    this.panel = new OnlinePanel(copy.title, worldName, onClosed);
+    const typeName = only === 'Endless' ? copy.endless : copy.atlas;
+    this.panel = new OnlinePanel(copy.title, only ? `${worldName} · ${typeName}` : worldName, onClosed);
     // World selection's banner stays up below the board (GAME_DESIGN §13b).
     if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
-    this.panel.tabs([copy.atlas, copy.endless], (i) => void this.show(TABS[i]), TABS.indexOf(start));
-    void this.show(start);
+    if (!only) this.panel.tabs([copy.atlas, copy.endless], (i) => void this.show(TABS[i]));
+    void this.show(only ?? 'Atlas');
   }
 
   close(): void {
