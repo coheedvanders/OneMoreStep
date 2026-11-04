@@ -10,6 +10,7 @@
   "workspaces": [
     "game",
     "world-builder",
+    "admin",
     "shared",
     "api"
   ],
@@ -18,11 +19,13 @@
     "dev:game": "npm run dev -w game --",
     "dev:builder": "npm run dev -w world-builder --",
     "dev:api": "npm run dev -w api --",
+    "dev:admin": "npm run dev -w admin --",
     "android:build": "node tools/android.mjs build",
     "android:install": "node tools/android.mjs install",
-    "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p game && tsc --noEmit -p world-builder && tsc --noEmit -p api",
+    "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p game && tsc --noEmit -p world-builder && tsc --noEmit -p admin && tsc --noEmit -p api",
     "build": "npm run typecheck && npm run build -w game",
     "build:builder": "npm run build -w world-builder",
+    "build:admin": "npm run build -w admin",
     "preview": "npm run preview -w game --",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
   },

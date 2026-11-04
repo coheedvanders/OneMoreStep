@@ -1,0 +1,15 @@
+{
+  "name": "@one-more-step/admin",
+  "private": true,
+  "version": "0.0.0",
+  "description": "ONE MORE STEP admin app: the owner's local PWA for reviewing player reports. Only ever built and run on this computer, at http://localhost:4175; never published.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build && vite preview",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}
