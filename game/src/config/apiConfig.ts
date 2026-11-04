@@ -23,10 +23,8 @@ export const ONLINE = {
   // size the player's picture is cut to a circle at.
   buttons: { size: 72, margin: 16, pictureBakePx: 144, name: { fontSize: 28, gap: 12, strokePx: 5 } },
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
-  // Where the terms are read (owner, 2026-11-04; the page isn't up yet).
+  // Where the terms are read (owner, 2026-11-04).
   termsUrl: 'https://migslab.com/onemorestep/terms',
-  // The web page for deleting data: hidden until it has an address (owner, 2026-11-04).
-  deletionPageUrl: null as string | null,
   // The API's limit for a celebration message.
   messageMaxChars: 60,
   copy: {
@@ -52,7 +50,6 @@ export const ONLINE = {
       nameHidden: "Your name was reported, so others see this one until it's reviewed. Choose a different name and it shows straight away.",
       messageHidden: "Your message was reported, so it's hidden until it's reviewed. Write a different one and it shows straight away.",
       deleteData: 'DELETE MY DATA',
-      deleteWeb: 'Delete on the web',
       deleteConfirm: {
         title: 'Delete your online data?',
         body: "This removes your name, message, picture, runs and leaderboard rows from our servers. It can't be undone.",

@@ -79,6 +79,9 @@ test('profile pictures: a name the API would refuse, a bad box or a bad colour f
     g.profilePictures[name] = picture;
     assert.throws(() => validateGame(g, 'broken.json'), /profilePictures/, name);
   }
+  const several = copy();
+  several.profilePictures['choco-2'] = picture; // a character can have several pictures
+  assert.equal(profilePictureOf(validateGame(several, 'several.json').profilePictures, 'choco-2'), picture);
   const box = copy();
   box.profilePictures.choco.box = [1, 2];
   assert.throws(() => validateGame(box, 'broken.json'), /profilePictures\.choco\.box/);

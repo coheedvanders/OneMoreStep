@@ -219,20 +219,13 @@ export class ProfilePanel {
     return field;
   }
 
-  // Delete my data, with a clear warning and a second step, and the web page once it has an address.
+  // Delete my data, with a clear warning and a second step.
   private accountField(): HTMLElement {
     const copy = ONLINE.copy.profile;
     const box = el('div', 'account');
     const open = el('button', 'danger', copy.deleteData);
     open.addEventListener('click', () => this.askDelete());
     box.append(open);
-    if (ONLINE.deletionPageUrl) {
-      const link = el('a', '', copy.deleteWeb);
-      link.href = ONLINE.deletionPageUrl;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      box.append(link);
-    }
     return box;
   }
 

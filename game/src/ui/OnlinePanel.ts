@@ -22,7 +22,6 @@ const CSS = `
 .online-panel button.plain { background: #e3d3b6; color: #3f2a1a; }
 .online-panel button.danger { background: #b4472f; }
 .online-panel .account { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 28px 4px 16px; }
-.online-panel .account a { color: #7a6a55; font-size: 14px; }
 .online-panel button:disabled { opacity: 0.5; cursor: default; }
 .online-panel .tabs { display: flex; gap: 6px; padding: 8px 10px 0; border-bottom: 3px solid #e3d3b6; }
 .online-panel .tabs button { flex: 1; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
