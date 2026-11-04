@@ -280,12 +280,12 @@ Dummies (temporary), read by the game from `game.json` `profilePictures`; no new
 
 | Name | Image | Box [x0, y0, x1, y1) | Background |
 |---|---|---|---|
-| choco | `pets/choco/choco-idle.png` | 215, 600, 495, 880 | #f7e3b5 |
-| boba | `pets/boba/boba-idle.png` | 151, 455, 550, 854 | #bfe3c8 |
-| baggus | `npc/baggus/baggus-standing.png` | 151, 420, 358, 627 | #bcdff0 |
-| coral | `npc/coral/coral-standing.png` | 124, 482, 413, 771 | #f9d8c4 |
-| espi | `npc/espi/espi-standing.png` | 158, 316, 447, 605 | #d9e7c4 |
-| joji | `npc/joji/joji-standing.png` | 186, 427, 502, 743 | #d9cdf0 |
+| choco-1 | `pets/choco/choco-idle.png` | 215, 600, 495, 880 | #f7e3b5 |
+| boba-1 | `pets/boba/boba-idle.png` | 151, 455, 550, 854 | #bfe3c8 |
+| baggus-1 | `npc/baggus/baggus-standing.png` | 151, 420, 358, 627 | #bcdff0 |
+| coral-1 | `npc/coral/coral-standing.png` | 124, 482, 413, 771 | #f9d8c4 |
+| espi-1 | `npc/espi/espi-standing.png` | 158, 316, 447, 605 | #d9e7c4 |
+| joji-1 | `npc/joji/joji-standing.png` | 186, 427, 502, 743 | #d9cdf0 |
 
 ## Sound (2026-11-03)
 
