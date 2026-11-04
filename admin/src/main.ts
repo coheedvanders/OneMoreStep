@@ -4,10 +4,11 @@ import { button, el } from './dom.ts';
 import type { AdminFailure } from './failures.ts';
 import { Poller } from './poller.ts';
 import { isComplete, SettingsStore, type SettingsStorage } from './settings.ts';
+import { playerScreen } from './ui/PlayerScreen.ts';
 import { ReportsScreen } from './ui/ReportsScreen.ts';
 import { settingsScreen } from './ui/SettingsScreen.ts';
 
-type Tab = 'reports' | 'settings';
+type Tab = 'reports' | 'player' | 'settings';
 
 function browserStorage(): SettingsStorage | null {
   try {
@@ -24,12 +25,17 @@ const timers = { set: (run: () => void, ms: number) => window.setTimeout(run, ms
 let tab: Tab = 'reports';
 let settingsNote: string | null = null;
 let reports: ReportsScreen | null = null;
+let player: HTMLElement | null = null;
 let poller: Poller | null = null;
+// Each start over makes an answer still on its way out of date.
+let generation = 0;
 
-// Any call that gets a 401 stops every check and goes to settings.
-function onFailure(failure: AdminFailure): void {
-  if (failure.kind !== 'unauthorized') return;
+// Any call that gets a 401 stops every check and goes to settings, until they're saved again.
+function onFailure(failure: AdminFailure, from: number): void {
+  if (failure.kind !== 'unauthorized' || from !== generation) return;
   poller?.stop();
+  reports = null;
+  player = null;
   settingsNote = failure.text;
   tab = 'settings';
   render();
@@ -37,18 +43,27 @@ function onFailure(failure: AdminFailure): void {
 
 // Saved or forgotten settings start over with the new values.
 function restart(): void {
+  generation += 1;
+  const current = generation;
   poller?.stop();
   poller = null;
   reports = null;
+  player = null;
   settingsNote = null;
   if (isComplete(store.get())) {
-    const screen = new ReportsScreen(adminApi(store.get()), onFailure);
+    const api = adminApi(store.get());
+    const failed = (failure: AdminFailure) => onFailure(failure, current);
+    const screen = new ReportsScreen(api, failed);
     reports = screen;
+    player = playerScreen(api, failed);
     tab = 'reports';
-    poller = new Poller(() => screen.checkSummary(), ADMIN.pollIntervalMs, ADMIN.rateLimitWaitMs, timers);
+    // The first check also loads the list; later ones only say when it has moved on.
+    let check = () => screen.refresh().finally(() => {
+      check = () => screen.checkSummary();
+    });
+    poller = new Poller(() => check(), ADMIN.pollIntervalMs, ADMIN.rateLimitWaitMs, timers);
     render();
     poller.start();
-    void screen.reloadList();
     return;
   }
   tab = 'settings';
@@ -67,11 +82,11 @@ function render(): void {
     if (tab === id) node.setAttribute('aria-current', 'page');
     return node;
   };
-  const screen = tab === 'reports' && reports ? reports.element : settingsScreen(store, settingsNote ?? (isComplete(settings) ? null : 'Enter the key and MAC address to begin.'), restart);
+  const screen = tab === 'reports' && reports ? reports.element : tab === 'player' && player ? player : settingsScreen(store, settingsNote ?? (isComplete(settings) ? null : 'Enter the key and MAC address to begin.'), restart);
   app.replaceChildren(
     ...(prod ? [el('div', { className: 'prod-banner' }, 'PROD: real players. Every decision is real.')] : []),
     el('header', { className: 'head' }, el('h1', {}, 'ONE MORE STEP Admin'), el('span', { className: prod ? 'badge alert' : 'badge' }, ADMIN.stages[settings.stage].label)),
-    ...(reports ? [el('nav', { className: 'tabs' }, tabButton('reports', 'Reports'), tabButton('settings', 'Settings'))] : []),
+    ...(reports ? [el('nav', { className: 'tabs' }, tabButton('reports', 'Reports'), tabButton('player', 'Player'), tabButton('settings', 'Settings'))] : []),
     screen,
   );
 }

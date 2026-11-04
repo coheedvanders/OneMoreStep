@@ -3,7 +3,7 @@
 import { type AdminApi, type ReportSummaryModel, type ReportViewModel } from '../adminApi.ts';
 import { button, el, formatDate } from '../dom.ts';
 import type { AdminFailure } from '../failures.ts';
-import { reportCard } from './ReportCard.ts';
+import { reportCard, type ReportCardContext } from './ReportCard.ts';
 
 export class ReportsScreen {
   readonly element = el('div');
@@ -20,10 +20,20 @@ export class ReportsScreen {
   private openAtLoad: number | null = null;
   private cursor: string | null = null;
   private loading = false;
+  private readonly cardContext: ReportCardContext;
 
   constructor(api: AdminApi, onFailure: (failure: AdminFailure) => void) {
     this.api = api;
     this.onFailure = onFailure;
+    this.cardContext = {
+      api,
+      onFailure,
+      onDecided: () => {
+        if (this.openAtLoad !== null) this.openAtLoad -= 1;
+        void this.checkSummary();
+      },
+      reloadSaying: (text) => void this.reloadList().then(() => this.say(text, 'notice')),
+    };
     this.element.append(this.summaryBox, this.messageBox, this.listBox, this.moreBox);
     this.renderSummary();
   }
@@ -40,6 +50,13 @@ export class ReportsScreen {
     }
     this.renderSummary();
     return answer.ok ? null : answer.failure;
+  }
+
+  // One after the other, so a wrong key fails only once.
+  async refresh(): Promise<AdminFailure | null> {
+    const failure = await this.checkSummary();
+    if (failure?.kind !== 'unauthorized') await this.reloadList();
+    return failure;
   }
 
   async reloadList(): Promise<void> {
@@ -72,7 +89,7 @@ export class ReportsScreen {
       this.listBox.replaceChildren();
       this.openAtLoad = this.summary?.openCount ?? null;
     }
-    this.listBox.append(...reports.map((report) => reportCard(report)));
+    this.listBox.append(...reports.map((report) => reportCard(report, this.cardContext)));
     if (first && reports.length === 0) this.listBox.append(el('p', { className: 'muted' }, 'No open reports.'));
     this.renderMore();
     this.renderSummary();
@@ -98,12 +115,12 @@ export class ReportsScreen {
         stat(String(this.summary?.hiddenCount ?? '—'), 'hidden'),
         stat(this.summary?.dateTimeOldestOpen ? formatDate(this.summary.dateTimeOldestOpen) : '—', 'oldest open'),
       ),
-      this.summaryFailure ? el('p', { className: 'error' }, this.summaryFailure.text) : null,
-      moved ? el('p', { className: 'notice' }, 'The open count has changed since this list loaded.') : null,
+      this.summaryFailure ? el('p', { className: 'error' }, this.summaryFailure.text) : '',
+      moved ? el('p', { className: 'notice' }, 'The open count has changed since this list loaded.') : '',
       el(
         'div',
         { className: 'row' },
-        button('Refresh', () => void Promise.all([this.checkSummary(), this.reloadList()])),
+        button('Refresh', () => void this.refresh()),
         el('span', { className: 'muted' }, this.checkedAt ? `Checked ${this.checkedAt.toLocaleTimeString()}` : 'Not checked yet'),
       ),
     );
