@@ -102,15 +102,20 @@ export class OnlineButtons {
         lastUsername = result.value.username;
         this.showName();
       }
-      void profilePictureUrl(result.value?.profilePictureRef).then((url) => {
-        if (!this.alive) return;
-        if (!url) return this.clearPicture();
-        const image = new Image();
-        image.onload = () => {
-          if (this.alive) this.bake(image);
-        };
-        image.src = url;
-      });
+      this.showPictureOf(result.value?.profilePictureRef);
+    });
+  }
+
+  // The name's picture, or the drawn icon for a missing or unknown one.
+  showPictureOf(ref: string | null | undefined): void {
+    void profilePictureUrl(ref).then((url) => {
+      if (!this.alive) return;
+      if (!url) return this.clearPicture();
+      const image = new Image();
+      image.onload = () => {
+        if (this.alive) this.bake(image);
+      };
+      image.src = url;
     });
   }
 

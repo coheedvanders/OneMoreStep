@@ -1156,3 +1156,9 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 - [ ] Choosing a picture from the available ones. Waiting: the API at `351b929` has no route for it and ignores `profilePictureRef` in requests. Several pictures per character (`choco-1`, `choco-2`) work in `game.json`, by unit test.
 - [ ] Not verified: on the Android app or a phone (the native copy only by unit test); a real 429 or a truly offline device; the final picture names on the API (`choco-1`, `boba-1`, `baggus-1`, `coral-1`, `espi-1`, `joji-1` are not set there yet, and until they are every API name falls back; only the old `choco` came from the API, the others were drawn directly or by a stood-in ref).
 - Log: each player is assigned a character picture, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones; game implemented against dev (9z28 Part 2), the chooser waiting on an API route.
+
+## Superseded 2026-11-04: picture chooser and prod, before API c1ce478
+
+- [ ] Choosing a picture from the available ones. Waiting: a new API route to change the picture (owner, 2026-11-04), requested from the API session; the API takes one only at registration (`0d6a6ee`). Several pictures per character (`choco-1`, `choco-2`) work in `game.json`, by unit test.
+- [ ] Prod deployed and smoke-tested with these changes. The owner reports prod live (2026-11-04) and chose no smoke test; nothing here has called it, so its API commit, and whether it allows the Android app's origin, are unchecked.
+- [ ] Not verified: the game on a phone beyond starting (installed on an SM-A566B on dev, home screen shown); the native copy only by unit test; `deviceType` `Android` from the app itself (dev accepted the value from a script); a real 429 or a truly offline device.

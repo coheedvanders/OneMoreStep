@@ -377,6 +377,7 @@ export class WorldSelectScene extends Phaser.Scene {
     if (!this.ready || this.onlinePanel) return;
     this.onlinePanel = new ProfilePanel({
       onPictureChanged: () => this.onlineButtons?.refresh(),
+      onPictureChosen: (ref) => this.onlineButtons?.showPictureOf(ref),
       onTyping: (typing) => {
         if (!this.scene.isActive()) return;
         if (typing) hideBanner();

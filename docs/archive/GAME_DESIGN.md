@@ -1119,3 +1119,7 @@ On world selection, top corners above the title: left a round avatar button (Pro
 
 - The API assigns each player a name (`profilePictureRef`) from its allowed list, and the game draws it from `game.json` `profilePictures`:
 - **Choosing** from the available pictures: Confirmed, not built: the API has no route for a player to set their picture yet (checked at its `351b929`).
+
+## Superseded 2026-11-04: choosing a picture, waiting on an API route
+
+- **Choosing** from the available pictures: Confirmed (owner, 2026-11-04), not built. It needs an API route to change the picture (owner, 2026-11-04), since the API takes one only at registration and every player registers automatically at start (`0d6a6ee`); the owner is asking the API session for it.

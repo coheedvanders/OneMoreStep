@@ -402,6 +402,12 @@ export function randomProfilePicture(pictures: Record<string, ProfilePicture>, r
   return names[Math.floor(random() * names.length)] ?? null;
 }
 
+// What a player can choose from: every name in the map, with the one they have marked. A null
+// or unknown name marks none.
+export function pictureChoices(pictures: Record<string, ProfilePicture>, current: string | null | undefined): { name: string; current: boolean }[] {
+  return Object.keys(pictures).map((name) => ({ name, current: name === current }));
+}
+
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
   return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...Object.values(g.profilePictures).map((p) => p.image), ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];

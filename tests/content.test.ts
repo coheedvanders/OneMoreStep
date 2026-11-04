@@ -6,6 +6,7 @@ import {
   crossCheck,
   gameAssetPaths,
   petAssetPaths,
+  pictureChoices,
   profilePictureOf,
   randomProfilePicture,
   validateGame,
@@ -78,6 +79,14 @@ test('profile pictures: a new player gets any name in the map, or none from an e
   assert.equal(randomProfilePicture(map, () => 0), names[0]);
   assert.equal(randomProfilePicture(map, () => 0.999999), names[names.length - 1]);
   assert.equal(randomProfilePicture({}, () => 0.5), null);
+});
+
+test('profile pictures: the chooser offers every name, marking only an exact match', () => {
+  const { profilePictures: map } = game;
+  const names = Object.keys(map);
+  assert.deepEqual(pictureChoices(map, 'boba-1').map((c) => c.name), names);
+  assert.deepEqual(pictureChoices(map, 'boba-1').filter((c) => c.current).map((c) => c.name), ['boba-1']);
+  for (const ref of [null, undefined, '', 'Boba-1', 'pawquake', 'constructor']) assert.ok(pictureChoices(map, ref).every((c) => !c.current), String(ref));
 });
 
 test('profile pictures: a name the API would refuse, a bad box or a bad colour fails validation', () => {

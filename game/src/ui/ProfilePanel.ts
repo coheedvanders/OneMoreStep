@@ -3,11 +3,12 @@ import { ADS } from '../config/adConfig';
 import type { GuestProfileModel } from '../../../shared/src/services/GuestService';
 import type { RunModel } from '../../../shared/src/services/OperationService';
 import { ONLINE } from '../config/apiConfig';
-import { allWorlds } from '../content/content';
+import { allWorlds, GAME } from '../content/content';
 import { countryOptions } from '../online/countries';
+import { pictureChoices } from '../../../shared/src/content/schema';
 import type { ApiFailure, ApiResult } from '../online/apiCall';
 import { isGeneratedName, isUsername, messageLength } from '../online/identity';
-import { acceptTerms, changeCelebrationMessage, changeCountry, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myUserId, onlineState, pendingRuns, retryNow } from '../online/online';
+import { acceptTerms, changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myUserId, onlineState, pendingRuns, retryNow } from '../online/online';
 import { isTermsFailure, termsNeeded } from '../online/terms';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
@@ -18,13 +19,15 @@ import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 export class ProfilePanel {
   private readonly panel: OnlinePanel;
   private readonly onPictureChanged: () => void;
+  private readonly onPictureChosen: (ref: string | null | undefined) => void;
   private readonly onClosed: () => void;
   private tab = 0;
   private profile: GuestProfileModel | null = null;
   private deleted = false;
 
-  constructor(handlers: { onPictureChanged: () => void; onClosed: () => void; onTyping?: (typing: boolean) => void }) {
+  constructor(handlers: { onPictureChanged: () => void; onPictureChosen: (ref: string | null | undefined) => void; onClosed: () => void; onTyping?: (typing: boolean) => void }) {
     this.onPictureChanged = handlers.onPictureChanged;
+    this.onPictureChosen = handlers.onPictureChosen;
     this.onClosed = handlers.onClosed;
     const copy = ONLINE.copy.profile;
     this.panel = new OnlinePanel(copy.title, '', this.onClosed);
@@ -84,7 +87,42 @@ export class ProfilePanel {
 
     // The picture.
     const pictureBox = el('div', 'picture');
-    pictureBox.append(avatar(profile.profilePictureRef, name));
+    const pictureNow = el('div');
+    pictureNow.append(avatar(profile.profilePictureRef, name));
+    const pictureStatus = el('div', 'small', copy.choosePicture);
+    const choices = el('div', 'picture-grid');
+    const showChoices = () => {
+      choices.replaceChildren(
+        ...pictureChoices(GAME.profilePictures, this.profile?.profilePictureRef).map((choice) => {
+          const option = el('button', choice.current ? 'picked' : '');
+          option.setAttribute('aria-label', copy.pictureOption);
+          option.setAttribute('aria-pressed', String(choice.current));
+          option.append(avatar(choice.name, ''));
+          option.addEventListener('click', () => void choose(choice.name));
+          return option;
+        }),
+      );
+    };
+    const setBusy = (busy: boolean) => {
+      for (const option of choices.querySelectorAll('button')) option.disabled = busy;
+    };
+    // The 200's profile updates what shows; on a failure the current picture stays.
+    const choose = async (ref: string) => {
+      if (ref === this.profile?.profilePictureRef) return;
+      setBusy(true);
+      this.say(pictureStatus, ONLINE.copy.loading);
+      const result = await changeProfilePicture(ref);
+      if (this.panel.isClosed) return;
+      setBusy(false);
+      if (!result.ok) return this.showFailure(pictureStatus, result.failure);
+      this.profile = result.value ?? this.profile;
+      pictureNow.replaceChildren(avatar(this.profile?.profilePictureRef, this.profile?.username ?? ''));
+      showChoices();
+      this.onPictureChosen(this.profile?.profilePictureRef);
+      this.say(pictureStatus, copy.saved);
+    };
+    showChoices();
+    pictureBox.append(pictureNow, choices, pictureStatus);
 
     // The name.
     const nameField = el('div', 'field');

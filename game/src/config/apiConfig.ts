@@ -35,6 +35,8 @@ export const ONLINE = {
       title: 'PROFILE',
       tabProfile: 'PROFILE',
       tabRuns: 'MY RUNS',
+      choosePicture: 'Tap a picture to choose it',
+      pictureOption: 'Choose this picture',
       name: 'Name',
       save: 'SAVE',
       country: 'Country',

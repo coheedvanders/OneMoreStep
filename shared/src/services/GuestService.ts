@@ -25,6 +25,12 @@ export interface IUserClient {
     updateUsername(userId: string, deviceId: string | null | undefined, updateUsernameDto: UpdateUsernameDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
 
     /**
+     * Changes the player's picture name, from the game's picture chooser.
+     * @param deviceId (optional) 
+     */
+    updateProfilePicture(userId: string, deviceId: string | null | undefined, updatePictureDto: UpdateProfilePictureDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
+
+    /**
      * Records that the player accepted the current terms, which typed names and messages require.
      * @param deviceId (optional) 
      */
@@ -386,6 +392,80 @@ export class UserClient implements IUserClient {
             let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
             result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
             return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
+    }
+
+    /**
+     * Changes the player's picture name, from the game's picture chooser.
+     * @param deviceId (optional) 
+     */
+    updateProfilePicture(userId: string, deviceId: string | null | undefined, updatePictureDto: UpdateProfilePictureDTO): Promise<ResponseBaseModelOfGuestProfileModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/profile-picture";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(updatePictureDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdateProfilePicture(_response);
+        });
+    }
+
+    protected processUpdateProfilePicture(response: Response): Promise<ResponseBaseModelOfGuestProfileModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfGuestProfileModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
             });
         } else if (status !== 200 && status !== 204) {
             return response.text().then((_responseText) => {
@@ -919,7 +999,7 @@ export class RegisterGuestDTO implements IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
-    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, and only set here. */
+    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, apart from trimming spaces. */
     profilePictureRef?: string | null;
     /** Optional. The terms version the player accepted. Required for a typed username. */
     acceptedTermsVersion?: string | null;
@@ -969,7 +1049,7 @@ export interface IRegisterGuestDTO {
     /** Optional. Null, empty or missing registers the guest with no country. */
     countryCode?: string | null;
     username?: string;
-    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, and only set here. */
+    /** Optional. The name of the game asset to show for this player, as open text. Kept as sent, apart from trimming spaces. */
     profilePictureRef?: string | null;
     /** Optional. The terms version the player accepted. Required for a typed username. */
     acceptedTermsVersion?: string | null;
@@ -1047,6 +1127,44 @@ export class UpdateUsernameDTO implements IUpdateUsernameDTO {
 
 export interface IUpdateUsernameDTO {
     username?: string;
+}
+
+export class UpdateProfilePictureDTO implements IUpdateProfilePictureDTO {
+    /** The name of the game asset to show for this player, as open text. Required. */
+    profilePictureRef?: string | null;
+
+    constructor(data?: IUpdateProfilePictureDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.profilePictureRef = _data["profilePictureRef"] !== undefined ? _data["profilePictureRef"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): UpdateProfilePictureDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateProfilePictureDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["profilePictureRef"] = this.profilePictureRef !== undefined ? this.profilePictureRef : <any>null;
+        return data;
+    }
+}
+
+export interface IUpdateProfilePictureDTO {
+    /** The name of the game asset to show for this player, as open text. Required. */
+    profilePictureRef?: string | null;
 }
 
 export class AcceptTermsDTO implements IAcceptTermsDTO {

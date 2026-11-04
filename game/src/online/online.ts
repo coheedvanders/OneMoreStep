@@ -1,4 +1,4 @@
-import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
+import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
@@ -109,6 +109,14 @@ export async function changeCountry(countryCode: string): Promise<ApiResult<Gues
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
+// The name always comes from the game's own list (ui/ProfilePanel.ts).
+export async function changeProfilePicture(profilePictureRef: string): Promise<ApiResult<GuestProfileModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await users((c) => c.updateProfilePicture(me.userId, me.device, new UpdateProfilePictureDTO({ profilePictureRef }))));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
 // Accepting the same version again keeps the first date.
 export async function acceptTerms(termsVersion: string): Promise<ApiResult<GuestProfileModel | null>> {
   const me = identity();
@@ -171,4 +179,4 @@ export async function getLeaderboard(type: WorldType, worldId: string): Promise<
 }
 
 // Dev-server-only hook for checks in the browser (never in builds).
-if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState };
+if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState };
