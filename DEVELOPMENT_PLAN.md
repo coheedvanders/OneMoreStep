@@ -351,7 +351,7 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 - [x] Release build command: `npm run android:release`, with its checks. Run start to finish with a throwaway key (since deleted): all 10 checks pass, and the password wasn't in the log. The checks fail as they should on a debug bundle (debuggable, dev URLs, debug key) and with `AD_ID` put back in the manifest. Version numbers stay 1 and 1.0. Prod allows the app: an `OPTIONS` on `/v1/users/guest` with origin `https://localhost` returned 204 and that origin (writes nothing).
 - [x] The real bundle (2026-11-04): the owner made and reports backing up the upload key, and ran `android:release`, password prompt included. All 10 checks pass: code 1, name 1.0, signed by `CN=Miguel Ramos`, upload certificate SHA-256 `68:B3:6B:ED:2E:86:CE:39:36:92:5E:59:FB:60:F3:D5:A2:BB:1E:8C:3A:92:4C:9E:04:D5:34:A8:6B:D2:5E:20`. Not uploaded yet.
 - [x] Play Console: the app, its forms and internal test (release 1 (1.0) live and installed from Play, 2026-11-04).
-- [ ] The closed test with 12 testers for 14 days.
+- [ ] The closed test with 12 testers for 14 days. Owner, 2026-11-04: privacy wording, delete-data page, delete on prod and word filter are done. Closed test set up and submitted to the tester service, Testers Community (2026-11-04); its testing starts about 6 hours later. Not confirmed here: Google's approval of the closed test.
 - [ ] Production access, publish, then the AdMob link, `app-ads.txt` and real ads (`testing` false and the owner's app ID together).
 
 ## Open Decisions Log
