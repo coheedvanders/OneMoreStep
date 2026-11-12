@@ -7,13 +7,20 @@ import { parseUpdateNotes } from '../content/updateNotes';
 import { canSendIssue, issueFailureText, issueLength } from '../online/issueForm';
 import { onlineEnabled, sendIssue } from '../online/online';
 import { RUN } from '../config/runConfig';
+import { RATING } from '../config/ratingConfig';
+import { ratingEnabled, shareGame } from '../rating/rating';
+import { GAME } from '../content/content';
+import { loadBestPlatform } from '../state/bestPlatformStore';
+import { getSelectedWorld } from '../state/worldSelectionStore';
 import { MENU_SETTINGS, setSetting, setting, type SettingId } from '../state/settingsStore';
 import { el, failureText, OnlinePanel } from './OnlinePanel';
 import { StoryReader } from './StoryReader';
 
 // The menu on world selection (owner, 2026-11-03; GAME_DESIGN §10.6): Tips, About, Update Notes
 // (game/content/update-notes.md), Issues / Suggestions (a private message to the owner, with a
-// build that has an API) and the privacy policy, then the
+// build that has an API), Rate (the Play Store page) and Share (the share sheet with the
+// best floor), both only in the app (owner, 2026-11-12), and
+// the privacy policy, then the
 // switches, the same ones the pause menu uses. Tips links to the Adventure Dex, shown like the
 // atlas's story. Look and wording TEMPORARY (OPENING.worldSelect.menu, RUN.copy.tipList).
 
@@ -103,7 +110,7 @@ export class GameMenuPanel {
 
   private showMenu(): void {
     const copy = OPENING.worldSelect.menu;
-    this.page(this.button(copy.tips, () => this.showTips()), this.button(copy.about, () => this.showAbout()), this.button(copy.updateNotes, () => this.showUpdateNotes()), ...(onlineEnabled() ? [this.button(copy.issues, () => this.showIssues())] : []), this.privacyLink('menu-link-button'), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
+    this.page(this.button(copy.tips, () => this.showTips()), this.button(copy.about, () => this.showAbout()), this.button(copy.updateNotes, () => this.showUpdateNotes()), ...(onlineEnabled() ? [this.button(copy.issues, () => this.showIssues())] : []), ...(ratingEnabled ? [this.outsideLink(copy.rate, RATING.storeUrl, 'menu-link-button'), this.button(copy.share, () => shareGame(loadBestPlatform(getSelectedWorld(), GAME.startWorld)))] : []), this.privacyLink('menu-link-button'), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
   }
 
   private switchRow(id: SettingId): HTMLElement {
@@ -145,8 +152,12 @@ export class GameMenuPanel {
 
   // Opens outside the game, like the terms.
   private privacyLink(className: string): HTMLElement {
-    const link = el('a', className, OPENING.worldSelect.menu.privacy);
-    link.href = ONLINE.privacyUrl;
+    return this.outsideLink(OPENING.worldSelect.menu.privacy, ONLINE.privacyUrl, className);
+  }
+
+  private outsideLink(text: string, url: string, className: string): HTMLElement {
+    const link = el('a', className, text);
+    link.href = url;
     link.target = '_blank';
     link.rel = 'noopener';
     return link;

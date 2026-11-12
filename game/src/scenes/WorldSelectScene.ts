@@ -25,6 +25,8 @@ import { ONLINE } from '../config/apiConfig';
 import { adsEnabled, dailyGiftReady, hideBanner, noteClimbPicked, showBanner, showDailyGift, showVideo } from '../ads/ads';
 import { TREAT_KEY } from '../loading';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
+import { askForRatingOnce } from '../rating/rating';
+import { RATING } from '../config/ratingConfig';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
 // screen after pet selection, always shown (owner, 2026-10-24; it was skipped with one
@@ -95,7 +97,9 @@ export class WorldSelectScene extends Phaser.Scene {
     }
   }
 
-  create(): void {
+  // askRating: back from a found atlas (ClimbScene), so Google Play's rating card may be asked
+  // for, once ever (§2 "Rating and sharing").
+  create(data?: { askRating?: boolean }): void {
     playHomeMusic(this);
     const { text } = OPENING;
     this.selected = getSelectedWorld();
@@ -150,6 +154,7 @@ export class WorldSelectScene extends Phaser.Scene {
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
       this.ready = true;
       this.queueGuide();
+      if (data?.askRating) this.time.delayedCall(RATING.askDelayMs, askForRatingOnce);
     });
   }
 

@@ -48,6 +48,10 @@ export const OPENING = {
       about: 'About',
       updateNotes: 'Update Notes',
       issues: 'Issues / Suggestions',
+      // Opens the game's Play Store page; only in the app (owner, 2026-11-12; RATING.storeUrl).
+      rate: 'Rate ONE MORE STEP',
+      // Android's share sheet with the best floor and the store link (owner, 2026-11-12; RATING.share).
+      share: 'Share ONE MORE STEP',
       privacy: 'Privacy Policy',
       back: '‹ Back',
       dex: 'View Adventure Dex',

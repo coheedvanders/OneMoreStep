@@ -354,12 +354,22 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 - [ ] The closed test with 12 testers for 14 days. Owner, 2026-11-04: privacy wording, delete-data page, delete on prod and word filter are done. Closed test set up and submitted to the tester service, Testers Community (2026-11-04); its testing starts about 6 hours later. Not confirmed here: Google's approval of the closed test.
 - [ ] Production access, publish, then the AdMob link, `app-ads.txt` and real ads (`testing` false and the owner's app ID together).
 
+## Milestone 9z29 — Rating and sharing the game (2026-11-12)
+
+From the Testers Community report; the owner approved each part (GAME_DESIGN §2 "Rating and sharing").
+- [x] Rate ONE MORE STEP in world selection's menu, only in the app, opening `RATING.storeUrl` outside the game. `npm run build` passes.
+- [x] Google Play's rating card asked for once ever, back on world selection after a real ATLAS FOUND! (`rating/rating.ts`, `state/reviewStore.ts`). `tests/reviewStore.test.ts` (asked once, bad values, blocked storage); `npm test` 363 pass. `npm run android:build` builds the plugin into the debug APK; `aapt dump permissions` shows no new permission.
+- [x] Share ONE MORE STEP after Rate, only in the app: the share sheet with the selected world's best floor or a plain line, then the store link (`rating/shareMessage.ts`). `tests/shareMessage.test.ts`; `npm test` 366 pass; the debug APK builds with it and `aapt` shows no new permission.
+- [ ] Not tried on a phone: the Rate button opening the Play Store app, the share sheet, and the card after a find (it needs the next build; the card shows fully only once the game is live).
+- [ ] Open: the card and sharing under the Families policy (§14).
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Rating and sharing (2026-11-12): Rate and Share buttons in world selection's menu (the share message with the best floor and the store link) and Google Play's rating card once ever after the first ATLAS FOUND!, all only in the app (GAME_DESIGN §2 "Rating and sharing") | Confirmed (owner); implemented (9z29), not tried on a phone. Wording and the 0.8 s: mine (temporary). Families check: Open. |
 | The Play bundle (2026-11-04): upload key outside the repo at `~/.onemorestep-release/`, password typed at each build and never stored; home screen name stays One More Step (mine, temporary: the owner said "next" to the plan without answering these) | Implemented; real bundle built and checked, not uploaded yet |
 | Audience (2026-11-03): all ages, including under 13 (the owner's 5-year-old plays it) | Confirmed (owner). How ads comply: Open (GAME_DESIGN §13b). |
 | No photo uploads: each new player gets a random character picture from the game, kept as `profilePictureRef`, nothing in S3, then can choose from the available ones through a modal; the owner's art in `assets/profile-pictures/`, listed in `game.json` (owner, 2026-11-04); shop limits per climb: ultimate 4, mana 6, double jump 25; only ONE MORE STEP! retries, with VIEW LEADERBOARD under it (owner, 2026-11-04); players can report a name or celebration message and block a player on the device; terms before a typed name or message, no adult check; delete my data keeps on-device progress (2026-11-04; replaces picture approval) | Confirmed (owner); API live on dev; game implemented against dev (9z28 Part 2), the chooser implemented. Mobile only, Android then iOS; no public web version (owner, 2026-11-04). Wording: mine (temporary). Terms page live; no legal check and no web deletion page (owner, 2026-11-04). Admin app: the delete-a-player screen kept with no web deletion page, the key and MAC address in `localStorage`, no report email (owner, 2026-11-04). |

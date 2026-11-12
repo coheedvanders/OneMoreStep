@@ -124,6 +124,14 @@ The game plays fully with no network or a failing API; no request ever blocks pl
 - **Hidden content:** reported content can be hidden until reviewed (the API decides). Others see a generated name or no message; Profile explains this to its owner; a different name or message shows straight away.
 - **Delete my data** (owner, 2026-11-04; implemented, wording temporary, OK for now): in Profile, after a warning and a second press. Online data only: game progress and the device's block list stay. It forgets the stored guest (with the Android native copy) and waiting runs, then registers as a new guest, waiting while the old one is still being removed. No web deletion page (owner, 2026-11-04).
 
+### Rating and sharing (owner, 2026-11-12; **Confirmed**, implemented)
+
+From the testers' report. Only in the Android app (a browser and the World Builder have neither):
+- **Rate ONE MORE STEP**, a button in world selection's menu (§10) after Issues / Suggestions, opens the game's Play Store page outside the game.
+- **Share ONE MORE STEP**, right after it, opens Android's share sheet; the player picks the app. The message (temporary wording): "I reached floor {best} in ONE MORE STEP! Can you climb higher?" with the selected world's best floor, or "Climb a giant tree with Choco and Boba in ONE MORE STEP!" with none, then the Play Store link. Nothing saved or sent by the game. Not on game over or the found card (§13, §10.6).
+- **Google Play's rating card** (In-App Review), asked for once ever: on coming back to world selection from the first real ATLAS FOUND! (CLOSE; not a test-play or the random run), 0.8 s after the screen fades in (temporary). Never at game over or between game over and retry (§13). Google decides whether the card really shows and says nothing back, so the game neither waits nor asks again.
+- **Open:** sharing under the Families policy (the system sheet, no personal data; not expected to be a problem); whether the card is allowed in a Families app (Google's rule is that a mixed-audience app mustn't *require* an API not approved for children; the card is optional; to confirm before public release). The card can't be fully tried before the game is live (internal app sharing shows it without a working Submit).
+
 ### Sound (2026-11-03)
 
 Confirmed by the owner (plan OK'd); implemented. Files: `SFX_ASSET_LIST.md`. What plays when, by what exists so far:
@@ -412,7 +420,7 @@ Only art already in memory shows: before pet selection a treat rolls in the pet'
 
 Top right, from the corner: the leaderboard cup (with an API), the menu, then the selected pet's picture, which goes back to pet selection.
 
-The menu is a panel: **Tips**, **About**, **Update Notes** and **Issues / Suggestions**, then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). **About** is the owner's text, with the dedication to Choco (the memorial link removed, owner, 2026-11-04). **Update Notes** (owner, 2026-11-04; implemented, look temporary) shows `game/content/update-notes.md`, newest first: the newest open, older ones closed until tapped; it ships with the app, so a new note needs a new build. **Issues / Suggestions** (owner, 2026-11-04; implemented, wording temporary, its personal-details and safety lines follow the privacy policy; only in a build with an API): a private text message, up to 2,000 characters with a count, needing a guest but no terms. SEND is off while empty, over the limit or sending; a thank-you clears the form; after a failure the text stays. The typed text lasts while the menu is open. The banner and its room go while typing. **Privacy Policy** (owner, 2026-11-04; implemented): a button in the menu and a link on the form, opening `https://migslab.com/onemorestep/privacy` outside the game. Temporary: the menu's other wording.
+The menu is a panel: **Tips**, **About**, **Update Notes**, **Issues / Suggestions** and, in the app, **Rate ONE MORE STEP** and **Share ONE MORE STEP** (§2 "Rating and sharing"), then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). **About** is the owner's text, with the dedication to Choco (the memorial link removed, owner, 2026-11-04). **Update Notes** (owner, 2026-11-04; implemented, look temporary) shows `game/content/update-notes.md`, newest first: the newest open, older ones closed until tapped; it ships with the app, so a new note needs a new build. **Issues / Suggestions** (owner, 2026-11-04; implemented, wording temporary, its personal-details and safety lines follow the privacy policy; only in a build with an API): a private text message, up to 2,000 characters with a count, needing a guest but no terms. SEND is off while empty, over the limit or sending; a thank-you clears the form; after a failure the text stays. The typed text lasts while the menu is open. The banner and its room go while typing. **Privacy Policy** (owner, 2026-11-04; implemented): a button in the menu and a link on the form, opening `https://migslab.com/onemorestep/privacy` outside the game. Temporary: the menu's other wording.
 
 ### 10.4 Screen-flow summary (**Confirmed**)
 
@@ -445,7 +453,7 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 - Upgrades, real money, other shops (treats and store refills are approved). Accounts and sync beyond the guest API (§2 "Online"; owner, 2026-11-02).
 - Multiplayer; online features beyond §2 "Online"; interactive cloud vines; any use of `tricks` beyond the momentum flip.
 - Leaf respawn within a run.
-- Checkpoints, saves or progression systems. **Confirmed exceptions** (saved locally): selected pet and world, best platform per world, treat balance, best combo and longest run, tips shown, found atlases, menu switches, world unlocks. Starting from a reached tier is Recommended only.
+- Checkpoints, saves or progression systems. **Confirmed exceptions** (saved locally): selected pet and world, best platform per world, treat balance, best combo and longest run, tips shown, found atlases, menu switches, world unlocks, whether the rating card was asked for (owner, 2026-11-12). Starting from a reached tier is Recommended only.
 - Anything between game over and retry, except the occasional retry video (§13b).
 - Menus beyond pet/world selection, the store panel, the run's menu and the online panels (§10.6).
 - Text, logos, characters or UI baked into the home art or added to the splash (its own logo is accepted).
@@ -489,6 +497,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Platforms (owner, 2026-11-04):** mobile only: Android first, then iOS. No public web version.
 - **Online (2026-11-02):** the panels' look and wording (§10.6). **2026-11-04:** the terms and safety wording stay temporary; the owner is fine with them for now.
 - **Ads (2026-11-03):** the checks before real ads, and all the temporary values, in §13b.
+- **Rating and sharing (2026-11-12):** the rating card and sharing under the Families policy; the buttons' and share message's wording and the card's 0.8 s (§2 "Rating and sharing").
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 
 ## 15. Instructions for Development

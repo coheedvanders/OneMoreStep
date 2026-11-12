@@ -1579,12 +1579,12 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   // After the atlas: back to world selection, where endless is now open (a test-play
-  // starts again).
+  // starts again). A real find there may ask for Google Play's rating card (§2 "Rating and sharing").
   private leaveAtlasRun(): void {
     this.foundPanel?.destroy();
     this.foundPanel = undefined;
     if (this.data_.playtest) return this.restartRun();
-    this.scene.start(SCENE_KEYS.worldSelect);
+    this.scene.start(SCENE_KEYS.worldSelect, { askRating: !this.practice });
   }
 
   private endRun(): void {
