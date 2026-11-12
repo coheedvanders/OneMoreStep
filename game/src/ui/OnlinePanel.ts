@@ -52,6 +52,8 @@ const CSS = `
 .online-panel .bad { color: #b4472f; }
 .online-panel .field { display: flex; flex-direction: column; gap: 6px; margin: 16px 4px; }
 .online-panel .line { display: flex; gap: 8px; }
+.online-panel .recovery-code { font-size: 26px; font-weight: 700; letter-spacing: 3px; text-align: center; padding: 8px; border-radius: 10px; background: #fff7e6; user-select: text; -webkit-user-select: text; }
+.online-panel .recovery-code.small { font-size: 14px; font-weight: 400; letter-spacing: 0; }
 .online-panel input, .online-panel select { box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; font: inherit; color: inherit; background: #fff; border: 3px solid #e3d3b6; border-radius: 12px; padding: 6px 10px;
   user-select: text; -webkit-user-select: text; touch-action: auto; }
 .online-panel .picture { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }

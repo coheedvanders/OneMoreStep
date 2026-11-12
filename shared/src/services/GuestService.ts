@@ -37,6 +37,17 @@ export interface IUserClient {
     acceptTerms(userId: string, deviceId: string | null | undefined, acceptTermsDto: AcceptTermsDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
 
     /**
+     * Makes the player's recovery code, replacing any earlier one. The only time the API sends a code.
+     * @param deviceId (optional) 
+     */
+    createRecoveryCode(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfRecoveryCodeModel>;
+
+    /**
+     * Moves the guest whose recovery code this is to the device in the body. That device's own guest is deleted.
+     */
+    recover(recoverGuestDto: RecoverGuestDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
+
+    /**
      * Reports another player's current name or message. A repeated report gets the same answer.
      * @param deviceId (optional) 
      */
@@ -540,6 +551,145 @@ export class UserClient implements IUserClient {
             let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
             result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
             return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
+    }
+
+    /**
+     * Makes the player's recovery code, replacing any earlier one. The only time the API sends a code.
+     * @param deviceId (optional) 
+     */
+    createRecoveryCode(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfRecoveryCodeModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/recovery-code";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateRecoveryCode(_response);
+        });
+    }
+
+    protected processCreateRecoveryCode(response: Response): Promise<ResponseBaseModelOfRecoveryCodeModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfRecoveryCodeModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfRecoveryCodeModel>(null as any);
+    }
+
+    /**
+     * Moves the guest whose recovery code this is to the device in the body. That device's own guest is deleted.
+     */
+    recover(recoverGuestDto: RecoverGuestDTO): Promise<ResponseBaseModelOfGuestProfileModel> {
+        let url_ = this.baseUrl + "/v1/users/recover";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(recoverGuestDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRecover(_response);
+        });
+    }
+
+    protected processRecover(response: Response): Promise<ResponseBaseModelOfGuestProfileModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfGuestProfileModel.fromJS(resultData200);
+            return result200;
             });
         } else if (status === 409) {
             return response.text().then((_responseText) => {
@@ -1289,6 +1439,138 @@ export class OperationAcceptedModel implements IOperationAcceptedModel {
 export interface IOperationAcceptedModel {
     operationId?: string;
     status?: string;
+}
+
+export class ResponseBaseModelOfRecoveryCodeModel implements IResponseBaseModelOfRecoveryCodeModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: RecoveryCodeModel | null;
+
+    constructor(data?: IResponseBaseModelOfRecoveryCodeModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? RecoveryCodeModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfRecoveryCodeModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfRecoveryCodeModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfRecoveryCodeModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: RecoveryCodeModel | null;
+}
+
+/** A new recovery code. The API keeps only its hash, so this is the only time it is sent. */
+export class RecoveryCodeModel implements IRecoveryCodeModel {
+    recoveryCode?: string;
+
+    constructor(data?: IRecoveryCodeModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.recoveryCode = _data["recoveryCode"] !== undefined ? _data["recoveryCode"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): RecoveryCodeModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new RecoveryCodeModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["recoveryCode"] = this.recoveryCode !== undefined ? this.recoveryCode : <any>null;
+        return data;
+    }
+}
+
+/** A new recovery code. The API keeps only its hash, so this is the only time it is sent. */
+export interface IRecoveryCodeModel {
+    recoveryCode?: string;
+}
+
+export class RecoverGuestDTO implements IRecoverGuestDTO {
+    /** The device the guest moves to. */
+    deviceId?: string;
+    /** iOS, Android or Web. */
+    deviceType?: string;
+    /** The player's recovery code, read ignoring case, spaces and hyphens. */
+    recoveryCode?: string | null;
+
+    constructor(data?: IRecoverGuestDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.deviceId = _data["deviceId"] !== undefined ? _data["deviceId"] : <any>null;
+            this.deviceType = _data["deviceType"] !== undefined ? _data["deviceType"] : <any>null;
+            this.recoveryCode = _data["recoveryCode"] !== undefined ? _data["recoveryCode"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): RecoverGuestDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new RecoverGuestDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["deviceId"] = this.deviceId !== undefined ? this.deviceId : <any>null;
+        data["deviceType"] = this.deviceType !== undefined ? this.deviceType : <any>null;
+        data["recoveryCode"] = this.recoveryCode !== undefined ? this.recoveryCode : <any>null;
+        return data;
+    }
+}
+
+export interface IRecoverGuestDTO {
+    /** The device the guest moves to. */
+    deviceId?: string;
+    /** iOS, Android or Web. */
+    deviceType?: string;
+    /** The player's recovery code, read ignoring case, spaces and hyphens. */
+    recoveryCode?: string | null;
 }
 
 export class ResponseBaseModelOfReportReceivedModel implements IResponseBaseModelOfReportReceivedModel {

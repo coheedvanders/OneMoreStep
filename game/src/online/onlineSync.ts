@@ -3,6 +3,7 @@ import type { ApiFailure, ApiResult } from './apiCall.ts';
 import { clearGuest, loadGuest, saveGuest, type KeyValueStorage } from './guestStore.ts';
 import { newUsername } from './identity.ts';
 import type { QueuedRun, RunQueue } from './runQueue.ts';
+import { clearRecoveryCode, isRecoveryCode, loadRecoveryCode, saveRecoveryCode } from './recoveryStore.ts';
 
 // The background work: registers the guest, then sends the queued runs, one at a time and
 // oldest first. It never touches the game: kick() returns at once, nothing waits on it, and
@@ -12,6 +13,7 @@ import type { QueuedRun, RunQueue } from './runQueue.ts';
 export interface SyncApi {
   register(deviceId: string, username: string, countryCode: string | null): Promise<ApiResult<{ userId?: string } | null>>;
   submitRun(deviceId: string, userId: string, run: QueuedRun): Promise<ApiResult<unknown>>;
+  createRecoveryCode(deviceId: string, userId: string): Promise<ApiResult<{ recoveryCode?: string } | null>>;
 }
 
 export interface SyncDeps {
@@ -43,6 +45,8 @@ export class OnlineSync {
   state: SyncState = 'idle';
   // Registering was told this device's old guest is still being deleted (for the panels).
   deletionPending = false;
+  // The guest a recovery code was last asked for this session, so a failing API isn't asked on every kick.
+  private recoveryAskedFor: string | null = null;
 
   constructor(deps: SyncDeps) {
     this.deps = deps;
@@ -118,6 +122,8 @@ export class OnlineSync {
   startOver(): void {
     clearGuest(this.storage);
     this.deps.queue.clear();
+    clearRecoveryCode(this.storage);
+    this.recoveryAskedFor = null;
     this.failures = 0;
     this.notBefore = 0;
     this.hardWait = false;
@@ -134,6 +140,7 @@ export class OnlineSync {
   private async work(): Promise<void> {
     const userId = await this.ensureGuest();
     if (!userId) return;
+    await this.ensureRecoveryCode(userId);
     const { deviceId, queue, api } = this.deps;
     let first = true;
     for (;;) {
@@ -158,6 +165,17 @@ export class OnlineSync {
         return;
       } else return this.retryLater(failure);
     }
+  }
+
+  // Every player gets a recovery code (owner, 2026-11-12): asked for once a session when this
+  // device has no copy for this guest. A failure only means asking again next session; runs
+  // still go out either way.
+  private async ensureRecoveryCode(userId: string): Promise<void> {
+    if (this.recoveryAskedFor === userId || loadRecoveryCode(userId, this.storage)) return;
+    this.recoveryAskedFor = userId;
+    const result = await this.deps.api.createRecoveryCode(this.deps.deviceId!, userId);
+    const code = result.ok ? result.value?.recoveryCode : undefined;
+    if (isRecoveryCode(code) && loadGuest(this.storage).userId === userId) saveRecoveryCode(userId, code, this.storage);
   }
 
   // The user id, registering once if there is none yet. Null: not now.

@@ -1,5 +1,5 @@
 import type { MyChange } from './leaderboardPages';
-import { AcceptTermsDTO, CreateReportDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
+import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
@@ -10,6 +10,7 @@ import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
 import { countryFromLocales } from './identity.ts';
 import { OnlineSync, type SyncApi } from './onlineSync.ts';
 import { makeRun, RunQueue, treatFields, type WorldType } from './runQueue.ts';
+import { loadRecoveryCode, normalizeRecoveryCode, saveRecoveryCode } from './recoveryStore.ts';
 import type { TreatSnapshot } from '../state/treatStats.ts';
 
 // The game's one door to the API (owner, 2026-11-02; GAME_DESIGN.md §13). The game must
@@ -35,6 +36,10 @@ let deviceId: string | null = null;
 const syncApi: SyncApi = {
   register: async (device, username, countryCode) => {
     const result = await users((c) => c.registerGuest(new RegisterGuestDTO({ deviceId: device, deviceType: Capacitor.isNativePlatform() ? ONLINE.deviceType.native : ONLINE.deviceType.web, countryCode, username, profilePictureRef: randomProfilePicture(GAME.profilePictures, Math.random) })));
+    return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  },
+  createRecoveryCode: async (device, userId) => {
+    const result = await users((c) => c.createRecoveryCode(userId, device));
     return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
   },
   submitRun: (device, userId, run) =>
@@ -178,6 +183,43 @@ export async function deleteMyData(): Promise<ApiResult<unknown>> {
 }
 
 // The player's runs, newest first. Pass back nextCursor; null means the last page.
+// The recovery code (owner, 2026-11-12). The API sends a code only when it makes one, so this
+// device's copy is what Profile shows; null until the background sync has one.
+export const myRecoveryCode = () => loadRecoveryCode(myUserId());
+
+// NEW CODE: the old one stops working at once.
+export async function newRecoveryCode(): Promise<ApiResult<string | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await users((c) => c.createRecoveryCode(me.userId, me.device)));
+  if (!result.ok) return result;
+  const code = result.value?.result?.recoveryCode ?? null;
+  // Shown either way; if storage is blocked the copy just isn't kept for next time.
+  if (code) saveRecoveryCode(me.userId, code);
+  return { ok: true, value: code };
+}
+
+// Moves the player's own guest to this device. This device's guest until now is deleted by
+// the API; runs still waiting here are sent as the recovered player. A code that isn't one
+// fails here as the API would, without a request.
+export async function recoverWithCode(typed: string): Promise<ApiResult<GuestProfileModel | null>> {
+  const code = normalizeRecoveryCode(typed);
+  if (!code) return { ok: false, failure: { kind: 'invalid', message: null, code: 'RECOVERY_CODE_INVALID' } };
+  if (!deviceId || !guestUrl) return NOT_READY;
+  const device = deviceId;
+  const deviceType = Capacitor.isNativePlatform() ? ONLINE.deviceType.native : ONLINE.deviceType.web;
+  const result = await users((c) => c.recover(new RecoverGuestDTO({ deviceId: device, deviceType, recoveryCode: code })));
+  if (!result.ok) return result;
+  const profile = result.value?.result ?? null;
+  if (profile?.userId) {
+    saveGuest({ userId: profile.userId, pendingUsername: null, unusable: false });
+    saveRecoveryCode(profile.userId, code);
+    myChange = null;
+    sync?.kick();
+  }
+  return { ok: true, value: profile };
+}
+
 export async function getRunHistory(cursor?: string | null): Promise<ApiResult<RunHistoryModel | null>> {
   const me = identity();
   if (!me) return NOT_READY;

@@ -193,11 +193,15 @@ function harness(api: Partial<SyncApi>, options: { country?: string | null; devi
   const queue = new RunQueue(storage);
   const clock = { now: 1_000_000 };
   let timers: { at: number; run: () => void }[] = [];
-  const calls = { register: [] as string[], submit: [] as string[] };
+  const calls = { register: [] as string[], submit: [] as string[], recovery: [] as string[] };
   const fake: SyncApi = {
     register: async (d, name, c) => {
       calls.register.push(name);
       return api.register ? api.register(d, name, c) : ok({ userId: 'usr-1' });
+    },
+    createRecoveryCode: async (d, u) => {
+      calls.recovery.push(u);
+      return api.createRecoveryCode ? api.createRecoveryCode(d, u) : ok({ recoveryCode: 'K7P2-QX9M' });
     },
     submitRun: async (d, u, r) => {
       calls.submit.push(r.runId);

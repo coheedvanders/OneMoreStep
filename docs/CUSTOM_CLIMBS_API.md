@@ -149,5 +149,14 @@ Still the API's choice: the storage and which service holds what beyond the abov
   then gets `DEVICE_MISMATCH` and stops sending, as today.
 - 5 tries an hour per IP and per device (temporary); a wrong code answers only that it didn't
   match. Delete my data ends the code with the account.
+- The server keeps only a keyed hash, so it can't show a code again: the game keeps a copy on
+  the device (and the Android native copy) when a code is made or used, and Profile shows that.
+  A lost copy means NEW CODE (owner, 2026-11-12).
+- Every player gets one: the game asks for it in the background right after registering.
+  Profile has a RECOVERY CODE section (the code, NEW CODE with a confirm, a "keep it somewhere
+  safe" note) and "Have a recovery code?" to recover (owner, 2026-11-12; wording temporary).
+- Recovering on a device that already made a fresh guest deletes that fresh guest (queued, as
+  delete my data); runs still waiting on the device are sent as the recovered player (owner,
+  2026-11-12).
 - Route names are the API's to propose (for example `GET`/`POST /v1/users/{userId}/recovery-code`
   and `POST /v1/users/recover`).

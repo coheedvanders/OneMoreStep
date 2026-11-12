@@ -376,7 +376,7 @@ The testers' walkthrough note, as tips (owner approved; GAME_DESIGN §2 "Tutoria
 Player-made climbs with an entry fee, ratings, preset reactions and a board per climb. The full plan, its phases and its open decisions: [`docs/CUSTOM_CLIMBS_PLAN.md`](docs/CUSTOM_CLIMBS_PLAN.md).
 - [ ] Open decisions settled. Audience, names, review, the atlas unlock, the Operation API, the recovery code, the entry fee, free entries, text objects, atlas-only, limits, private access, editing, refunds, the import cap (after Phase 0) and the recovery code decided (owner, 2026-11-12). Still needed: approval to build, and to send treats online (Phase 0).
 - [ ] Phase 0: treat economy measured; 1,500 and 25 confirmed. Counting built (9z32); the measuring waits for production data.
-- [ ] Phases 1–6, each its own milestone when started.
+- [ ] Phases 1–6, each its own milestone when started. Phase 1 part 1, the recovery code: 9z33.
 
 ## Milestone 9z32 — Custom climbs Phase 0: measure the treat economy (2026-11-12)
 
@@ -389,6 +389,15 @@ Owner approved building it now so it ships in the production release (`docs/CUST
 - [ ] Not tried: the daily gift's count (needs the phone's ads), a store purchase in a real run, the Android build.
 - [ ] After release: 2–4 weeks of production data, then `treat-report` (by the owner, within the 30 days runs are kept), and the owner confirms or changes 1,500 and 25 and sets the import cap.
 
+## Milestone 9z33 — Custom climbs Phase 1, part 1: the recovery code (2026-11-12)
+
+The owner's decisions in `docs/CUSTOM_CLIMBS_API.md` "Recovery code"; owner approved the plan. API: `OneMoreStep_API`, not committed.
+- [x] API: `POST /v1/users/{userId}/recovery-code` and `POST /v1/users/recover` in the Guest API (`api-contract.md`), a `RECOVERY#` claim per keyed code hash (`database-design.md`), the move and the old code's removal each in one transaction, limits per device and IP, delete my data removing the claim. `dotnet test`: 657 pass (16 new: codes stored only as hashes, NEW CODE, moving, the fresh guest's deletion leaving the device with the recovered guest, the old device starting over, wrong and deleted codes, limits, HTTP).
+- [x] Game: `online/recoveryStore.ts`, the sync asking once a session, `newRecoveryCode`, `recoverWithCode`, Profile's RECOVERY CODE section with NEW CODE and HAVE A RECOVERY CODE?. `tests/recovery.test.ts`; `npm run build` and `npm test` (382) pass.
+- [x] End to end on this PC against the local APIs (no AWS): a new guest got `7WYU-3BKP` in the background; after clearing the browser's storage (a new install, a new guest with its own code), the real Profile panel took a wrong code ("didn't match") and then A's code typed in lowercase: "Welcome back!", A's name and code in Profile, A's routes 200 from the new device and 403 from the old one, and a deletion message queued for the replaced guest. NEW CODE through the panel showed `BDC8-YCF7` and the old code then got 400 `RECOVERY_CODE_INVALID`. The pane was hidden, so the panel was opened from the dev server's modules rather than from world selection's button.
+- [ ] Not tried: the Android app (native copy of the code), the panel reached from world selection's Profile button with the game drawn, the look on a phone.
+- [ ] Before deploying: the owner sets `Recovery__CodeHashKey` on the dev and prod Guest API Lambdas.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
@@ -397,7 +406,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 |---|---|
 | Custom climbs (2026-11-12): players make climbs in existing worlds; 1,500 treats to create (to confirm with earning data), the creator's own clear to publish, 25 treats to enter then unlimited tries, preset reactions, ratings after a clear, a board per climb; no daily upkeep (30 days unplayed = hidden), no treat trading in the first version; daily gift stays +10 (`docs/CUSTOM_CLIMBS_PLAN.md`) | Recommended (owner agreed the shape); not approved to build; after launch. Owner, 2026-11-12: safe for all ages (no age screen), creating in a world unlocked by clearing that world's atlas, typed names through the filter and terms, the owner's review only for public climbs, endpoints in the Operation API, entries removed from the game (no creator share), one free entry a day, preset text phrases only, atlas climbs only, starting limits (temporary), pass holders free, no removing access, free edits with a fresh board, no refunds on deleting a climb or its creator, the import cap set after Phase 0. |
 | Treat counts sent with runs (2026-11-12): the run's and the device's running totals, for measuring only; the balance stays on the device (GAME_DESIGN §2 "Treats") | Confirmed (owner approved Phase 0); implemented (9z32), not released. |
-| Recovery code (2026-11-12): every player gets a unique alphanumeric code that recovers their account permanently; saving it is up to the player (replaces "no device migration or recovery") | Confirmed (owner); not built; first in custom climbs' Phase 1, in the Guest API: 8 characters `XXXX-XXXX`, stored hashed, the guest moves to the new device, viewable and renewable in Profile, 5 tries an hour (temporary), ends with delete my data (`docs/CUSTOM_CLIMBS_API.md`). |
+| Recovery code (2026-11-12): every player gets a unique alphanumeric code that recovers their account permanently; saving it is up to the player (replaces "no device migration or recovery") | Confirmed (owner); implemented (9z33), not deployed. Wording and the 5 tries an hour: mine (temporary). |
 | Control tips (2026-11-12): move and jump at the first run's start, wall at the first trunk grab, as one-time tips; Show tips again in world selection's menu (GAME_DESIGN §2 "Tutorial tips") | Confirmed (owner); implemented (9z30). Wording: mine (temporary). |
 | Rating and sharing (2026-11-12): Rate and Share buttons in world selection's menu (the share message with the best floor and the store link) and Google Play's rating card once ever after the first ATLAS FOUND!, all only in the app (GAME_DESIGN §2 "Rating and sharing") | Confirmed (owner); implemented (9z29), not tried on a phone. Wording and the 0.8 s: mine (temporary). Families check: Open. |
 | The Play bundle (2026-11-04): upload key outside the repo at `~/.onemorestep-release/`, password typed at each build and never stored; home screen name stays One More Step (mine, temporary: the owner said "next" to the plan without answering these) | Implemented; real bundle built and checked, not uploaded yet |

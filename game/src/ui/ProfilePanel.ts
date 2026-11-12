@@ -8,7 +8,7 @@ import { countryOptions } from '../online/countries';
 import { pictureChoices } from '../../../shared/src/content/schema';
 import type { ApiFailure, ApiResult } from '../online/apiCall';
 import { isGeneratedName, isUsername, messageLength } from '../online/identity';
-import { acceptTerms, changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myUserId, onlineState, pendingRuns, retryNow } from '../online/online';
+import { acceptTerms, changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myRecoveryCode, myUserId, newRecoveryCode, onlineState, pendingRuns, recoverWithCode, retryNow } from '../online/online';
 import { isTermsFailure, termsNeeded } from '../online/terms';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
@@ -173,7 +173,7 @@ export class ProfilePanel {
     const parts: HTMLElement[] = [pictureBox, nameField, this.messageField(profile.celebrationMessage ?? '', !!profile.isCelebrationMessageHidden), countryField];
     const waiting = pendingRuns().length;
     if (waiting > 0) parts.push(el('div', 'status', copy.waiting(waiting)));
-    parts.push(this.accountField());
+    parts.push(this.recoveryField(), this.accountField());
     this.panel.body.replaceChildren(...parts);
   }
 
@@ -228,6 +228,87 @@ export class ProfilePanel {
     line.append(input, save);
     field.append(el('label', '', copy.message), line, hiddenNote, count, status);
     return field;
+  }
+
+  // The recovery code (owner, 2026-11-12): this device's copy, NEW CODE with a confirm, and
+  // recovering an account from another device. Saving the code is up to the player.
+  private recoveryField(): HTMLElement {
+    const copy = ONLINE.copy.profile.recovery;
+    const field = el('div', 'field');
+    const code = myRecoveryCode();
+    const shown = el('div', 'recovery-code', code ?? copy.none);
+    shown.classList.toggle('small', !code);
+    const status = el('div', 'small');
+    const renew = el('button', 'plain', copy.newCode);
+    renew.addEventListener('click', () => this.askNewCode(shown, status));
+    const have = el('button', 'plain', copy.have);
+    have.addEventListener('click', () => this.askRecover());
+    field.append(el('label', '', copy.label), shown, el('div', 'small', copy.note), renew, status, have);
+    return field;
+  }
+
+  private askNewCode(shown: HTMLElement, where: HTMLElement): void {
+    const copy = ONLINE.copy.profile.recovery;
+    const status = el('div', 'small');
+    const confirm = el('button', '', copy.newConfirm);
+    const keep = el('button', 'plain', copy.newKeep);
+    const close = this.panel.sheet(copy.newTitle, [el('p', '', copy.newBody), status, confirm, keep]);
+    keep.addEventListener('click', close);
+    confirm.addEventListener('click', () => {
+      confirm.disabled = keep.disabled = true;
+      this.say(status, ONLINE.copy.loading);
+      void newRecoveryCode().then((result) => {
+        confirm.disabled = keep.disabled = false;
+        if (this.panel.isClosed) return;
+        if (!result.ok || !result.value) {
+          if (!myUserId()) close();
+          return result.ok ? this.say(status, ONLINE.copy.failure.offline, true) : this.showFailure(status, result.failure);
+        }
+        shown.textContent = result.value;
+        shown.classList.remove('small');
+        this.say(where, copy.made);
+        close();
+      });
+    });
+  }
+
+  private askRecover(): void {
+    const copy = ONLINE.copy.profile.recovery;
+    const input = el('input');
+    input.placeholder = copy.recoverPlaceholder;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.maxLength = 12;
+    input.autocapitalize = 'characters';
+    const status = el('div', 'small');
+    const recover = el('button', '', copy.recover);
+    const cancel = el('button', 'plain', copy.cancel);
+    const close = this.panel.sheet(copy.recoverTitle, [el('p', '', copy.recoverBody), input, status, recover, cancel]);
+    cancel.addEventListener('click', close);
+    const go = () => {
+      if (recover.disabled) return;
+      recover.disabled = cancel.disabled = true;
+      this.say(status, ONLINE.copy.loading);
+      void recoverWithCode(input.value).then((result) => {
+        recover.disabled = cancel.disabled = false;
+        if (this.panel.isClosed) return;
+        if (!result.ok) {
+          const wrong = result.failure.kind === 'invalid' && result.failure.code === 'RECOVERY_CODE_INVALID';
+          return this.say(status, wrong ? copy.invalid : failureText(result.failure), true);
+        }
+        close();
+        this.profile = null;
+        this.onPictureChanged();
+        void this.showProfile().then(() => {
+          const first = this.panel.body.querySelector('.field');
+          if (first && !this.panel.isClosed) first.before(el('div', 'status', copy.recovered));
+        });
+      });
+    };
+    recover.addEventListener('click', go);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') go();
+    });
   }
 
   // Delete my data, with a clear warning and a second step.
