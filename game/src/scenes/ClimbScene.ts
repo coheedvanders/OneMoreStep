@@ -1004,6 +1004,9 @@ export class ClimbScene extends Phaser.Scene {
     if (wall.clinging && wall.grabId !== this.heardGrab) {
       this.heardGrab = wall.grabId;
       playSound(this, 'wallGrab');
+      // The first grab ever: how to bounce off (owner, 2026-11-12), pointing at the pet.
+      const cam = this.cameras.main;
+      this.offerTip('wall', b.center.x - cam.scrollX, b.top - cam.scrollY);
     }
     if (this.doubleJumpedThisAir && wall.clinging && wall.grabId !== this.restedGrab && wall.heldMs(now) >= WALL_BOUNCE.restMs) {
       this.restedGrab = wall.grabId;
@@ -1115,11 +1118,16 @@ export class ClimbScene extends Phaser.Scene {
     return this.charges.canUse(this.pet.airborneForAction) && (several || !this.doubleJumpedThisAir);
   }
 
-  // Tutorial tips that depend on the pet's state this frame: the skill the first time it
+  // Tutorial tips that depend on the pet's state this frame: the controls at the first
+  // run's start (move, then jump, queued; owner, 2026-11-12), the skill the first time it
   // could fire, the double jump the first time JUMP turns green, mana when it runs low.
   private offerAbilityTips(): void {
     const pet = this.pet;
     const jump = this.touch.rectOf('jump')!;
+    const left = this.touch.rectOf('left')!;
+    const right = this.touch.rectOf('right')!;
+    this.offerTip('move', (left.centerX + right.centerX) / 2, Math.min(left.y, right.y));
+    this.offerTip('jump', jump.centerX, jump.y);
     const skillRect = this.touch.rectOf('skill');
     if (pet.petSkill && skillRect && pet.skillUsable && this.mana.canAfford(this.skillCost())) {
       this.offerTip('skill', skillRect.centerX, skillRect.y, RUN.copy.skillButton[pet.petSkill] ?? '', this.skillCost());

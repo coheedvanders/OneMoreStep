@@ -45,6 +45,9 @@ export const OPENING = {
     menu: {
       title: 'MENU',
       tips: 'Tips',
+      // Every tutorial tip shows again in the next run (owner, 2026-11-12; resetTipsSeen).
+      showTipsAgain: 'Show tips again',
+      tipsWillShow: 'Tips will show again ✓',
       about: 'About',
       updateNotes: 'Update Notes',
       issues: 'Issues / Suggestions',

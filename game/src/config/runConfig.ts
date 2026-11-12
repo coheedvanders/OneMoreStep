@@ -200,6 +200,10 @@ export const RUN = {
       doubleJump: () => 'JUMP is green: tap it in the air to double jump!',
       shop: () => 'Tap SHOP to spend your treats.',
       combo: () => 'Combo! Keep landing higher, quickly, to keep it going.',
+      // The controls (owner, 2026-11-12): at the first run's start, and the first grab of a trunk.
+      move: () => 'Hold < or > to run.',
+      jump: () => 'Tap JUMP to hop up through platforms. Hold a direction to jump further.',
+      wall: () => 'Hanging on! Tap JUMP to bounce off the trunk.',
     },
     // The run's menu (owner, 2026-10-24). TEMPORARY wording.
     // A chaser bee's sting, a side anchor's ultimate charge, and an empty side anchor

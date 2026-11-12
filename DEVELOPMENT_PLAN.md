@@ -363,12 +363,21 @@ From the Testers Community report; the owner approved each part (GAME_DESIGN §2
 - [ ] Not tried on a phone: the Rate button opening the Play Store app, the share sheet, and the card after a find (it needs the next build; the card shows fully only once the game is live).
 - [ ] Open: the card and sharing under the Families policy (§14).
 
+## Milestone 9z30 — Control tips and Show tips again (2026-11-12)
+
+The testers' walkthrough note, as tips (owner approved; GAME_DESIGN §2 "Tutorial tips").
+- [x] move, jump and wall tips added to the one-time tips (`TIP_IDS`, `RUN.copy.tips`): move and jump at the first run's start, pointing at < > and JUMP from `TouchControls.rectOf` (so the left-handed row too), wall at the first trunk grab. `tests/tipsStore.test.ts`.
+- [x] Show tips again in world selection's menu: `resetTipsSeen`, the button then rests on "Tips will show again ✓". `tests/tipsStore.test.ts`.
+- [x] In the browser at phone size (dev server): a first ATLAS run showed "Hold < or > to run." above < >, then "Tap JUMP…" above JUMP; seen list then `["move","jump"]`. Show tips again emptied a saved list and the button read "Tips will show again ✓", disabled. Rate and Share hidden in the browser, as meant. `npm test` 368 pass.
+- [ ] Not tried: on a phone; the wall tip in a run (no trunk reached); the left-handed row.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Control tips (2026-11-12): move and jump at the first run's start, wall at the first trunk grab, as one-time tips; Show tips again in world selection's menu (GAME_DESIGN §2 "Tutorial tips") | Confirmed (owner); implemented (9z30). Wording: mine (temporary). |
 | Rating and sharing (2026-11-12): Rate and Share buttons in world selection's menu (the share message with the best floor and the store link) and Google Play's rating card once ever after the first ATLAS FOUND!, all only in the app (GAME_DESIGN §2 "Rating and sharing") | Confirmed (owner); implemented (9z29), not tried on a phone. Wording and the 0.8 s: mine (temporary). Families check: Open. |
 | The Play bundle (2026-11-04): upload key outside the repo at `~/.onemorestep-release/`, password typed at each build and never stored; home screen name stays One More Step (mine, temporary: the owner said "next" to the plan without answering these) | Implemented; real bundle built and checked, not uploaded yet |
 | Audience (2026-11-03): all ages, including under 13 (the owner's 5-year-old plays it) | Confirmed (owner). How ads comply: Open (GAME_DESIGN §13b). |

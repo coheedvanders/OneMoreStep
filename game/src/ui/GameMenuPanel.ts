@@ -12,11 +12,13 @@ import { ratingEnabled, shareGame } from '../rating/rating';
 import { GAME } from '../content/content';
 import { loadBestPlatform } from '../state/bestPlatformStore';
 import { getSelectedWorld } from '../state/worldSelectionStore';
+import { resetTipsSeen } from '../state/tipsStore';
 import { MENU_SETTINGS, setSetting, setting, type SettingId } from '../state/settingsStore';
 import { el, failureText, OnlinePanel } from './OnlinePanel';
 import { StoryReader } from './StoryReader';
 
-// The menu on world selection (owner, 2026-11-03; GAME_DESIGN §10.6): Tips, About, Update Notes
+// The menu on world selection (owner, 2026-11-03; GAME_DESIGN §10.6): Tips, Show tips again
+// (the tutorial tips show again; owner, 2026-11-12), About, Update Notes
 // (game/content/update-notes.md), Issues / Suggestions (a private message to the owner, with a
 // build that has an API), Rate (the Play Store page) and Share (the share sheet with the
 // best floor), both only in the app (owner, 2026-11-12), and
@@ -110,7 +112,18 @@ export class GameMenuPanel {
 
   private showMenu(): void {
     const copy = OPENING.worldSelect.menu;
-    this.page(this.button(copy.tips, () => this.showTips()), this.button(copy.about, () => this.showAbout()), this.button(copy.updateNotes, () => this.showUpdateNotes()), ...(onlineEnabled() ? [this.button(copy.issues, () => this.showIssues())] : []), ...(ratingEnabled ? [this.outsideLink(copy.rate, RATING.storeUrl, 'menu-link-button'), this.button(copy.share, () => shareGame(loadBestPlatform(getSelectedWorld(), GAME.startWorld)))] : []), this.privacyLink('menu-link-button'), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
+    this.page(this.button(copy.tips, () => this.showTips()), this.tipsAgainButton(), this.button(copy.about, () => this.showAbout()), this.button(copy.updateNotes, () => this.showUpdateNotes()), ...(onlineEnabled() ? [this.button(copy.issues, () => this.showIssues())] : []), ...(ratingEnabled ? [this.outsideLink(copy.rate, RATING.storeUrl, 'menu-link-button'), this.button(copy.share, () => shareGame(loadBestPlatform(getSelectedWorld(), GAME.startWorld)))] : []), this.privacyLink('menu-link-button'), el('hr'), ...MENU_SETTINGS.map((id) => this.switchRow(id)));
+  }
+
+  // Clears the seen tutorial tips; the button then says so and rests until the menu reopens.
+  private tipsAgainButton(): HTMLButtonElement {
+    const copy = OPENING.worldSelect.menu;
+    const button = this.button(copy.showTipsAgain, () => {
+      resetTipsSeen();
+      button.textContent = copy.tipsWillShow;
+      button.disabled = true;
+    });
+    return button;
   }
 
   private switchRow(id: SettingId): HTMLElement {

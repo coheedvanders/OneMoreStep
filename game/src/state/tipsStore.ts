@@ -5,7 +5,8 @@
 // inaccessible storage means "none seen" and never crashes. No imports, so it can be
 // unit-tested (tests/tipsStore.test.ts).
 
-export const TIP_IDS = ['treat', 'skill', 'mana', 'charge', 'doubleJump', 'shop', 'combo'] as const;
+// move, jump and wall: the controls, for the testers' walkthrough note (owner, 2026-11-12).
+export const TIP_IDS = ['treat', 'skill', 'mana', 'charge', 'doubleJump', 'shop', 'combo', 'move', 'jump', 'wall'] as const;
 export type TipId = (typeof TIP_IDS)[number];
 
 export const TIPS_KEY = 'one-more-step:tips-seen';
@@ -65,6 +66,13 @@ let seenNow: Set<TipId> | null = null;
 export function tipSeen(id: TipId): boolean {
   seenNow ??= loadTipsSeen();
   return seenNow.has(id);
+}
+
+// Every tip shows again (the world menu's Show tips again; owner, 2026-11-12). Returns false
+// if it could not be saved (the tips still show again this session).
+export function resetTipsSeen(storage: KeyValueStorage | null = defaultStorage()): boolean {
+  seenNow = new Set();
+  return saveTipsSeen(seenNow, storage);
 }
 
 // Mark a tip as shown and save straight away.
