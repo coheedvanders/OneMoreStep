@@ -454,7 +454,7 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 
 - Reward platforms; collectibles other than treats.
 - Upgrades, real money, other shops (treats and store refills are approved). Accounts and sync beyond the guest API (§2 "Online"; owner, 2026-11-02).
-- Multiplayer; online features beyond §2 "Online"; interactive cloud vines; any use of `tricks` beyond the momentum flip.
+- Multiplayer; online features beyond §2 "Online" (except custom climbs, §14); interactive cloud vines; any use of `tricks` beyond the momentum flip.
 - Leaf respawn within a run.
 - Checkpoints, saves or progression systems. **Confirmed exceptions** (saved locally): selected pet and world, best platform per world, treat balance, best combo and longest run, tips shown, found atlases, menu switches, world unlocks, whether the rating card was asked for (owner, 2026-11-12). Starting from a reached tier is Recommended only.
 - Anything between game over and retry, except the occasional retry video (§13b).
@@ -500,7 +500,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Platforms (owner, 2026-11-04):** mobile only: Android first, then iOS. No public web version.
 - **Online (2026-11-02):** the panels' look and wording (§10.6). **2026-11-04:** the terms and safety wording stay temporary; the owner is fine with them for now.
 - **Ads (2026-11-03):** the checks before real ads, and all the temporary values, in §13b.
-- **Custom climbs (2026-11-12):** the owner's player-made worlds, reshaped as custom climbs; Recommended, after launch. Decided by the owner: safe for all ages (no age screen), creating in a world unlocked by clearing that world's atlas, typed names through the filter and terms, the owner's review for public climbs only. Plan and its open decisions: `docs/CUSTOM_CLIMBS_PLAN.md`. Until approved, §13 still keeps them out (online features beyond §2, other shops).
+- **Custom climbs (2026-11-12):** the owner's player-made worlds, reshaped as custom climbs; the owner had them built phase by phase (2026-11-12): Phase 0 (treat counts), Phase 1 (the recovery code, the treat wallet) and Phase 2a (private climbs in the API) are built. Players see no climb screens until the maker (Phase 3). Decided by the owner: safe for all ages (no age screen), creating in a world unlocked by clearing that world's atlas, typed names through the filter and terms, the owner's review for public climbs only, the creator's clear as the proof a climb can be finished, texts only from a preset phrase list (`game/content/phrases.json`, written from the lore, awaiting the owner's OK). Plan and what's still open: `docs/CUSTOM_CLIMBS_PLAN.md`. §13's "online features beyond §2" makes an exception for them.
 - **Recovery code (owner, 2026-11-12):** implemented (§2 "Online"); its wording and the 5 tries an hour are temporary.
 - **Rating and sharing (2026-11-12):** the rating card and sharing under the Families policy; the buttons' and share message's wording and the card's 0.8 s (§2 "Rating and sharing").
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).

@@ -8,6 +8,765 @@
 /* eslint-disable */
 // ReSharper disable InconsistentNaming
 
+export interface IClimbClient {
+
+    getClimb(climbId: string, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    /**
+     * A version's climb for playing: the playable one for players with access, any for its owner.
+     * @param userId (optional) 
+     * @param deviceId (optional) 
+     */
+    getClimbVersion(climbId: string, version: number, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfClimbVersionModel>;
+}
+
+export class ClimbClient implements IClimbClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    getClimb(climbId: string, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/climbs/{climbId}?";
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        if (userId !== undefined && userId !== null)
+            url_ += "userId=" + encodeURIComponent("" + userId) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetClimb(_response);
+        });
+    }
+
+    protected processGetClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    /**
+     * A version's climb for playing: the playable one for players with access, any for its owner.
+     * @param userId (optional) 
+     * @param deviceId (optional) 
+     */
+    getClimbVersion(climbId: string, version: number, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfClimbVersionModel> {
+        let url_ = this.baseUrl + "/v1/climbs/{climbId}/versions/{version}?";
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        if (version === undefined || version === null)
+            throw new Error("The parameter 'version' must be defined.");
+        url_ = url_.replace("{version}", encodeURIComponent("" + version));
+        if (userId !== undefined && userId !== null)
+            url_ += "userId=" + encodeURIComponent("" + userId) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetClimbVersion(_response);
+        });
+    }
+
+    protected processGetClimbVersion(response: Response): Promise<ResponseBaseModelOfClimbVersionModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfClimbVersionModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfClimbVersionModel>(null as any);
+    }
+}
+
+export interface ICustomClimbClient {
+
+    /**
+     * Creates a climb for 1,500 treats. It waits for its creator's clear.
+     * @param deviceId (optional) 
+     */
+    createClimb(userId: string, deviceId: string | null | undefined, createDto: CreateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    getMyClimbs(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbListModel>;
+
+    /**
+     * A new version, free. It waits for its creator's clear; the playable version stays until then.
+     * @param deviceId (optional) 
+     */
+    newVersion(userId: string, climbId: string, deviceId: string | null | undefined, versionDto: NewClimbVersionDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    updateClimb(userId: string, climbId: string, deviceId: string | null | undefined, updateDto: UpdateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    /**
+     * Removes the climb. No refunds.
+     * @param deviceId (optional) 
+     */
+    removeClimb(userId: string, climbId: string, deviceId: string | null | undefined): Promise<void>;
+
+    /**
+     * A new pass for a private climb. Players already in keep access.
+     * @param deviceId (optional) 
+     */
+    newPass(userId: string, climbId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    /**
+     * Enters another player's climb: 25 treats or the day's free entry when public, the pass when private.
+     * @param deviceId (optional) 
+     */
+    enterClimb(userId: string, climbId: string, deviceId: string | null | undefined, enterDto: EnterCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
+}
+
+export class CustomClimbClient implements ICustomClimbClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    /**
+     * Creates a climb for 1,500 treats. It waits for its creator's clear.
+     * @param deviceId (optional) 
+     */
+    createClimb(userId: string, deviceId: string | null | undefined, createDto: CreateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(createDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateClimb(_response);
+        });
+    }
+
+    protected processCreateClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result201 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData201);
+            return result201;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    getMyClimbs(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbListModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetMyClimbs(_response);
+        });
+    }
+
+    protected processGetMyClimbs(response: Response): Promise<ResponseBaseModelOfCustomClimbListModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbListModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbListModel>(null as any);
+    }
+
+    /**
+     * A new version, free. It waits for its creator's clear; the playable version stays until then.
+     * @param deviceId (optional) 
+     */
+    newVersion(userId: string, climbId: string, deviceId: string | null | undefined, versionDto: NewClimbVersionDTO): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}/version";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(versionDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processNewVersion(_response);
+        });
+    }
+
+    protected processNewVersion(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    updateClimb(userId: string, climbId: string, deviceId: string | null | undefined, updateDto: UpdateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(updateDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PATCH",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdateClimb(_response);
+        });
+    }
+
+    protected processUpdateClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    /**
+     * Removes the climb. No refunds.
+     * @param deviceId (optional) 
+     */
+    removeClimb(userId: string, climbId: string, deviceId: string | null | undefined): Promise<void> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRemoveClimb(_response);
+        });
+    }
+
+    protected processRemoveClimb(response: Response): Promise<void> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+
+    /**
+     * A new pass for a private climb. Players already in keep access.
+     * @param deviceId (optional) 
+     */
+    newPass(userId: string, climbId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}/pass";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processNewPass(_response);
+        });
+    }
+
+    protected processNewPass(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    /**
+     * Enters another player's climb: 25 treats or the day's free entry when public, the pass when private.
+     * @param deviceId (optional) 
+     */
+    enterClimb(userId: string, climbId: string, deviceId: string | null | undefined, enterDto: EnterCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}/enter";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(enterDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processEnterClimb(_response);
+        });
+    }
+
+    protected processEnterClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+}
+
 export interface IIssueClient {
 
     createIssue(userId: string, deviceId: string | null | undefined, createIssueDto: CreateIssueDTO): Promise<ResponseBaseModelOfIssueCreatedModel>;
@@ -776,6 +1535,493 @@ export class ErrorModel implements IErrorModel {
 
 export interface IErrorModel {
     errorCode?: string;
+}
+
+export class ResponseBaseModelOfCustomClimbModel implements IResponseBaseModelOfCustomClimbModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: CustomClimbModel | null;
+
+    constructor(data?: IResponseBaseModelOfCustomClimbModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? CustomClimbModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfCustomClimbModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfCustomClimbModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfCustomClimbModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: CustomClimbModel | null;
+}
+
+export class CustomClimbModel implements ICustomClimbModel {
+    climbId?: string;
+    ownerId?: string;
+    baseWorldId?: string;
+    name?: string;
+    visibility?: string;
+    /** The version other players play, or null before the first clear (and approval, if public). */
+    playableVersion?: number | null;
+    /** A version waiting for its creator's clear. */
+    pendingVersion?: number | null;
+    /** A cleared version waiting for the owner's review (public climbs). */
+    reviewVersion?: number | null;
+    floors?: number;
+    hasAccess?: boolean;
+    isOwner?: boolean;
+    /** The pass of a private climb, for its owner only. */
+    pass?: string | null;
+    dateTimeCreated?: Date;
+
+    constructor(data?: ICustomClimbModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : <any>null;
+            this.ownerId = _data["ownerId"] !== undefined ? _data["ownerId"] : <any>null;
+            this.baseWorldId = _data["baseWorldId"] !== undefined ? _data["baseWorldId"] : <any>null;
+            this.name = _data["name"] !== undefined ? _data["name"] : <any>null;
+            this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : <any>null;
+            this.playableVersion = _data["playableVersion"] !== undefined ? _data["playableVersion"] : <any>null;
+            this.pendingVersion = _data["pendingVersion"] !== undefined ? _data["pendingVersion"] : <any>null;
+            this.reviewVersion = _data["reviewVersion"] !== undefined ? _data["reviewVersion"] : <any>null;
+            this.floors = _data["floors"] !== undefined ? _data["floors"] : <any>null;
+            this.hasAccess = _data["hasAccess"] !== undefined ? _data["hasAccess"] : <any>null;
+            this.isOwner = _data["isOwner"] !== undefined ? _data["isOwner"] : <any>null;
+            this.pass = _data["pass"] !== undefined ? _data["pass"] : <any>null;
+            this.dateTimeCreated = _data["dateTimeCreated"] ? new Date(_data["dateTimeCreated"].toString()) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): CustomClimbModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new CustomClimbModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["climbId"] = this.climbId !== undefined ? this.climbId : <any>null;
+        data["ownerId"] = this.ownerId !== undefined ? this.ownerId : <any>null;
+        data["baseWorldId"] = this.baseWorldId !== undefined ? this.baseWorldId : <any>null;
+        data["name"] = this.name !== undefined ? this.name : <any>null;
+        data["visibility"] = this.visibility !== undefined ? this.visibility : <any>null;
+        data["playableVersion"] = this.playableVersion !== undefined ? this.playableVersion : <any>null;
+        data["pendingVersion"] = this.pendingVersion !== undefined ? this.pendingVersion : <any>null;
+        data["reviewVersion"] = this.reviewVersion !== undefined ? this.reviewVersion : <any>null;
+        data["floors"] = this.floors !== undefined ? this.floors : <any>null;
+        data["hasAccess"] = this.hasAccess !== undefined ? this.hasAccess : <any>null;
+        data["isOwner"] = this.isOwner !== undefined ? this.isOwner : <any>null;
+        data["pass"] = this.pass !== undefined ? this.pass : <any>null;
+        data["dateTimeCreated"] = this.dateTimeCreated ? this.dateTimeCreated.toISOString() : <any>null;
+        return data;
+    }
+}
+
+export interface ICustomClimbModel {
+    climbId?: string;
+    ownerId?: string;
+    baseWorldId?: string;
+    name?: string;
+    visibility?: string;
+    /** The version other players play, or null before the first clear (and approval, if public). */
+    playableVersion?: number | null;
+    /** A version waiting for its creator's clear. */
+    pendingVersion?: number | null;
+    /** A cleared version waiting for the owner's review (public climbs). */
+    reviewVersion?: number | null;
+    floors?: number;
+    hasAccess?: boolean;
+    isOwner?: boolean;
+    /** The pass of a private climb, for its owner only. */
+    pass?: string | null;
+    dateTimeCreated?: Date;
+}
+
+export class ResponseBaseModelOfClimbVersionModel implements IResponseBaseModelOfClimbVersionModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbVersionModel | null;
+
+    constructor(data?: IResponseBaseModelOfClimbVersionModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? ClimbVersionModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfClimbVersionModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfClimbVersionModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfClimbVersionModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbVersionModel | null;
+}
+
+export class ClimbVersionModel implements IClimbVersionModel {
+    climbId?: string;
+    version?: number;
+    /** The board's world ID for this version. */
+    boardWorldId?: string;
+    climb?: any;
+
+    constructor(data?: IClimbVersionModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : <any>null;
+            this.version = _data["version"] !== undefined ? _data["version"] : <any>null;
+            this.boardWorldId = _data["boardWorldId"] !== undefined ? _data["boardWorldId"] : <any>null;
+            this.climb = _data["climb"] !== undefined ? _data["climb"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ClimbVersionModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ClimbVersionModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["climbId"] = this.climbId !== undefined ? this.climbId : <any>null;
+        data["version"] = this.version !== undefined ? this.version : <any>null;
+        data["boardWorldId"] = this.boardWorldId !== undefined ? this.boardWorldId : <any>null;
+        data["climb"] = this.climb !== undefined ? this.climb : <any>null;
+        return data;
+    }
+}
+
+export interface IClimbVersionModel {
+    climbId?: string;
+    version?: number;
+    /** The board's world ID for this version. */
+    boardWorldId?: string;
+    climb?: any;
+}
+
+export class CreateCustomClimbDTO implements ICreateCustomClimbDTO {
+    name?: string | null;
+    baseWorldId?: string | null;
+    /** public or private. */
+    visibility?: string | null;
+    /** The climb in the game's climb format. */
+    climb?: any;
+
+    constructor(data?: ICreateCustomClimbDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"] !== undefined ? _data["name"] : <any>null;
+            this.baseWorldId = _data["baseWorldId"] !== undefined ? _data["baseWorldId"] : <any>null;
+            this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : <any>null;
+            this.climb = _data["climb"] !== undefined ? _data["climb"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): CreateCustomClimbDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateCustomClimbDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name !== undefined ? this.name : <any>null;
+        data["baseWorldId"] = this.baseWorldId !== undefined ? this.baseWorldId : <any>null;
+        data["visibility"] = this.visibility !== undefined ? this.visibility : <any>null;
+        data["climb"] = this.climb !== undefined ? this.climb : <any>null;
+        return data;
+    }
+}
+
+export interface ICreateCustomClimbDTO {
+    name?: string | null;
+    baseWorldId?: string | null;
+    /** public or private. */
+    visibility?: string | null;
+    /** The climb in the game's climb format. */
+    climb?: any;
+}
+
+export class ResponseBaseModelOfCustomClimbListModel implements IResponseBaseModelOfCustomClimbListModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: CustomClimbListModel | null;
+
+    constructor(data?: IResponseBaseModelOfCustomClimbListModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? CustomClimbListModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfCustomClimbListModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfCustomClimbListModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfCustomClimbListModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: CustomClimbListModel | null;
+}
+
+export class CustomClimbListModel implements ICustomClimbListModel {
+    climbs?: CustomClimbModel[];
+
+    constructor(data?: ICustomClimbListModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["climbs"])) {
+                this.climbs = [] as any;
+                for (let item of _data["climbs"])
+                    this.climbs!.push(CustomClimbModel.fromJS(item));
+            }
+            else {
+                this.climbs = <any>null;
+            }
+        }
+    }
+
+    static fromJS(data: any): CustomClimbListModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new CustomClimbListModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.climbs)) {
+            data["climbs"] = [];
+            for (let item of this.climbs)
+                data["climbs"].push(item ? item.toJSON() : <any>null);
+        }
+        return data;
+    }
+}
+
+export interface ICustomClimbListModel {
+    climbs?: CustomClimbModel[];
+}
+
+export class NewClimbVersionDTO implements INewClimbVersionDTO {
+    climb?: any;
+
+    constructor(data?: INewClimbVersionDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.climb = _data["climb"] !== undefined ? _data["climb"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): NewClimbVersionDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new NewClimbVersionDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["climb"] = this.climb !== undefined ? this.climb : <any>null;
+        return data;
+    }
+}
+
+export interface INewClimbVersionDTO {
+    climb?: any;
+}
+
+export class UpdateCustomClimbDTO implements IUpdateCustomClimbDTO {
+    name?: string | null;
+    visibility?: string | null;
+
+    constructor(data?: IUpdateCustomClimbDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"] !== undefined ? _data["name"] : <any>null;
+            this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): UpdateCustomClimbDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateCustomClimbDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name !== undefined ? this.name : <any>null;
+        data["visibility"] = this.visibility !== undefined ? this.visibility : <any>null;
+        return data;
+    }
+}
+
+export interface IUpdateCustomClimbDTO {
+    name?: string | null;
+    visibility?: string | null;
+}
+
+export class EnterCustomClimbDTO implements IEnterCustomClimbDTO {
+    /** Private climbs only. */
+    pass?: string | null;
+
+    constructor(data?: IEnterCustomClimbDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.pass = _data["pass"] !== undefined ? _data["pass"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): EnterCustomClimbDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new EnterCustomClimbDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["pass"] = this.pass !== undefined ? this.pass : <any>null;
+        return data;
+    }
+}
+
+export interface IEnterCustomClimbDTO {
+    /** Private climbs only. */
+    pass?: string | null;
 }
 
 export class ResponseBaseModelOfIssueCreatedModel implements IResponseBaseModelOfIssueCreatedModel {

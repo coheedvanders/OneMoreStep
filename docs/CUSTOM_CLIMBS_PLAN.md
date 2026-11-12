@@ -41,7 +41,20 @@ sizes) and players can't upload art (no uploads, owner, 2026-11-04).
 1. **Audience:** decided (option A, above). Still before release: the privacy policy, terms and Play's Data safety form updated for player-made climbs.
 2. **Entry fee:** decided (owner, 2026-11-12): the 25 treats are **removed** from the game, none to the creator.
 3. **New climbs:** decided (owner, 2026-11-12): **one free entry a day** per player, on any climb. Recommended: by the server's UTC day, not used up on a climb the player already entered or owns.
-4. **Text objects:** decided (owner, 2026-11-12): **preset phrases only**, from a fixed list the game ships (the list is the owner's to write), stored by id.
+4. **Text objects:** decided (owner, 2026-11-12): **preset phrases only**, from a fixed list the game ships, stored by id, in three types. The owner asked for a list from the lore; this draft is mine, for the owner's OK:
+
+   | Encouraging | Challenging | Neutral |
+   |---|---|---|
+   | `enc-01` One more step! | `chl-01` Bet you can't make this one. | `neu-01` Welcome to my climb! |
+   | `enc-02` You're nearly there! | `chl-02` Only the bravest pass here. | `neu-02` Halfway up. |
+   | `enc-03` Keep climbing, friend! | `chl-03` Mind the leaves. They drop. | `neu-03` Mushrooms ahead. |
+   | `enc-04` Even Boba made it this far! | `chl-04` Faster than Boba? Prove it. | `neu-04` Rest stop. |
+   | `enc-05` Rest here. Baggus would. | `chl-05` The bees are watching. | `neu-05` The Lands Above, this way. |
+   | `enc-06` The Atlas believes in you. | `chl-06` No carrots for slowpokes! | `neu-06` Roru Town is far below. |
+   | `enc-07` Nice jump! Keep going! | `chl-07` Not for the timid. | `neu-07` Smells like WoodSun soup. |
+   | `enc-08` Higher than last time! | `chl-08` Can you beat my time? | `neu-08` Ask Espi about the unknown. |
+   | `enc-09` The tree is cheering for you. | `chl-09` Hold on. It gets harder. | `neu-09` Joji passed by here once. |
+   | `enc-10` Breathe. Then jump. | `chl-10` The clouds are restless here. | `neu-10` The top is near. |
 5. **Limits:** decided as starting values (owner, 2026-11-12; temporary, in config): 50–500 floors, 3 published climbs per creator at once, names 3–24 characters, 20 favourites, 5 creates a day, 10 pass tries an hour.
 6. **Custom endless climbs:** decided (owner, 2026-11-12): **atlas only** in the first version.
 7. **Private climbs:** decided (owner, 2026-11-12): a pass holder enters **free**; the creator **can't remove** a player's access (regenerating the pass only stops new players).
@@ -65,7 +78,9 @@ Today the balance lives only on the device (`:treats`), so anyone could edit it.
 - Delete my data removes the wallet.
 - Done when: balances survive a reinstall with the same guest, an edited save can't raise the server balance, offline play still works, unit and API tests pass.
 
-### Phase 2: custom climbs in the API
+### Phase 2: custom climbs in the API (2a built 2026-11-12, Milestone 9z35; 2b next)
+
+Decided (owner, 2026-11-12): **the creator's clear is the proof** a climb can be finished; the server checks format, size, limits and what the base world allows, and the game runs its own checker before upload (no server copy of the jump model). **Built in slices:** 2a private climbs end to end (create, the creator's clear, passes, entering, playing, a board per version, edits, delete); 2b public climbs (the owner's review in the admin app, lists, search, a climb's page, favourites). Ratings, reactions and reports stay in Phases 5 and 6.
 - Climb storage: the climb JSON (`shared/src/levels/climb.ts` format), size-limited; id `u-<random>` so it never clashes with official worlds; the base world id; a unique, word-filtered name.
 - Validation on the server: the schema and the finishability checker from `shared/` (if the API can't run TypeScript, the checker is ported and both are tested on the same climbs).
 - States: draft, waiting for the creator's clear, public, hidden (moderation), inactive (30 days unplayed).

@@ -376,7 +376,7 @@ The testers' walkthrough note, as tips (owner approved; GAME_DESIGN §2 "Tutoria
 Player-made climbs with an entry fee, ratings, preset reactions and a board per climb. The full plan, its phases and its open decisions: [`docs/CUSTOM_CLIMBS_PLAN.md`](docs/CUSTOM_CLIMBS_PLAN.md).
 - [ ] Open decisions settled. Audience, names, review, the atlas unlock, the Operation API, the recovery code, the entry fee, free entries, text objects, atlas-only, limits, private access, editing, refunds, the import cap (after Phase 0) and the recovery code decided (owner, 2026-11-12). Still needed: approval to build, and to send treats online (Phase 0).
 - [ ] Phase 0: treat economy measured; 1,500 and 25 confirmed. Counting built (9z32); the measuring waits for production data.
-- [ ] Phases 1–6, each its own milestone when started. Phase 1: the recovery code (9z33) and the treat wallet (9z34).
+- [ ] Phases 1–6, each its own milestone when started. Phase 1: the recovery code (9z33) and the treat wallet (9z34). Phase 2a, private climbs in the API: 9z35.
 
 ## Milestone 9z32 — Custom climbs Phase 0: measure the treat economy (2026-11-12)
 
@@ -406,6 +406,17 @@ The owner's choices: an event per climb, earnings capped per floor, the gift by 
 - [x] End to end on this PC against the local APIs (no AWS): a player with 300 treats imported 300; a real endless climb in the browser (3 treats, floor 5) kept its event open during the climb and sent it on leaving, both balances 303; the saved balance edited to 99,999 came back as 303 on restart; recovering the account on a fresh install (balance 0) brought its 303.
 - [ ] Not tried: a store purchase and the daily gift in a real climb (the gift needs the phone's ads), the app killed mid-climb (the open event is meant to be sent next session; by unit test only), the Android build.
 - [ ] Open: the import cap, the earn cap and the event retention (all temporary) from Phase 0's data.
+- [x] On AWS dev (owner's OK, 2026-11-12), a throwaway guest: import 120, a climb of 500 at floor 10 credited 70 (430 cut), the same event again Duplicate, a second gift the same day refused, balance read back 200, then deleted (404).
+
+## Milestone 9z35 — Custom climbs Phase 2a: private climbs in the API (2026-11-12)
+
+The owner's choices: the creator's clear is the proof a climb can be finished (no server copy of the checker), private climbs first, preset phrases from a list written from the lore (`game/content/phrases.json`, awaiting the owner's OK). API: `OneMoreStep_API`, not committed. No game screens yet (the maker is Phase 3).
+- [x] API: create (1,500 from the wallet in the same transaction, the atlas cleared, the terms, the word filter, a unique name, 3 climbs, 5 a day), the format check (50–500 floors, known kinds, phrase ids only, 64 KB on these routes only), own climbs, a climb and its versions for players with access, entering (a private climb's pass; a public one's daily free entry, then 25), a new pass, renaming and visibility, a new version, removal (no refunds), runs on `<climbId>-v<n>` boards with access checked, and the creator's clear publishing (private) or sending to review (public). `dotnet test`: 685 pass (15 new, including a 45 KB climb over HTTP and delete my data).
+- [x] Game: the phrase list and `tests/phrases.test.ts`; the regenerated client. `npm run build` and `npm test` (394) pass.
+- [x] Locally (no AWS): the official atlas climb (37 KB, 479 floors, texts swapped for phrase ids) created for 1,500 (2,000 → 500), read back whole by its owner, the owner's run on the pending version accepted (202, queued on `<climbId>-v1`), another player's run refused (403 `NO_ACCESS`), the unpublished climb not found for them (404) even with its pass, and free text refused (400). The owner's atlas record was written into the local table, as nothing processes runs locally.
+- [ ] Not tried here: the creator's clear publishing (by test only; needs the queue's Lambda: AWS dev, with the owner's OK).
+- [ ] Before deploying: add `DeleteItem` on the operation table to the Operation API's role; set `Terms__CurrentVersion` on the Operation API as on the Guest API, if it isn't the default.
+- [ ] Open: the owner's OK on the phrase list.
 
 ## Open Decisions Log
 
@@ -415,6 +426,7 @@ Current decisions only, newest first; superseded rows and their history are in t
 |---|---|
 | Custom climbs (2026-11-12): players make climbs in existing worlds; 1,500 treats to create (to confirm with earning data), the creator's own clear to publish, 25 treats to enter then unlimited tries, preset reactions, ratings after a clear, a board per climb; no daily upkeep (30 days unplayed = hidden), no treat trading in the first version; daily gift stays +10 (`docs/CUSTOM_CLIMBS_PLAN.md`) | Recommended (owner agreed the shape); not approved to build; after launch. Owner, 2026-11-12: safe for all ages (no age screen), creating in a world unlocked by clearing that world's atlas, typed names through the filter and terms, the owner's review only for public climbs, endpoints in the Operation API, entries removed from the game (no creator share), one free entry a day, preset text phrases only, atlas climbs only, starting limits (temporary), pass holders free, no removing access, free edits with a fresh board, no refunds on deleting a climb or its creator, the import cap set after Phase 0. |
 | Treat counts sent with runs (2026-11-12): the run's and the device's running totals, for measuring only; the balance stays on the device (GAME_DESIGN §2 "Treats") | Confirmed (owner approved Phase 0); implemented (9z32), not released. |
+| Custom climbs Phase 2a (2026-11-12): private climbs in the API; the creator's clear is the proof, no server checker; preset phrases from a list written from the lore | Confirmed (owner); implemented (9z35), not deployed. The phrase list: mine, awaiting the owner's OK. Pass stored as is, removal marks the climb: mine. |
 | Treat wallet (2026-11-12): the server keeps the balance, fed by an event per climb and per gift; the device takes the server's balance once nothing is waiting; import once up to a cap; earnings capped per floor; gift once a UTC day | Confirmed (owner); implemented (9z34), not deployed. Import cap 5,000, earn cap 50 + 2 per floor, events kept 90 days, 30 requests a minute: mine (temporary). |
 | Recovery code (2026-11-12): every player gets a unique alphanumeric code that recovers their account permanently; saving it is up to the player (replaces "no device migration or recovery") | Confirmed (owner); implemented (9z33), not deployed. Wording and the 5 tries an hour: mine (temporary). |
 | Control tips (2026-11-12): move and jump at the first run's start, wall at the first trunk grab, as one-time tips; Show tips again in world selection's menu (GAME_DESIGN §2 "Tutorial tips") | Confirmed (owner); implemented (9z30). Wording: mine (temporary). |

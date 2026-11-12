@@ -32,7 +32,7 @@ updates and transactions (the owner changes the role).
 | **WalletEvent** | `eventId` (from the game, for safe retries), `userId`, `kind` (`run`, `gift`, `shop`, `create`, `entry`, `refund`, `import`, `admin`), `amount` (+/−), `refId` (run, climb), `at` | Append-only; the balance is their sum. A repeated `eventId` changes nothing. |
 | **CustomClimb** | `climbId` (`u-` + random), `ownerId`, `baseWorldId`, `name`, `nameKey` (lowercased, for uniqueness and search), `visibility` (`public` / `private`), `state` (`draft`, `awaitingClear`, `published`, `hidden`, `removed`), `currentVersion`, `createdAt`, `lastPlayedAt` | The id doubles as the leaderboard's `worldId`. |
 | **ClimbVersion** | `climbId`, `version`, `climb` (the JSON in `shared/src/levels/climb.ts` format), `floors`, `treatMax` (treats in it + skip-reward bound), `checkedAt`, `clearedByOwnerAt` | Only a version the owner cleared can be published. |
-| **ClimbPass** | `climbId`, `passHash`, `createdAt` | Private climbs only. Regenerating replaces it. |
+| **ClimbPass** | the `Pass` on the climb itself | Private climbs only. Regenerating replaces it. Stored as is (built 2026-11-12): it opens only this climb, tries are limited, and the owner sees it again. |
 | **ClimbAccess** | `climbId`, `userId`, `via` (`owner`, `entry`, `pass`), `paid`, `at` | Unlimited attempts once present. Kept when the climb changes version or visibility. |
 | **ClimbRating** | `climbId`, `userId`, `stars` 1–5, `at` | Only with a clear; one per player, changeable. |
 | **ClimbReaction** | `climbId`, `userId`, `reactionId`, `at` | `reactionId` from a fixed list the game ships; one per player, changeable. |
@@ -51,7 +51,7 @@ Leaderboard rows stay in today's leaderboard store, keyed by `worldId` = `climbI
   owner sees it on their climb's page and can **regenerate** it; the old one stops working for
   new players. Players who already got in keep their access.
 - A pass attempt is rate-limited per player and per climb (for example 10 a hour) so codes
-  can't be guessed; stored hashed.
+  can't be guessed; stored as is (built 2026-11-12), so the owner can always see it.
 - **Open:** whether a pass holder also pays the 25 (recommended: no, a private climb is for
   friends), and whether the owner can remove a player's access.
 - Changing visibility: public to private hides it from lists at once, existing access kept;
