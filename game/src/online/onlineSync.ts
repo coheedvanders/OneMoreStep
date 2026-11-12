@@ -4,6 +4,10 @@ import { clearGuest, loadGuest, saveGuest, type KeyValueStorage } from './guestS
 import { newUsername } from './identity.ts';
 import type { QueuedRun, RunQueue } from './runQueue.ts';
 import { clearRecoveryCode, isRecoveryCode, loadRecoveryCode, saveRecoveryCode } from './recoveryStore.ts';
+import { pendingNet, type WalletEvent, type WalletQueue } from './walletQueue.ts';
+
+// The API takes at most this many wallet events at once.
+const WALLET_BATCH = 25;
 
 // The background work: registers the guest, then sends the queued runs, one at a time and
 // oldest first. It never touches the game: kick() returns at once, nothing waits on it, and
@@ -14,11 +18,27 @@ export interface SyncApi {
   register(deviceId: string, username: string, countryCode: string | null): Promise<ApiResult<{ userId?: string } | null>>;
   submitRun(deviceId: string, userId: string, run: QueuedRun): Promise<ApiResult<unknown>>;
   createRecoveryCode(deviceId: string, userId: string): Promise<ApiResult<{ recoveryCode?: string } | null>>;
+  // The treat wallet (owner, 2026-11-12). Optional, so a sync without a wallet works as before.
+  getWallet?(deviceId: string, userId: string): Promise<ApiResult<ServerWallet | null>>;
+  importWallet?(deviceId: string, userId: string, balance: number): Promise<ApiResult<ServerWallet | null>>;
+  sendWalletEvents?(deviceId: string, userId: string, events: WalletEvent[]): Promise<ApiResult<ServerWallet | null>>;
+}
+
+export interface ServerWallet {
+  balance?: number;
+}
+
+// The device's treat balance, as the wallet sync sees it (state/treatStore.ts in the game).
+export interface DeviceTreats {
+  get(): number;
+  set(balance: number): void;
 }
 
 export interface SyncDeps {
   api: SyncApi;
   queue: RunQueue;
+  wallet?: WalletQueue;
+  treats?: DeviceTreats;
   deviceId: string | null;
   country: () => string | null;
   storage?: KeyValueStorage | null;
@@ -47,6 +67,8 @@ export class OnlineSync {
   deletionPending = false;
   // The guest a recovery code was last asked for this session, so a failing API isn't asked on every kick.
   private recoveryAskedFor: string | null = null;
+  // The guest whose server balance this device already took this session (with nothing waiting to send).
+  private walletCheckedFor: string | null = null;
 
   constructor(deps: SyncDeps) {
     this.deps = deps;
@@ -124,6 +146,8 @@ export class OnlineSync {
     this.deps.queue.clear();
     clearRecoveryCode(this.storage);
     this.recoveryAskedFor = null;
+    this.deps.wallet?.clear();
+    this.walletCheckedFor = null;
     this.failures = 0;
     this.notBefore = 0;
     this.hardWait = false;
@@ -141,6 +165,7 @@ export class OnlineSync {
     const userId = await this.ensureGuest();
     if (!userId) return;
     await this.ensureRecoveryCode(userId);
+    await this.syncWallet(userId);
     const { deviceId, queue, api } = this.deps;
     let first = true;
     for (;;) {
@@ -164,6 +189,45 @@ export class OnlineSync {
         else this.again = true;
         return;
       } else return this.retryLater(failure);
+    }
+  }
+
+  // The treat wallet (owner, 2026-11-12): import this device's balance once per guest (without
+  // what waiting events will add), send closed events oldest first, and once nothing at all is
+  // waiting (no open climb either), take the server's balance as this device's. A failure leaves
+  // everything for the next kick and never holds up runs; the device's balance is only replaced
+  // by an answer the server just gave.
+  private async syncWallet(userId: string): Promise<void> {
+    const { wallet, treats, api } = this.deps;
+    const deviceId = this.deps.deviceId!;
+    if (!wallet || !treats || !api.importWallet || !api.sendWalletEvents || !api.getWallet) return;
+    const sameGuest = () => loadGuest(this.storage).userId === userId;
+    let server: ServerWallet | null = null;
+    if (wallet.state().importedFor !== userId) {
+      const balance = Math.max(0, treats.get() - pendingNet(wallet.state().events));
+      const result = await api.importWallet(deviceId, userId, balance);
+      if (!result.ok || !result.value || !sameGuest()) return;
+      wallet.setImportedFor(userId);
+      server = result.value;
+    }
+    for (;;) {
+      const batch = wallet.ready().slice(0, WALLET_BATCH);
+      if (batch.length === 0) break;
+      const result = await api.sendWalletEvents(deviceId, userId, batch);
+      if (!sameGuest()) return;
+      // A 400 means these events can never be accepted (the run queue drops such runs too).
+      if (!result.ok && result.failure.kind !== 'invalid') return;
+      wallet.remove(batch.map((e) => e.eventId));
+      server = result.ok ? result.value : null;
+    }
+    if (wallet.state().events.length > 0) return;
+    if (!server && this.walletCheckedFor !== userId) {
+      const result = await api.getWallet(deviceId, userId);
+      if (result.ok && sameGuest()) server = result.value;
+    }
+    if (server && typeof server.balance === 'number' && wallet.state().events.length === 0) {
+      this.walletCheckedFor = userId;
+      treats.set(server.balance);
     }
   }
 

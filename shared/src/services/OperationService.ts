@@ -435,6 +435,269 @@ export class RunClient implements IRunClient {
     }
 }
 
+export interface IWalletClient {
+
+    getWallet(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfWalletModel>;
+
+    /**
+     * Credits the game's balance from before the wallet once, up to the import cap.
+     * @param deviceId (optional) 
+     */
+    importBalance(userId: string, deviceId: string | null | undefined, importWalletDto: ImportWalletDTO): Promise<ResponseBaseModelOfWalletModel>;
+
+    /**
+     * Applies the game's climb and gift events in order. A repeated event changes nothing.
+     * @param deviceId (optional) 
+     */
+    applyEvents(userId: string, deviceId: string | null | undefined, walletEventsDto: WalletEventsDTO): Promise<ResponseBaseModelOfWalletEventsResultModel>;
+}
+
+export class WalletClient implements IWalletClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    getWallet(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfWalletModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/wallet";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetWallet(_response);
+        });
+    }
+
+    protected processGetWallet(response: Response): Promise<ResponseBaseModelOfWalletModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfWalletModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfWalletModel>(null as any);
+    }
+
+    /**
+     * Credits the game's balance from before the wallet once, up to the import cap.
+     * @param deviceId (optional) 
+     */
+    importBalance(userId: string, deviceId: string | null | undefined, importWalletDto: ImportWalletDTO): Promise<ResponseBaseModelOfWalletModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/wallet/import";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(importWalletDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processImportBalance(_response);
+        });
+    }
+
+    protected processImportBalance(response: Response): Promise<ResponseBaseModelOfWalletModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfWalletModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfWalletModel>(null as any);
+    }
+
+    /**
+     * Applies the game's climb and gift events in order. A repeated event changes nothing.
+     * @param deviceId (optional) 
+     */
+    applyEvents(userId: string, deviceId: string | null | undefined, walletEventsDto: WalletEventsDTO): Promise<ResponseBaseModelOfWalletEventsResultModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/wallet/events";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(walletEventsDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processApplyEvents(_response);
+        });
+    }
+
+    protected processApplyEvents(response: Response): Promise<ResponseBaseModelOfWalletEventsResultModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfWalletEventsResultModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfWalletEventsResultModel>(null as any);
+    }
+}
+
 export class ResponseBaseModelOfErrorModel implements IResponseBaseModelOfErrorModel {
     isSuccess?: boolean;
     message?: string;
@@ -1231,6 +1494,404 @@ export class RunHistoryModel implements IRunHistoryModel {
 export interface IRunHistoryModel {
     runs?: RunModel[];
     nextCursor?: string | null;
+}
+
+export class ResponseBaseModelOfWalletModel implements IResponseBaseModelOfWalletModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: WalletModel | null;
+
+    constructor(data?: IResponseBaseModelOfWalletModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? WalletModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfWalletModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfWalletModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfWalletModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: WalletModel | null;
+}
+
+export class WalletModel implements IWalletModel {
+    balance?: number;
+    isImported?: boolean;
+    /** Whether today's gift was credited, by the server's UTC day. */
+    isGiftTakenToday?: boolean;
+
+    constructor(data?: IWalletModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.balance = _data["balance"] !== undefined ? _data["balance"] : <any>null;
+            this.isImported = _data["isImported"] !== undefined ? _data["isImported"] : <any>null;
+            this.isGiftTakenToday = _data["isGiftTakenToday"] !== undefined ? _data["isGiftTakenToday"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): WalletModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["balance"] = this.balance !== undefined ? this.balance : <any>null;
+        data["isImported"] = this.isImported !== undefined ? this.isImported : <any>null;
+        data["isGiftTakenToday"] = this.isGiftTakenToday !== undefined ? this.isGiftTakenToday : <any>null;
+        return data;
+    }
+}
+
+export interface IWalletModel {
+    balance?: number;
+    isImported?: boolean;
+    /** Whether today's gift was credited, by the server's UTC day. */
+    isGiftTakenToday?: boolean;
+}
+
+export class ImportWalletDTO implements IImportWalletDTO {
+    /** The game's treat balance from before the wallet, without events still waiting to be sent. */
+    balance?: number;
+
+    constructor(data?: IImportWalletDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.balance = _data["balance"] !== undefined ? _data["balance"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ImportWalletDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new ImportWalletDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["balance"] = this.balance !== undefined ? this.balance : <any>null;
+        return data;
+    }
+}
+
+export interface IImportWalletDTO {
+    /** The game's treat balance from before the wallet, without events still waiting to be sent. */
+    balance?: number;
+}
+
+export class ResponseBaseModelOfWalletEventsResultModel implements IResponseBaseModelOfWalletEventsResultModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: WalletEventsResultModel | null;
+
+    constructor(data?: IResponseBaseModelOfWalletEventsResultModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? WalletEventsResultModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfWalletEventsResultModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfWalletEventsResultModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfWalletEventsResultModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: WalletEventsResultModel | null;
+}
+
+export class WalletEventsResultModel implements IWalletEventsResultModel {
+    wallet?: WalletModel;
+    results?: WalletEventResultModel[];
+
+    constructor(data?: IWalletEventsResultModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.wallet = _data["wallet"] ? WalletModel.fromJS(_data["wallet"]) : <any>null;
+            if (Array.isArray(_data["results"])) {
+                this.results = [] as any;
+                for (let item of _data["results"])
+                    this.results!.push(WalletEventResultModel.fromJS(item));
+            }
+            else {
+                this.results = <any>null;
+            }
+        }
+    }
+
+    static fromJS(data: any): WalletEventsResultModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletEventsResultModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["wallet"] = this.wallet ? this.wallet.toJSON() : <any>null;
+        if (Array.isArray(this.results)) {
+            data["results"] = [];
+            for (let item of this.results)
+                data["results"].push(item ? item.toJSON() : <any>null);
+        }
+        return data;
+    }
+}
+
+export interface IWalletEventsResultModel {
+    wallet?: WalletModel;
+    results?: WalletEventResultModel[];
+}
+
+export class WalletEventResultModel implements IWalletEventResultModel {
+    eventId?: string;
+    /** Applied, Duplicate or Refused. */
+    outcome?: string;
+    /** The change made to the balance. */
+    credited?: number;
+    earnedCut?: number;
+    spentCut?: number;
+    /** Set when refused, such as GIFT_ALREADY_TAKEN. */
+    reason?: string | null;
+
+    constructor(data?: IWalletEventResultModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.eventId = _data["eventId"] !== undefined ? _data["eventId"] : <any>null;
+            this.outcome = _data["outcome"] !== undefined ? _data["outcome"] : <any>null;
+            this.credited = _data["credited"] !== undefined ? _data["credited"] : <any>null;
+            this.earnedCut = _data["earnedCut"] !== undefined ? _data["earnedCut"] : <any>null;
+            this.spentCut = _data["spentCut"] !== undefined ? _data["spentCut"] : <any>null;
+            this.reason = _data["reason"] !== undefined ? _data["reason"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): WalletEventResultModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletEventResultModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["eventId"] = this.eventId !== undefined ? this.eventId : <any>null;
+        data["outcome"] = this.outcome !== undefined ? this.outcome : <any>null;
+        data["credited"] = this.credited !== undefined ? this.credited : <any>null;
+        data["earnedCut"] = this.earnedCut !== undefined ? this.earnedCut : <any>null;
+        data["spentCut"] = this.spentCut !== undefined ? this.spentCut : <any>null;
+        data["reason"] = this.reason !== undefined ? this.reason : <any>null;
+        return data;
+    }
+}
+
+export interface IWalletEventResultModel {
+    eventId?: string;
+    /** Applied, Duplicate or Refused. */
+    outcome?: string;
+    /** The change made to the balance. */
+    credited?: number;
+    earnedCut?: number;
+    spentCut?: number;
+    /** Set when refused, such as GIFT_ALREADY_TAKEN. */
+    reason?: string | null;
+}
+
+export class WalletEventsDTO implements IWalletEventsDTO {
+    events?: WalletEventDTO[];
+
+    constructor(data?: IWalletEventsDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["events"])) {
+                this.events = [] as any;
+                for (let item of _data["events"])
+                    this.events!.push(WalletEventDTO.fromJS(item));
+            }
+            else {
+                this.events = <any>null;
+            }
+        }
+    }
+
+    static fromJS(data: any): WalletEventsDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletEventsDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.events)) {
+            data["events"] = [];
+            for (let item of this.events)
+                data["events"].push(item ? item.toJSON() : <any>null);
+        }
+        return data;
+    }
+}
+
+export interface IWalletEventsDTO {
+    events?: WalletEventDTO[];
+}
+
+export class WalletEventDTO implements IWalletEventDTO {
+    /** A lowercase UUID made by the game; a repeated one changes nothing. */
+    eventId?: string;
+    /** climb or gift. */
+    kind?: string;
+    /** Climb only: treats collected. */
+    earned?: number;
+    /** Climb only: treats spent at stores. */
+    spent?: number;
+    /** Climb only: the highest floor reached. */
+    floor?: number;
+    dateTimeOccurred?: Date;
+
+    constructor(data?: IWalletEventDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.eventId = _data["eventId"] !== undefined ? _data["eventId"] : <any>null;
+            this.kind = _data["kind"] !== undefined ? _data["kind"] : <any>null;
+            this.earned = _data["earned"] !== undefined ? _data["earned"] : <any>null;
+            this.spent = _data["spent"] !== undefined ? _data["spent"] : <any>null;
+            this.floor = _data["floor"] !== undefined ? _data["floor"] : <any>null;
+            this.dateTimeOccurred = _data["dateTimeOccurred"] ? new Date(_data["dateTimeOccurred"].toString()) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): WalletEventDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletEventDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["eventId"] = this.eventId !== undefined ? this.eventId : <any>null;
+        data["kind"] = this.kind !== undefined ? this.kind : <any>null;
+        data["earned"] = this.earned !== undefined ? this.earned : <any>null;
+        data["spent"] = this.spent !== undefined ? this.spent : <any>null;
+        data["floor"] = this.floor !== undefined ? this.floor : <any>null;
+        data["dateTimeOccurred"] = this.dateTimeOccurred ? this.dateTimeOccurred.toISOString() : <any>null;
+        return data;
+    }
+}
+
+export interface IWalletEventDTO {
+    /** A lowercase UUID made by the game; a repeated one changes nothing. */
+    eventId?: string;
+    /** climb or gift. */
+    kind?: string;
+    /** Climb only: treats collected. */
+    earned?: number;
+    /** Climb only: treats spent at stores. */
+    spent?: number;
+    /** Climb only: the highest floor reached. */
+    floor?: number;
+    dateTimeOccurred?: Date;
 }
 
 export class SwaggerException extends Error {

@@ -66,10 +66,12 @@ Leaderboard rows stay in today's leaderboard store, keyed by `worldId` = `climbI
 
 | Route | What it does | Errors |
 |---|---|---|
-| `GET /v1/users/{userId}/wallet` | Balance and the last events. | — |
-| `POST /v1/users/{userId}/wallet/import` | Once per player: the device's balance before the wallet, capped (to set). | `ALREADY_IMPORTED` |
-| `POST /v1/users/{userId}/wallet/events` | A batch of queued earn and shop events from the game (`eventId`, `kind` `run`/`shop`, `amount`, `runId`). Earnings per run capped by the run's climb (`treatMax`) or the official climb's count. | `RUN_NOT_FOUND`, `EARNINGS_OVER_LIMIT`, `INSUFFICIENT_TREATS` |
-| Daily gift | Credited by AdMob's **server-side verification** callback for the rewarded ad (not by the game saying so), once per player and UTC day. | — |
+| `GET /v1/users/{userId}/wallet` | Balance, whether imported, whether today's gift was taken. | — |
+| `POST /v1/users/{userId}/wallet/import` | Once per player: the device's balance before the wallet, up to the cap (5,000, temporary); a raised cap tops up. | — |
+| `POST /v1/users/{userId}/wallet/events` | Up to 25 `climb` (earned, spent, floor) and `gift` events; earnings capped at 50 + 2 per floor (temporary), never below 0, a repeated event changes nothing. | outcomes per event, `GIFT_ALREADY_TAKEN` |
+| Daily gift | A `gift` event from the game, credited once per UTC day (owner, 2026-11-12, while real ads aren't live); AdMob's server-side verification later. | — |
+
+**Built (2026-11-12, Milestone 9z34):** the API's `api-contract.md` "Treat wallet" is the contract now; this table summarises it.
 
 Spends for creating and entering are made by the climb routes below in one step with their
 action, so a failure never takes treats without giving the thing.

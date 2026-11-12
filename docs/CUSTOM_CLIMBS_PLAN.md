@@ -57,7 +57,7 @@ sizes) and players can't upload art (no uploads, owner, 2026-11-04).
 - Done when: a report from real players, and the two prices confirmed by the owner.
 
 ### Phase 1: the recovery code, then the treat wallet on the server (API + game)
-First the recovery code (owner, 2026-11-12), so a player who loses the device keeps their guest and, with it, their wallet. Built 2026-11-12 (Milestone 9z33); the wallet is next.
+First the recovery code (owner, 2026-11-12), so a player who loses the device keeps their guest and, with it, their wallet. Built 2026-11-12 (Milestone 9z33), then the wallet (9z34).
 Today the balance lives only on the device (`:treats`), so anyone could edit it. Paying for a climb or an entry needs the server to hold the balance.
 - API: a wallet per player; earn and spend events; each run's earnings capped by what its climb can give (its treats plus skip rewards); the daily gift once a day by the server's date.
 - Game: the device keeps a copy for offline play and the shop; earn and spend events queue like runs and sync; custom-climb purchases need the network and the server's yes.

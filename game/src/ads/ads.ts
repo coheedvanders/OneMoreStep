@@ -5,6 +5,7 @@ import { ADS } from '../config/adConfig';
 import { ADS_KEY, climbPickVideoDue, dayOf, giftAvailable, NO_ADS_YET, parseAdRecord, retryVideoDue, serializeAdRecord, type AdRecord } from '../state/adRules';
 import { addTreats } from '../state/treatStore';
 import { treatStats } from '../state/treatStats';
+import { walletGift } from '../online/online';
 
 // Every ad the game shows (rules: state/adRules.ts). Only in the packaged app: a browser and the
 // World Builder show none. Ads never hold up play: a video that isn't loaded yet is simply
@@ -151,6 +152,7 @@ export async function showDailyGift(game: Phaser.Game): Promise<number> {
   save({ giftDay: dayOf(new Date()) });
   addTreats(ADS.dailyGift.treats);
   treatStats.gift(ADS.dailyGift.treats);
+  walletGift();
   return ADS.dailyGift.treats;
 }
 

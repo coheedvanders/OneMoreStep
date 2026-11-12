@@ -73,6 +73,14 @@ export function addTreats(count: number): number {
 
 // Spend treats at the store and save the new balance straight away. Returns the new
 // balance, or null (spending nothing) if the balance is too small.
+// The server wallet's balance, once nothing is waiting to send (custom climbs' Phase 1): it corrects
+// this device's copy, including an edited save. Returns false if it could not be saved.
+export function setTreatBalance(total: number): boolean {
+  if (!Number.isInteger(total) || total < 0 || total > MAX_TREATS) return false;
+  balance = total;
+  return saveTreats(total);
+}
+
 export function spendTreats(count: number): number | null {
   const cost = Math.max(0, Math.floor(count));
   if (cost > treatBalance()) return null;

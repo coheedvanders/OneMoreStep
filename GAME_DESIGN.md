@@ -107,7 +107,8 @@ Short bubbles during play (no tutorial screen), pointing at what they explain, s
 - Placed in the climb; touching one collects it (+1, gone for the run). Some sit on the route, others out of normal reach (momentum, double jump, skill).
 - The balance is saved at once and survives everything; shown top centre. Test-play treats count for the run only.
 - Generated with the climb (per-stage counts, §6) or placed by hand. Spent at stores (§7.6); never below 0.
-- No real money or other shop; the balance lives on the device. Art: `assets/item/treats.png` (spinning).
+- No real money or other shop. Art: `assets/item/treats.png` (spinning).
+- **The treat wallet** (owner, 2026-11-12; custom climbs' Phase 1, implemented): the server keeps each player's balance too, so treats can later pay for custom climbs. The device keeps its balance for offline play and the shops. Every real climb (falls included) and every daily gift is sent as a wallet event; once nothing is waiting, the device takes the server's balance, which also undoes an edited save. A player's balance from before the wallet is brought in once, up to 5,000 (temporary). The server caps one climb's earnings at 50 + 2 per floor reached (temporary) and the gift at +10 once a UTC day; spending never takes it below 0. Recovering an account brings its wallet. Players see nothing new.
 - **Treat counts sent with runs** (owner, 2026-11-12; custom climbs' Phase 0, implemented): each submitted run carries its treats collected and spent, the balance, and this device's running totals (collected, spent at stores, daily gifts, climbs started) since counting began, so the owner can set the custom climb prices from real play. Measuring only: the server doesn't hold or change the balance. Test-plays and the random run aren't counted.
 
 ### Online: guest, runs, leaderboards (**Confirmed**, owner, 2026-11-02)

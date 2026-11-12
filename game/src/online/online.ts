@@ -1,16 +1,18 @@
 import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
-import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient } from '../../../shared/src/services/OperationService.ts';
+import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
 import { GAME } from '../content/content.ts';
 import { callApi, type ApiResult } from './apiCall.ts';
 import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
-import { countryFromLocales } from './identity.ts';
+import { countryFromLocales, newUuid } from './identity.ts';
 import { OnlineSync, type SyncApi } from './onlineSync.ts';
 import { makeRun, RunQueue, treatFields, type WorldType } from './runQueue.ts';
 import { loadRecoveryCode, normalizeRecoveryCode, saveRecoveryCode } from './recoveryStore.ts';
+import { WalletQueue } from './walletQueue.ts';
+import { setTreatBalance, treatBalance } from '../state/treatStore.ts';
 import type { TreatSnapshot } from '../state/treatStats.ts';
 
 // The game's one door to the API (owner, 2026-11-02; GAME_DESIGN.md §13). The game must
@@ -26,10 +28,12 @@ const users = <T>(use: (client: UserClient) => Promise<T>) => callApi((http) => 
 const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => new RunClient(operationUrl, http), send, use);
 const boards = <T>(use: (client: LeaderboardClient) => Promise<T>) => callApi((http) => new LeaderboardClient(operationUrl, http), send, use);
 const issues = <T>(use: (client: IssueClient) => Promise<T>) => callApi((http) => new IssueClient(operationUrl, http), send, use);
+const wallets = <T>(use: (client: WalletClient) => Promise<T>) => callApi((http) => new WalletClient(operationUrl, http), send, use);
 
 const NOT_READY = { ok: false, failure: { kind: 'temporary' } } as const;
 
 let sync: OnlineSync | null = null;
+let wallet: WalletQueue | null = null;
 let queue: RunQueue | null = null;
 let deviceId: string | null = null;
 
@@ -41,6 +45,19 @@ const syncApi: SyncApi = {
   createRecoveryCode: async (device, userId) => {
     const result = await users((c) => c.createRecoveryCode(userId, device));
     return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  },
+  getWallet: async (device, userId) => {
+    const result = await wallets((c) => c.getWallet(userId, device));
+    return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  },
+  importWallet: async (device, userId, balance) => {
+    const result = await wallets((c) => c.importBalance(userId, device, new ImportWalletDTO({ balance })));
+    return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+  },
+  sendWalletEvents: async (device, userId, events) => {
+    const body = new WalletEventsDTO({ events: events.map((e) => new WalletEventDTO({ eventId: e.eventId, kind: e.kind, earned: e.earned, spent: e.spent, floor: e.floor, dateTimeOccurred: new Date(e.at) })) });
+    const result = await wallets((c) => c.applyEvents(userId, device, body));
+    return result.ok ? { ok: true, value: result.value?.result?.wallet ?? null } : result;
   },
   submitRun: (device, userId, run) =>
     runs((c) =>
@@ -55,12 +72,41 @@ export function startOnline(): void {
   if (sync || !guestUrl || !operationUrl) return;
   deviceId = loadOrCreateDeviceId();
   queue = new RunQueue();
-  sync = new OnlineSync({ api: syncApi, queue, deviceId, country: () => countryFromLocales(navigator.languages ?? [navigator.language]) });
+  wallet = new WalletQueue();
+  // Climbs the last session left open ended with it.
+  wallet.closeAllOpen();
+  sync = new OnlineSync({ api: syncApi, queue, wallet, treats: { get: treatBalance, set: (n) => void setTreatBalance(n) }, deviceId, country: () => countryFromLocales(navigator.languages ?? [navigator.language]) });
   window.addEventListener('online', () => sync?.online());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') sync?.kick();
   });
   sync.kick();
+}
+
+// The treat wallet (owner, 2026-11-12). A real climb (not a test-play or the random run) opens its
+// event when it starts, updates it as treats come and go, and closes it when it ends; the sync
+// sends closed ones. All do nothing while the online features are off.
+export function walletClimbStart(): string | null {
+  if (!wallet) return null;
+  const eventId = newUuid();
+  wallet.openClimb(eventId, Date.now());
+  return eventId;
+}
+
+export function walletClimbUpdate(eventId: string | null, counts: { earned: number; spent: number; floor: number }): void {
+  if (wallet && eventId) wallet.updateClimb(eventId, counts);
+}
+
+export function walletClimbEnd(eventId: string | null): void {
+  if (!wallet || !eventId) return;
+  wallet.closeClimb(eventId);
+  sync?.kick();
+}
+
+export function walletGift(): void {
+  if (!wallet) return;
+  wallet.addGift(newUuid(), Date.now());
+  sync?.kick();
 }
 
 // A run that really ended (GAME_DESIGN.md §13). Runs outside the API's limits are left out.

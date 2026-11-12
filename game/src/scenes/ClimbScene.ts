@@ -92,7 +92,7 @@ import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
-import { onlineEnabled, reportRun } from '../online/online';
+import { onlineEnabled, reportRun, walletClimbEnd, walletClimbStart, walletClimbUpdate } from '../online/online';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
@@ -166,6 +166,7 @@ export class ClimbScene extends Phaser.Scene {
   private collectedTreats = new Set<string>();
   private treatsThisRun = 0;
   private treatsSpentThisRun = 0;
+  private walletEventId: string | null = null;
   private charges!: DoubleJumpCharges;
   // Where the current jump left the ground, and the ground the pet last stood on: a
   // platform's number, or the height for the starting ground and trunk tops.
@@ -441,6 +442,8 @@ export class ClimbScene extends Phaser.Scene {
     const practice = this.practice;
     // Phase 0's treat counts: every real climb started, including those that never submit.
     if (!practice) treatStats.runStarted();
+    // The treat wallet (owner, 2026-11-12): this climb's event, closed when the scene ends however it ends.
+    this.walletEventId = practice ? null : walletClimbStart();
     this.sound.mute = !setting('sound');
     playClimbMusic(this);
     this.recordsSaved = false;
@@ -499,6 +502,11 @@ export class ClimbScene extends Phaser.Scene {
     this.streamToView();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.updateWalletClimb();
+      walletClimbEnd(this.walletEventId);
+      this.walletEventId = null;
+    });
 
     this.exposeForChecks();
     this.editing = false;
@@ -1248,6 +1256,7 @@ export class ClimbScene extends Phaser.Scene {
     else {
       this.treatsSpentThisRun += item.price;
       treatStats.spent(item.price);
+      this.updateWalletClimb();
     }
     this.storeBought = after.bought;
     this.mana.restore(after.mana - before.mana);
@@ -1306,6 +1315,7 @@ export class ClimbScene extends Phaser.Scene {
     else {
       addTreats(count);
       treatStats.earned(count);
+      this.updateWalletClimb();
     }
     this.abilityHud.setTreats(this.treatTotal());
   }
@@ -1688,6 +1698,11 @@ export class ClimbScene extends Phaser.Scene {
     if (this.practice || this.mode !== 'endless' || this.runReported) return;
     this.runReported = true;
     reportRun(currentWorld().id, 'Endless', this.runTimeMs, this.run.state.platform, this.treatSnapshot());
+  }
+
+  // The wallet event's counts so far (totals), with the highest floor stood on.
+  private updateWalletClimb(): void {
+    walletClimbUpdate(this.walletEventId, { earned: this.treatsThisRun, spent: this.treatsSpentThisRun, floor: this.run?.state.platform ?? 0 });
   }
 
   // The treat counts sent with a run (custom climbs' Phase 0, owner, 2026-11-12).
