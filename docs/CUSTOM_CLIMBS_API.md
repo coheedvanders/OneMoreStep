@@ -1,0 +1,132 @@
+# Custom climbs: API design draft (2026-11-12)
+
+**Status: Recommended draft**, for the `OneMoreStep_API` project to review and decide. The
+feature and its phases: [`CUSTOM_CLIMBS_PLAN.md`](CUSTOM_CLIMBS_PLAN.md). Nothing here is built.
+Route names, which service holds what, and storage are proposals; the API session owns them.
+
+## Conventions (the same as today's API)
+
+- Routes under `/v1/`; the player in the path (`/v1/users/{userId}/…`) and the device ID sent
+  with each call, checked as now (`DEVICE_MISMATCH`, `USER_NOT_FOUND`, `DELETION_PENDING`).
+- Bodies `…DTO`, answers `ResponseBaseModelOf…Model`; errors as 4xx with an `errorCode`.
+- Lists: `pageSize` (1–100) and an opaque `cursor`, answered with `entries` and `nextCursor`
+  (null on the last page).
+- 429 with `Retry-After` for limits; cached reads may lag about 30 s, which is not an error.
+- Text from players passes the existing word filter; links refused, as for messages.
+- The game's clients are generated from the API (`shared/src/services/`), never hand-edited.
+
+**Where it lives (proposal):** the wallet and custom climbs in the **Operation API** (beside
+runs and leaderboards, which they use); the admin routes in the admin service.
+
+## Data
+
+| Record | Fields (main ones) | Notes |
+|---|---|---|
+| **Wallet** | `userId`, `balance`, `importedAt`, `updatedAt` | One per player. Never below 0. |
+| **WalletEvent** | `eventId` (from the game, for safe retries), `userId`, `kind` (`run`, `gift`, `shop`, `create`, `entry`, `refund`, `import`, `admin`), `amount` (+/−), `refId` (run, climb), `at` | Append-only; the balance is their sum. A repeated `eventId` changes nothing. |
+| **CustomClimb** | `climbId` (`u-` + random), `ownerId`, `baseWorldId`, `name`, `nameKey` (lowercased, for uniqueness and search), `visibility` (`public` / `private`), `state` (`draft`, `awaitingClear`, `published`, `hidden`, `removed`), `currentVersion`, `createdAt`, `lastPlayedAt` | The id doubles as the leaderboard's `worldId`. |
+| **ClimbVersion** | `climbId`, `version`, `climb` (the JSON in `shared/src/levels/climb.ts` format), `floors`, `treatMax` (treats in it + skip-reward bound), `checkedAt`, `clearedByOwnerAt` | Only a version the owner cleared can be published. |
+| **ClimbPass** | `climbId`, `passHash`, `createdAt` | Private climbs only. Regenerating replaces it. |
+| **ClimbAccess** | `climbId`, `userId`, `via` (`owner`, `entry`, `pass`), `paid`, `at` | Unlimited attempts once present. Kept when the climb changes version or visibility. |
+| **ClimbRating** | `climbId`, `userId`, `stars` 1–5, `at` | Only with a clear; one per player, changeable. |
+| **ClimbReaction** | `climbId`, `userId`, `reactionId`, `at` | `reactionId` from a fixed list the game ships; one per player, changeable. |
+| **ClimbFavorite** | `userId`, `climbId`, `pinnedAt` | At most 20 per player (to decide). |
+| **ClimbStats** | `climbId`, `entries`, `clears` (players), `ratingCount`, `ratingSum`, `reactionCounts` | Kept up to date on each write; read by lists. |
+
+Leaderboard rows stay in today's leaderboard store, keyed by `worldId` = `climbId`.
+
+## Visibility and passes (owner, 2026-11-12)
+
+- **Public:** in search and lists, found by name, link or QR; entering costs the entry fee (25).
+- **Private:** never in search or lists, and not found by name. Reached only by a link or QR
+  that carries the climb, plus its **pass**. The owner always enters free.
+- **The pass:** a code the API generates (6 characters from an unambiguous set, such as
+  `K7P-2QX`), not typed by the owner, so it can't hold a name, phone number or rude word. The
+  owner sees it on their climb's page and can **regenerate** it; the old one stops working for
+  new players. Players who already got in keep their access.
+- A pass attempt is rate-limited per player and per climb (for example 10 a hour) so codes
+  can't be guessed; stored hashed.
+- **Open:** whether a pass holder also pays the 25 (recommended: no, a private climb is for
+  friends), and whether the owner can remove a player's access.
+- Changing visibility: public to private hides it from lists at once, existing access kept;
+  private to public needs the published state (the owner's clear) and, under audience option
+  A, the owner's review.
+- A private climb is never marked inactive or hidden for 30 days unplayed (it isn't listed).
+- Its leaderboard and its page are readable only by players with access.
+
+## Routes
+
+### Wallet (Phase 1)
+
+| Route | What it does | Errors |
+|---|---|---|
+| `GET /v1/users/{userId}/wallet` | Balance and the last events. | — |
+| `POST /v1/users/{userId}/wallet/import` | Once per player: the device's balance before the wallet, capped (to set). | `ALREADY_IMPORTED` |
+| `POST /v1/users/{userId}/wallet/events` | A batch of queued earn and shop events from the game (`eventId`, `kind` `run`/`shop`, `amount`, `runId`). Earnings per run capped by the run's climb (`treatMax`) or the official climb's count. | `RUN_NOT_FOUND`, `EARNINGS_OVER_LIMIT`, `INSUFFICIENT_TREATS` |
+| Daily gift | Credited by AdMob's **server-side verification** callback for the rewarded ad (not by the game saying so), once per player and UTC day. | — |
+
+Spends for creating and entering are made by the climb routes below in one step with their
+action, so a failure never takes treats without giving the thing.
+
+### Custom climbs (Phases 2–4)
+
+| Route | What it does | Errors |
+|---|---|---|
+| `POST /v1/users/{userId}/climbs` | Create: `name`, `baseWorldId`, `visibility`, `climb` JSON. Checks the schema, the finishability checker, size and limits, then takes **1,500** treats. State `awaitingClear`. Needs the terms. | `NAME_TAKEN`, `NAME_NOT_ALLOWED`, `CLIMB_INVALID` (with the checker's reasons), `CLIMB_TOO_LARGE`, `TOO_MANY_CLIMBS`, `INSUFFICIENT_TREATS`, `TERMS_NOT_ACCEPTED` |
+| `PUT /v1/users/{userId}/climbs/{climbId}/version` | A new version (the owner's edit); free (to decide). Back to `awaitingClear` for that version; the old one stays playable until the new one is cleared. | `CLIMB_INVALID`, `NOT_OWNER` |
+| `PATCH /v1/users/{userId}/climbs/{climbId}` | `name`, `visibility`. | `NAME_TAKEN`, `NAME_NOT_ALLOWED`, `NOT_PUBLISHED` (public before the owner's clear) |
+| `POST /v1/users/{userId}/climbs/{climbId}/pass` | Private only: make or regenerate the pass; answers it. | `NOT_PRIVATE`, `NOT_OWNER` |
+| `DELETE /v1/users/{userId}/climbs/{climbId}` | The owner removes it. Entrants' paid entries refunded (to decide). | `NOT_OWNER` |
+| `GET /v1/users/{userId}/climbs` | The player's own climbs, with state, pass and stats. | — |
+| `GET /v1/climbs?sort=top|cleared|new&pageSize&cursor` | Public, published climbs for lists; inactive ones (30 days unplayed) left out. | — |
+| `GET /v1/climbs/search?name=&pageSize&cursor` | Public climbs by name (prefix of `nameKey`). | — |
+| `GET /v1/climbs/{climbId}?userId=` | A climb's page: name, owner's name and picture, base world, floors, stats, average rating (from 5), reaction counts, and the player's own access, rating, reaction and favourite. Private: only with access, else 404. | `CLIMB_NOT_FOUND` |
+| `GET /v1/climbs/{climbId}/versions/{version}` | The climb JSON for playing (cacheable; versions never change). Needs access. | `NO_ACCESS` |
+| `POST /v1/users/{userId}/climbs/{climbId}/enter` | Public: takes **25** treats once and gives access. Private: needs `pass`. The owner and players with access get a 200 with nothing taken. | `INSUFFICIENT_TREATS`, `PASS_REQUIRED`, `PASS_WRONG`, `CLIMB_NOT_FOUND`, 429 |
+| `PUT /v1/users/{userId}/climbs/{climbId}/rating` | `stars` 1–5. | `NOT_CLEARED` |
+| `PUT /v1/users/{userId}/climbs/{climbId}/reaction` | `reactionId` from the fixed list; empty removes. | `REACTION_UNKNOWN`, `NO_ACCESS` |
+| `PUT` / `DELETE /v1/users/{userId}/favorites/{climbId}` | Pin or unpin. | `TOO_MANY_FAVORITES`, `NO_ACCESS` |
+| `GET /v1/users/{userId}/favorites` | Pinned climbs (ones the player lost access to show as gone). | — |
+
+### Runs and boards on custom climbs
+
+- `POST /v1/runs/completed` as today, with `worldId` = `climbId`, `worldType` `custom`, and
+  `climbVersion`. Accepted only with access. A clear (the top reached) adds the player to
+  `clears` once, and sets `clearedByOwnerAt` when it is the owner's on the pending version, which
+  publishes it (or sends it to review under option A).
+- `GET /v1/leaderboards/atlas?worldId={climbId}` as today: fastest clear. Private: access only.
+- `lastPlayedAt` updated on each run, for the 30-day rule.
+
+### Reports and admin (Phase 6)
+
+- `POST /v1/users/{userId}/reports` gains `targetType: climbName` (and later `climb`), as for
+  names and messages.
+- Admin: list climbs waiting for review (option A), hide, restore, rename, remove, refund
+  entries; wallet look-up and adjustment (`admin` events, with the audit trail).
+- A hidden climb: its page 404 for everyone but the owner (told why); entries refunded.
+
+### Delete my data
+
+Removes the wallet and its events, the player's ratings, reactions, favourites and access. Their
+climbs: **Open** (recommended: removed, with their entrants refunded).
+
+## Limits to set (starting guesses)
+
+Climb JSON 300 KB; 50–500 floors; 3 climbs per player at once; name 3–24 characters; 20
+favourites; 10 pass attempts an hour per player; create 5 a day; entries and reactions within
+the existing per-player limits.
+
+## Testing
+
+As Milestone 9z28: every route on dev with throwaway guests, the error codes above, retries with
+the same `eventId`, two devices racing for the last treats, a wrong pass ten times, visibility
+switched both ways with access kept, a clear publishing a version, delete my data.
+
+## Open (for the owner and the API)
+
+1. Does a private climb's pass holder pay 25? (Recommended: no.)
+2. Can an owner remove a player's access to a private climb?
+3. Editing a published climb: free, or a fee? Do boards reset on a new version?
+4. Deleting a climb or a player: refunds for entrants?
+5. The wallet's import cap for existing players.
+6. Which service holds what, and the storage (the API's choice).

@@ -371,12 +371,20 @@ The testers' walkthrough note, as tips (owner approved; GAME_DESIGN §2 "Tutoria
 - [x] In the browser at phone size (dev server): a first ATLAS run showed "Hold < or > to run." above < >, then "Tap JUMP…" above JUMP; seen list then `["move","jump"]`. Show tips again emptied a saved list and the button read "Tips will show again ✓", disabled. Rate and Share hidden in the browser, as meant. `npm test` 368 pass.
 - [ ] Not tried: on a phone; the wall tip in a run (no trunk reached); the left-handed row.
 
+## Milestone 9z31 — Custom climbs (planned 2026-11-12; after the Play launch)
+
+Player-made climbs with an entry fee, ratings, preset reactions and a board per climb. The full plan, its phases and its open decisions: [`docs/CUSTOM_CLIMBS_PLAN.md`](docs/CUSTOM_CLIMBS_PLAN.md).
+- [ ] Open decisions settled (audience, where the entry fee goes, free entries, text objects, limits).
+- [ ] Phase 0: treat economy measured; 1,500 and 25 confirmed.
+- [ ] Phases 1–6, each its own milestone when started.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Custom climbs (2026-11-12): players make climbs in existing worlds; 1,500 treats to create (to confirm with earning data), the creator's own clear to publish, 25 treats to enter then unlimited tries, preset reactions, ratings after a clear, a board per climb; no daily upkeep (30 days unplayed = hidden), no treat trading in the first version; daily gift stays +10 (`docs/CUSTOM_CLIMBS_PLAN.md`) | Recommended (owner agreed the shape); not approved to build; after launch. Audience and four other decisions Open. |
 | Control tips (2026-11-12): move and jump at the first run's start, wall at the first trunk grab, as one-time tips; Show tips again in world selection's menu (GAME_DESIGN §2 "Tutorial tips") | Confirmed (owner); implemented (9z30). Wording: mine (temporary). |
 | Rating and sharing (2026-11-12): Rate and Share buttons in world selection's menu (the share message with the best floor and the store link) and Google Play's rating card once ever after the first ATLAS FOUND!, all only in the app (GAME_DESIGN §2 "Rating and sharing") | Confirmed (owner); implemented (9z29), not tried on a phone. Wording and the 0.8 s: mine (temporary). Families check: Open. |
 | The Play bundle (2026-11-04): upload key outside the repo at `~/.onemorestep-release/`, password typed at each build and never stored; home screen name stays One More Step (mine, temporary: the owner said "next" to the plan without answering these) | Implemented; real bundle built and checked, not uploaded yet |

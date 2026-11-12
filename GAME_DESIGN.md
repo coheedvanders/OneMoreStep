@@ -497,6 +497,7 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Platforms (owner, 2026-11-04):** mobile only: Android first, then iOS. No public web version.
 - **Online (2026-11-02):** the panels' look and wording (§10.6). **2026-11-04:** the terms and safety wording stay temporary; the owner is fine with them for now.
 - **Ads (2026-11-03):** the checks before real ads, and all the temporary values, in §13b.
+- **Custom climbs (2026-11-12):** the owner's player-made worlds, reshaped as custom climbs; Recommended, after launch. Plan and its open decisions (audience first): `docs/CUSTOM_CLIMBS_PLAN.md`. Until approved, §13 still keeps them out (online features beyond §2, other shops).
 - **Rating and sharing (2026-11-12):** the rating card and sharing under the Families policy; the buttons' and share message's wording and the card's 0.8 s (§2 "Rating and sharing").
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 
