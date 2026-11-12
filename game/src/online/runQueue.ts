@@ -1,6 +1,7 @@
 import { ONLINE } from '../config/apiConfig.ts';
 import { newUuid } from './identity.ts';
 import { defaultStorage, type KeyValueStorage } from './guestStore.ts';
+import { isTreatSnapshot, type TreatSnapshot } from '../state/treatStats.ts';
 
 // Finished runs waiting to be sent, oldest first, saved locally (a versioned JSON value,
 // validated on read) and kept in memory when storage is blocked. A run keeps its runId, so
@@ -18,6 +19,7 @@ export interface QueuedRun {
   durationMilliseconds: number;
   floor?: number;
   completedAt: number; // ms since the epoch
+  treats?: TreatSnapshot; // the treat counts when the run ended (Phase 0); absent on older queued runs
 }
 
 // Whether a run keeps to the API's limits. One that doesn't would only fail with a 400.
@@ -32,10 +34,18 @@ export function runFits(run: Pick<QueuedRun, 'worldType' | 'durationMilliseconds
 }
 
 // The finished run to send, with its new runId; null when it can't be submitted.
-export function makeRun(worldId: string, worldType: WorldType, durationMs: number, floor: number | undefined, now: number): QueuedRun | null {
+export function makeRun(worldId: string, worldType: WorldType, durationMs: number, floor: number | undefined, now: number, treats?: TreatSnapshot): QueuedRun | null {
   const run: QueuedRun = { runId: newUuid(), worldId, worldType, durationMilliseconds: Math.floor(durationMs), completedAt: now };
   if (worldType === 'Endless') run.floor = floor;
+  if (treats && isTreatSnapshot(treats)) run.treats = treats;
   return runFits(run) ? run : null;
+}
+
+// The API's optional treat fields for a queued run (none for one queued before Phase 0).
+export function treatFields(run: QueuedRun): Partial<{ treatsEarned: number; treatsSpent: number; treatBalance: number; treatsEarnedTotal: number; treatsSpentTotal: number; giftTreatsTotal: number; runsStartedTotal: number; treatCountsSince: Date }> {
+  const t = run.treats;
+  if (!t || !isTreatSnapshot(t)) return {};
+  return { treatsEarned: t.earned, treatsSpent: t.spent, treatBalance: t.balance, treatsEarnedTotal: t.earnedTotal, treatsSpentTotal: t.spentTotal, giftTreatsTotal: t.giftTotal, runsStartedTotal: t.runsTotal, treatCountsSince: new Date(t.since) };
 }
 
 export function parseQueue(raw: string | null): QueuedRun[] | null {
@@ -45,7 +55,12 @@ export function parseQueue(raw: string | null): QueuedRun[] | null {
     if (value?.v !== VERSION || !Array.isArray(value.runs)) return null;
     return (value.runs as QueuedRun[])
       .filter((r) => typeof r === 'object' && r !== null && typeof r.runId === 'string' && Number.isFinite(r.completedAt) && (r.worldType === 'Atlas' || r.worldType === 'Endless') && runFits(r))
-      .map((r) => ({ ...r, worldId: typeof r.worldId === 'string' && r.worldId ? r.worldId : ONLINE.runs.legacyWorld }));
+      .map((r) => {
+        const run: QueuedRun = { ...r, worldId: typeof r.worldId === 'string' && r.worldId ? r.worldId : ONLINE.runs.legacyWorld };
+        // Bad counts would get the whole run refused (a 400 drops it), so only they are dropped.
+        if (run.treats !== undefined && !isTreatSnapshot(run.treats)) delete run.treats;
+        return run;
+      });
   } catch {
     return null;
   }

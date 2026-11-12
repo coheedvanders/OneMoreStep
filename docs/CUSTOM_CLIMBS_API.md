@@ -15,8 +15,14 @@ Route names, which service holds what, and storage are proposals; the API sessio
 - Text from players passes the existing word filter; links refused, as for messages.
 - The game's clients are generated from the API (`shared/src/services/`), never hand-edited.
 
-**Where it lives (proposal):** the wallet and custom climbs in the **Operation API** (beside
-runs and leaderboards, which they use); the admin routes in the admin service.
+**Where it lives:** the wallet and custom climbs in the **Operation API** (owner, 2026-11-12;
+beside runs and leaderboards, which they use); the admin routes in the admin service. The
+recovery code's place is Open (registration and device claims are in the Guest API today).
+
+**Known limits to change:** the API refuses bodies over 16 KB (`RequestSizeMiddleware`), so
+climb uploads need a larger limit on their routes only, or a smaller climb. The Operation API's
+AWS role allows only `GetItem`, `Query` and `PutItem` on the operation table; the wallet needs
+updates and transactions (the owner changes the role).
 
 ## Data
 
@@ -30,7 +36,7 @@ runs and leaderboards, which they use); the admin routes in the admin service.
 | **ClimbAccess** | `climbId`, `userId`, `via` (`owner`, `entry`, `pass`), `paid`, `at` | Unlimited attempts once present. Kept when the climb changes version or visibility. |
 | **ClimbRating** | `climbId`, `userId`, `stars` 1–5, `at` | Only with a clear; one per player, changeable. |
 | **ClimbReaction** | `climbId`, `userId`, `reactionId`, `at` | `reactionId` from a fixed list the game ships; one per player, changeable. |
-| **ClimbFavorite** | `userId`, `climbId`, `pinnedAt` | At most 20 per player (to decide). |
+| **ClimbFavorite** | `userId`, `climbId`, `pinnedAt` | At most 20 per player (temporary limit, owner, 2026-11-12). |
 | **ClimbStats** | `climbId`, `entries`, `clears` (players), `ratingCount`, `ratingSum`, `reactionCounts` | Kept up to date on each write; read by lists. |
 
 Leaderboard rows stay in today's leaderboard store, keyed by `worldId` = `climbId`.
@@ -72,17 +78,17 @@ action, so a failure never takes treats without giving the thing.
 
 | Route | What it does | Errors |
 |---|---|---|
-| `POST /v1/users/{userId}/climbs` | Create: `name`, `baseWorldId`, `visibility`, `climb` JSON. Checks the schema, the finishability checker, size and limits, then takes **1,500** treats. State `awaitingClear`. Needs the terms. | `NAME_TAKEN`, `NAME_NOT_ALLOWED`, `CLIMB_INVALID` (with the checker's reasons), `CLIMB_TOO_LARGE`, `TOO_MANY_CLIMBS`, `INSUFFICIENT_TREATS`, `TERMS_NOT_ACCEPTED` |
-| `PUT /v1/users/{userId}/climbs/{climbId}/version` | A new version (the owner's edit); free (to decide). Back to `awaitingClear` for that version; the old one stays playable until the new one is cleared. | `CLIMB_INVALID`, `NOT_OWNER` |
+| `POST /v1/users/{userId}/climbs` | Create: `name`, `baseWorldId`, `visibility`, `climb` JSON. Checks the schema, the finishability checker, size and limits, then takes **1,500** treats. State `awaitingClear`. Needs the terms, and the player's Atlas board entry for `baseWorldId` (that world's atlas cleared; owner, 2026-11-12). | `ATLAS_NOT_CLEARED`, `NAME_TAKEN`, `NAME_NOT_ALLOWED`, `CLIMB_INVALID` (with the checker's reasons), `CLIMB_TOO_LARGE`, `TOO_MANY_CLIMBS`, `INSUFFICIENT_TREATS`, `TERMS_NOT_ACCEPTED` |
+| `PUT /v1/users/{userId}/climbs/{climbId}/version` | A new version (the owner's edit); free (owner, 2026-11-12). Back to `awaitingClear` for that version (and review if public); the old one stays playable until the new one is cleared. The new version gets a fresh board. | `CLIMB_INVALID`, `NOT_OWNER` |
 | `PATCH /v1/users/{userId}/climbs/{climbId}` | `name`, `visibility`. | `NAME_TAKEN`, `NAME_NOT_ALLOWED`, `NOT_PUBLISHED` (public before the owner's clear) |
 | `POST /v1/users/{userId}/climbs/{climbId}/pass` | Private only: make or regenerate the pass; answers it. | `NOT_PRIVATE`, `NOT_OWNER` |
-| `DELETE /v1/users/{userId}/climbs/{climbId}` | The owner removes it. Entrants' paid entries refunded (to decide). | `NOT_OWNER` |
+| `DELETE /v1/users/{userId}/climbs/{climbId}` | The owner removes it. No refunds (owner, 2026-11-12). | `NOT_OWNER` |
 | `GET /v1/users/{userId}/climbs` | The player's own climbs, with state, pass and stats. | — |
 | `GET /v1/climbs?sort=top|cleared|new&pageSize&cursor` | Public, published climbs for lists; inactive ones (30 days unplayed) left out. | — |
 | `GET /v1/climbs/search?name=&pageSize&cursor` | Public climbs by name (prefix of `nameKey`). | — |
 | `GET /v1/climbs/{climbId}?userId=` | A climb's page: name, owner's name and picture, base world, floors, stats, average rating (from 5), reaction counts, and the player's own access, rating, reaction and favourite. Private: only with access, else 404. | `CLIMB_NOT_FOUND` |
 | `GET /v1/climbs/{climbId}/versions/{version}` | The climb JSON for playing (cacheable; versions never change). Needs access. | `NO_ACCESS` |
-| `POST /v1/users/{userId}/climbs/{climbId}/enter` | Public: takes **25** treats once and gives access. Private: needs `pass`. The owner and players with access get a 200 with nothing taken. | `INSUFFICIENT_TREATS`, `PASS_REQUIRED`, `PASS_WRONG`, `CLIMB_NOT_FOUND`, 429 |
+| `POST /v1/users/{userId}/climbs/{climbId}/enter` | Public: takes **25** treats once (removed from the game, owner, 2026-11-12), or uses the player's **one free entry a day** (owner, 2026-11-12), and gives access. Private: needs `pass`. The owner and players with access get a 200 with nothing taken. | `INSUFFICIENT_TREATS`, `PASS_REQUIRED`, `PASS_WRONG`, `CLIMB_NOT_FOUND`, 429 |
 | `PUT /v1/users/{userId}/climbs/{climbId}/rating` | `stars` 1–5. | `NOT_CLEARED` |
 | `PUT /v1/users/{userId}/climbs/{climbId}/reaction` | `reactionId` from the fixed list; empty removes. | `REACTION_UNKNOWN`, `NO_ACCESS` |
 | `PUT` / `DELETE /v1/users/{userId}/favorites/{climbId}` | Pin or unpin. | `TOO_MANY_FAVORITES`, `NO_ACCESS` |
@@ -108,9 +114,9 @@ action, so a failure never takes treats without giving the thing.
 ### Delete my data
 
 Removes the wallet and its events, the player's ratings, reactions, favourites and access. Their
-climbs: **Open** (recommended: removed, with their entrants refunded).
+climbs are removed, with no refunds (owner, 2026-11-12). Their recovery code stops working.
 
-## Limits to set (starting guesses)
+## Limits (starting values, owner, 2026-11-12; temporary, in config)
 
 Climb JSON 300 KB; 50–500 floors; 3 climbs per player at once; name 3–24 characters; 20
 favourites; 10 pass attempts an hour per player; create 5 a day; entries and reactions within
@@ -124,9 +130,24 @@ switched both ways with access kept, a clear publishing a version, delete my dat
 
 ## Open (for the owner and the API)
 
-1. Does a private climb's pass holder pay 25? (Recommended: no.)
-2. Can an owner remove a player's access to a private climb?
-3. Editing a published climb: free, or a fee? Do boards reset on a new version?
-4. Deleting a climb or a player: refunds for entrants?
-5. The wallet's import cap for existing players.
-6. Which service holds what, and the storage (the API's choice).
+Decided (owner, 2026-11-12): a pass holder enters free; an owner can't remove a player's
+access; editing is free and a new version gets a fresh board (so the board's `worldId` is per
+version, for example `<climbId>-v<n>`: the API's choice); the starting limits above.
+
+Also decided (owner, 2026-11-12): deleting a climb, or its creator deleting their data, removes
+the climb with **no refunds** (a moderation hide still refunds); the import cap is set after
+Phase 0; the recovery code (below) lives in the Guest API.
+
+Still the API's choice: the storage and which service holds what beyond the above.
+
+## Recovery code (Phase 1, Guest API; owner, 2026-11-12)
+
+- One per player, made by the server: 8 characters from an unambiguous set (no 0/O, 1/I/l),
+  shown `XXXX-XXXX`, stored hashed (looked up by its hash, so it must be unique).
+- Shown to its player any time (Profile); a new code replaces it, and the old one stops working.
+- Recovering on another device moves the guest there (the device claim changes); the old device
+  then gets `DEVICE_MISMATCH` and stops sending, as today.
+- 5 tries an hour per IP and per device (temporary); a wrong code answers only that it didn't
+  match. Delete my data ends the code with the account.
+- Route names are the API's to propose (for example `GET`/`POST /v1/users/{userId}/recovery-code`
+  and `POST /v1/users/recover`).

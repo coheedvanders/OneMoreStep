@@ -107,7 +107,8 @@ Short bubbles during play (no tutorial screen), pointing at what they explain, s
 - Placed in the climb; touching one collects it (+1, gone for the run). Some sit on the route, others out of normal reach (momentum, double jump, skill).
 - The balance is saved at once and survives everything; shown top centre. Test-play treats count for the run only.
 - Generated with the climb (per-stage counts, §6) or placed by hand. Spent at stores (§7.6); never below 0.
-- No real money or other shop; the balance stays on the device (not sent online). Art: `assets/item/treats.png` (spinning).
+- No real money or other shop; the balance lives on the device. Art: `assets/item/treats.png` (spinning).
+- **Treat counts sent with runs** (owner, 2026-11-12; custom climbs' Phase 0, implemented): each submitted run carries its treats collected and spent, the balance, and this device's running totals (collected, spent at stores, daily gifts, climbs started) since counting began, so the owner can set the custom climb prices from real play. Measuring only: the server doesn't hold or change the balance. Test-plays and the random run aren't counted.
 
 ### Online: guest, runs, leaderboards (**Confirmed**, owner, 2026-11-02)
 
@@ -497,7 +498,8 @@ Current temporary values for each: `TECH_STACK.md`.
 - **Platforms (owner, 2026-11-04):** mobile only: Android first, then iOS. No public web version.
 - **Online (2026-11-02):** the panels' look and wording (§10.6). **2026-11-04:** the terms and safety wording stay temporary; the owner is fine with them for now.
 - **Ads (2026-11-03):** the checks before real ads, and all the temporary values, in §13b.
-- **Custom climbs (2026-11-12):** the owner's player-made worlds, reshaped as custom climbs; Recommended, after launch. Plan and its open decisions (audience first): `docs/CUSTOM_CLIMBS_PLAN.md`. Until approved, §13 still keeps them out (online features beyond §2, other shops).
+- **Custom climbs (2026-11-12):** the owner's player-made worlds, reshaped as custom climbs; Recommended, after launch. Decided by the owner: safe for all ages (no age screen), creating in a world unlocked by clearing that world's atlas, typed names through the filter and terms, the owner's review for public climbs only. Plan and its open decisions: `docs/CUSTOM_CLIMBS_PLAN.md`.
+- **Recovery code (owner, 2026-11-12; Confirmed, not built):** every player gets a unique alphanumeric code that recovers their account permanently if the device loses it; saving it is up to the player. Replaces "no device migration or recovery" in §2 "Online" once built. Details decided (8 characters, the guest moves to the new device, renewable in Profile): `docs/CUSTOM_CLIMBS_API.md`. Until approved, §13 still keeps them out (online features beyond §2, other shops).
 - **Rating and sharing (2026-11-12):** the rating card and sharing under the Families policy; the buttons' and share message's wording and the card's 0.8 s (§2 "Rating and sharing").
 - **Round 7 (2026-10-31):** an anywhere cloud or bees keeping a platform for its triggers, and the storm still moving over that platform to strike (not striking from where it waits).
 

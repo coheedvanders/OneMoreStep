@@ -68,6 +68,7 @@ import { DoubleJumpCharges, HeightRecord, type DoubleJumpRules } from '../state/
 import { ManaPool } from '../state/manaPool';
 import { buyItem, type StoreBalances, type StoreItem } from '../state/store';
 import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
+import { treatStats, type TreatSnapshot } from '../state/treatStats';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
@@ -164,6 +165,7 @@ export class ClimbScene extends Phaser.Scene {
   private treats!: TreatField;
   private collectedTreats = new Set<string>();
   private treatsThisRun = 0;
+  private treatsSpentThisRun = 0;
   private charges!: DoubleJumpCharges;
   // Where the current jump left the ground, and the ground the pet last stood on: a
   // platform's number, or the height for the starting ground and trunk tops.
@@ -433,9 +435,12 @@ export class ClimbScene extends Phaser.Scene {
     this.storePanel = undefined;
     this.resumeGuardUntil = 0;
     this.playtestTreats = treatBalance();
+    this.treatsSpentThisRun = 0;
 
     const playtest = !!this.data_.playtest;
     const practice = this.practice;
+    // Phase 0's treat counts: every real climb started, including those that never submit.
+    if (!practice) treatStats.runStarted();
     this.sound.mute = !setting('sound');
     playClimbMusic(this);
     this.recordsSaved = false;
@@ -1240,6 +1245,10 @@ export class ClimbScene extends Phaser.Scene {
     if (!after) return;
     if (this.practice) this.playtestTreats -= item.price;
     else if (spendTreats(item.price) === null) return;
+    else {
+      this.treatsSpentThisRun += item.price;
+      treatStats.spent(item.price);
+    }
     this.storeBought = after.bought;
     this.mana.restore(after.mana - before.mana);
     this.charges.restore(after.charges - before.charges, this.doubleJumpRules());
@@ -1294,7 +1303,10 @@ export class ClimbScene extends Phaser.Scene {
   private gainTreats(count: number): void {
     this.treatsThisRun += count;
     if (this.practice) this.playtestTreats += count;
-    else addTreats(count);
+    else {
+      addTreats(count);
+      treatStats.earned(count);
+    }
     this.abilityHud.setTreats(this.treatTotal());
   }
 
@@ -1552,7 +1564,7 @@ export class ClimbScene extends Phaser.Scene {
     this.showCombo(this.combo.end());
     if (!this.practice) {
       markAtlasFound(currentWorld().id);
-      reportRun(currentWorld().id, 'Atlas', this.runTimeMs);
+      reportRun(currentWorld().id, 'Atlas', this.runTimeMs, undefined, this.treatSnapshot());
     }
     this.pet.celebrate();
     const b = this.pet.body;
@@ -1675,7 +1687,12 @@ export class ClimbScene extends Phaser.Scene {
   private reportEndlessRun(): void {
     if (this.practice || this.mode !== 'endless' || this.runReported) return;
     this.runReported = true;
-    reportRun(currentWorld().id, 'Endless', this.runTimeMs, this.run.state.platform);
+    reportRun(currentWorld().id, 'Endless', this.runTimeMs, this.run.state.platform, this.treatSnapshot());
+  }
+
+  // The treat counts sent with a run (custom climbs' Phase 0, owner, 2026-11-12).
+  private treatSnapshot(): TreatSnapshot {
+    return treatStats.snapshot(this.treatsThisRun, this.treatsSpentThisRun, treatBalance());
   }
 
   // The menu (owner, 2026-10-24): opening it freezes the run and its timer.

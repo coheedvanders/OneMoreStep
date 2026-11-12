@@ -29,32 +29,39 @@ sizes) and players can't upload art (no uploads, owner, 2026-11-04).
 | Daily treat gift stays **+10** | Agreed (owner, 2026-11-12: "keep it 10 for now") |
 | **Visibility:** the owner sets public or private. Private climbs aren't listed or searchable and need a **pass**; the owner always enters free | Owner, 2026-11-12. Recommended: the pass is a code the game generates (not typed), the owner can regenerate it, players already in keep access |
 | **Favourites:** players pin climbs, shown first on the Custom card | Owner, 2026-11-12. Recommended: up to 20 |
+| **Audience: safe for all ages** (option A): no age screen; the game's all-ages setup and child-directed ads stay | Owner, 2026-11-12 |
+| **Creating unlocks once the player has cleared the atlas** | Owner, 2026-11-12: **per world**, creating in a world needs that world's atlas cleared. Recommended: playing others' climbs isn't locked. The server checks it from the player's Atlas board entry for that world (kept until deletion), answering `ATLAS_NOT_CLEARED` |
+| **Climb names:** typed by the creator, through the word filter and the terms (as usernames), and seen in the owner's review | Owner, 2026-11-12 |
+| **Review:** a climb going **public** waits for the owner's review in the admin app; a **private** one goes live after the creator's clear | Owner, 2026-11-12 |
+| **Endpoints** for the wallet and custom climbs in the **Operation API** | Owner, 2026-11-12 |
+| **Recovery code:** every player gets a unique alphanumeric code that recovers their account permanently if the device loses it; saving it is up to the player (the game shows it, nothing forces a save) | Owner, 2026-11-12. Built first in Phase 1, before the wallet, in the **Guest API**. 8 characters from an unambiguous set (no 0/O, 1/I/l), shown `XXXX-XXXX`, made by the server and stored hashed. Recovering moves the guest to the new device; the old one stops sending (as `DEVICE_MISMATCH`) and still plays offline. Shown in Profile any time; NEW CODE replaces it and the old one stops working. 5 tries an hour per IP and per device (temporary); a wrong code only says it didn't match. Delete my data ends it with the account |
 
 ## Decisions still open (needed before building)
 
-1. **Audience (blocks everything public).** The game is for all ages, under 13 included, with no age screen (GAME_DESIGN §13b), so Google's Families rules and COPPA apply to content made by players and seen by strangers. Choose:
-   - **A. Child-safe for everyone:** preset text only, generated or filtered names, every new climb checked before it is public (the owner's review in the admin app, or a trust step).
-   - **B. Age screen:** creating and publishing only for players 13 and over. Changes the audience decision and the ad setup.
-   Either way: a legal check, then the privacy policy, terms and Play's Data safety form updated.
-2. **Where the 25-treat entry goes:** removed from the game (a treat sink), or split (for example 10 to the creator, 15 removed). A share to creators needs the server wallet (Phase 1) and counts as a transfer between players.
-3. **Helping new climbs get played:** one free entry a day, or free while a climb has fewer than 5 ratings, or neither.
-4. **Text objects** in player climbs: none (recommended), or preset phrases only.
-5. **Limits:** floors per climb (recommended 50–500), climbs per creator (recommended 3 published at once), name length and rules.
-6. **Custom endless climbs:** recommended not in the first version (atlas only, so "cleared" has a meaning).
-7. **Private climbs:** does a pass holder also pay 25 (recommended: no)? Can the owner remove a player's access? (More API questions at the end of [`CUSTOM_CLIMBS_API.md`](CUSTOM_CLIMBS_API.md).)
+1. **Audience:** decided (option A, above). Still before release: the privacy policy, terms and Play's Data safety form updated for player-made climbs.
+2. **Entry fee:** decided (owner, 2026-11-12): the 25 treats are **removed** from the game, none to the creator.
+3. **New climbs:** decided (owner, 2026-11-12): **one free entry a day** per player, on any climb. Recommended: by the server's UTC day, not used up on a climb the player already entered or owns.
+4. **Text objects:** decided (owner, 2026-11-12): **preset phrases only**, from a fixed list the game ships (the list is the owner's to write), stored by id.
+5. **Limits:** decided as starting values (owner, 2026-11-12; temporary, in config): 50–500 floors, 3 published climbs per creator at once, names 3–24 characters, 20 favourites, 5 creates a day, 10 pass tries an hour.
+6. **Custom endless climbs:** decided (owner, 2026-11-12): **atlas only** in the first version.
+7. **Private climbs:** decided (owner, 2026-11-12): a pass holder enters **free**; the creator **can't remove** a player's access (regenerating the pass only stops new players).
+8. **Editing a published climb:** decided (owner, 2026-11-12): **free**; the new version needs the creator's clear again (and the owner's review if public), and its **leaderboard starts fresh**.
+9. **Deleting a climb or its creator:** decided (owner, 2026-11-12): the climb is removed, **no refunds** for entrants (a climb the owner hides in moderation still refunds, as planned).
+10. **Wallet import cap:** decided (owner, 2026-11-12): set **after Phase 0**, from real earning data.
 
 ## Phases
 
-### Phase 0: measure the treat economy (small; can start during the production rollout)
+### Phase 0: measure the treat economy (counting built 2026-11-12, Milestone 9z32; waits for production data)
 - Add treats earned and spent to each submitted run (game + API field), and the daily gift.
 - After 2–4 weeks: treats per run and per day for casual, regular and skilled players. Confirm or change 1,500 and 25.
 - Done when: a report from real players, and the two prices confirmed by the owner.
 
-### Phase 1: the treat wallet on the server (API + game)
+### Phase 1: the recovery code, then the treat wallet on the server (API + game)
+First the recovery code (owner, 2026-11-12), so a player who loses the device keeps their guest and, with it, their wallet.
 Today the balance lives only on the device (`:treats`), so anyone could edit it. Paying for a climb or an entry needs the server to hold the balance.
 - API: a wallet per player; earn and spend events; each run's earnings capped by what its climb can give (its treats plus skip rewards); the daily gift once a day by the server's date.
 - Game: the device keeps a copy for offline play and the shop; earn and spend events queue like runs and sync; custom-climb purchases need the network and the server's yes.
-- Moving existing players over: their device balance imported once, with a cap (to set).
+- Moving existing players over: their device balance imported once, with a cap set from Phase 0's data.
 - Delete my data removes the wallet.
 - Done when: balances survive a reinstall with the same guest, an edited save can't raise the server balance, offline play still works, unit and API tests pass.
 
@@ -101,7 +108,7 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 
 ### Later, only if wanted
 - QR treat gifts between players in person, with a daily cap.
-- A creator's share of entries (open decision 2).
+- A creator's share of entries (not in the first version: entries are removed, owner, 2026-11-12).
 - "Boost": spend treats to feature a climb for a week.
 - Custom endless climbs.
 

@@ -9,7 +9,8 @@ import { callApi, type ApiResult } from './apiCall.ts';
 import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
 import { countryFromLocales } from './identity.ts';
 import { OnlineSync, type SyncApi } from './onlineSync.ts';
-import { makeRun, RunQueue, type WorldType } from './runQueue.ts';
+import { makeRun, RunQueue, treatFields, type WorldType } from './runQueue.ts';
+import type { TreatSnapshot } from '../state/treatStats.ts';
 
 // The game's one door to the API (owner, 2026-11-02; GAME_DESIGN.md §13). The game must
 // play the same with no network, a failing API or no addresses set (then all of this is off):
@@ -40,7 +41,7 @@ const syncApi: SyncApi = {
     runs((c) =>
       c.submitCompleted(
         device,
-        new SubmitRunDTO({ runId: run.runId, userId, worldId: run.worldId, worldType: run.worldType, durationMilliseconds: run.durationMilliseconds, floor: run.floor, dateTimeCompleted: new Date(run.completedAt) }),
+        new SubmitRunDTO({ runId: run.runId, userId, worldId: run.worldId, worldType: run.worldType, durationMilliseconds: run.durationMilliseconds, floor: run.floor, dateTimeCompleted: new Date(run.completedAt), ...treatFields(run) }),
       ),
     ),
 };
@@ -58,9 +59,10 @@ export function startOnline(): void {
 }
 
 // A run that really ended (GAME_DESIGN.md §13). Runs outside the API's limits are left out.
-export function reportRun(worldId: string, worldType: WorldType, durationMs: number, floor?: number): void {
+// `treats` is the run's treat snapshot (custom climbs' Phase 0), sent with it for measuring.
+export function reportRun(worldId: string, worldType: WorldType, durationMs: number, floor?: number, treats?: TreatSnapshot): void {
   if (!sync || !queue) return;
-  const run = makeRun(worldId, worldType, durationMs, floor, Date.now());
+  const run = makeRun(worldId, worldType, durationMs, floor, Date.now(), treats);
   if (!run) return;
   queue.add(run);
   sync.kick();

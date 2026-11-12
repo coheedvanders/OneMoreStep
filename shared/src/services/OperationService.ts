@@ -921,6 +921,22 @@ export class SubmitRunDTO implements ISubmitRunDTO {
     durationMilliseconds?: number;
     floor?: number | null;
     dateTimeCompleted?: Date;
+    /** Optional: treats collected in this run, for measuring the treat economy. */
+    treatsEarned?: number | null;
+    /** Optional: treats spent at stores in this run. */
+    treatsSpent?: number | null;
+    /** Optional: the device's treat balance when the run ended. */
+    treatBalance?: number | null;
+    /** Optional: treats collected in runs on this device since TreatCountsSince. */
+    treatsEarnedTotal?: number | null;
+    /** Optional: treats spent at stores on this device since TreatCountsSince. */
+    treatsSpentTotal?: number | null;
+    /** Optional: treats given by the daily gift on this device since TreatCountsSince. */
+    giftTreatsTotal?: number | null;
+    /** Optional: climbs started on this device since TreatCountsSince, including those never submitted. */
+    runsStartedTotal?: number | null;
+    /** Optional: when the device started counting, UTC. */
+    treatCountsSince?: Date | null;
 
     constructor(data?: ISubmitRunDTO) {
         if (data) {
@@ -940,6 +956,14 @@ export class SubmitRunDTO implements ISubmitRunDTO {
             this.durationMilliseconds = _data["durationMilliseconds"] !== undefined ? _data["durationMilliseconds"] : <any>null;
             this.floor = _data["floor"] !== undefined ? _data["floor"] : <any>null;
             this.dateTimeCompleted = _data["dateTimeCompleted"] ? new Date(_data["dateTimeCompleted"].toString()) : <any>null;
+            this.treatsEarned = _data["treatsEarned"] !== undefined ? _data["treatsEarned"] : <any>null;
+            this.treatsSpent = _data["treatsSpent"] !== undefined ? _data["treatsSpent"] : <any>null;
+            this.treatBalance = _data["treatBalance"] !== undefined ? _data["treatBalance"] : <any>null;
+            this.treatsEarnedTotal = _data["treatsEarnedTotal"] !== undefined ? _data["treatsEarnedTotal"] : <any>null;
+            this.treatsSpentTotal = _data["treatsSpentTotal"] !== undefined ? _data["treatsSpentTotal"] : <any>null;
+            this.giftTreatsTotal = _data["giftTreatsTotal"] !== undefined ? _data["giftTreatsTotal"] : <any>null;
+            this.runsStartedTotal = _data["runsStartedTotal"] !== undefined ? _data["runsStartedTotal"] : <any>null;
+            this.treatCountsSince = _data["treatCountsSince"] ? new Date(_data["treatCountsSince"].toString()) : <any>null;
         }
     }
 
@@ -959,6 +983,14 @@ export class SubmitRunDTO implements ISubmitRunDTO {
         data["durationMilliseconds"] = this.durationMilliseconds !== undefined ? this.durationMilliseconds : <any>null;
         data["floor"] = this.floor !== undefined ? this.floor : <any>null;
         data["dateTimeCompleted"] = this.dateTimeCompleted ? this.dateTimeCompleted.toISOString() : <any>null;
+        data["treatsEarned"] = this.treatsEarned !== undefined ? this.treatsEarned : <any>null;
+        data["treatsSpent"] = this.treatsSpent !== undefined ? this.treatsSpent : <any>null;
+        data["treatBalance"] = this.treatBalance !== undefined ? this.treatBalance : <any>null;
+        data["treatsEarnedTotal"] = this.treatsEarnedTotal !== undefined ? this.treatsEarnedTotal : <any>null;
+        data["treatsSpentTotal"] = this.treatsSpentTotal !== undefined ? this.treatsSpentTotal : <any>null;
+        data["giftTreatsTotal"] = this.giftTreatsTotal !== undefined ? this.giftTreatsTotal : <any>null;
+        data["runsStartedTotal"] = this.runsStartedTotal !== undefined ? this.runsStartedTotal : <any>null;
+        data["treatCountsSince"] = this.treatCountsSince ? this.treatCountsSince.toISOString() : <any>null;
         return data;
     }
 }
@@ -972,6 +1004,22 @@ export interface ISubmitRunDTO {
     durationMilliseconds?: number;
     floor?: number | null;
     dateTimeCompleted?: Date;
+    /** Optional: treats collected in this run, for measuring the treat economy. */
+    treatsEarned?: number | null;
+    /** Optional: treats spent at stores in this run. */
+    treatsSpent?: number | null;
+    /** Optional: the device's treat balance when the run ended. */
+    treatBalance?: number | null;
+    /** Optional: treats collected in runs on this device since TreatCountsSince. */
+    treatsEarnedTotal?: number | null;
+    /** Optional: treats spent at stores on this device since TreatCountsSince. */
+    treatsSpentTotal?: number | null;
+    /** Optional: treats given by the daily gift on this device since TreatCountsSince. */
+    giftTreatsTotal?: number | null;
+    /** Optional: climbs started on this device since TreatCountsSince, including those never submitted. */
+    runsStartedTotal?: number | null;
+    /** Optional: when the device started counting, UTC. */
+    treatCountsSince?: Date | null;
 }
 
 export class ResponseBaseModelOfRunModel implements IResponseBaseModelOfRunModel {
