@@ -8,6 +8,263 @@
 /* eslint-disable */
 // ReSharper disable InconsistentNaming
 
+export interface IClimbReviewClient {
+
+    /**
+     * Climbs waiting for review, oldest first.
+     * @param pageSize (optional) 
+     * @param cursor (optional) 
+     */
+    getClimbReview(pageSize: number | null | undefined, cursor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbReviewPageModel>;
+
+    /**
+     * Approves the waiting version: it becomes playable and the climb is listed.
+     * @param actor (optional) 
+     */
+    approveClimb(climbId: string, actor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbDecisionModel>;
+
+    /**
+     * Rejects it: the climb goes back to private with a new pass.
+     * @param actor (optional) 
+     */
+    rejectClimb(climbId: string, actor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbDecisionModel>;
+}
+
+export class ClimbReviewClient implements IClimbReviewClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    /**
+     * Climbs waiting for review, oldest first.
+     * @param pageSize (optional) 
+     * @param cursor (optional) 
+     */
+    getClimbReview(pageSize: number | null | undefined, cursor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbReviewPageModel> {
+        let url_ = this.baseUrl + "/v1/climbs/review?";
+        if (pageSize !== undefined && pageSize !== null)
+            url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (cursor !== undefined && cursor !== null)
+            url_ += "cursor=" + encodeURIComponent("" + cursor) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Admin-Key": x_Admin_Key !== undefined && x_Admin_Key !== null ? "" + x_Admin_Key : "",
+                "X-Admin-Mac": x_Admin_Mac !== undefined && x_Admin_Mac !== null ? "" + x_Admin_Mac : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetClimbReview(_response);
+        });
+    }
+
+    protected processGetClimbReview(response: Response): Promise<ResponseBaseModelOfClimbReviewPageModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ResponseBaseModelOfErrorModel.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfClimbReviewPageModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfClimbReviewPageModel>(null as any);
+    }
+
+    /**
+     * Approves the waiting version: it becomes playable and the climb is listed.
+     * @param actor (optional) 
+     */
+    approveClimb(climbId: string, actor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbDecisionModel> {
+        let url_ = this.baseUrl + "/v1/climbs/{climbId}/approve";
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Admin-Actor": actor !== undefined && actor !== null ? "" + actor : "",
+                "X-Admin-Key": x_Admin_Key !== undefined && x_Admin_Key !== null ? "" + x_Admin_Key : "",
+                "X-Admin-Mac": x_Admin_Mac !== undefined && x_Admin_Mac !== null ? "" + x_Admin_Mac : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processApproveClimb(_response);
+        });
+    }
+
+    protected processApproveClimb(response: Response): Promise<ResponseBaseModelOfClimbDecisionModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ResponseBaseModelOfErrorModel.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfClimbDecisionModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfClimbDecisionModel>(null as any);
+    }
+
+    /**
+     * Rejects it: the climb goes back to private with a new pass.
+     * @param actor (optional) 
+     */
+    rejectClimb(climbId: string, actor: string | null | undefined, x_Admin_Key: string, x_Admin_Mac: string): Promise<ResponseBaseModelOfClimbDecisionModel> {
+        let url_ = this.baseUrl + "/v1/climbs/{climbId}/reject";
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Admin-Actor": actor !== undefined && actor !== null ? "" + actor : "",
+                "X-Admin-Key": x_Admin_Key !== undefined && x_Admin_Key !== null ? "" + x_Admin_Key : "",
+                "X-Admin-Mac": x_Admin_Mac !== undefined && x_Admin_Mac !== null ? "" + x_Admin_Mac : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRejectClimb(_response);
+        });
+    }
+
+    protected processRejectClimb(response: Response): Promise<ResponseBaseModelOfClimbDecisionModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ResponseBaseModelOfErrorModel.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfClimbDecisionModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfClimbDecisionModel>(null as any);
+    }
+}
+
 export interface IIssueClient {
 
     /**
@@ -929,7 +1186,7 @@ export class ReportClient implements IReportClient {
 export class ResponseBaseModelOfErrorModel implements IResponseBaseModelOfErrorModel {
     isSuccess?: boolean;
     message?: string;
-    result?: ErrorModel;
+    result?: ErrorModel | null;
 
     constructor(data?: IResponseBaseModelOfErrorModel) {
         if (data) {
@@ -967,7 +1224,7 @@ export class ResponseBaseModelOfErrorModel implements IResponseBaseModelOfErrorM
 export interface IResponseBaseModelOfErrorModel {
     isSuccess?: boolean;
     message?: string;
-    result?: ErrorModel;
+    result?: ErrorModel | null;
 }
 
 export class ErrorModel implements IErrorModel {
@@ -1004,6 +1261,255 @@ export class ErrorModel implements IErrorModel {
 
 export interface IErrorModel {
     errorCode?: string;
+}
+
+export class ResponseBaseModelOfClimbReviewPageModel implements IResponseBaseModelOfClimbReviewPageModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbReviewPageModel | null;
+
+    constructor(data?: IResponseBaseModelOfClimbReviewPageModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? ClimbReviewPageModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfClimbReviewPageModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfClimbReviewPageModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfClimbReviewPageModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbReviewPageModel | null;
+}
+
+export class ClimbReviewPageModel implements IClimbReviewPageModel {
+    entries?: ClimbReviewEntryModel[];
+    nextCursor?: string | null;
+
+    constructor(data?: IClimbReviewPageModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["entries"])) {
+                this.entries = [] as any;
+                for (let item of _data["entries"])
+                    this.entries!.push(ClimbReviewEntryModel.fromJS(item));
+            }
+            else {
+                this.entries = <any>null;
+            }
+            this.nextCursor = _data["nextCursor"] !== undefined ? _data["nextCursor"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ClimbReviewPageModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ClimbReviewPageModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.entries)) {
+            data["entries"] = [];
+            for (let item of this.entries)
+                data["entries"].push(item ? item.toJSON() : <any>null);
+        }
+        data["nextCursor"] = this.nextCursor !== undefined ? this.nextCursor : <any>null;
+        return data;
+    }
+}
+
+export interface IClimbReviewPageModel {
+    entries?: ClimbReviewEntryModel[];
+    nextCursor?: string | null;
+}
+
+export class ClimbReviewEntryModel implements IClimbReviewEntryModel {
+    climbId?: string;
+    name?: string;
+    ownerId?: string;
+    ownerName?: string | null;
+    baseWorldId?: string;
+    floors?: number;
+    reviewVersion?: number;
+    dateTimeSubmitted?: Date;
+
+    constructor(data?: IClimbReviewEntryModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : <any>null;
+            this.name = _data["name"] !== undefined ? _data["name"] : <any>null;
+            this.ownerId = _data["ownerId"] !== undefined ? _data["ownerId"] : <any>null;
+            this.ownerName = _data["ownerName"] !== undefined ? _data["ownerName"] : <any>null;
+            this.baseWorldId = _data["baseWorldId"] !== undefined ? _data["baseWorldId"] : <any>null;
+            this.floors = _data["floors"] !== undefined ? _data["floors"] : <any>null;
+            this.reviewVersion = _data["reviewVersion"] !== undefined ? _data["reviewVersion"] : <any>null;
+            this.dateTimeSubmitted = _data["dateTimeSubmitted"] ? new Date(_data["dateTimeSubmitted"].toString()) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ClimbReviewEntryModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ClimbReviewEntryModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["climbId"] = this.climbId !== undefined ? this.climbId : <any>null;
+        data["name"] = this.name !== undefined ? this.name : <any>null;
+        data["ownerId"] = this.ownerId !== undefined ? this.ownerId : <any>null;
+        data["ownerName"] = this.ownerName !== undefined ? this.ownerName : <any>null;
+        data["baseWorldId"] = this.baseWorldId !== undefined ? this.baseWorldId : <any>null;
+        data["floors"] = this.floors !== undefined ? this.floors : <any>null;
+        data["reviewVersion"] = this.reviewVersion !== undefined ? this.reviewVersion : <any>null;
+        data["dateTimeSubmitted"] = this.dateTimeSubmitted ? this.dateTimeSubmitted.toISOString() : <any>null;
+        return data;
+    }
+}
+
+export interface IClimbReviewEntryModel {
+    climbId?: string;
+    name?: string;
+    ownerId?: string;
+    ownerName?: string | null;
+    baseWorldId?: string;
+    floors?: number;
+    reviewVersion?: number;
+    dateTimeSubmitted?: Date;
+}
+
+export class ResponseBaseModelOfClimbDecisionModel implements IResponseBaseModelOfClimbDecisionModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbDecisionModel | null;
+
+    constructor(data?: IResponseBaseModelOfClimbDecisionModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : <any>null;
+            this.message = _data["message"] !== undefined ? _data["message"] : <any>null;
+            this.result = _data["result"] ? ClimbDecisionModel.fromJS(_data["result"]) : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfClimbDecisionModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfClimbDecisionModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : <any>null;
+        data["message"] = this.message !== undefined ? this.message : <any>null;
+        data["result"] = this.result ? this.result.toJSON() : <any>null;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfClimbDecisionModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClimbDecisionModel | null;
+}
+
+export class ClimbDecisionModel implements IClimbDecisionModel {
+    climbId?: string;
+    name?: string;
+    /** Approved or Rejected. */
+    decision?: string;
+
+    constructor(data?: IClimbDecisionModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : <any>null;
+            this.name = _data["name"] !== undefined ? _data["name"] : <any>null;
+            this.decision = _data["decision"] !== undefined ? _data["decision"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): ClimbDecisionModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ClimbDecisionModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["climbId"] = this.climbId !== undefined ? this.climbId : <any>null;
+        data["name"] = this.name !== undefined ? this.name : <any>null;
+        data["decision"] = this.decision !== undefined ? this.decision : <any>null;
+        return data;
+    }
+}
+
+export interface IClimbDecisionModel {
+    climbId?: string;
+    name?: string;
+    /** Approved or Rejected. */
+    decision?: string;
 }
 
 export class ResponseBaseModelOfIssuePageModel implements IResponseBaseModelOfIssuePageModel {

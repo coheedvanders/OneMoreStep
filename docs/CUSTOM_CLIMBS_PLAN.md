@@ -78,9 +78,11 @@ Today the balance lives only on the device (`:treats`), so anyone could edit it.
 - Delete my data removes the wallet.
 - Done when: balances survive a reinstall with the same guest, an edited save can't raise the server balance, offline play still works, unit and API tests pass.
 
-### Phase 2: custom climbs in the API (2a built 2026-11-12, Milestone 9z35; 2b next)
+### Phase 2: custom climbs in the API (2a and 2b built 2026-11-12, Milestones 9z35 and 9z36)
 
 Decided (owner, 2026-11-12): **the creator's clear is the proof** a climb can be finished; the server checks format, size, limits and what the base world allows, and the game runs its own checker before upload (no server copy of the jump model). **Built in slices:** 2a private climbs end to end (create, the creator's clear, passes, entering, playing, a board per version, edits, delete); 2b public climbs (the owner's review in the admin app, lists, search, a climb's page, favourites). Ratings, reactions and reports stay in Phases 5 and 6.
+
+Decided for 2b (owner, 2026-11-12): lists **new** and **most cleared** now (top rated with ratings in Phase 5); a climb the owner **rejects goes back to private** (still playable by its creator and pass holders, not listed, the creator told it wasn't approved); **favourites** for any climb the player can open; a public climb unplayed for 30 days leaves the lists and **any run brings it back**.
 - Climb storage: the climb JSON (`shared/src/levels/climb.ts` format), size-limited; id `u-<random>` so it never clashes with official worlds; the base world id; a unique, word-filtered name.
 - Validation on the server: the schema and the finishability checker from `shared/` (if the API can't run TypeScript, the checker is ported and both are tested on the same climbs).
 - States: draft, waiting for the creator's clear, public, hidden (moderation), inactive (30 days unplayed).

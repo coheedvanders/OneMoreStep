@@ -4,12 +4,13 @@ import { button, el } from './dom.ts';
 import type { AdminFailure } from './failures.ts';
 import { Poller } from './poller.ts';
 import { isComplete, SettingsStore, type SettingsStorage } from './settings.ts';
+import { ClimbsScreen } from './ui/ClimbsScreen.ts';
 import { IssuesScreen } from './ui/IssuesScreen.ts';
 import { playerScreen } from './ui/PlayerScreen.ts';
 import { ReportsScreen } from './ui/ReportsScreen.ts';
 import { settingsScreen } from './ui/SettingsScreen.ts';
 
-type Tab = 'reports' | 'issues' | 'player' | 'settings';
+type Tab = 'reports' | 'issues' | 'climbs' | 'player' | 'settings';
 
 function browserStorage(): SettingsStorage | null {
   try {
@@ -27,6 +28,7 @@ let tab: Tab = 'reports';
 let settingsNote: string | null = null;
 let reports: ReportsScreen | null = null;
 let issues: IssuesScreen | null = null;
+let climbs: ClimbsScreen | null = null;
 let player: HTMLElement | null = null;
 let poller: Poller | null = null;
 // Each start over makes an answer still on its way out of date.
@@ -38,6 +40,7 @@ function onFailure(failure: AdminFailure, from: number): void {
   poller?.stop();
   reports = null;
   issues = null;
+  climbs = null;
   player = null;
   settingsNote = failure.text;
   tab = 'settings';
@@ -52,6 +55,7 @@ function restart(): void {
   poller = null;
   reports = null;
   issues = null;
+  climbs = null;
   player = null;
   settingsNote = null;
   if (isComplete(store.get())) {
@@ -60,6 +64,7 @@ function restart(): void {
     const screen = new ReportsScreen(api, failed);
     reports = screen;
     issues = new IssuesScreen(api, failed);
+    climbs = new ClimbsScreen(api, failed);
     player = playerScreen(api, failed);
     tab = 'reports';
     // The first check also loads the list; later ones only say when it has moved on.
@@ -88,11 +93,12 @@ function render(): void {
     return node;
   };
   if (tab === 'issues') issues?.ensureLoaded();
-  const screen = tab === 'reports' && reports ? reports.element : tab === 'issues' && issues ? issues.element : tab === 'player' && player ? player : settingsScreen(store, settingsNote ?? (isComplete(settings) ? null : 'Enter the key and MAC address to begin.'), restart);
+  if (tab === 'climbs') climbs?.ensureLoaded();
+  const screen = tab === 'reports' && reports ? reports.element : tab === 'issues' && issues ? issues.element : tab === 'climbs' && climbs ? climbs.element : tab === 'player' && player ? player : settingsScreen(store, settingsNote ?? (isComplete(settings) ? null : 'Enter the key and MAC address to begin.'), restart);
   app.replaceChildren(
     ...(prod ? [el('div', { className: 'prod-banner' }, 'PROD: real players. Every decision is real.')] : []),
     el('header', { className: 'head' }, el('h1', {}, 'ONE MORE STEP Admin'), el('span', { className: prod ? 'badge alert' : 'badge' }, ADMIN.stages[settings.stage].label)),
-    ...(reports ? [el('nav', { className: 'tabs' }, tabButton('reports', 'Reports'), tabButton('issues', 'Issues'), tabButton('player', 'Player'), tabButton('settings', 'Settings'))] : []),
+    ...(reports ? [el('nav', { className: 'tabs' }, tabButton('reports', 'Reports'), tabButton('issues', 'Issues'), tabButton('climbs', 'Climbs'), tabButton('player', 'Player'), tabButton('settings', 'Settings'))] : []),
     screen,
   );
 }

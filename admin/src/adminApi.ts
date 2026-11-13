@@ -1,13 +1,14 @@
 // The app's door to the API, for the stage and values in settings. The only file that imports
 // the generated client.
-import { IssueClient, PlayerClient, ReportClient, UpdateIssueDTO } from '../../shared/src/services/AdminService.ts';
+import { ClimbReviewClient, IssueClient, PlayerClient, ReportClient, UpdateIssueDTO } from '../../shared/src/services/AdminService.ts';
 import { ADMIN } from './config.ts';
 import { callAdmin, type Http } from './failures.ts';
+import type { ClimbDecision } from './climbActions.ts';
 import type { IssueStatus } from './issueActions.ts';
 import type { ReportAction } from './reportActions.ts';
 import type { AdminSettings } from './settings.ts';
 
-export type { AdminAuditModel, IssueModel, ReportSummaryModel, ReportViewModel } from '../../shared/src/services/AdminService.ts';
+export type { AdminAuditModel, ClimbReviewEntryModel, IssueModel, ReportSummaryModel, ReportViewModel } from '../../shared/src/services/AdminService.ts';
 
 export type AdminApi = ReturnType<typeof adminApi>;
 
@@ -18,6 +19,7 @@ export function adminApi(settings: AdminSettings) {
   const reports = <T>(use: (client: ReportClient) => Promise<T>) => callAdmin((http) => new ReportClient(baseUrl, http), fetchFn, use);
   const players = <T>(use: (client: PlayerClient) => Promise<T>) => callAdmin((http) => new PlayerClient(baseUrl, http), fetchFn, use);
   const issues = <T>(use: (client: IssueClient) => Promise<T>) => callAdmin((http) => new IssueClient(baseUrl, http), fetchFn, use);
+  const climbs = <T>(use: (client: ClimbReviewClient) => Promise<T>) => callAdmin((http) => new ClimbReviewClient(baseUrl, http), fetchFn, use);
   return {
     stageLabel: ADMIN.stages[settings.stage].label,
     summary: () => reports((client) => client.getSummary(key, mac)),
@@ -29,5 +31,7 @@ export function adminApi(settings: AdminSettings) {
     issues: (status: IssueStatus, cursor: string | null) => issues((client) => client.getIssues(status, ADMIN.pageSize, cursor, key, mac)),
     resolveIssue: (issueId: string) => issues((client) => client.updateIssue(issueId, actor, key, mac, new UpdateIssueDTO({ status: 'Resolved' }))),
     deleteIssue: (issueId: string) => issues((client) => client.deleteIssue(issueId, actor, key, mac)),
+    climbReview: (cursor: string | null) => climbs((client) => client.getClimbReview(ADMIN.pageSize, cursor, key, mac)),
+    decideClimb: (decision: ClimbDecision, climbId: string) => climbs((client) => (decision === 'approve' ? client.approveClimb(climbId, actor, key, mac) : client.rejectClimb(climbId, actor, key, mac))),
   };
 }
