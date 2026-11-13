@@ -115,7 +115,7 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - Share: the existing Share button's sheet with a link (no QR). Links open the app at the climb (Android App Links, which needs `assetlinks.json` on the owner's domain).
 - Playing: `ClimbScene` loads the climb from the API (kept on the device after the first load), atlas rules: reaching the top is a clear.
 - Done when: found by name and link on the phone; entry charged once; unlimited retries; a clear counted on the board.
-- Built (2026-11-14, Milestone 9z38; committed on dev): tabs MINE, NEW, MOST CLEARED and FIND; a climb's page (PLAY, ENTER, the pass, PIN, its board; the creator's code, pass, NEW PASS, public/private); private climbs by climb code and pass; the game over's board; checked locally in the browser. Left: links (`assetlinks.json` on the owner's domain), AWS dev, the phone.
+- Built (2026-11-14, Milestone 9z38; committed on dev): tabs MINE, NEW, MOST CLEARED and FIND; a climb's page (PLAY, ENTER, the pass, PIN, its board; the creator's code, pass, NEW PASS, public/private); private climbs by climb code and pass; the game over's board; checked locally in the browser and on AWS dev. Left: links (`assetlinks.json` on the owner's domain), the phone.
 
 ### Phase 5: reactions and ratings
 - After a clear: rate 1–5 and pick a reaction (emotes and lore phrases such as a line from Baggus or Joji; the list is the owner's to write).
