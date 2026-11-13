@@ -3682,6 +3682,8 @@ export class WalletEventDTO implements IWalletEventDTO {
     spent?: number;
     /** Climb only: the highest floor reached. */
     floor?: number;
+    /** Climb only: a custom climb, whose earnings have a lower cap (owner, 2026-11-13). */
+    custom?: boolean;
     dateTimeOccurred?: Date;
 
     constructor(data?: IWalletEventDTO) {
@@ -3700,6 +3702,7 @@ export class WalletEventDTO implements IWalletEventDTO {
             this.earned = _data["earned"] !== undefined ? _data["earned"] : <any>null;
             this.spent = _data["spent"] !== undefined ? _data["spent"] : <any>null;
             this.floor = _data["floor"] !== undefined ? _data["floor"] : <any>null;
+            this.custom = _data["custom"] !== undefined ? _data["custom"] : <any>null;
             this.dateTimeOccurred = _data["dateTimeOccurred"] ? new Date(_data["dateTimeOccurred"].toString()) : <any>null;
         }
     }
@@ -3718,6 +3721,7 @@ export class WalletEventDTO implements IWalletEventDTO {
         data["earned"] = this.earned !== undefined ? this.earned : <any>null;
         data["spent"] = this.spent !== undefined ? this.spent : <any>null;
         data["floor"] = this.floor !== undefined ? this.floor : <any>null;
+        data["custom"] = this.custom !== undefined ? this.custom : <any>null;
         data["dateTimeOccurred"] = this.dateTimeOccurred ? this.dateTimeOccurred.toISOString() : <any>null;
         return data;
     }
@@ -3734,6 +3738,8 @@ export interface IWalletEventDTO {
     spent?: number;
     /** Climb only: the highest floor reached. */
     floor?: number;
+    /** Climb only: a custom climb, whose earnings have a lower cap (owner, 2026-11-13). */
+    custom?: boolean;
     dateTimeOccurred?: Date;
 }
 

@@ -96,12 +96,16 @@ Decided for 2b (owner, 2026-11-12): lists **new** and **most cleared** now (top 
 - Done when: every route tested on dev with throwaway guests, as in Milestone 9z28.
 
 ### Phase 3: the climb maker in the game (touch)
+
+Decided (owner, 2026-11-13): a **CUSTOM** button on world selection beside ATLAS and ENDLESS, shown once that world's atlas is found, opening a Custom panel (My climbs and MAKE A CLIMB; Phase 4 adds Find); the maker sets **floors and treats per stage** (the world's stages; platform and danger types from each stage's own lists), with GENERATE, GENERATE AGAIN and REGENERATE FLOORS; **phrases and touch edits come later**; **3 drafts** on the device; treats collected in a custom climb **count, with a lower cap** than official climbs (temporary value).
+
 The World Builder stays the owner's desktop tool. Players get a simpler maker built on the same shared generator and placement rules.
 - Pick the base world, then a stage table (floors per stage, from the world's own platform and danger lists), Generate, Generate again for a new layout, regenerate a floor range.
 - Test-play from any floor (the existing test-play, no cheats counted).
 - Simple edits by touch, a later step if needed: remove or move a platform, place a treat.
 - Drafts saved on the device; Create pays 1,500 and uploads; then the creator plays it for real to publish.
 - Done when: a climb made, test-played, created, cleared and published on the phone.
+- Built (2026-11-13, Milestone 9z37; not committed): everything above except touch edits and phrases, checked locally in the browser. Left for "done": the creator's clear published by the real Lambda, on the phone against AWS dev.
 
 ### Phase 4: finding and playing custom climbs
 - World selection gets a **Custom** card: search by name, lists (top rated, most cleared, new), the player's own climbs.

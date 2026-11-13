@@ -24,6 +24,19 @@ test('a climb opens, updates and closes; only closed events are ready', () => {
   assert.deepEqual(q.ready(), [{ eventId: 'c1', kind: 'climb', earned: 12, spent: 15, floor: 40, at: 1000, open: false }], 'a closed climb no longer changes');
 });
 
+test('a custom climb’s event says so, kept through a save, and an official one never does', () => {
+  const s = memory();
+  const q = new WalletQueue(s);
+  q.openClimb('c1', 1000, true);
+  q.openClimb('c2', 1001);
+  q.closeClimb('c1');
+  q.closeClimb('c2');
+  const ready = new WalletQueue(s).ready();
+  assert.equal(ready[0].custom, true);
+  assert.equal('custom' in ready[1], false);
+  assert.equal(parseWallet(JSON.stringify({ v: 1, importedFor: null, events: [{ ...ready[0], custom: 'yes' }] }))?.events.length, 0, 'a bad flag is dropped');
+});
+
 test('a new session closes what the last one left open; gifts are closed at once', () => {
   const s = memory();
   new WalletQueue(s).openClimb('c1', 2000);

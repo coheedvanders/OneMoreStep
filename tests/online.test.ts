@@ -536,6 +536,7 @@ test('callApi: works out each failure, with or without the own body of the API',
   assert.equal((await asFailure(409, failureBody('TERMS_VERSION_MISMATCH'))).kind, 'termsOutdated');
   assert.equal((await asFailure(409, failureBody('NOTHING_TO_REPORT'))).kind, 'nothingToReport');
   assert.equal((await asFailure(409, failureBody('CONFLICT'))).kind, 'conflict');
+  assert.deepEqual(await asFailure(409, failureBody('NAME_TAKEN')), { kind: 'conflict', code: 'NAME_TAKEN' }, 'a custom climb’s 409 keeps its code');
   assert.deepEqual(await asFailure(400, failureBody('TERMS_NOT_ACCEPTED')), { kind: 'invalid', message: 'no', code: 'TERMS_NOT_ACCEPTED' });
   assert.equal(((await asFailure(413, 'too big')) as { code?: string }).code, 'REQUEST_TOO_LARGE');
   assert.equal((await asFailure(500, 'oops')).kind, 'server');

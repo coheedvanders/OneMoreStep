@@ -69,6 +69,7 @@ import { ManaPool } from '../state/manaPool';
 import { buyItem, type StoreBalances, type StoreItem } from '../state/store';
 import { addTreats, spendTreats, treatBalance } from '../state/treatStore';
 import { treatStats, type TreatSnapshot } from '../state/treatStats';
+import type { CustomPlay, CustomReturn } from '../custom/customTypes';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
 import { RunState } from '../state/runState';
@@ -113,6 +114,11 @@ const BASE_Y = 3_000_000;
 
 export interface ClimbSceneData {
   climb?: Climb;
+  // A custom climb played for real (owner, 2026-11-13): its run goes on this version's board, and
+  // nothing official (bests, the world's atlas) is touched.
+  custom?: CustomPlay;
+  // A custom climb's test-play from the maker: practice, back to the maker afterwards.
+  trial?: { draftId: string };
   // Which of the world's climbs a run plays (owner, 2026-10-26): its atlas climb (the
   // introduction, the atlas at the top) or an endless one. A given climb plays as its type.
   mode?: ClimbType;
@@ -443,7 +449,7 @@ export class ClimbScene extends Phaser.Scene {
     // Phase 0's treat counts: every real climb started, including those that never submit.
     if (!practice) treatStats.runStarted();
     // The treat wallet (owner, 2026-11-12): this climb's event, closed when the scene ends however it ends.
-    this.walletEventId = practice ? null : walletClimbStart();
+    this.walletEventId = practice ? null : walletClimbStart(!!this.data_.custom);
     this.sound.mute = !setting('sound');
     playClimbMusic(this);
     this.recordsSaved = false;
@@ -1572,7 +1578,9 @@ export class ClimbScene extends Phaser.Scene {
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
-    if (!this.practice) {
+    if (this.data_.custom) {
+      reportRun(this.data_.custom.boardWorldId, 'Atlas', this.runTimeMs, undefined, this.treatSnapshot());
+    } else if (!this.practice) {
       markAtlasFound(currentWorld().id);
       reportRun(currentWorld().id, 'Atlas', this.runTimeMs, undefined, this.treatSnapshot());
     }
@@ -1582,7 +1590,9 @@ export class ClimbScene extends Phaser.Scene {
       this.tweens.killTweensOf(this.atlasSprite);
       this.tweens.add({ targets: this.atlasSprite, x: b.center.x, y: b.top - RUN.atlas.pickupPx, duration: 500, ease: 'Back.Out' });
     }
-    this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
+    // A custom climb (or its test-play) has no atlas book: back to the Custom panel instead.
+    if (this.data_.custom || this.data_.trial) this.time.delayedCall(RUN.atlas.celebrateMs, () => this.scene.start(SCENE_KEYS.worldSelect, { custom: this.customReturn(true) }));
+    else this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
   }
 
   // The found card: the whole moment the first time (owner, 2026-10-31), settled when it
@@ -1642,7 +1652,8 @@ export class ClimbScene extends Phaser.Scene {
         newBest: keepsRecords && state.isNewBest,
         pet: this.pet.petId,
         treat: this.itemArt.treat,
-        boards: !this.practice && onlineEnabled(),
+        // Not on a custom climb yet: its own board comes with Phase 4 (TEMPORARY).
+        boards: !this.practice && !this.data_.custom && onlineEnabled(),
       });
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
@@ -1752,7 +1763,14 @@ export class ClimbScene extends Phaser.Scene {
     this.reportEndlessRun();
     if (action === 'restart') return this.restartRun();
     // HOME goes to world selection, not the tap-to-start screen (owner, 2026-11-04).
-    this.scene.start(action === 'changePet' ? SCENE_KEYS.petSelect : SCENE_KEYS.worldSelect);
+    if (action === 'changePet') return void this.scene.start(SCENE_KEYS.petSelect);
+    this.scene.start(SCENE_KEYS.worldSelect, this.data_.custom || this.data_.trial ? { custom: this.customReturn(false) } : undefined);
+  }
+
+  // Where a custom climb or test-play goes back to: My climbs, or the draft in the maker.
+  private customReturn(cleared: boolean): CustomReturn {
+    if (this.data_.trial) return { tab: 'make', draftId: this.data_.trial.draftId };
+    return { tab: 'mine', cleared };
   }
 
   private toggleSetting(id: SettingId, on: boolean): GameSettings {
@@ -1765,7 +1783,7 @@ export class ClimbScene extends Phaser.Scene {
 
   // A test-play or the random run: nothing is saved (best, records, treat balance).
   private get practice(): boolean {
-    return !!this.data_.playtest || !!this.data_.random;
+    return !!this.data_.playtest || !!this.data_.random || !!this.data_.trial;
   }
 
   // The random run's notes (owner, 2026-10-23): the Notes button or N pauses the run to
@@ -1887,7 +1905,8 @@ export class ClimbScene extends Phaser.Scene {
   // World Generator test-play.
   private restartRun(): void {
     // The random run stays random: a new layout on every retry.
-    this.scene.restart(this.data_.playtest ? this.data_ : this.data_.random ? { random: true } : { mode: this.mode });
+    // A test-play and a custom climb keep their own climb.
+    this.scene.restart(this.data_.playtest || this.data_.custom || this.data_.trial ? this.data_ : this.data_.random ? { random: true } : { mode: this.mode });
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {

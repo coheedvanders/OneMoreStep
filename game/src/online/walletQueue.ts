@@ -25,6 +25,8 @@ export interface WalletEvent {
   floor: number;
   at: number; // ms since the epoch
   open: boolean;
+  // A custom climb's event: the server caps its earnings lower (owner, 2026-11-13).
+  custom?: boolean;
 }
 
 export interface WalletState {
@@ -48,7 +50,7 @@ const clamp = (n: number, max: number) => Math.min(max, Math.max(0, Math.floor(n
 function isEvent(value: unknown): value is WalletEvent {
   if (typeof value !== 'object' || value === null) return false;
   const e = value as Record<string, unknown>;
-  return typeof e.eventId === 'string' && e.eventId.length > 0 && (e.kind === 'climb' || e.kind === 'gift') && count(e.earned, MAX_TREATS) && count(e.spent, MAX_TREATS) && count(e.floor, MAX_FLOOR) && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.open === 'boolean';
+  return typeof e.eventId === 'string' && e.eventId.length > 0 && (e.kind === 'climb' || e.kind === 'gift') && count(e.earned, MAX_TREATS) && count(e.spent, MAX_TREATS) && count(e.floor, MAX_FLOOR) && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.open === 'boolean' && (e.custom === undefined || typeof e.custom === 'boolean');
 }
 
 export function parseWallet(raw: string | null): WalletState | null {
@@ -98,8 +100,8 @@ export class WalletQueue {
   }
 
   // A climb starts: its event exists from now on, open.
-  openClimb(eventId: string, at: number): void {
-    this.change((s) => ({ ...s, events: [...s.events.filter((e) => e.eventId !== eventId), { eventId, kind: 'climb', earned: 0, spent: 0, floor: 0, at, open: true }] }));
+  openClimb(eventId: string, at: number, custom = false): void {
+    this.change((s) => ({ ...s, events: [...s.events.filter((e) => e.eventId !== eventId), { eventId, kind: 'climb', earned: 0, spent: 0, floor: 0, at, open: true, ...(custom ? { custom: true } : {}) }] }));
   }
 
   // The climb's counts so far (totals, not additions).

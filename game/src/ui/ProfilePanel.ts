@@ -8,8 +8,9 @@ import { countryOptions } from '../online/countries';
 import { pictureChoices } from '../../../shared/src/content/schema';
 import type { ApiFailure, ApiResult } from '../online/apiCall';
 import { isGeneratedName, isUsername, messageLength } from '../online/identity';
-import { acceptTerms, changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myRecoveryCode, myUserId, newRecoveryCode, onlineState, pendingRuns, recoverWithCode, retryNow } from '../online/online';
+import { changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myRecoveryCode, myUserId, newRecoveryCode, onlineState, pendingRuns, recoverWithCode, retryNow } from '../online/online';
 import { isTermsFailure, termsNeeded } from '../online/terms';
+import { askTerms as askTermsSheet } from './termsSheet';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 
@@ -426,48 +427,12 @@ export class ProfilePanel {
     return (await this.askTerms()) ? save() : null;
   }
 
-  // The terms and the online-safety reminder; true once they're accepted.
-  private askTerms(): Promise<boolean> {
-    const copy = ONLINE.copy.profile.terms;
-    return new Promise((done) => {
-      const link = el('a', '', copy.read);
-      link.href = ONLINE.termsUrl;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      const status = el('div', 'small');
-      const accept = el('button', '', copy.accept);
-      const notNow = el('button', 'plain', copy.notNow);
-      const close = this.panel.sheet(copy.title, [el('p', '', copy.body), el('p', '', copy.safety), link, status, accept, notNow], () => done(false));
-      notNow.addEventListener('click', () => {
-        close();
-        done(false);
-      });
-      accept.addEventListener('click', () => {
-        void (async () => {
-          accept.disabled = true;
-          this.say(status, ONLINE.copy.loading);
-          let version = this.profile?.currentTermsVersion;
-          if (!version) {
-            const fresh = await getProfile();
-            if (fresh.ok && fresh.value) this.profile = fresh.value;
-            version = this.profile?.currentTermsVersion;
-          }
-          const result = version ? await acceptTerms(version) : null;
-          accept.disabled = false;
-          if (result?.ok) {
-            this.profile = result.value ?? this.profile;
-            close();
-            return done(true);
-          }
-          if (result?.failure.kind === 'termsOutdated') {
-            const fresh = await getProfile();
-            if (fresh.ok && fresh.value) this.profile = fresh.value;
-            return this.say(status, copy.changed, true);
-          }
-          this.say(status, result ? failureText(result.failure) : ONLINE.copy.failure.offline, true);
-        })();
-      });
-    });
+  // The terms and the online-safety reminder (ui/termsSheet.ts); true once they're accepted.
+  private async askTerms(): Promise<boolean> {
+    const holder = { current: this.profile };
+    const accepted = await askTermsSheet(this.panel, holder);
+    this.profile = holder.current;
+    return accepted;
   }
 
   private say(where: HTMLElement, text: string, bad = false): void {

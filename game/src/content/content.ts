@@ -28,7 +28,8 @@ import { sortWorlds } from '../../../shared/src/content/worldOrder';
 
 const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**', '!../../../assets/store-registration/**'], { eager: true, query: '?url', import: 'default' });
 const AUDIO_URLS = import.meta.glob<string>('../../../assets/**/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' });
-const CONTENT_FILES = import.meta.glob<unknown>(['../../content/**/*.json', '!../../content/worlds/*/climb/*.json'], { eager: true, import: 'default' });
+// Climbs load in levels/climbLibrary.ts; the custom climb phrase list (tests/phrases.test.ts) isn't game content yet.
+const CONTENT_FILES = import.meta.glob<unknown>(['../../content/**/*.json', '!../../content/worlds/*/climb/*.json', '!../../content/phrases.json'], { eager: true, import: 'default' });
 
 const ASSET_PREFIX = '../../../assets/';
 const CONTENT_PREFIX = '../../content/';

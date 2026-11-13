@@ -27,6 +27,11 @@ import { TREAT_KEY } from '../loading';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
 import { askForRatingOnce } from '../rating/rating';
 import { RATING } from '../config/ratingConfig';
+import { CUSTOM_CLIMBS } from '../config/customClimbConfig';
+import { createMenuButton } from '../ui/menuButton';
+import { CustomPanel } from '../ui/CustomPanel';
+import type { CustomReturn } from '../custom/customTypes';
+import type { ClimbSceneData } from './ClimbScene';
 
 // World selection (owner, 2026-10-22; GAME_DESIGN.md §1 "Worlds", §10.3): its own
 // screen after pet selection, always shown (owner, 2026-10-24; it was skipped with one
@@ -46,7 +51,9 @@ import { RATING } from '../config/ratingConfig';
 // points at the tiles: a pulsing gold glow on the ones to pick (ATLAS alone until the
 // atlas is found, then both) and a tip-style bubble above them, every visit, until a
 // tile is tapped. Presentation only (OPENING.worldSelect.guide). When the game has an API
-// (owner, 2026-11-02) the top corners hold Profile and the selected world's Leaderboards.
+// (owner, 2026-11-02) the top corners hold Profile and the selected world's Leaderboards, and
+// once the selected world's atlas is found (owner, 2026-11-13) CUSTOM over the tiles opens its
+// custom climbs (ui/CustomPanel.ts).
 
 const CARD = { width: 600, height: 250, gap: 32, radius: 14 } as const;
 
@@ -81,6 +88,8 @@ export class WorldSelectScene extends Phaser.Scene {
   private giftLabel: Phaser.GameObjects.Text | null = null;
   private giftBusy = false;
   private onlinePanel: { close(): void } | null = null;
+  // CUSTOM over the tiles: online, and the selected world's atlas found.
+  private customButton: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super(SCENE_KEYS.worldSelect);
@@ -98,8 +107,9 @@ export class WorldSelectScene extends Phaser.Scene {
   }
 
   // askRating: back from a found atlas (ClimbScene), so Google Play's rating card may be asked
-  // for, once ever (§2 "Rating and sharing").
-  create(data?: { askRating?: boolean }): void {
+  // for, once ever (§2 "Rating and sharing"). custom: back from a custom climb or a test-play,
+  // so the Custom panel opens again where it was.
+  create(data?: { askRating?: boolean; custom?: CustomReturn }): void {
     playHomeMusic(this);
     const { text } = OPENING;
     this.selected = getSelectedWorld();
@@ -135,6 +145,7 @@ export class WorldSelectScene extends Phaser.Scene {
     this.giftBusy = false;
     this.createGift();
     this.topButtons = new WorldTopButtons(this, { onPet: () => this.changePet(), onMenu: () => this.openMenu() });
+    this.customButton = onlineEnabled() ? createMenuButton(this, CUSTOM_CLIMBS.copy.button, () => this.openCustom()).setDepth(5).setVisible(false) : null;
     this.layout();
     showBanner();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -155,6 +166,7 @@ export class WorldSelectScene extends Phaser.Scene {
       this.ready = true;
       this.queueGuide();
       if (data?.askRating) this.time.delayedCall(RATING.askDelayMs, askForRatingOnce);
+      if (data?.custom) this.openCustom(data.custom);
     });
   }
 
@@ -411,6 +423,36 @@ export class WorldSelectScene extends Phaser.Scene {
     });
   }
 
+  // The selected world's custom climbs (owner, 2026-11-13). PLAY or TEST-PLAY starts the climb.
+  private openCustom(back?: CustomReturn): void {
+    if (!this.ready || this.onlinePanel || !this.customShown()) return;
+    const world = worldsWithAccess().find(({ world: w }) => w.id === this.selected)?.world;
+    if (!world) return;
+    this.hideGuide();
+    const panel = new CustomPanel(world, back, {
+      onPlay: (data: ClimbSceneData) => {
+        this.ready = false;
+        setSelectedWorld(this.selected);
+        panel.close();
+        this.scene.start(OPENING.worldSelect.destination, data);
+      },
+      onTyping: (typing) => {
+        if (!this.scene.isActive()) return;
+        if (typing) hideBanner();
+        else showBanner();
+      },
+      onClosed: () => {
+        this.onlinePanel = null;
+        if (this.scene.isActive()) showBanner();
+      },
+    });
+    this.onlinePanel = panel;
+  }
+
+  private customShown(): boolean {
+    return !!this.customButton && hasAtlas(this.selected);
+  }
+
   // A padlock drawn in code (no art for it).
   private padlock(x: number, y: number): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
@@ -498,7 +540,7 @@ export class WorldSelectScene extends Phaser.Scene {
     const t = OPENING.worldSelect.modeTile;
     const { scale } = this.tileArea;
     const x = hasAtlas(this.selected) ? this.scale.width / 2 : this.tiles.atlas.x;
-    const y = this.tileArea.y - (t.height / 2 + OPENING.worldSelect.guide.bubble.gap) * scale;
+    const y = this.tileArea.y - (t.height / 2 + OPENING.worldSelect.guide.bubble.gap + this.customRoom()) * scale;
     bubble.setPosition(x, y).setScale(scale);
   }
 
@@ -568,7 +610,19 @@ export class WorldSelectScene extends Phaser.Scene {
     const half = ((t.width + t.gap) / 2) * scale;
     this.tiles.atlas.setScale(scale).setPosition(this.scale.width / 2 - half, y);
     this.tiles.endless.setScale(scale).setPosition(this.scale.width / 2 + half, y);
+    const shown = this.customShown();
+    this.customButton?.setVisible(shown);
+    if (shown) this.customButton?.setScale(scale * CUSTOM_CLIMBS.buttonScale).setPosition(this.scale.width / 2, y - (t.height / 2 + CUSTOM_CLIMBS.buttonGap + this.customButtonHeight() / 2) * scale);
     this.placeGuide();
+  }
+
+  // The CUSTOM button's height in the tiles' logical px, and the room it takes above them.
+  private customButtonHeight(): number {
+    return (this.customButton?.height ?? 0) * CUSTOM_CLIMBS.buttonScale;
+  }
+
+  private customRoom(): number {
+    return this.customShown() ? this.customButtonHeight() + CUSTOM_CLIMBS.buttonGap : 0;
   }
 
   private layout(): void {
@@ -598,7 +652,7 @@ export class WorldSelectScene extends Phaser.Scene {
     const giftRoom = this.gift ? OPENING.worldSelect.gift.roomPx * scale : 0;
     this.gift?.setScale(scale).setPosition(width / 2, this.title.y + this.title.displayHeight + (10 + OPENING.worldSelect.gift.height / 2) * scale);
     const top = this.title.y + this.title.displayHeight + 30 * scale + giftRoom;
-    const bottom = tilesY - (t.height / 2 + 30) * tileScale;
+    const bottom = tilesY - (t.height / 2 + 30 + this.customRoom()) * tileScale;
     const fit = Math.min(1, (bottom - top) / ((rows * CARD.height + (rows - 1) * CARD.gap) * scale));
     this.layoutScale = scale * fit;
     const stepY = (CARD.height + CARD.gap) * this.layoutScale;

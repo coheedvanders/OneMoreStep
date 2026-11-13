@@ -1,6 +1,6 @@
 import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
-import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO } from '../../../shared/src/services/OperationService.ts';
+import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
@@ -29,6 +29,8 @@ const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => ne
 const boards = <T>(use: (client: LeaderboardClient) => Promise<T>) => callApi((http) => new LeaderboardClient(operationUrl, http), send, use);
 const issues = <T>(use: (client: IssueClient) => Promise<T>) => callApi((http) => new IssueClient(operationUrl, http), send, use);
 const wallets = <T>(use: (client: WalletClient) => Promise<T>) => callApi((http) => new WalletClient(operationUrl, http), send, use);
+const climbs = <T>(use: (client: ClimbClient) => Promise<T>) => callApi((http) => new ClimbClient(operationUrl, http), send, use);
+const myClimbsApi = <T>(use: (client: CustomClimbClient) => Promise<T>) => callApi((http) => new CustomClimbClient(operationUrl, http), send, use);
 
 const NOT_READY = { ok: false, failure: { kind: 'temporary' } } as const;
 
@@ -55,7 +57,7 @@ const syncApi: SyncApi = {
     return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
   },
   sendWalletEvents: async (device, userId, events) => {
-    const body = new WalletEventsDTO({ events: events.map((e) => new WalletEventDTO({ eventId: e.eventId, kind: e.kind, earned: e.earned, spent: e.spent, floor: e.floor, dateTimeOccurred: new Date(e.at) })) });
+    const body = new WalletEventsDTO({ events: events.map((e) => new WalletEventDTO({ eventId: e.eventId, kind: e.kind, earned: e.earned, spent: e.spent, floor: e.floor, custom: !!e.custom, dateTimeOccurred: new Date(e.at) })) });
     const result = await wallets((c) => c.applyEvents(userId, device, body));
     return result.ok ? { ok: true, value: result.value?.result?.wallet ?? null } : result;
   },
@@ -86,10 +88,10 @@ export function startOnline(): void {
 // The treat wallet (owner, 2026-11-12). A real climb (not a test-play or the random run) opens its
 // event when it starts, updates it as treats come and go, and closes it when it ends; the sync
 // sends closed ones. All do nothing while the online features are off.
-export function walletClimbStart(): string | null {
+export function walletClimbStart(custom = false): string | null {
   if (!wallet) return null;
   const eventId = newUuid();
-  wallet.openClimb(eventId, Date.now());
+  wallet.openClimb(eventId, Date.now(), custom);
   return eventId;
 }
 
@@ -290,5 +292,31 @@ export async function getLeaderboard(type: WorldType, worldId: string, cursor?: 
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
+// Custom climbs (owner, 2026-11-13; docs/CUSTOM_CLIMBS_PLAN.md Phase 3): the player's own climbs,
+// creating one (the server takes its cost from the wallet), and a version's climb to play.
+export async function getMyClimbs(): Promise<ApiResult<CustomClimbModel[] | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.getMyClimbs(me.userId, me.device)));
+  return result.ok ? { ok: true, value: result.value?.result?.climbs ?? null } : result;
+}
+
+export async function createClimb(name: string, baseWorldId: string, visibility: 'public' | 'private', climb: unknown, cost: number): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.createClimb(me.userId, me.device, new CreateCustomClimbDTO({ name, baseWorldId, visibility, climb }))));
+  if (!result.ok) return result;
+  // The server took the cost from its balance; the device's follows, and the next sync settles it.
+  setTreatBalance(Math.max(0, treatBalance() - cost));
+  return { ok: true, value: result.value?.result ?? null };
+}
+
+export async function getClimbVersion(climbId: string, version: number): Promise<ApiResult<ClimbVersionModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = await climbs((c) => c.getClimbVersion(climbId, version, me.userId, me.device));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
 // Dev-server-only hook for checks in the browser (never in builds).
-if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState };
+if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState, getMyClimbs, getClimbVersion };

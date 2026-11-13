@@ -160,19 +160,22 @@ export class OnlinePanel {
     window.addEventListener('keydown', this.onKey, true);
   }
 
-  // Tabs under the head; pressing one calls onTab with its index (the first is shown by the caller).
-  tabs(labels: string[], onTab: (index: number) => void): void {
+  // Tabs under the head; pressing one calls onTab with its index (`first` is marked, and shown
+  // by the caller). Returns what presses one from code.
+  tabs(labels: string[], onTab: (index: number) => void, first = 0): (index: number) => void {
     const bar = el('div', 'tabs');
+    const select = (i: number) => {
+      buttons.forEach((b, j) => b.classList.toggle('on', j === i));
+      onTab(i);
+    };
     const buttons = labels.map((label, i) => {
-      const button = el('button', i === 0 ? 'on' : '', label);
-      button.addEventListener('click', () => {
-        buttons.forEach((b, j) => b.classList.toggle('on', j === i));
-        onTab(i);
-      });
+      const button = el('button', i === first ? 'on' : '', label);
+      button.addEventListener('click', () => select(i));
       return button;
     });
     bar.append(...buttons);
     this.card.insertBefore(bar, this.body);
+    return select;
   }
 
   // A little message just above `anchor`, not a modal (GAME_DESIGN.md §10.6): the panel keeps

@@ -12,7 +12,7 @@ export type ApiFailure =
   | { kind: 'deletionPending' } // 409 DELETION_PENDING: this device's old guest is still going. Wait; the name is fine
   | { kind: 'termsOutdated' } // 409 TERMS_VERSION_MISMATCH: show the current terms again
   | { kind: 'nothingToReport' } // 409 NOTHING_TO_REPORT: nothing to do
-  | { kind: 'conflict' } // any other 409, such as CONFLICT: the profile changed meanwhile, try again
+  | { kind: 'conflict'; code?: string } // any other 409: CONFLICT (changed meanwhile, try again), or a custom climb's NAME_TAKEN, INSUFFICIENT_TREATS and the like
   | { kind: 'rateLimited'; retryAfterMs: number | null } // 429
   | { kind: 'server' } // the server answered: 5xx or anything unexpected. Retry later
   | { kind: 'temporary' }; // no answer: offline, or a failure the browser hides (CORS, the gateway's throttling). Retry later
@@ -49,7 +49,7 @@ export function classifyFailure(status: number | null, retryAfter: string | null
     if (code === 'DELETION_PENDING') return { kind: 'deletionPending' };
     if (code === 'TERMS_VERSION_MISMATCH') return { kind: 'termsOutdated' };
     if (code === 'NOTHING_TO_REPORT') return { kind: 'nothingToReport' };
-    return { kind: 'conflict' };
+    return { kind: 'conflict', ...(code ? { code } : {}) };
   }
   return { kind: 'server' };
 }
