@@ -3,6 +3,7 @@ export const SCENE_KEYS = {
   home: 'HomeScene',
   petSelect: 'PetSelectScene',
   worldSelect: 'WorldSelectScene',
+  customClimbs: 'CustomClimbsScene',
   playground: 'PlaygroundScene',
   climb: 'ClimbScene',
 } as const;

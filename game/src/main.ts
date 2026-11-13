@@ -4,6 +4,7 @@ import { BACKGROUND_COLOR, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './config/gameCo
 import { HomeScene } from './scenes/HomeScene';
 import { PetSelectScene } from './scenes/PetSelectScene';
 import { WorldSelectScene } from './scenes/WorldSelectScene';
+import { CustomClimbsScene } from './scenes/CustomClimbsScene';
 import { ClimbScene } from './scenes/ClimbScene';
 import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
@@ -19,7 +20,7 @@ void loadTextFonts();
 // The game. The World Generator is its own app (world-builder/), so none of it is here.
 function start(): void {
   // The first scene listed starts automatically.
-  const scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, WorldSelectScene, ClimbScene, PlaygroundScene];
+  const scenes: Phaser.Types.Scenes.SceneType[] = [SplashScene, HomeScene, PetSelectScene, WorldSelectScene, CustomClimbsScene, ClimbScene, PlaygroundScene];
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,

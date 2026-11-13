@@ -1162,3 +1162,9 @@ On world selection, top corners above the title: left a round avatar button (Pro
 ## Superseded 2026-11-13: §14 Custom climbs: before the maker
 
 Players see no climb screens until the maker (Phase 3).
+
+## Superseded 2026-11-13: CUSTOM button and the Custom panel (replaced by the CUSTOM CHALLENGE tile and screen)
+
+§10.3: **CUSTOM** over the tiles (owner, 2026-11-13) once the selected world's atlas is found and the game is online, opening the Custom panel (§14 "Custom climbs").
+
+§14: world selection's **CUSTOM** opens a panel with **MY CLIMBS** (this world's own climbs: public or private, the pass, its state, PLAY for the version waiting for the creator's clear or the live one) and **MAKE A CLIMB**. A custom climb's top returns to MY CLIMBS (no atlas book).

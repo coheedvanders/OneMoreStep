@@ -1590,8 +1590,8 @@ export class ClimbScene extends Phaser.Scene {
       this.tweens.killTweensOf(this.atlasSprite);
       this.tweens.add({ targets: this.atlasSprite, x: b.center.x, y: b.top - RUN.atlas.pickupPx, duration: 500, ease: 'Back.Out' });
     }
-    // A custom climb (or its test-play) has no atlas book: back to the Custom panel instead.
-    if (this.data_.custom || this.data_.trial) this.time.delayedCall(RUN.atlas.celebrateMs, () => this.scene.start(SCENE_KEYS.worldSelect, { custom: this.customReturn(true) }));
+    // A custom climb (or its test-play) has no atlas book: back to the Custom Challenge screen.
+    if (this.data_.custom || this.data_.trial) this.time.delayedCall(RUN.atlas.celebrateMs, () => this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(true)));
     else this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
   }
 
@@ -1764,13 +1764,14 @@ export class ClimbScene extends Phaser.Scene {
     if (action === 'restart') return this.restartRun();
     // HOME goes to world selection, not the tap-to-start screen (owner, 2026-11-04).
     if (action === 'changePet') return void this.scene.start(SCENE_KEYS.petSelect);
-    this.scene.start(SCENE_KEYS.worldSelect, this.data_.custom || this.data_.trial ? { custom: this.customReturn(false) } : undefined);
+    if (this.data_.custom || this.data_.trial) return void this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(false));
+    this.scene.start(SCENE_KEYS.worldSelect);
   }
 
-  // Where a custom climb or test-play goes back to: My climbs, or the draft in the maker.
+  // Back to the Custom Challenge screen: a test-play to its draft in the maker.
   private customReturn(cleared: boolean): CustomReturn {
-    if (this.data_.trial) return { tab: 'make', draftId: this.data_.trial.draftId };
-    return { tab: 'mine', cleared };
+    if (this.data_.trial) return { draftId: this.data_.trial.draftId };
+    return { cleared };
   }
 
   private toggleSetting(id: SettingId, on: boolean): GameSettings {

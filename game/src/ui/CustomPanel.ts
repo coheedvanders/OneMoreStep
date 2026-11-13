@@ -2,17 +2,14 @@ import { ADS } from '../config/adConfig';
 import { TREATS } from '../config/abilityConfig';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig';
 import type { GuestProfileModel } from '../../../shared/src/services/GuestService';
-import type { CustomClimbModel } from '../../../shared/src/services/OperationService';
 import type { WorldContent } from '../../../shared/src/content/schema';
 import type { Climb } from '../../../shared/src/levels/climb';
 import { adsEnabled } from '../ads/ads';
-import type { CustomReturn } from '../custom/customTypes';
-import { climbState, versionToPlay } from '../custom/myClimbs';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../custom/makeClimb';
 import { climbReach, placementRules, reachParamsFromConfig } from '../levels/reachConfig';
 import type { ApiFailure } from '../online/apiCall';
 import { newUuid } from '../online/identity';
-import { createClimb, getClimbVersion, getMyClimbs, getProfile } from '../online/online';
+import { createClimb, getProfile } from '../online/online';
 import { isTermsFailure, termsNeeded } from '../online/terms';
 import type { ClimbSceneData } from '../scenes/ClimbScene';
 import { ClimbDrafts, type ClimbDraft, type ClimbVisibility } from '../state/climbDrafts';
@@ -20,21 +17,21 @@ import { treatBalance } from '../state/treatStore';
 import { el, failureText, OnlinePanel } from './OnlinePanel';
 import { askTerms } from './termsSheet';
 
-// Custom climbs on world selection (owner, 2026-11-13; docs/CUSTOM_CLIMBS_PLAN.md Phase 3): the
-// selected world's own climbs (MY CLIMBS, each with PLAY) and the maker (MAKE A CLIMB): up to 3
-// drafts on this device, each a name, who can play it, and floors and treats per stage, made into
-// a layout by the shared generator (GENERATE, GENERATE AGAIN, REGENERATE FLOORS), test-played as
-// practice, then created for its cost. The creator's clear of the created climb publishes it.
-// Names and everything else from the API go in as text. Look and words TEMPORARY.
+// The climb maker (owner, 2026-11-13; docs/CUSTOM_CLIMBS_PLAN.md Phase 3), opened by CREATE on the
+// Custom Challenge screen: up to 3 drafts on this device, each a name, who can play it, and floors
+// and treats per stage, made into a layout by the shared generator (GENERATE, GENERATE AGAIN,
+// REGENERATE FLOORS), test-played as practice, then created for its cost. The creator's clear of
+// the created climb publishes it. Names and everything from the API go in as text. Look and words
+// TEMPORARY.
 
 export interface CustomPanelHooks {
+  // A test-play.
   onPlay(data: ClimbSceneData): void;
+  onCreated(): void;
   onTyping?(typing: boolean): void;
   onClosed(): void;
 }
 
-const MINE = 0;
-const MAKE = 1;
 const newSeed = () => 1 + Math.floor(Math.random() * (2 ** 31 - 2));
 
 export function failureWords(failure: ApiFailure): string {
@@ -47,17 +44,15 @@ export class CustomPanel {
   private readonly drafts = new ClimbDrafts();
   private readonly deps: MakeDeps;
   private readonly profile: { current: GuestProfileModel | null } = { current: null };
-  private readonly selectTab: (index: number) => void;
-  private tab = MINE;
 
+  // draftId: back from a test-play, so that draft's editor opens again.
   constructor(
     private readonly world: WorldContent,
-    back: CustomReturn | undefined,
+    draftId: string | undefined,
     private readonly hooks: CustomPanelHooks,
   ) {
-    const copy = CUSTOM_CLIMBS.copy;
     this.deps = { rules: placementRules(world), reach: climbReach(), treats: TREATS.placement, reachParams: reachParamsFromConfig() };
-    this.panel = new OnlinePanel(copy.title, world.name, hooks.onClosed);
+    this.panel = new OnlinePanel(CUSTOM_CLIMBS.copy.title, world.name, hooks.onClosed);
     if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
     const isField = (event: Event) => event.target instanceof HTMLInputElement;
     this.panel.body.addEventListener('focusin', (event) => {
@@ -66,70 +61,13 @@ export class CustomPanel {
     this.panel.body.addEventListener('focusout', (event) => {
       if (isField(event)) hooks.onTyping?.(false);
     });
-    this.tab = back?.tab === 'make' ? MAKE : MINE;
-    this.selectTab = this.panel.tabs([copy.tabMine, copy.tabMake], (i) => {
-      this.tab = i;
-      if (i === MINE) void this.showMine();
-      else this.showDrafts();
-    }, this.tab);
-    const draft = back?.draftId ? this.drafts.get(back.draftId) : null;
-    if (this.tab === MAKE && draft) this.showEditor(draft);
-    else if (this.tab === MAKE) this.showDrafts();
-    else void this.showMine(back?.cleared ? copy.cleared : undefined);
+    const draft = draftId ? this.drafts.get(draftId) : null;
+    if (draft) this.showEditor(draft);
+    else this.showDrafts();
   }
 
   close(): void {
     this.panel.close();
-  }
-
-  // ---- MY CLIMBS ----
-
-  private async showMine(message?: string): Promise<void> {
-    const copy = CUSTOM_CLIMBS.copy;
-    this.panel.note(copy.loading);
-    const result = await getMyClimbs();
-    if (this.panel.isClosed || this.tab !== MINE) return;
-    if (!result.ok) return this.panel.note(failureWords(result.failure), () => void this.showMine(message));
-    const climbs = (result.value ?? []).filter((c) => c.baseWorldId === this.world.id);
-    const parts: HTMLElement[] = [];
-    if (message) parts.push(el('div', 'note', message));
-    if (climbs.length === 0) parts.push(el('div', 'note', copy.noClimbs));
-    for (const climb of climbs) parts.push(this.climbRow(climb));
-    this.panel.body.replaceChildren(...parts);
-  }
-
-  private climbRow(climb: CustomClimbModel): HTMLElement {
-    const copy = CUSTOM_CLIMBS.copy;
-    const row = el('div', 'row');
-    const who = el('div', 'who');
-    who.append(el('div', 'name', climb.name ?? ''));
-    const facts = [climb.visibility === 'public' ? copy.public : copy.private, copy.floors(climb.floors ?? 0)];
-    if (climb.pass) facts.push(copy.pass(climb.pass));
-    who.append(el('div', 'small', facts.join(' · ')), el('div', 'small', copy.states[climbState(climb)]));
-    row.append(who);
-    const version = versionToPlay(climb);
-    if (version !== null && climb.climbId) {
-      const status = el('div', 'small');
-      const play = el('button', '', copy.play);
-      play.addEventListener('click', () => void this.play(climb.climbId!, version, play, status));
-      row.append(play);
-      who.append(status);
-    }
-    return row;
-  }
-
-  private async play(climbId: string, version: number, button: HTMLButtonElement, status: HTMLElement): Promise<void> {
-    button.disabled = true;
-    status.textContent = CUSTOM_CLIMBS.copy.loading;
-    const result = await getClimbVersion(climbId, version);
-    if (this.panel.isClosed) return;
-    button.disabled = false;
-    if (!result.ok) return this.say(status, failureWords(result.failure), true);
-    const climb = result.value?.climb as Climb | undefined;
-    const board = result.value?.boardWorldId;
-    // The API checked its format when it was uploaded; checked again here, as anything from outside.
-    if (!climb || !board || uploadProblems(climb, this.world.id).length) return this.say(status, CUSTOM_CLIMBS.copy.badClimb, true);
-    this.hooks.onPlay({ mode: 'atlas', climb, custom: { climbId, version, boardWorldId: board } });
   }
 
   // ---- MAKE A CLIMB: the drafts ----
@@ -343,9 +281,8 @@ export class CustomPanel {
     button.disabled = false;
     if (!result.ok) return this.say(status, failureWords(result.failure), true);
     this.drafts.remove(draft.id);
-    this.tab = MINE;
-    this.selectTab(MINE);
-    void this.showMine(copy.created);
+    this.close();
+    this.hooks.onCreated();
   }
 
   private confirmCost(): Promise<boolean> {

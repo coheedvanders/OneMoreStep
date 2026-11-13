@@ -97,7 +97,7 @@ Decided for 2b (owner, 2026-11-12): lists **new** and **most cleared** now (top 
 
 ### Phase 3: the climb maker in the game (touch)
 
-Decided (owner, 2026-11-13): a **CUSTOM** button on world selection beside ATLAS and ENDLESS, shown once that world's atlas is found, opening a Custom panel (My climbs and MAKE A CLIMB; Phase 4 adds Find); the maker sets **floors and treats per stage** (the world's stages; platform and danger types from each stage's own lists), with GENERATE, GENERATE AGAIN and REGENERATE FLOORS; **phrases and touch edits come later**; **3 drafts** on the device; treats collected in a custom climb **count, with a lower cap** than official climbs (temporary value).
+Decided (owner, 2026-11-13): a **CUSTOM CHALLENGE** tile on world selection beside ATLAS and ENDLESS, locked until that world's atlas is found, opening its own screen: back, **CREATE** (the maker) and a card per climb of the player's (title, floors, state and clears; a video sometimes on picking one, the banner at the bottom; Phase 4 adds other players' climbs); the maker sets **floors and treats per stage** (the world's stages; platform and danger types from each stage's own lists), with GENERATE, GENERATE AGAIN and REGENERATE FLOORS; **phrases and touch edits come later**; **3 drafts** on the device; treats collected in a custom climb **count, with a lower cap** than official climbs (temporary value).
 
 The World Builder stays the owner's desktop tool. Players get a simpler maker built on the same shared generator and placement rules.
 - Pick the base world, then a stage table (floors per stage, from the world's own platform and danger lists), Generate, Generate again for a new layout, regenerate a floor range.
@@ -108,7 +108,7 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - Built (2026-11-13, Milestone 9z37; not committed): everything above except touch edits and phrases, checked locally in the browser and on AWS dev (the creator's clear published by the real Lambda). Left for "done": a climb played to the top on the phone.
 
 ### Phase 4: finding and playing custom climbs
-- World selection gets a **Custom** card: search by name, lists (top rated, most cleared, new), the player's own climbs.
+- The Custom Challenge screen (Phase 3) gets: search by name, lists (top rated, most cleared, new), the player's own climbs.
 - A climb's page: name, creator, base world, floors, clears, rating, reactions, its leaderboard, ENTER (25) or PLAY (already entered), and a pin to favourite it.
 - Private climbs: opened by their link or QR, then the pass (a QR can carry both); the owner's page shows the pass with REGENERATE and a public/private switch.
 - Favourites first on the Custom card.

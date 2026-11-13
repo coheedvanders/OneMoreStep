@@ -17,17 +17,22 @@ export const CUSTOM_CLIMBS = {
   storeEvery: 100,
   // The world's width in px (the API checks platforms lie within it).
   worldWidth: 720,
-  // The CUSTOM button over the ATLAS and ENDLESS tiles: the selection screens' button, smaller,
-  // and its gap above the tiles in logical px (TEMPORARY).
-  buttonScale: 0.62,
-  buttonGap: 16,
+  // The Custom Challenge screen (owner, 2026-11-13; TEMPORARY look): the top bar, then one card per
+  // climb (a player has at most 3), in logical px.
+  screen: { barHeight: 96, backSize: 84, createWidth: 210, margin: 24, titleSize: 44, card: { width: 640, height: 230, gap: 26, radius: 14 } },
   copy: {
-    button: 'CUSTOM',
-    title: 'CUSTOM CLIMBS',
-    tabMine: 'MY CLIMBS',
-    tabMake: 'MAKE A CLIMB',
+    // World selection's third tile and the screen it opens.
+    tile: 'CUSTOM\nCHALLENGE',
+    tileHint: 'Make your own climbs',
+    tileLocked: 'Find the atlas first',
+    tileOffline: 'Needs the internet',
+    screenTitle: 'CUSTOM CHALLENGE',
+    createButton: 'CREATE',
+    title: 'MAKE A CLIMB',
     loading: 'Loading…',
-    noClimbs: 'You have no climbs yet. Make one in MAKE A CLIMB.',
+    noClimbs: 'No climbs yet. Tap CREATE to make one.',
+    tryAgain: 'Tap here to try again.',
+    clears: (n: number) => `${n} ${n === 1 ? 'clear' : 'clears'}`,
     offline: 'Custom climbs need the internet.',
     states: {
       pending: 'Play it to the top to publish it.',
