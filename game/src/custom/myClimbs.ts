@@ -62,3 +62,7 @@ export function mineList(own: readonly CustomClimbModel[], pinned: readonly Cust
   }
   return out;
 }
+
+// A custom climb's board id (`<climbId>-v<n>`). Its board follows the climb's access, so the game
+// sends the player's ids with it; official boards go without (owner, 2026-11-12; API 2026-11-14).
+export const isCustomBoard = (worldId: string) => /^u-[a-z0-9]+-v[1-9][0-9]*$/.test(worldId);

@@ -1215,9 +1215,9 @@ export class IssueClient implements IIssueClient {
 
 export interface ILeaderboardClient {
 
-    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
+    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
 
-    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
+    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel>;
 }
 
 export class LeaderboardClient implements ILeaderboardClient {
@@ -1230,7 +1230,7 @@ export class LeaderboardClient implements ILeaderboardClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
+    getAtlas(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
         let url_ = this.baseUrl + "/v1/leaderboards/atlas?";
         if (worldId === undefined || worldId === null)
             throw new Error("The parameter 'worldId' must be defined and cannot be null.");
@@ -1240,11 +1240,14 @@ export class LeaderboardClient implements ILeaderboardClient {
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
         if (cursor !== undefined && cursor !== null)
             url_ += "cursor=" + encodeURIComponent("" + cursor) + "&";
+        if (userId !== undefined && userId !== null)
+            url_ += "userId=" + encodeURIComponent("" + userId) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
             method: "GET",
             headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
                 "Accept": "application/json"
             }
         };
@@ -1264,6 +1267,20 @@ export class LeaderboardClient implements ILeaderboardClient {
             result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
             });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
         } else if (status === 200) {
             return response.text().then((_responseText) => {
             let result200: any = null;
@@ -1279,7 +1296,7 @@ export class LeaderboardClient implements ILeaderboardClient {
         return Promise.resolve<ResponseBaseModelOfLeaderboardModel>(null as any);
     }
 
-    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
+    getEndless(worldId: string, pageSize: number | null | undefined, cursor: string | null | undefined, userId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfLeaderboardModel> {
         let url_ = this.baseUrl + "/v1/leaderboards/endless?";
         if (worldId === undefined || worldId === null)
             throw new Error("The parameter 'worldId' must be defined and cannot be null.");
@@ -1289,11 +1306,14 @@ export class LeaderboardClient implements ILeaderboardClient {
             url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
         if (cursor !== undefined && cursor !== null)
             url_ += "cursor=" + encodeURIComponent("" + cursor) + "&";
+        if (userId !== undefined && userId !== null)
+            url_ += "userId=" + encodeURIComponent("" + userId) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
             method: "GET",
             headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
                 "Accept": "application/json"
             }
         };
@@ -1312,6 +1332,20 @@ export class LeaderboardClient implements ILeaderboardClient {
             let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
             result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
             return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
             });
         } else if (status === 200) {
             return response.text().then((_responseText) => {
@@ -2752,7 +2786,7 @@ export interface ICreateIssueDTO {
 export class ResponseBaseModelOfLeaderboardModel implements IResponseBaseModelOfLeaderboardModel {
     isSuccess?: boolean;
     message?: string;
-    result?: LeaderboardModel | null;
+    result?: LeaderboardModel;
 
     constructor(data?: IResponseBaseModelOfLeaderboardModel) {
         if (data) {
@@ -2790,7 +2824,7 @@ export class ResponseBaseModelOfLeaderboardModel implements IResponseBaseModelOf
 export interface IResponseBaseModelOfLeaderboardModel {
     isSuccess?: boolean;
     message?: string;
-    result?: LeaderboardModel | null;
+    result?: LeaderboardModel;
 }
 
 export class LeaderboardModel implements ILeaderboardModel {

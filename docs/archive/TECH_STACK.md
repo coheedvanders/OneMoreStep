@@ -882,3 +882,7 @@ Temporary: app ID `com.onemorestepatlas.game`, portrait lock, debug APK.
 ## Superseded 2026-11-13: §7 Online: custom climbs before the maker
 
 - **Custom climbs (Phase 2a, 2026-11-12):** API only for now (`api-contract.md` "Custom climbs"); the game has the regenerated `CustomClimbClient` and `ClimbClient` and the phrase list `game/content/phrases.json` (`tests/phrases.test.ts`), whose ids must match the API's `CustomClimbs:PhraseIds`. Slice 2b (2026-11-12) adds lists, search and favourites to the client. Nothing in the game calls them until the maker and the Custom card (Phases 3 and 4).
+
+## Superseded 2026-11-14: private climb boards
+
+Custom climbs (Phase 4): The API's board route checks no access, so a private climb's board can be read by anyone who knows its id.

@@ -8,7 +8,7 @@ import { validateWorld } from '../shared/src/content/schema.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
-import { boardWorldId, climbAction, climbCode, climbState, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
+import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
@@ -140,4 +140,10 @@ test('a climb from the API plays without its phrases until the game shows them',
   const withPhrases = { ...official, texts: [{ ...official.texts[0], text: 'enc-01' }] };
   assert.deepEqual(climbForPlaying(withPhrases, 'the-sprout-trail')?.texts, []);
   assert.equal(climbForPlaying(withPhrases, 'another-world'), null, 'another world is refused');
+});
+
+test('only a custom climb\'s board sends the player\'s ids', () => {
+  assert.equal(isCustomBoard(boardWorldId('u-k7p2qx9mab12', 3)), true);
+  assert.equal(isCustomBoard('the-sprout-trail'), false);
+  assert.equal(isCustomBoard('u-k7p2qx9mab12-v0'), false);
 });

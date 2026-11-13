@@ -1174,3 +1174,7 @@ Decision log, Custom climbs (2026-11-12): entries removed from the game (no crea
 Decision log, Custom climbs Phase 3: ... no leaderboard button on a custom climb's game over until Phase 4: mine (temporary).
 
 Milestone 9z37: Not committed.
+
+## Superseded 2026-11-14: private climb boards
+
+Milestone 9z38: - [ ] Open: the API's board route doesn't check access, so a private climb's board is readable by anyone with its id (not shown in the game without access).

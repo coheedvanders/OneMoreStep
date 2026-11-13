@@ -2,6 +2,7 @@ import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
 import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, EnterCustomClimbDTO, FavoriteClient, UpdateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
+import { isCustomBoard } from '../custom/myClimbs.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
@@ -290,7 +291,9 @@ export async function getRunStatus(runId: string): Promise<ApiResult<RunModel | 
 export async function getLeaderboard(type: WorldType, worldId: string, cursor?: string | null): Promise<ApiResult<LeaderboardModel | null>> {
   if (!operationUrl) return NOT_READY;
   const { leaderboard } = ONLINE.pageSize;
-  const result = await boards((c) => (type === 'Atlas' ? c.getAtlas(worldId, leaderboard, cursor) : c.getEndless(worldId, leaderboard, cursor)));
+  // A private custom climb's board answers only players who can open the climb.
+  const me = isCustomBoard(worldId) ? identity() : null;
+  const result = await boards((c) => (type === 'Atlas' ? c.getAtlas(worldId, leaderboard, cursor, me?.userId, me?.device) : c.getEndless(worldId, leaderboard, cursor, me?.userId, me?.device)));
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
