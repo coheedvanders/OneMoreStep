@@ -105,7 +105,7 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - Simple edits by touch, a later step if needed: remove or move a platform, place a treat.
 - Drafts saved on the device; Create pays 1,500 and uploads; then the creator plays it for real to publish.
 - Done when: a climb made, test-played, created, cleared and published on the phone.
-- Built (2026-11-13, Milestone 9z37; not committed): everything above except touch edits and phrases, checked locally in the browser. Left for "done": the creator's clear published by the real Lambda, on the phone against AWS dev.
+- Built (2026-11-13, Milestone 9z37; not committed): everything above except touch edits and phrases, checked locally in the browser and on AWS dev (the creator's clear published by the real Lambda). Left for "done": a climb played to the top on the phone.
 
 ### Phase 4: finding and playing custom climbs
 - World selection gets a **Custom** card: search by name, lists (top rated, most cleared, new), the player's own climbs.
