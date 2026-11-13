@@ -1,6 +1,7 @@
 import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
-import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
+import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, EnterCustomClimbDTO, FavoriteClient, UpdateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
+import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import { Capacitor } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
@@ -31,6 +32,7 @@ const issues = <T>(use: (client: IssueClient) => Promise<T>) => callApi((http) =
 const wallets = <T>(use: (client: WalletClient) => Promise<T>) => callApi((http) => new WalletClient(operationUrl, http), send, use);
 const climbs = <T>(use: (client: ClimbClient) => Promise<T>) => callApi((http) => new ClimbClient(operationUrl, http), send, use);
 const myClimbsApi = <T>(use: (client: CustomClimbClient) => Promise<T>) => callApi((http) => new CustomClimbClient(operationUrl, http), send, use);
+const favorites = <T>(use: (client: FavoriteClient) => Promise<T>) => callApi((http) => new FavoriteClient(operationUrl, http), send, use);
 
 const NOT_READY = { ok: false, failure: { kind: 'temporary' } } as const;
 
@@ -318,5 +320,70 @@ export async function getClimbVersion(climbId: string, version: number): Promise
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
+// Finding and playing other players' climbs (owner, 2026-11-14; Phase 4). The lists and search
+// are public; the rest need the guest. Pass back nextCursor; null means the last page.
+export type ClimbPage = { climbs: CustomClimbModel[]; nextCursor: string | null };
+
+const asPage = (value: { result?: { climbs?: CustomClimbModel[]; nextCursor?: string | null } } | null | undefined): ClimbPage => ({ climbs: value?.result?.climbs ?? [], nextCursor: value?.result?.nextCursor ?? null });
+
+export async function listClimbs(sort: 'new' | 'cleared', cursor?: string | null): Promise<ApiResult<ClimbPage>> {
+  if (!operationUrl) return NOT_READY;
+  const result = await climbs((c) => c.listClimbs(sort, CUSTOM_CLIMBS.listPageSize, cursor));
+  return result.ok ? { ok: true, value: asPage(result.value) } : result;
+}
+
+export async function searchClimbs(name: string, cursor?: string | null): Promise<ApiResult<ClimbPage>> {
+  if (!operationUrl) return NOT_READY;
+  const result = await climbs((c) => c.searchClimbs(name, CUSTOM_CLIMBS.listPageSize, cursor));
+  return result.ok ? { ok: true, value: asPage(result.value) } : result;
+}
+
+// One climb as this player sees it (access, favourite, and the pass if theirs).
+export async function getClimb(climbId: string): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await climbs((c) => c.getClimb(climbId, me.userId, me.device)));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
+// Public: 25 treats, or the day's free entry, taken by the server; private: the pass, free. The
+// device reads the server's balance again afterwards (it can't know which one was used).
+export async function enterClimb(climbId: string, pass?: string | null): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.enterClimb(me.userId, climbId, me.device, new EnterCustomClimbDTO({ pass: pass ?? null }))));
+  if (!result.ok) return result;
+  sync?.refreshWallet();
+  return { ok: true, value: result.value?.result ?? null };
+}
+
+export async function getFavoriteClimbs(): Promise<ApiResult<CustomClimbModel[]>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await favorites((c) => c.getFavorites(me.userId, me.device)));
+  return result.ok ? { ok: true, value: result.value?.result?.climbs ?? [] } : result;
+}
+
+export async function setFavoriteClimb(climbId: string, pinned: boolean): Promise<ApiResult<unknown>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  return noteGuestFailure(await favorites((c) => (pinned ? c.pinClimb(me.userId, climbId, me.device) : c.unpinClimb(me.userId, climbId, me.device))));
+}
+
+// The owner's own: a new pass (private only), or public/private (public goes to review).
+export async function newClimbPass(climbId: string): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.newPass(me.userId, climbId, me.device)));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
+export async function setClimbVisibility(climbId: string, visibility: 'public' | 'private'): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.updateClimb(me.userId, climbId, me.device, new UpdateCustomClimbDTO({ visibility }))));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
 // Dev-server-only hook for checks in the browser (never in builds).
-if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState, getMyClimbs, getClimbVersion };
+if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState, getMyClimbs, getClimbVersion, listClimbs, searchClimbs, getClimb, enterClimb, getFavoriteClimbs, setFavoriteClimb, newClimbPass, setClimbVisibility };

@@ -8,7 +8,7 @@ own milestone in `DEVELOPMENT_PLAN.md`, built and tested one at a time. The API 
 ## What it is
 
 Players make their own **climbs** in an existing world (The Sprout Trail first) and publish
-them. Others find them by name, link or QR, pay a small entry fee, play as often as they like,
+them. Others find them by name or link, pay a small entry fee, play as often as they like,
 rate them, react with preset lore phrases and race a leaderboard for each climb.
 
 "Custom world" means a custom climb: a world is art (backgrounds, platforms, music, measured
@@ -39,7 +39,7 @@ sizes) and players can't upload art (no uploads, owner, 2026-11-04).
 ## Decisions still open (needed before building)
 
 1. **Audience:** decided (option A, above). Still before release: the privacy policy, terms and Play's Data safety form updated for player-made climbs.
-2. **Entry fee:** decided (owner, 2026-11-12): the 25 treats are **removed** from the game, none to the creator.
+2. **Entry fee:** decided (owner, 2026-11-14, replacing the removal of 2026-11-12): a public climb **still costs 25 treats** to enter, or the player's one free entry a day, as the API does; none to the creator. Private climbs: free with the pass.
 3. **New climbs:** decided (owner, 2026-11-12): **one free entry a day** per player, on any climb. Recommended: by the server's UTC day, not used up on a climb the player already entered or owns.
 4. **Text objects:** decided (owner, 2026-11-12): **preset phrases only**, from a fixed list the game ships, stored by id, in three types. The owner asked for a list from the lore; this draft is mine, for the owner's OK:
 
@@ -105,16 +105,17 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - Simple edits by touch, a later step if needed: remove or move a platform, place a treat.
 - Drafts saved on the device; Create pays 1,500 and uploads; then the creator plays it for real to publish.
 - Done when: a climb made, test-played, created, cleared and published on the phone.
-- Built (2026-11-13, Milestone 9z37; not committed): everything above except touch edits and phrases, checked locally in the browser and on AWS dev (the creator's clear published by the real Lambda). Left for "done": a climb played to the top on the phone.
+- Built (2026-11-13, Milestone 9z37; committed on dev): everything above except touch edits and phrases, checked locally in the browser and on AWS dev (the creator's clear published by the real Lambda). Left for "done": a climb played to the top on the phone.
 
 ### Phase 4: finding and playing custom climbs
 - The Custom Challenge screen (Phase 3) gets: search by name, lists (top rated, most cleared, new), the player's own climbs.
 - A climb's page: name, creator, base world, floors, clears, rating, reactions, its leaderboard, ENTER (25) or PLAY (already entered), and a pin to favourite it.
-- Private climbs: opened by their link or QR, then the pass (a QR can carry both); the owner's page shows the pass with REGENERATE and a public/private switch.
+- Private climbs: opened by their climb code and pass (owner, 2026-11-14: no QR; links later); the owner's page shows the pass with REGENERATE and a public/private switch.
 - Favourites first on the Custom card.
-- Share: the existing Share button's sheet with a link; a QR shown on the climb's page. Links open the app at the climb (Android App Links, which needs `assetlinks.json` on the owner's domain).
+- Share: the existing Share button's sheet with a link (no QR). Links open the app at the climb (Android App Links, which needs `assetlinks.json` on the owner's domain).
 - Playing: `ClimbScene` loads the climb from the API (kept on the device after the first load), atlas rules: reaching the top is a clear.
-- Done when: found by name, link and QR on the phone; entry charged once; unlimited retries; a clear counted on the board.
+- Done when: found by name and link on the phone; entry charged once; unlimited retries; a clear counted on the board.
+- Built (2026-11-14, Milestone 9z38; committed on dev): tabs MINE, NEW, MOST CLEARED and FIND; a climb's page (PLAY, ENTER, the pass, PIN, its board; the creator's code, pass, NEW PASS, public/private); private climbs by climb code and pass; the game over's board; checked locally in the browser. Left: links (`assetlinks.json` on the owner's domain), AWS dev, the phone.
 
 ### Phase 5: reactions and ratings
 - After a clear: rate 1–5 and pick a reaction (emotes and lore phrases such as a line from Baggus or Joji; the list is the owner's to write).
@@ -129,7 +130,7 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 
 ### Later, only if wanted
 - QR treat gifts between players in person, with a daily cap.
-- A creator's share of entries (not in the first version: entries are removed, owner, 2026-11-12).
+- A creator's share of entries (not in the first version, owner, 2026-11-12).
 - "Boost": spend treats to feature a climb for a week.
 - Custom endless climbs.
 

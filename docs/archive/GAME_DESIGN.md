@@ -1168,3 +1168,9 @@ Players see no climb screens until the maker (Phase 3).
 §10.3: **CUSTOM** over the tiles (owner, 2026-11-13) once the selected world's atlas is found and the game is online, opening the Custom panel (§14 "Custom climbs").
 
 §14: world selection's **CUSTOM** opens a panel with **MY CLIMBS** (this world's own climbs: public or private, the pass, its state, PLAY for the version waiting for the creator's clear or the live one) and **MAKE A CLIMB**. A custom climb's top returns to MY CLIMBS (no atlas book).
+
+## Superseded 2026-11-14: custom climbs, before Phase 4
+
+§14 "Custom climbs": `<` top left back to world selection, **CREATE** top right, then a card per climb of the player's in this world (the world's art, the name, floors, public or private with the pass, and the state with clears: "Play it to the top to publish it", "Waiting for review", "Live · 3 clears"); tapping a playable card plays the version waiting for the creator's clear or the live one, sometimes after a video like picking ATLAS or ENDLESS; the banner at the bottom. Other players' climbs come with Phase 4.
+
+§14 "Custom climbs": the game-over card has no leaderboard button on it until Phase 4 (temporary).

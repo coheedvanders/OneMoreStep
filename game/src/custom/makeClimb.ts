@@ -127,3 +127,11 @@ export function uploadProblems(climb: Climb, baseWorldId: string): string[] {
   if (new TextEncoder().encode(JSON.stringify(climb)).length > 64 * 1024) problems.push('over 64 KB');
   return problems;
 }
+
+// A climb from the API, ready to play (Phase 4, 2026-11-14): its phrases (texts, phrase ids the
+// API allows) are left out until the game shows phrases (TEMPORARY), then the same format rules
+// as uploading; null when it breaks them.
+export function climbForPlaying(climb: Climb, baseWorldId: string): Climb | null {
+  const playable = { ...climb, texts: [] };
+  return uploadProblems(playable, baseWorldId).length ? null : playable;
+}

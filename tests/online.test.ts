@@ -529,6 +529,7 @@ test('callApi: works out each failure, with or without the own body of the API',
   assert.equal(((await asFailure(400, failureBody('MESSAGE_CONTAINS_LINK'))) as { code?: string }).code, 'MESSAGE_CONTAINS_LINK');
   assert.equal((await asFailure(403, failureBody('DEVICE_MISMATCH'))).kind, 'mismatch');
   assert.equal((await asFailure(403, '{"message":"Forbidden"}')).kind, 'server', "the gateway's own 403");
+  assert.deepEqual(await asFailure(403, failureBody('PASS_WRONG')), { kind: 'forbidden', code: 'PASS_WRONG' }, "a custom climb's 403 keeps its code");
   assert.deepEqual(await asFailure(404, failureBody('USER_NOT_FOUND')), { kind: 'notFound', code: 'USER_NOT_FOUND' });
   assert.deepEqual(await asFailure(404, '{"message":"Not Found"}'), { kind: 'notFound' }, "the gateway's own 404");
   assert.equal((await asFailure(409, failureBody('USERNAME_TAKEN'))).kind, 'taken');

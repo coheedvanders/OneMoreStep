@@ -6,6 +6,8 @@ export interface CustomPlay {
   climbId: string;
   version: number;
   boardWorldId: string;
+  // The climb's name, for its board at the game over.
+  name?: string;
 }
 
 // Back to the Custom Challenge screen after a custom climb or a test-play.

@@ -8,7 +8,8 @@ import { validateWorld } from '../shared/src/content/schema.ts';
 import { assistedReach, momentumReach, riseFor, type PlacementReach } from '../shared/src/levels/placement.ts';
 import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
-import { climbState, versionToPlay } from '../game/src/custom/myClimbs.ts';
+import { boardWorldId, climbAction, climbCode, climbState, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
+import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
@@ -101,4 +102,42 @@ test('my climbs: what each shows, and which version PLAY plays', () => {
   assert.equal(versionToPlay({ playableVersion: 2 }), 2);
   assert.equal(climbState({ playableVersion: 2, pendingVersion: 3 }), 'pending', 'a new version waits for its clear');
   assert.equal(versionToPlay({ playableVersion: 2, pendingVersion: 3 }), 3);
+});
+
+// Phase 4 (owner, 2026-11-14): other players' climbs.
+test('a climb page offers PLAY, ENTER or the pass by who is reading it', () => {
+  assert.deepEqual(climbAction({ isOwner: true, pendingVersion: 2, playableVersion: 1 }), { kind: 'play', version: 2 }, 'the creator plays the version waiting for their clear');
+  assert.deepEqual(climbAction({ isOwner: true, pendingVersion: null, playableVersion: null }), { kind: 'none' }, 'in review');
+  assert.deepEqual(climbAction({ visibility: 'public', playableVersion: 3, pendingVersion: 4, hasAccess: false }), { kind: 'enter' }, 'a public climb not entered');
+  assert.deepEqual(climbAction({ visibility: 'public', playableVersion: 3, pendingVersion: 4, hasAccess: true }), { kind: 'play', version: 3 }, 'others play the live version, never the pending one');
+  assert.deepEqual(climbAction({ visibility: 'private', playableVersion: 1, hasAccess: false }), { kind: 'pass' });
+  assert.deepEqual(climbAction({ visibility: 'private', playableVersion: 1, hasAccess: true }), { kind: 'play', version: 1 });
+  assert.deepEqual(climbAction({ visibility: 'public', playableVersion: null, hasAccess: true }), { kind: 'none' });
+  assert.equal(boardWorldId('u-abc', 2), 'u-abc-v2');
+});
+
+test('a climb code is shown in capitals and read back leniently', () => {
+  assert.equal(climbCode('u-k7p2qx9mab12'), 'U-K7P2QX9MAB12');
+  assert.equal(readClimbCode('U-K7P2QX9MAB12'), 'u-k7p2qx9mab12');
+  assert.equal(readClimbCode(' u-k7p2 qx9mab12 '), 'u-k7p2qx9mab12', 'spaces dropped');
+  assert.equal(readClimbCode('k7p2qx9mab12'), 'u-k7p2qx9mab12', 'the u- added');
+  assert.equal(readClimbCode(''), null);
+  assert.equal(readClimbCode('u-'), null);
+  assert.equal(readClimbCode('u-k7p2/../x'), null);
+});
+
+test('MINE: pinned climbs of this world first, then the player\'s own, each once', () => {
+  const c = (climbId: string, baseWorldId = 'w') => ({ climbId, baseWorldId }) as CustomClimbModel;
+  const own = [c('a'), c('b'), c('x', 'other')];
+  const pinned = [c('p'), c('b'), c('q', 'other')];
+  assert.deepEqual(mineList(own, pinned, 'w').map((x) => x.climbId), ['p', 'b', 'a']);
+  assert.deepEqual(mineList([], [], 'w'), []);
+});
+
+test('a climb from the API plays without its phrases until the game shows them', async () => {
+  const { climbForPlaying } = await import('../game/src/custom/makeClimb.ts');
+  const official = JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/climb/the-sprout-trail-atlas-climb01.json', import.meta.url), 'utf8'));
+  const withPhrases = { ...official, texts: [{ ...official.texts[0], text: 'enc-01' }] };
+  assert.deepEqual(climbForPlaying(withPhrases, 'the-sprout-trail')?.texts, []);
+  assert.equal(climbForPlaying(withPhrases, 'another-world'), null, 'another world is refused');
 });

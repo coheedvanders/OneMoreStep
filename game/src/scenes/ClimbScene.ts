@@ -1652,8 +1652,8 @@ export class ClimbScene extends Phaser.Scene {
         newBest: keepsRecords && state.isNewBest,
         pet: this.pet.petId,
         treat: this.itemArt.treat,
-        // Not on a custom climb yet: its own board comes with Phase 4 (TEMPORARY).
-        boards: !this.practice && !this.data_.custom && onlineEnabled(),
+        // A custom climb's is its version's own board (Phase 4, 2026-11-14).
+        boards: !this.practice && onlineEnabled(),
       });
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
@@ -1684,6 +1684,11 @@ export class ClimbScene extends Phaser.Scene {
   private openBoards(): void {
     if (this.boardsPanel) return;
     const world = currentWorld();
+    const custom = this.data_.custom;
+    if (custom) {
+      this.boardsPanel = new LeaderboardPanel(custom.boardWorldId, custom.name ?? world.name, () => (this.boardsPanel = undefined), 'Atlas');
+      return;
+    }
     this.boardsPanel = new LeaderboardPanel(world.id, world.name, () => (this.boardsPanel = undefined), this.mode === 'endless' ? 'Endless' : 'Atlas');
   }
 

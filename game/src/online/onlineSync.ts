@@ -88,6 +88,13 @@ export class OnlineSync {
     this.kick();
   }
 
+  // The server's balance changed by something other than this device's events (entering a
+  // custom climb): read it again on the next run, once nothing is waiting.
+  refreshWallet(): void {
+    this.walletCheckedFor = null;
+    this.kick();
+  }
+
   kick(): void {
     if (this.running) {
       this.again = true;

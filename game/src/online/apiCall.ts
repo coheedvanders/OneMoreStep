@@ -8,6 +8,7 @@ export type ApiFailure =
   | { kind: 'invalid'; message: string | null; code?: string } // 400: fix the input, don't retry
   | { kind: 'mismatch' } // 403 DEVICE_MISMATCH: this device doesn't own the user
   | { kind: 'notFound'; code?: string } // 404: USER_NOT_FOUND, RUN_NOT_FOUND, or the gateway's own with no code
+  | { kind: 'forbidden'; code: string } // any other 403 with an error code: a custom climb's PASS_WRONG and the like
   | { kind: 'taken' } // 409 USERNAME_TAKEN
   | { kind: 'deletionPending' } // 409 DELETION_PENDING: this device's old guest is still going. Wait; the name is fine
   | { kind: 'termsOutdated' } // 409 TERMS_VERSION_MISMATCH: show the current terms again
@@ -44,6 +45,8 @@ export function classifyFailure(status: number | null, retryAfter: string | null
   if (status === 413) return { kind: 'invalid', message: null, code: 'REQUEST_TOO_LARGE' };
   if (status === 404) return { kind: 'notFound', ...(code ? { code } : {}) };
   if (status === 403 && code === 'DEVICE_MISMATCH') return { kind: 'mismatch' };
+  // A custom climb's PASS_WRONG, PASS_REQUIRED, NO_ACCESS, NOT_OWNER; the gateway's own 403 has no code.
+  if (status === 403 && code) return { kind: 'forbidden', code };
   if (status === 409) {
     if (code === 'USERNAME_TAKEN') return { kind: 'taken' };
     if (code === 'DELETION_PENDING') return { kind: 'deletionPending' };

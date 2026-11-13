@@ -1166,3 +1166,11 @@ Work brief for Parts 2 and 2b: `docs/api-handover-2026-11-04.md`.
 ## Superseded 2026-11-04: the Android upgrade, before it was done
 
 - [ ] Android: Capacitor 8 and `@capacitor-community/admob` 8, API 36; needs JDK 21 and Android SDK 36 on this PC (now JDK 17, SDK 34). The whole game and every ad placement rechecked on the phone.
+
+## Superseded 2026-11-14: custom climbs, the entry fee and Phase 3 notes
+
+Decision log, Custom climbs (2026-11-12): entries removed from the game (no creator share), one free entry a day,
+
+Decision log, Custom climbs Phase 3: ... no leaderboard button on a custom climb's game over until Phase 4: mine (temporary).
+
+Milestone 9z37: Not committed.
