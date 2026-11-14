@@ -22,6 +22,8 @@ export const CUSTOM_CLIMBS = {
   listPageSize: 20,
   searchMin: 2,
   entryCost: 25,
+  // Phase 5 (owner, 2026-11-12): ratings before the average shows (the API's MIN_RATINGS_SHOWN).
+  minRatings: 5,
   // The Custom Challenge screen (owner, 2026-11-13; TEMPORARY look): the top bar, then one card per
   // climb (a player has at most 3), in logical px.
   // Phase 4 (2026-11-14) adds FIND beside CREATE, the tab row under the title, and a list that
@@ -99,9 +101,13 @@ export const CUSTOM_CLIMBS = {
       NOT_OWNER: 'Only its creator can do that.',
       NOT_PRIVATE: 'Only a private climb has a pass.',
       TOO_MANY_FAVORITES: 'You have 20 pinned climbs. Unpin one first.',
+      NOT_CLEARED: 'Your clear is still on its way. Try again in a moment.',
+      OWN_CLIMB: 'You can’t rate your own climb.',
+      REACTION_UNKNOWN: 'That reaction isn’t available. Pick another.',
     } as Record<string, string>,
     // Phase 4 (owner, 2026-11-14): the tabs, FIND and a climb's page.
-    tabs: ['MINE', 'NEW', 'MOST CLEARED'],
+    // TOP RATED added in Phase 5 (2026-11-14); the long ones on two lines to fit four in a row.
+    tabs: ['MINE', 'NEW', 'MOST\nCLEARED', 'TOP\nRATED'],
     findButton: 'FIND',
     more: 'MORE',
     noneListed: 'No climbs here yet.',
@@ -140,6 +146,22 @@ export const CUSTOM_CLIMBS = {
     publicConfirm: 'Make it public? It goes to review first: until it is approved nobody can play it, you included, and its pass stops working.',
     privateConfirm: 'Make it private? It leaves the lists and gets a new pass; players already in keep it.',
     yes: 'YES',
+    // Phase 5 (owner, 2026-11-14): ratings and reactions.
+    rating: (average: number, count: number) => `★ ${average.toFixed(1)} · ${count} ${count === 1 ? 'rating' : 'ratings'}`,
+    cardRating: (average: number) => `★ ${average.toFixed(1)}`,
+    fewRatings: (count: number, needed: number) => (count ? `${count} of ${needed} ratings so far` : 'No ratings yet'),
+    reactionsTitle: 'Reactions',
+    rate: 'RATE IT',
+    changeRating: 'CHANGE YOUR RATING',
+    yourRating: (stars: number) => `Your rating: ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`,
+    rateTitle: 'HOW WAS IT?',
+    rateStars: 'Tap the stars.',
+    rateReaction: 'Pick a reaction (or none).',
+    rateNoReaction: 'No reaction',
+    rateSend: 'SEND',
+    ratePickStars: 'Pick 1 to 5 stars first.',
+    rated: 'Thanks for rating!',
+    starLabel: (n: number) => `${n} ${n === 1 ? 'star' : 'stars'}`,
     nameRule: 'Use 3 to 24 letters, digits, spaces and \' ! -.',
     floorsRule: 'Give the stages 50 to 500 floors in all.',
     regenerateRule: 'Pick floors inside the climb, the lower one first.',

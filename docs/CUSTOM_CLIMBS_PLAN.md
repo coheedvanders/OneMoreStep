@@ -121,6 +121,8 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - After a clear: rate 1–5 and pick a reaction (emotes and lore phrases such as a line from Baggus or Joji; the list is the owner's to write).
 - The climb's page shows the counts of each reaction and the average rating (from 5 ratings).
 - Done when: on the phone and by API test.
+- Decided (owner, 2026-11-14, "go now" on the recommended answers): the rating sheet opens on the climb's page after a clear (the screen goes back to that page), and RATE IT stays there; a rating can be changed any time (it replaces the old one); the creator can't rate their own climb; reactions aren't reported (a fixed list); a **TOP RATED** tab now, climbs with 5 ratings or more. The reaction list: 20 (`game/content/reactions.json`, `rx-01`–`rx-20`): five emotes as words (no emote art) and lines from Adventure 1 by Boba, Baggus, Joji, Coral, Espi and Choco (Choco's added at the owner's ask).
+- Built (2026-11-14, Milestone 9z39; not committed): the API's rating route, `sort=rated`, the climb's rating, counts and the reader's own rating; the game's rating line, reactions, RATE IT sheet and TOP RATED tab. Left: the AWS dev check (after the owner deploys), the phone.
 
 ### Phase 6: safety and release
 - The audience decision applied (open decision 1).

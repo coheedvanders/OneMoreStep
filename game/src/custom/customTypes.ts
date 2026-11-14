@@ -16,4 +16,7 @@ export interface CustomReturn {
   draftId?: string;
   // A custom climb reached its top.
   cleared?: boolean;
+  // Which one (played for real), so the screen opens its page to rate it (Phase 5).
+  climbId?: string;
+  name?: string;
 }

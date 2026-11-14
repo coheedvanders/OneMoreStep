@@ -1,6 +1,6 @@
 import type { MyChange } from './leaderboardPages';
 import { AcceptTermsDTO, CreateReportDTO, RecoverGuestDTO, RegisterGuestDTO, UpdateCelebrationMessageDTO, UpdateProfileDTO, UpdateProfilePictureDTO, UpdateUsernameDTO, UserClient, type GuestProfileModel } from '../../../shared/src/services/GuestService.ts';
-import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, EnterCustomClimbDTO, FavoriteClient, UpdateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
+import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type RunHistoryModel, type RunModel, CreateIssueDTO, IssueClient, WalletClient, ImportWalletDTO, WalletEventsDTO, WalletEventDTO, ClimbClient, CustomClimbClient, CreateCustomClimbDTO, EnterCustomClimbDTO, FavoriteClient, UpdateCustomClimbDTO, RateCustomClimbDTO, type CustomClimbModel, type ClimbVersionModel } from '../../../shared/src/services/OperationService.ts';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import { isCustomBoard } from '../custom/myClimbs.ts';
 import { Capacitor } from '@capacitor/core';
@@ -329,7 +329,7 @@ export type ClimbPage = { climbs: CustomClimbModel[]; nextCursor: string | null 
 
 const asPage = (value: { result?: { climbs?: CustomClimbModel[]; nextCursor?: string | null } } | null | undefined): ClimbPage => ({ climbs: value?.result?.climbs ?? [], nextCursor: value?.result?.nextCursor ?? null });
 
-export async function listClimbs(sort: 'new' | 'cleared', cursor?: string | null): Promise<ApiResult<ClimbPage>> {
+export async function listClimbs(sort: 'new' | 'cleared' | 'rated', cursor?: string | null): Promise<ApiResult<ClimbPage>> {
   if (!operationUrl) return NOT_READY;
   const result = await climbs((c) => c.listClimbs(sort, CUSTOM_CLIMBS.listPageSize, cursor));
   return result.ok ? { ok: true, value: asPage(result.value) } : result;
@@ -388,5 +388,14 @@ export async function setClimbVisibility(climbId: string, visibility: 'public' |
   return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
 }
 
+// Phase 5 (owner, 2026-11-14): 1–5 stars and a preset reaction (or none), after a clear; rating
+// again replaces it. Answers the climb with its new counts.
+export async function rateClimb(climbId: string, stars: number, reactionId: string | null): Promise<ApiResult<CustomClimbModel | null>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = noteGuestFailure(await myClimbsApi((c) => c.rateClimb(me.userId, climbId, me.device, new RateCustomClimbDTO({ stars, reactionId }))));
+  return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
+}
+
 // Dev-server-only hook for checks in the browser (never in builds).
-if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState, getMyClimbs, getClimbVersion, listClimbs, searchClimbs, getClimb, enterClimb, getFavoriteClimbs, setFavoriteClimb, newClimbPass, setClimbVisibility };
+if (import.meta.env.DEV) (window as unknown as { __online?: unknown }).__online = { getProfile, changeProfilePicture, changeUsername, changeCountry, changeCelebrationMessage, acceptTerms, reportPlayer, deleteMyData, getRunHistory, getRunStatus, getLeaderboard, reportRun, pendingRuns, onlineState, getMyClimbs, getClimbVersion, listClimbs, searchClimbs, getClimb, enterClimb, getFavoriteClimbs, setFavoriteClimb, newClimbPass, setClimbVisibility, rateClimb };

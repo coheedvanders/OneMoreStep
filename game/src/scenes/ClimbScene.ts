@@ -1776,7 +1776,8 @@ export class ClimbScene extends Phaser.Scene {
   // Back to the Custom Challenge screen: a test-play to its draft in the maker.
   private customReturn(cleared: boolean): CustomReturn {
     if (this.data_.trial) return { draftId: this.data_.trial.draftId };
-    return { cleared };
+    const custom = this.data_.custom;
+    return cleared && custom ? { cleared, climbId: custom.climbId, name: custom.name } : { cleared };
   }
 
   private toggleSetting(id: SettingId, on: boolean): GameSettings {

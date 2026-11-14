@@ -33,8 +33,9 @@ import type { ClimbSceneData } from './ClimbScene';
 // sometimes shows a video first, like picking ATLAS or ENDLESS. The banner sits at the bottom.
 // Look and words TEMPORARY.
 
-type Tab = 'mine' | 'new' | 'cleared';
-const TABS: readonly Tab[] = ['mine', 'new', 'cleared'];
+type Tab = 'mine' | 'new' | 'cleared' | 'rated';
+// TOP RATED: Phase 5 (owner, 2026-11-14), climbs with 5 ratings or more.
+const TABS: readonly Tab[] = ['mine', 'new', 'cleared', 'rated'];
 // Room above the first card and below the last, so their frames are not cut by the list's edge.
 const LIST_PAD = 8;
 
@@ -144,6 +145,8 @@ export class CustomClimbsScene extends Phaser.Scene {
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
       this.ready = true;
       if (data?.draftId) this.openMaker(data.draftId);
+      // Back from reaching a climb's top: its page, with the rating sheet (Phase 5).
+      else if (data?.cleared && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel, true);
     });
   }
 
@@ -153,7 +156,10 @@ export class CustomClimbsScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(fill, 1).fillRoundedRect(-width / 2, -height / 2, width, height, height / 2);
     g.lineStyle(5, 0xfff6e6, 1).strokeRoundedRect(-width / 2, -height / 2, width, height, height / 2);
-    const words = this.add.text(0, 0, label, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${size}px`, color: '#ffffff', stroke: OPENING.text.promptStroke, strokeThickness: 5 }).setOrigin(0.5, 0.55);
+    const words = this.add.text(0, 0, label, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${size}px`, color: '#ffffff', stroke: OPENING.text.promptStroke, strokeThickness: 5, align: 'center', lineSpacing: -4 }).setOrigin(0.5, 0.55);
+    // A label wider than its pill (four tabs in a row, Phase 5) is scaled down to fit.
+    const room = width - height / 2;
+    if (words.width > room) words.setScale(room / words.width);
     const button = this.add.container(0, 0, [g, words]).setDepth(5);
     button.setSize(width, height).setInteractive({ useHandCursor: true });
     return button;
@@ -248,7 +254,7 @@ export class CustomClimbsScene extends Phaser.Scene {
     );
   }
 
-  private openPage(climb: CustomClimbModel): void {
+  private openPage(climb: CustomClimbModel, justCleared = false): void {
     if (!this.ready || this.panel) return;
     const page = this.opened(
       new ClimbPage(
@@ -268,6 +274,7 @@ export class CustomClimbsScene extends Phaser.Scene {
           },
           onClosed: () => this.panelClosed(),
         },
+        justCleared,
       ),
     );
   }
@@ -317,7 +324,7 @@ export class CustomClimbsScene extends Phaser.Scene {
 
   private async loadPage(no: number, cursor: string | null, message?: string): Promise<void> {
     const copy = CUSTOM_CLIMBS.copy;
-    const result: ApiResult<ClimbListPage> = await listClimbs(this.tab === 'cleared' ? 'cleared' : 'new', cursor);
+    const result: ApiResult<ClimbListPage> = await listClimbs(this.tab === 'mine' ? 'new' : this.tab, cursor);
     if (no !== this.loadNo || !this.scene.isActive()) return;
     this.busy = false;
     this.items.find((item) => item.climb === null)?.container.destroy(true);
@@ -362,7 +369,7 @@ export class CustomClimbsScene extends Phaser.Scene {
       const state = climbState(climb);
       const feedback = state === 'live' ? `${copy.states.live.replace(/\.$/, '')} · ${copy.clears(climb.clears ?? 0)}` : copy.states[state];
       lines = `${who}\n${feedback}`;
-    } else lines = `${copy.by(climb.ownerName ?? copy.someone)}\n${copy.clears(climb.clears ?? 0)}`;
+    } else lines = `${copy.by(climb.ownerName ?? copy.someone)}\n${copy.clears(climb.clears ?? 0)}${climb.rating != null ? ` · ${copy.cardRating(climb.rating)}` : ''}`;
     const text = this.add.text(-w / 2 + 24, h / 2 - 34, lines, { fontFamily: font, fontStyle: 'bold', fontSize: '24px', color: '#fff6e6', lineSpacing: 2 }).setOrigin(0, 0.5);
     const floors = this.add.text(w / 2 - 22, -h / 2 + 20, copy.floors(climb.floors ?? 0), { fontFamily: font, fontStyle: 'bold', fontSize: '34px', color: '#ffffff', stroke: '#10261b', strokeThickness: 6 }).setOrigin(1, 0);
     const frame = this.add.graphics();

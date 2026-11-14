@@ -346,6 +346,12 @@ export interface ICustomClimbClient {
      * @param deviceId (optional) 
      */
     enterClimb(userId: string, climbId: string, deviceId: string | null | undefined, enterDto: EnterCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
+
+    /**
+     * Rates a climb the player cleared, 1 to 5 stars with an optional preset reaction. Rating again replaces it; a creator can't rate their own.
+     * @param deviceId (optional) 
+     */
+    rateClimb(userId: string, climbId: string, deviceId: string | null | undefined, rateDto: RateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel>;
 }
 
 export class CustomClimbClient implements ICustomClimbClient {
@@ -864,6 +870,90 @@ export class CustomClimbClient implements ICustomClimbClient {
     }
 
     protected processEnterClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfCustomClimbModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfCustomClimbModel>(null as any);
+    }
+
+    /**
+     * Rates a climb the player cleared, 1 to 5 stars with an optional preset reaction. Rating again replaces it; a creator can't rate their own.
+     * @param deviceId (optional) 
+     */
+    rateClimb(userId: string, climbId: string, deviceId: string | null | undefined, rateDto: RateCustomClimbDTO): Promise<ResponseBaseModelOfCustomClimbModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/climbs/{climbId}/rating";
+        if (userId === undefined || userId === null)
+            throw new Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (climbId === undefined || climbId === null)
+            throw new Error("The parameter 'climbId' must be defined.");
+        url_ = url_.replace("{climbId}", encodeURIComponent("" + climbId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(rateDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processRateClimb(_response);
+        });
+    }
+
+    protected processRateClimb(response: Response): Promise<ResponseBaseModelOfCustomClimbModel> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 400) {
@@ -2055,6 +2145,16 @@ export class CustomClimbModel implements ICustomClimbModel {
     isFavorite?: boolean;
     /** For the owner: rejected in review, so it went back to private. */
     isRejected?: boolean;
+    /** The average stars, to one decimal, once it has 5 ratings; null before. */
+    rating?: number | null;
+    ratingsCount?: number;
+    /** How many ratings carry each reaction id (a climb's page; empty in lists). */
+    reactions?: { [key: string]: number; };
+    /** The reader's own rating, if any. */
+    myStars?: number | null;
+    myReactionId?: string | null;
+    /** The reader may rate it: not its creator, and has cleared a version. */
+    canRate?: boolean;
     dateTimeCreated?: Date;
 
     constructor(data?: ICustomClimbModel) {
@@ -2086,6 +2186,21 @@ export class CustomClimbModel implements ICustomClimbModel {
             this.isListed = _data["isListed"] !== undefined ? _data["isListed"] : <any>null;
             this.isFavorite = _data["isFavorite"] !== undefined ? _data["isFavorite"] : <any>null;
             this.isRejected = _data["isRejected"] !== undefined ? _data["isRejected"] : <any>null;
+            this.rating = _data["rating"] !== undefined ? _data["rating"] : <any>null;
+            this.ratingsCount = _data["ratingsCount"] !== undefined ? _data["ratingsCount"] : <any>null;
+            if (_data["reactions"]) {
+                this.reactions = {} as any;
+                for (let key in _data["reactions"]) {
+                    if (_data["reactions"].hasOwnProperty(key))
+                        (<any>this.reactions)![key] = _data["reactions"][key] !== undefined ? _data["reactions"][key] : <any>null;
+                }
+            }
+            else {
+                this.reactions = <any>null;
+            }
+            this.myStars = _data["myStars"] !== undefined ? _data["myStars"] : <any>null;
+            this.myReactionId = _data["myReactionId"] !== undefined ? _data["myReactionId"] : <any>null;
+            this.canRate = _data["canRate"] !== undefined ? _data["canRate"] : <any>null;
             this.dateTimeCreated = _data["dateTimeCreated"] ? new Date(_data["dateTimeCreated"].toString()) : <any>null;
         }
     }
@@ -2117,6 +2232,18 @@ export class CustomClimbModel implements ICustomClimbModel {
         data["isListed"] = this.isListed !== undefined ? this.isListed : <any>null;
         data["isFavorite"] = this.isFavorite !== undefined ? this.isFavorite : <any>null;
         data["isRejected"] = this.isRejected !== undefined ? this.isRejected : <any>null;
+        data["rating"] = this.rating !== undefined ? this.rating : <any>null;
+        data["ratingsCount"] = this.ratingsCount !== undefined ? this.ratingsCount : <any>null;
+        if (this.reactions) {
+            data["reactions"] = {};
+            for (let key in this.reactions) {
+                if (this.reactions.hasOwnProperty(key))
+                    (<any>data["reactions"])[key] = this.reactions[key] !== undefined ? this.reactions[key] : <any>null;
+            }
+        }
+        data["myStars"] = this.myStars !== undefined ? this.myStars : <any>null;
+        data["myReactionId"] = this.myReactionId !== undefined ? this.myReactionId : <any>null;
+        data["canRate"] = this.canRate !== undefined ? this.canRate : <any>null;
         data["dateTimeCreated"] = this.dateTimeCreated ? this.dateTimeCreated.toISOString() : <any>null;
         return data;
     }
@@ -2149,6 +2276,16 @@ export interface ICustomClimbModel {
     isFavorite?: boolean;
     /** For the owner: rejected in review, so it went back to private. */
     isRejected?: boolean;
+    /** The average stars, to one decimal, once it has 5 ratings; null before. */
+    rating?: number | null;
+    ratingsCount?: number;
+    /** How many ratings carry each reaction id (a climb's page; empty in lists). */
+    reactions?: { [key: string]: number; };
+    /** The reader's own rating, if any. */
+    myStars?: number | null;
+    myReactionId?: string | null;
+    /** The reader may rate it: not its creator, and has cleared a version. */
+    canRate?: boolean;
     dateTimeCreated?: Date;
 }
 
@@ -2545,6 +2682,50 @@ export class EnterCustomClimbDTO implements IEnterCustomClimbDTO {
 export interface IEnterCustomClimbDTO {
     /** Private climbs only. */
     pass?: string | null;
+}
+
+export class RateCustomClimbDTO implements IRateCustomClimbDTO {
+    /** 1 to 5. */
+    stars?: number;
+    /** A preset reaction id, or none. */
+    reactionId?: string | null;
+
+    constructor(data?: IRateCustomClimbDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.stars = _data["stars"] !== undefined ? _data["stars"] : <any>null;
+            this.reactionId = _data["reactionId"] !== undefined ? _data["reactionId"] : <any>null;
+        }
+    }
+
+    static fromJS(data: any): RateCustomClimbDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new RateCustomClimbDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["stars"] = this.stars !== undefined ? this.stars : <any>null;
+        data["reactionId"] = this.reactionId !== undefined ? this.reactionId : <any>null;
+        return data;
+    }
+}
+
+export interface IRateCustomClimbDTO {
+    /** 1 to 5. */
+    stars?: number;
+    /** A preset reaction id, or none. */
+    reactionId?: string | null;
 }
 
 export class ResponseBaseModelOfFavoriteClimbsModel implements IResponseBaseModelOfFavoriteClimbsModel {

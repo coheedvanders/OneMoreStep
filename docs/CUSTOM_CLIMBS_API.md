@@ -34,10 +34,9 @@ updates and transactions (the owner changes the role).
 | **ClimbVersion** | `climbId`, `version`, `climb` (the JSON in `shared/src/levels/climb.ts` format), `floors`, `treatMax` (treats in it + skip-reward bound), `checkedAt`, `clearedByOwnerAt` | Only a version the owner cleared can be published. |
 | **ClimbPass** | the `Pass` on the climb itself | Private climbs only. Regenerating replaces it. Stored as is (built 2026-11-12): it opens only this climb, tries are limited, and the owner sees it again. |
 | **ClimbAccess** | `climbId`, `userId`, `via` (`owner`, `entry`, `pass`), `paid`, `at` | Unlimited attempts once present. Kept when the climb changes version or visibility. |
-| **ClimbRating** | `climbId`, `userId`, `stars` 1–5, `at` | Only with a clear; one per player, changeable. |
-| **ClimbReaction** | `climbId`, `userId`, `reactionId`, `at` | `reactionId` from a fixed list the game ships; one per player, changeable. |
+| **ClimbRating** | `climbId`, `userId`, `stars` 1–5, `reactionId` (optional), created and modified | Built 2026-11-14 (Phase 5): one item holds the stars and the reaction, in the player's partition. Only after a clear of any version, not by the creator; one per player, rating again replaces it. `reactionId` from the list the game ships (`game/content/reactions.json`). |
 | **ClimbFavorite** | `userId`, `climbId`, `pinnedAt` | At most 20 per player (temporary limit, owner, 2026-11-12). |
-| **ClimbStats** | `climbId`, `entries`, `clears` (players), `ratingCount`, `ratingSum`, `reactionCounts` | Kept up to date on each write; read by lists. |
+| **ClimbStats** | on the climb itself: `clears`, `ratingsCount`, `ratingsSum`, `reactionCounts` | Kept up to date on each write; lists copy the clears and ratings. |
 
 Leaderboard rows stay in today's leaderboard store, keyed by `worldId` = `climbId`.
 
@@ -86,13 +85,12 @@ action, so a failure never takes treats without giving the thing.
 | `POST /v1/users/{userId}/climbs/{climbId}/pass` | Private only: make or regenerate the pass; answers it. | `NOT_PRIVATE`, `NOT_OWNER` |
 | `DELETE /v1/users/{userId}/climbs/{climbId}` | The owner removes it. No refunds (owner, 2026-11-12). | `NOT_OWNER` |
 | `GET /v1/users/{userId}/climbs` | The player's own climbs, with state, pass and stats. | — |
-| `GET /v1/climbs?sort=top|cleared|new&pageSize&cursor` | Public, published climbs for lists; inactive ones (30 days unplayed) left out. | — |
+| `GET /v1/climbs?sort=new|cleared|rated&pageSize&cursor` | Public, published climbs for lists; inactive ones (30 days unplayed) left out. | — |
 | `GET /v1/climbs/search?name=&pageSize&cursor` | Public climbs by name (prefix of `nameKey`). | — |
 | `GET /v1/climbs/{climbId}?userId=` | A climb's page: name, owner's name and picture, base world, floors, stats, average rating (from 5), reaction counts, and the player's own access, rating, reaction and favourite. Private: only with access, else 404. | `CLIMB_NOT_FOUND` |
 | `GET /v1/climbs/{climbId}/versions/{version}` | The climb JSON for playing (cacheable; versions never change). Needs access. | `NO_ACCESS` |
 | `POST /v1/users/{userId}/climbs/{climbId}/enter` | Public: takes **25** treats once (removed from the game, owner, 2026-11-12), or uses the player's **one free entry a day** (owner, 2026-11-12), and gives access. Private: needs `pass`. The owner and players with access get a 200 with nothing taken. | `INSUFFICIENT_TREATS`, `PASS_REQUIRED`, `PASS_WRONG`, `CLIMB_NOT_FOUND`, 429 |
-| `PUT /v1/users/{userId}/climbs/{climbId}/rating` | `stars` 1–5. | `NOT_CLEARED` |
-| `PUT /v1/users/{userId}/climbs/{climbId}/reaction` | `reactionId` from the fixed list; empty removes. | `REACTION_UNKNOWN`, `NO_ACCESS` |
+| `PUT /v1/users/{userId}/climbs/{climbId}/rating` | `stars` 1–5 and `reactionId` (or none), one call (built 2026-11-14). | `NOT_CLEARED`, `OWN_CLIMB`, `REACTION_UNKNOWN`, `CLIMB_NOT_FOUND` |
 | `PUT` / `DELETE /v1/users/{userId}/favorites/{climbId}` | Pin or unpin. | `TOO_MANY_FAVORITES`, `NO_ACCESS` |
 | `GET /v1/users/{userId}/favorites` | Pinned climbs (ones the player lost access to show as gone). | — |
 
@@ -115,7 +113,7 @@ action, so a failure never takes treats without giving the thing.
 
 ### Delete my data
 
-Removes the wallet and its events, the player's ratings, reactions, favourites and access. Their
+Removes the wallet and its events, the player's ratings (with their reactions; the climbs' anonymous counts stay), favourites and access. Their
 climbs are removed, with no refunds (owner, 2026-11-12). Their recovery code stops working.
 
 ## Limits (starting values, owner, 2026-11-12; temporary, in config)

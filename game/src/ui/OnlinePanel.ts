@@ -70,6 +70,16 @@ const CSS = `
 .online-panel .sheet p { margin: 0; font-weight: 600; }
 .online-panel .sheet a { color: #3f7a5a; }
 .online-panel .sheet .small:empty { display: none; }
+.online-panel .stars { display: flex; gap: 6px; justify-content: center; }
+.online-panel .stars button { flex: 1; max-width: 64px; padding: 4px 0; background: #e3d3b6; color: #b08a3e; font-size: 30px; line-height: 1; }
+.online-panel .stars button.picked { background: #e9a82b; color: #fff; }
+.online-panel .reaction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.online-panel .reaction-grid button { min-height: 0; padding: 8px 10px; background: #e3d3b6; color: #3f2a1a; text-align: left; font-size: 14px; border: 3px solid transparent; }
+.online-panel .reaction-grid button.picked { border-color: #3f7a5a; background: #fff; }
+.online-panel .reaction-grid .who, .online-panel .reactions .who { display: block; font-size: 12px; color: #7a6a55; }
+.online-panel .reactions { display: flex; flex-direction: column; gap: 4px; }
+.online-panel .reactions .reaction { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 6px 10px; background: #f3e6cd; border-radius: 12px; font-size: 14px; }
+.online-panel .reactions .count { flex: none; color: #3f7a5a; }
 .online-panel button.more { flex: none; width: 26px; margin-left: -6px; padding: 0; background: none; color: #7a6a55; font-size: 20px; }
 .online-panel .status { min-height: 21px; font-size: 14px; color: #7a6a55; text-align: center; }
 `;
