@@ -11,6 +11,7 @@ import type { WorldContent } from '../../../shared/src/content/schema';
 import type { Climb } from '../../../shared/src/levels/climb';
 import type { CustomClimbModel } from '../../../shared/src/services/OperationService';
 import type { CustomReturn } from '../custom/customTypes';
+import { cacheId, ClimbCache, type CachedVersion } from '../custom/climbCache';
 import { climbForPlaying } from '../custom/makeClimb';
 import { boardWorldId, climbState, mineList } from '../custom/myClimbs';
 import type { ApiResult } from '../online/apiCall';
@@ -38,6 +39,8 @@ type Tab = 'mine' | 'new' | 'cleared' | 'rated';
 const TABS: readonly Tab[] = ['mine', 'new', 'cleared', 'rated'];
 // Room above the first card and below the last, so their frames are not cut by the list's edge.
 const LIST_PAD = 8;
+// Played versions kept on this device (custom/climbCache.ts).
+const climbCache = new ClimbCache(CUSTOM_CLIMBS.cachedVersions);
 
 interface Item {
   // null: the MORE button at the end of a list.
@@ -434,18 +437,39 @@ export class CustomClimbsScene extends Phaser.Scene {
 
   // ---- Playing ----
 
-  // A version loaded, then the climb (sometimes a video first).
+  // A version from the device's cache or the API, then the climb (sometimes a video first).
   private async play(climb: CustomClimbModel, version: number): Promise<void> {
     if (!this.ready || this.busy || !climb.climbId) return;
-    this.busy = true;
-    this.say(CUSTOM_CLIMBS.copy.loading);
-    const result = await getClimbVersion(climb.climbId, version);
-    this.busy = false;
-    if (!this.scene.isActive()) return;
-    if (!result.ok) return this.say(failureWords(result.failure));
-    const board = result.value?.boardWorldId;
+    const climbId = climb.climbId;
     // The API checked its format when it was uploaded; checked again here, as anything from outside.
-    const loaded = result.value?.climb ? climbForPlaying(result.value.climb as Climb, this.world.id) : null;
+    // A saved copy in the wrong shape can throw there; it counts as bad, never as a crash.
+    const check = (value: CachedVersion | null) => {
+      try {
+        return value?.climb ? climbForPlaying(value.climb as Climb, this.world.id) : null;
+      } catch {
+        return null;
+      }
+    };
+    let board: string | undefined;
+    let loaded: Climb | null = null;
+    const saved = climbCache.get(climbId, version);
+    if (saved) {
+      loaded = check(saved);
+      if (loaded) board = saved.boardWorldId;
+      else climbCache.forget(cacheId(climbId, version));
+    }
+    if (!loaded) {
+      this.busy = true;
+      this.say(CUSTOM_CLIMBS.copy.loading);
+      const result = await getClimbVersion(climbId, version);
+      this.busy = false;
+      if (!this.scene.isActive()) return;
+      if (!result.ok) return this.say(failureWords(result.failure));
+      board = result.value?.boardWorldId;
+      const fetched = board && result.value?.climb ? { climb: result.value.climb, boardWorldId: board } : null;
+      loaded = check(fetched);
+      if (loaded && fetched) climbCache.put(climbId, version, fetched);
+    }
     if (!loaded || !board) return this.say(CUSTOM_CLIMBS.copy.badClimb);
     this.say('');
     this.go({ mode: 'atlas', climb: loaded, custom: { climbId: climb.climbId, version, boardWorldId: board, name: climb.name ?? undefined } }, true);

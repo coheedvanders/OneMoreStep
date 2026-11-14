@@ -24,6 +24,9 @@ export const CUSTOM_CLIMBS = {
   entryCost: 25,
   // Phase 5 (owner, 2026-11-12): ratings before the average shows (the API's MIN_RATINGS_SHOWN).
   minRatings: 5,
+  // Played versions kept on the device, the oldest played dropped first (owner's OK, 2026-11-14;
+  // TEMPORARY count; custom/climbCache.ts).
+  cachedVersions: 20,
   // The Custom Challenge screen (owner, 2026-11-13; TEMPORARY look): the top bar, then one card per
   // climb (a player has at most 3), in logical px.
   // Phase 4 (2026-11-14) adds FIND beside CREATE, the tab row under the title, and a list that
