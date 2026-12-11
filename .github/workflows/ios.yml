@@ -106,8 +106,9 @@ jobs:
           test -d game/ios/App || { echo "game/ios is missing. Run the bootstrap stage first."; exit 1; }
       - name: Write the app icons from assets/app-icon/ios
         run: |
-          python3 -m pip install --quiet "Pillow>=10.4"
-          python3 tools/ios_assets.py icons
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "Pillow>=10.4"
+          "$RUNNER_TEMP/venv/bin/python" tools/ios_assets.py icons
       # No game/.env here, so the online features are off: this run proves the game starts in Capacitor.
       - run: npm run build
       - name: Copy the web build into the iOS project
@@ -131,25 +132,27 @@ jobs:
             [ -n "$UDID" ] || UDID=$(echo "$LIST" | grep -E "$FALLBACK" | head -1 | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)
             if [ -z "$UDID" ]; then echo "No $NAME simulator on this image:"; echo "$LIST"; return 1; fi
             echo "$NAME simulator $UDID"
-            xcrun simctl boot "$UDID"
-            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl boot "$UDID" || return 1
+            xcrun simctl bootstatus "$UDID" -b || return 1
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-            xcrun simctl install "$UDID" "$APP"
-            xcrun simctl launch "$UDID" com.onemorestepatlas.game
+            xcrun simctl install "$UDID" "$APP" || return 1
+            xcrun simctl launch "$UDID" com.onemorestepatlas.game || return 1
             for n in 1 2 3 4; do
               sleep 12
-              xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/$NAME-$n.png"
+              xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/$NAME-$n.png" || return 1
             done
             xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' > "$RUNNER_TEMP/shots/$NAME-log.txt" || true
             xcrun simctl shutdown "$UDID" || true
           }
-          shoot iphone 'iPhone .*Pro Max' 'iPhone'
-          shoot ipad 'iPad.*13-inch' 'iPad'
-          echo "SHOTS=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+          FAILED=0
+          shoot iphone 'iPhone .*Pro Max' 'iPhone' || { echo "The iPhone run failed."; FAILED=1; }
+          shoot ipad 'iPad.*13-inch' 'iPad' || { echo "The iPad run failed."; FAILED=1; }
+          exit $FAILED
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ always() }}
         with:
           name: simulator-screenshots
-          path: ${{ env.SHOTS }}
+          path: ${{ runner.temp }}/shots
           if-no-files-found: error
           retention-days: 7
 
@@ -196,8 +199,9 @@ jobs:
       - name: Copy the game into the iOS project and write the icons
         run: |
           (cd game && npx cap sync ios)
-          python3 -m pip install --quiet "Pillow>=10.4"
-          python3 tools/ios_assets.py icons
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "Pillow>=10.4"
+          "$RUNNER_TEMP/venv/bin/python" tools/ios_assets.py icons
       - name: Write the API key
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
