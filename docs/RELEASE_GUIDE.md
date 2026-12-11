@@ -16,7 +16,7 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | 12 testers for 14 days | Done (owner, 2026-12-11) |
 | Production access | Applied (owner, 2026-12-11); waiting for Google |
 | Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
-| New version, 3 (1.0) | Built (2026-12-12), all checks pass, 85 MB without the store screenshots; next: upload to closed testing and check it from Play |
+| New version, 3 (1.0) | Sent to closed testing (owner, 2026-12-12), in review; next: check it from Play. Use this version, not 2, for production: 2 points at the removed servers |
 | Real ads | After publishing |
 
 ## Commands
@@ -160,7 +160,7 @@ The closed test's join link is `https://play.google.com/apps/testing/com.onemore
 
 1. **During the 14 days:** check the **Dashboard** for the tester count and days. Keep the test and tester list in place.
 2. **Feedback:** it arrives at the email on the Testers tab and under **Ratings and reviews > Testing feedback**. Crashes appear under **Android vitals**. In-game reports go to the admin app.
-3. **Production access:** apply from the **Dashboard**. Google asks about your testing, so keep notes on what testers reported and what you changed.
+3. **Data safety form:** draft answers in `docs/PLAY_DATA_SAFETY.md`. **Production access:** apply from the **Dashboard**. Google asks about your testing, so keep notes on what testers reported and what you changed.
 4. **Publish:** upload to **Production**, or promote the tested release.
 5. **Real ads, after publishing, in one new upload:**
    - Link the app in AdMob. `app-ads.txt` is already at `https://migslab.com/app-ads.txt` (2026-12-11); the Play listing's website must be `migslab.com`.
