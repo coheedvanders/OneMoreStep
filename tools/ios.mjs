@@ -5,7 +5,7 @@
 //       Reads the exported .ipa. Needs macOS (unzip, plutil, codesign). Run before any upload.
 // Every line must say PASS. A FAIL exits 1: don't upload.
 // Nothing here prints a secret: it reads only the project, the built game and the signature.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -100,22 +100,16 @@ function checkIpa(ipa) {
     check('Privacy manifest in the app', existsSync(join(app, 'PrivacyInfo.xcprivacy')));
     check('Minimum iOS 15 or later', Number.parseFloat(info.MinimumOSVersion) >= 15, info.MinimumOSVersion);
 
-    const sign = (() => {
-      try {
-        return run('codesign', ['-dvv', app], { stdio: ['ignore', 'pipe', 'pipe'] });
-      } catch (error) {
-        return `${error.stdout ?? ''}${error.stderr ?? ''}`;
-      }
-    })();
-    check('Signed with an Apple Distribution certificate', /Authority=Apple Distribution/.test(sign) && !/Signature=adhoc/.test(sign), (sign.match(/Authority=[^\n]*/) ?? ['no signature'])[0]);
-    const entitlements = (() => {
-      try {
-        return run('codesign', ['-d', '--entitlements', ':-', app]);
-      } catch (error) {
-        return `${error.stdout ?? ''}`;
-      }
-    })();
-    check('Not a debug build (get-task-allow off)', !/<key>get-task-allow<\/key>\s*<true\/>/.test(entitlements));
+    // codesign prints its details on stderr even when it succeeds, so read both streams.
+    const codesign = (args) => {
+      const result = spawnSync('codesign', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
+      return { status: result.status, text: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+    };
+    const sign = codesign(['-dvv', app]).text;
+    check('Signed with an Apple Distribution certificate', /Authority=Apple Distribution/.test(sign) && !/Signature=adhoc/.test(sign), (sign.match(/Authority=[^\n]*/) ?? ['no signature found'])[0]);
+    check('The signature is valid and covers everything', codesign(['--verify', '--deep', '--strict', app]).status === 0);
+    const entitlements = codesign(['-d', '--entitlements', ':-', app]).text;
+    check('Entitlements are present, and not a debug build (get-task-allow off)', /<key>application-identifier<\/key>/.test(entitlements) && !/<key>get-task-allow<\/key>\s*<true\/>/.test(entitlements));
     check('App Store provisioning profile embedded', existsSync(join(app, 'embedded.mobileprovision')));
 
     const publicDir = join(app, 'public');
