@@ -1,6 +1,6 @@
 # Play Data safety form: draft answers
 
-Drafted 2026-12-12 for version 3 (1.0). **Recommended**, not yet checked against what the form holds now. Sources: the live privacy policy (dated 2026-12-12), the code, and Google's pages on the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469), [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) and the [AdMob SDK's data](https://developers.google.com/admob/android/privacy/play-data-disclosure).
+Drafted 2026-12-12 for version 3 (1.0) and entered in Play Console by the owner the same day (reported, not seen from here; whether it was sent for review is not confirmed). Sources: the live privacy policy (dated 2026-12-12), the code, and Google's pages on the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469), [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) and the [AdMob SDK's data](https://developers.google.com/admob/android/privacy/play-data-disclosure).
 
 ## Collection and security
 
