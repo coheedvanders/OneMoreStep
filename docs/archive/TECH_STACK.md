@@ -913,3 +913,7 @@ the CUSTOM CHALLENGE tile is world selection's `modeTile`, three in a row;
 ## Superseded 2026-12-11: the owner’s review of public custom climbs
 
 - **Page:** `dom.ts` builds everything with text nodes only, so player text can't become HTML. `reportActions.ts` decides which decisions a report offers. `ui/IssuesScreen.ts` lists players' issues and suggestions, open or resolved, and loads them only when its tab first opens; `issueActions.ts` decides what each offers (a resolved one can still be deleted). `ui/ClimbsScreen.ts` (2026-11-12) lists custom climbs waiting for review, oldest first, with APPROVE and REJECT behind a confirm; `climbActions.ts` holds their words; a gone or already-decided climb shows that instead (`tests/adminClimbs.test.ts`).
+
+## Superseded 2026-12-11: the game-over banner at the bottom
+
+- Ads: room 58 CSS px under world selection, the leaderboard, Profile, the atlas and its story reader and the game-over card (its banner 1 s after the card).

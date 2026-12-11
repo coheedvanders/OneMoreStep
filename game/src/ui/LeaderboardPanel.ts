@@ -40,13 +40,15 @@ export class LeaderboardPanel {
   private myBar: HTMLElement | null = null;
 
   // `only`: just that climb type's board, with no tabs (owner, 2026-11-04: from the end of a climb).
-  constructor(worldId: string, worldName: string, onClosed: () => void, only?: WorldType) {
+  // `bannerAbove`: the banner stays at the screen's top (over game over), not below the board.
+  constructor(worldId: string, worldName: string, onClosed: () => void, only?: WorldType, bannerAbove = false) {
     const copy = ONLINE.copy.boards;
     this.worldId = worldId;
     const typeName = only === 'Endless' ? copy.endless : copy.atlas;
     this.panel = new OnlinePanel(copy.title, only ? `${worldName} · ${typeName}` : worldName, onClosed);
-    // World selection's banner stays up below the board (GAME_DESIGN §13b).
-    if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
+    // The banner already up stays clear of the board (GAME_DESIGN §13b).
+    if (adsEnabled && bannerAbove) this.panel.leaveRoomAbove(ADS.bannerRoomPx);
+    else if (adsEnabled) this.panel.leaveRoomBelow(ADS.bannerRoomPx);
     if (!only) this.panel.tabs([copy.atlas, copy.endless], (i) => void this.show(TABS[i]));
     this.panel.body.addEventListener('scroll', () => this.placeBar());
     void this.show(only ?? 'Atlas');

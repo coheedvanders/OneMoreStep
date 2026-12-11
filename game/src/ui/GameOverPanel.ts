@@ -183,11 +183,13 @@ export class GameOverPanel {
 
   layout(width: number, height: number): void {
     // Shrunk to fit a short or narrow screen, centred a little high (the pet stands on top).
-    // In the room above the banner.
-    const room = height - safeAreaInsets(this.root.scene.scale).bottom - (adsEnabled ? ADS.bannerRoomPx * this.root.scene.scale.displayScale.y : 0);
+    // In the room below the banner.
+    const insets = safeAreaInsets(this.root.scene.scale);
+    const top = insets.top + (adsEnabled ? ADS.bannerRoomPx * this.root.scene.scale.displayScale.y : 0);
+    const room = height - insets.bottom - top;
     const under = this.share ? 100 : 0;
     const s = Math.min(1, (width - 40) / RUN.gameOver.card.width, (room - 160) / (RUN.gameOver.card.height + 140 + under));
-    this.root.setScale(s).setPosition(width / 2, room * 0.5 + (30 - under / 2) * s);
+    this.root.setScale(s).setPosition(width / 2, top + room * 0.5 + (30 - under / 2) * s);
   }
 
   destroy(): void {

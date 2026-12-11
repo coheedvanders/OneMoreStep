@@ -32,10 +32,8 @@ export const ADS = {
   // A video that never reports its end: a tap goes on, but only after this long (not a tap still coming from play).
   videoFallbackTapMs: 2000,
   // The wait before a video, so a tap still coming from play can't land on the ad (Google's
-  // guidance for screens with repeated tapping; owner, 2026-11-04). The banner goes first.
+  // guidance for screens with repeated tapping; owner, 2026-11-04).
   videoTapPauseMs: 1000,
-  // The game-over banner waits this long, past the first quick taps of a retry.
-  gameOverBannerDelayMs: 1000,
   // Room kept clear for the 50 px banner, under world selection and the leaderboard (CSS px).
   bannerRoomPx: 58,
   // Extra space between the story reader and the banner (owner, 2026-12-11), so turning pages

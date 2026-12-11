@@ -126,6 +126,12 @@ export class OnlinePanel {
   private popUpOf: { anchor: HTMLElement; node: HTMLElement } | null = null;
   private dismissSheet: (() => void) | null = null;
   private readonly onClosed: () => void;
+  // Keeps this much clear above the card (a banner at the top).
+  leaveRoomAbove(px: number): void {
+    this.root.style.paddingTop = `calc(${px}px + env(safe-area-inset-top, 0px))`;
+    this.card.style.height = `calc(100dvh - 32px - ${px}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
+  }
+
   // Keeps this much clear below the card (the banner's room).
   leaveRoomBelow(px: number): void {
     this.root.style.paddingBottom = `calc(${px}px + env(safe-area-inset-bottom, 0px))`;

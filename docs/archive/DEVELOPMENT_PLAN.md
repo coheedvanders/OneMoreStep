@@ -1205,3 +1205,8 @@ a warp after PLAY | Confirmed
 ## Superseded 2026-12-11: the owner’s review of public custom climbs
 
 | Custom climbs Phase 2b (2026-11-12): the owner's review in the admin app (approve lists, reject goes back to private), lists new and most cleared, name search, favourites (20), the 30-day rule with any run bringing a climb back | Confirmed (owner); implemented (9z36), not deployed. Page sizes 20 (at most 50) and the admin tab's wording: mine. |
+
+## Superseded 2026-12-11: game-over banner checks
+
+- [ ] Not seen: a video after a real fall or from TRY IT; the game-over banner (asked for each time, Google returned no ad, error 3, as it once did for the top banner too).
+- [ ] The game-over banner's gap to VIEW LEADERBOARD, seen on the phone. Test ads stay on.

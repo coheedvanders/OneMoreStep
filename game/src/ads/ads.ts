@@ -122,7 +122,6 @@ export function runEndVideoReady(newBest: boolean): boolean {
 // The occasional video. Resolves when it is over.
 export async function showVideo(game: Phaser.Game): Promise<void> {
   videoLoaded = false;
-  hideBanner();
   await new Promise((done) => window.setTimeout(done, ADS.videoTapPauseMs));
   const today = dayOf(new Date());
   save({ lastAdAt: Date.now(), runsSinceAd: 0, videoDay: today, videosOnDay: record.videoDay === today ? record.videosOnDay + 1 : 1 });
@@ -153,8 +152,8 @@ export async function showDailyGift(game: Phaser.Game): Promise<number> {
   return ADS.dailyGift.treats;
 }
 
-// The banner at the screen's bottom: on world selection, Profile, game over and the atlas; at
-// the top while climbing (owner, 2026-12-11) and on the pause menu (owner, 2026-11-04). Screens hand over within one tick (hide, then show), which leaves it up; what's
+// The banner at the screen's bottom: on world selection, Profile and the atlas; at the top
+// while climbing and on game over (owner, 2026-12-11) and on the pause menu (owner, 2026-11-04). Screens hand over within one tick (hide, then show), which leaves it up; what's
 // wanted is also checked again when each call comes back.
 export function showBanner(place: BannerPlace = 'bottom'): void {
   if (!adsEnabled) return;

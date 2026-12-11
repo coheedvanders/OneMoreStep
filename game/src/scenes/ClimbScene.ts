@@ -2,7 +2,7 @@ import { ClimbDrafts } from '../state/climbDrafts';
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
-import { adsEnabled, hideBanner, holdBanner, noteRunEnded, runEndVideoReady, showBanner, showVideo } from '../ads/ads';
+import { adsEnabled, hideBanner, holdBanner, noteRunEnded, runEndVideoReady, showVideo } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
@@ -504,8 +504,8 @@ export class ClimbScene extends Phaser.Scene {
     this.placeAtlas();
     this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), asksFirst: (a) => this.leavesStartedClimb(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions, trial ? [] : undefined);
     this.warnBubble = new WarnBubble(this);
-    // The banner at the top while climbing (owner, 2026-12-11), above the floor counter and the
-    // menu button, away from the controls.
+    // The banner at the top while climbing and on to game over (owner, 2026-12-11), above the
+    // floor counter and the menu button, away from the controls.
     hideBanner();
     holdBanner('top');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => holdBanner(null));
@@ -1749,7 +1749,6 @@ export class ClimbScene extends Phaser.Scene {
     const { state } = this.run;
     if (state.status !== 'running') return;
     state.end();
-    holdBanner(null);
     this.npcs.hush();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
@@ -1779,7 +1778,6 @@ export class ClimbScene extends Phaser.Scene {
         boards: !!this.data_.trial || (!this.practice && onlineEnabled()),
         boardsLabel: this.data_.trial ? RUN.copy.menu.actions.builder : undefined,
       });
-      this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
       this.time.delayedCall(this.gameOver.readyInMs, () => {
         let pressed = false;
@@ -1814,11 +1812,12 @@ export class ClimbScene extends Phaser.Scene {
     if (this.boardsPanel) return;
     const world = currentWorld();
     const custom = this.data_.custom;
+    const closed = () => (this.boardsPanel = undefined);
     if (custom) {
-      this.boardsPanel = new LeaderboardPanel(custom.boardWorldId, custom.name ?? world.name, () => (this.boardsPanel = undefined), 'Atlas');
+      this.boardsPanel = new LeaderboardPanel(custom.boardWorldId, custom.name ?? world.name, closed, 'Atlas', true);
       return;
     }
-    this.boardsPanel = new LeaderboardPanel(world.id, world.name, () => (this.boardsPanel = undefined), this.mode === 'endless' ? 'Endless' : 'Atlas');
+    this.boardsPanel = new LeaderboardPanel(world.id, world.name, closed, this.mode === 'endless' ? 'Endless' : 'Atlas', true);
   }
 
   // The run's best floor, best combo and time, saved for the world (once; a test-play
