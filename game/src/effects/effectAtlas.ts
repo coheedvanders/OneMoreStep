@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { EFFECT_ATLAS } from '../config/effectsConfig';
-import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { currentWorld, loadImage, textureKey } from '../content/content';
 import { sourceScale } from '../ui/shrinkTexture';
 import { effectIds, worldEffects, type EffectId, type EffectSheet, type Rect } from './effectSheets';
@@ -45,7 +44,7 @@ export function hasEffects(scene: Phaser.Scene): boolean {
 // Queue the source sheets unless the atlas already exists (call in preload).
 export function loadEffectSources(scene: Phaser.Scene): void {
   if (hasEffects(scene)) return;
-  for (const id of effectIds()) loadImage(scene, sheetOf(id).image, TEXTURE_BUDGET.sheet);
+  for (const id of effectIds()) loadImage(scene, sheetOf(id).image, true);
 }
 
 // Build the atlas and animations once per game (they live in the shared texture

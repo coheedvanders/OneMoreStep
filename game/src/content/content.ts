@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { shrinkWhenLoaded } from '../ui/shrinkTexture';
+import { textureShrinkOn } from '../config/textureConfig';
+import { restoreSizeWhenLoaded } from '../ui/shrinkTexture';
 import {
   crossCheck,
   gameAssetPaths,
@@ -35,6 +36,17 @@ const CONTENT_FILES = import.meta.glob<unknown>(['../../content/**/*.json', '!..
 
 const ASSET_PREFIX = '../../../assets/';
 const CONTENT_PREFIX = '../../content/';
+
+// The smaller copies of the big sheets the iOS build makes (game/ios-art/, git-ignored; empty elsewhere).
+const SMALL_URLS = import.meta.glob<string>('../../ios-art/**/*.{png,jpg,jpeg}', { eager: true, query: '?url', import: 'default' });
+const SMALL_MANIFEST = Object.values(import.meta.glob<Record<string, { w: number; h: number }>>('../../ios-art/manifest.json', { eager: true, import: 'default' }))[0] ?? {};
+const SMALL_PREFIX = '../../ios-art/';
+const smallArt = new Map<string, { url: string; width: number; height: number }>();
+for (const [key, url] of Object.entries(SMALL_URLS)) {
+  const path = key.slice(SMALL_PREFIX.length);
+  const original = SMALL_MANIFEST[path];
+  if (original) smallArt.set(path, { url, width: original.w, height: original.h });
+}
 
 const urlByPath = new Map<string, string>();
 for (const [key, url] of Object.entries({ ...ASSET_URLS, ...AUDIO_URLS })) urlByPath.set(key.slice(ASSET_PREFIX.length), url);
@@ -190,14 +202,16 @@ export function textureKey(path: string): string {
   return `asset:${path}`;
 }
 
-// Queue an image for loading unless its texture already exists (call in preload). `shrink`
-// (0–1, phones only, TEXTURE_BUDGET) keeps that share of its size once loaded; give it only
-// for art drawn whole or by frame boxes, never art that is cropped from its source.
-export function loadImage(scene: Phaser.Scene, path: string, shrink?: number): string {
+// Queue an image for loading unless its texture already exists (call in preload). `smaller`
+// (phones only) loads the smaller copy of a big sheet when the build made one
+// (tools/ios_assets.py shrink; the texture keeps its original size, ui/shrinkTexture.ts). Give it
+// only for art drawn whole or by frame boxes, or cropped by code that multiplies by sourceScale.
+export function loadImage(scene: Phaser.Scene, path: string, smaller = false): string {
   const key = textureKey(path);
   if (!scene.textures.exists(key)) {
-    scene.load.image(key, assetUrl(path));
-    if (shrink) shrinkWhenLoaded(scene, key, shrink);
+    const small = smaller && textureShrinkOn() ? smallArt.get(path) : undefined;
+    scene.load.image(key, small ? small.url : assetUrl(path));
+    if (small) restoreSizeWhenLoaded(scene, key, small.width, small.height);
   }
   return key;
 }

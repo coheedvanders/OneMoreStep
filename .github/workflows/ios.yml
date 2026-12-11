@@ -104,11 +104,12 @@ jobs:
       - name: Check the iOS project is committed
         run: |
           test -d game/ios/App || { echo "game/ios is missing. Run the bootstrap stage first."; exit 1; }
-      - name: Write the app icons from assets/app-icon/ios
+      - name: Write the app icons and make the smaller art copies
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet "Pillow>=10.4"
           "$RUNNER_TEMP/venv/bin/python" tools/ios_assets.py icons
+          "$RUNNER_TEMP/venv/bin/python" tools/ios_assets.py shrink | tail -3
       # No game/.env here, so the online features are off: this run proves the game starts in Capacitor.
       - run: npm run build
       - name: Copy the web build into the iOS project
@@ -185,6 +186,13 @@ jobs:
       - name: Check the project files (text only)
         run: node tools/ios.mjs check-project
       - run: npm ci
+      # The iPhone loads smaller copies of the big art sheets (game/ios-art/, git-ignored), made before the
+      # build bundles them: loading the full-size sheets restarted the game on an iPhone 13 mini.
+      - name: Make the smaller art copies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "Pillow>=10.4"
+          "$RUNNER_TEMP/venv/bin/python" tools/ios_assets.py shrink | tail -3
       - name: Build the game
         env:
           DEV_GUEST_API_URL: ${{ vars.DEV_GUEST_API_URL }}

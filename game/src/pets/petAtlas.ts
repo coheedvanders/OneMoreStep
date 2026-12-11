@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
 import { PET_BODY, PET_SIZE } from '../config/petConfig';
-import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { loadImage, petContent, textureKey } from '../content/content';
 import { sourceScale } from '../ui/shrinkTexture';
 import { allFrameRefs, extraFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
@@ -65,7 +64,7 @@ export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
 export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
   for (const pet of pets) {
     if (hasPetVisual(scene, pet)) continue;
-    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image, TEXTURE_BUDGET.sheet);
+    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image, true);
   }
 }
 

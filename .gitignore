@@ -151,3 +151,5 @@ vite.config.ts.timestamp-*
 
 # graphify knowledge graph (rebuilt with `graphify update .`)
 graphify-out/
+
+game/ios-art/

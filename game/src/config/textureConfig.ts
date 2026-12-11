@@ -1,24 +1,18 @@
 import { Capacitor } from '@capacitor/core';
 
-// Texture memory on iPhone (owner, 2026-12-12: the first TestFlight build reloaded the game
-// when a climb started, and ran laggy on an iPhone 13 mini). A climb held ~275 MB of textures,
-// most of it 2752 × 1536 sheets drawn at a fraction of their size. On iOS the big sheets named
-// below are shrunk as they arrive (ui/shrinkTexture.ts); every frame box and scale in the
-// content stays in the original pixels. Android and the web are unchanged.
-// TEMPORARY values (not owner-approved): the share of the original size each kind of sheet keeps.
-export const TEXTURE_BUDGET = {
-  // Drawn at about 0.85 of their size, so only a light cut.
-  background: 0.75,
-  // Drawn at 0.1 to 0.45 of their size.
-  platform: 0.5,
-  // Pet, effect, ambient and aura sheets: cropped and baked smaller at start (the pet's atlas is
-  // drawn at about 0.6 of the sheet), so the 0.65 keeps their sharpness.
-  sheet: 0.65,
-  // The splash and home pictures, drawn at about 0.5.
-  welcome: 0.6,
-} as const;
+// Texture memory on iPhone (owner, 2026-12-12: the first TestFlight build reloaded the game when a
+// climb started, and ran laggy on an iPhone 13 mini). A climb held ~275 MB of textures, ~630 MB at
+// the load peak, mostly 2752 × 1536 sheets drawn at a fraction of their size. On iOS the iOS build
+// loads smaller copies of the big sheets instead (made by `python tools/ios_assets.py shrink` into the
+// git-ignored game/ios-art/, with each sheet's original size in manifest.json; the shares kept are
+// in that tool's SHRINK_RULES: backgrounds 0.75, platforms 0.5, splash and home 0.6, pet, effect,
+// ambient and aura sheets 0.65; TEMPORARY, not owner-approved). The texture keeps its original size
+// (ui/shrinkTexture.ts), so every frame box and scale in the content stays in original pixels.
+// Android and the web are unchanged. A runtime shrink of the full-size image was tried first and
+// made the reloads worse on the phone (it decodes the full image first), so it was removed.
 
-// On for iOS only. For checks in a browser, open the dev server with ?shrink in the address.
+// On for iOS only. For checks in a browser, open the dev server with ?shrink in the address (needs
+// game/ios-art/ made by the tool above).
 export function textureShrinkOn(): boolean {
   if (Capacitor.getPlatform() === 'ios') return true;
   return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('shrink');
