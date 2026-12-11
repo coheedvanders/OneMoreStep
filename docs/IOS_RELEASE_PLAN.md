@@ -263,12 +263,23 @@ Apple asks per data type: collected or not, **linked to the user's identity**, *
 |---|---|---|
 | Edit the web game, run `npm test`, `npm run build`, `npm run build:release` | Yes | no |
 | Edit `Info.plist`, `PrivacyInfo.xcprivacy`, Capacitor config, TypeScript, `tools/ios.mjs` (text only) | Yes (written blind) | no |
-| Generate the iOS project (`cap add ios`) | Maybe (unverified) | Yes, on the runner |
+| Generate the iOS project (`cap add ios`) | **Yes (done 2026-12-12)** | no |
 | Compile, run in the simulator, screenshots, archive, sign, upload | No | **Yes** |
 | Read the Privacy Report, fix signing by looking, Instruments, memory profile | No | Yes (rented Mac) |
 | Test on a real iPhone | No (no iPhone here) | TestFlight on a borrowed iPhone |
 | Enrol, App Store Connect, API key, listing, answer the questionnaires | In a browser | no |
 | Check CORS and the API from this PC | Yes (local API tests); dev/prod only through the owner | no |
+
+## 13. Prepared locally on this PC (2026-12-12; not built, not run on any Mac)
+
+Made here after the owner's go (D2–D5, D9 decided; `cap add ios` works on Windows, so the `bootstrap` stage is not needed):
+- `@capacitor/ios` 8.6.0 pinned in `game/package.json` and the lock file; `game/ios/` generated (SPM, all five plugins found, bundle ID `com.onemorestepatlas.game`, iOS 15, iPhone and iPad). **Not committed yet.**
+- `Info.plist`: portrait only (`UIRequiresFullScreen` for iPad), status bar hidden, `onemorestep` URL scheme, `ITSAppUsesNonExemptEncryption` false, Google's sample AdMob app ID (temporary) and only Google's `SKAdNetworkItems` entry (**the full list from Google's page is still to add**), no tracking string.
+- `PrivacyInfo.xcprivacy`: no tracking, the data types of §7.3, `UserDefaults` reason `CA92.1`; referenced in the Xcode project by hand. The required-reason list is a guess to confirm from the first archive's warnings.
+- Launch screen: plain `#1d3a2b`, Capacitor's placeholder splash removed. `game/capacitor.config.json` gains an `ios` block (`contentInset` never, background colour); Android keys untouched.
+- Icons: `tools/ios_assets.py icons` writes the owner's `assets/app-icon/ios` set into the git-ignored `AppIcon.appiconset` with the alpha channel dropped (the 1024 marketing icon had one, fully opaque). Nothing under `assets/` is changed. The simulator job runs it.
+- Store screenshots: `tools/ios_store_shots.mjs` renders 8 iPhone 6.9-inch (1320 × 2868) and 6 iPad 13-inch (2064 × 2752) PNGs into new folders `assets/store-screenshots/ios-iphone-6.9/` and `ios-ipad-13/`, from the existing raw captures and the Play screenshots' look; `tools/ios_assets.py screenshots` checks size, RGB and count (all PASS). They are captures of the web/Android build framed with captions; Apple accepts that, the owner should look at them. Real iPhone and iPad simulator screenshots come from the workflow.
+- `npm test` 448 pass and `npm run build` passes. Still to do: platform-specific AdMob IDs and `deviceType` in the code, App Store links, `tools/ios.mjs` release checks, the TestFlight job.
 
 ## 12. Not in this plan
 

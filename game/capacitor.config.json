@@ -2,6 +2,10 @@
   "appId": "com.onemorestepatlas.game",
   "appName": "One More Step",
   "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1d3a2b"
+  },
   "plugins": {
     "App": {
       "disableBackButtonHandler": true

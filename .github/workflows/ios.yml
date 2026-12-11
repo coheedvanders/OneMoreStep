@@ -43,6 +43,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # Use the newest Xcode 26 on the image (Capacitor 8 needs 26 or later; Apple's current
+      # submission rule is checked live), and print what is installed so a surprise shows in the log.
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_26* 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "No Xcode 26 on this image: using the default."; fi
+          xcodebuild -version
+          xcrun simctl list runtimes
       # Not saved to package.json or the lock file here: the owner commits that change.
       - run: npm install --no-save --workspace game @capacitor/ios@8.6.0
       - run: npm run build
@@ -71,9 +80,22 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # Use the newest Xcode 26 on the image (Capacitor 8 needs 26 or later; Apple's current
+      # submission rule is checked live), and print what is installed so a surprise shows in the log.
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_26* 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "No Xcode 26 on this image: using the default."; fi
+          xcodebuild -version
+          xcrun simctl list runtimes
       - name: Check the iOS project is committed
         run: |
           test -d game/ios/App || { echo "game/ios is missing. Run the bootstrap stage first."; exit 1; }
+      - name: Write the app icons from assets/app-icon/ios
+        run: |
+          python3 -m pip install --quiet "Pillow>=10.4"
+          python3 tools/ios_assets.py icons
       # No game/.env here, so the online features are off: this run proves the game starts in Capacitor.
       - run: npm run build
       - name: Copy the web build into the iOS project
@@ -99,6 +121,7 @@ jobs:
             echo "$NAME simulator $UDID"
             xcrun simctl boot "$UDID"
             xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
             xcrun simctl install "$UDID" "$APP"
             xcrun simctl launch "$UDID" com.onemorestepatlas.game
             for n in 1 2 3 4; do
