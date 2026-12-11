@@ -356,6 +356,7 @@ Three parts, in the owner's order (2026-11-03): the API, then the game, then the
 - [x] Play Console: the app, its forms and internal test (release 1 (1.0) live and installed from Play, 2026-11-04).
 - [ ] The closed test with 12 testers for 14 days. Owner, 2026-11-04: privacy wording, delete-data page, delete on prod and word filter are done. Closed test set up and submitted to the tester service, Testers Community (2026-11-04); its testing starts about 6 hours later. Not confirmed here: Google's approval of the closed test. Owner, 2026-12-11: the 12 testers' requirement is complete and production access can be applied for (the box stays open until seen).
 - [ ] Production access, publish, then the AdMob link, `app-ads.txt` and real ads (`testing` false and the owner's app ID together).
+- [x] `app-ads.txt` published by the owner (2026-12-11): `https://migslab.com/app-ads.txt` fetched, 200, plain text, the one line with the owner's publisher ID. The Play listing's website is migslab.com (owner). Not yet seen by AdMob's crawler.
 
 ## Milestone 9z29 — Rating and sharing the game (2026-11-12)
 

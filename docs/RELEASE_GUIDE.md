@@ -151,7 +151,7 @@ The closed test's join link is `https://play.google.com/apps/testing/com.onemore
 3. **Production access:** apply from the **Dashboard**. Google asks about your testing, so keep notes on what testers reported and what you changed.
 4. **Publish:** upload to **Production**, or promote the tested release.
 5. **Real ads, after publishing, in one new upload:**
-   - Link the app in AdMob and add `app-ads.txt`.
+   - Link the app in AdMob. `app-ads.txt` is already at `https://migslab.com/app-ads.txt` (2026-12-11); the Play listing's website must be `migslab.com`.
    - In `game/src/config/adConfig.ts`, set `testing` to false.
    - In `game/android/app/src/main/res/values/strings.xml`, use your own AdMob app ID.
    - Update the test-ad checks in `tools/android.mjs`.
