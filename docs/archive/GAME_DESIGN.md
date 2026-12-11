@@ -1346,3 +1346,7 @@ Rule: an ad never buys an advantage in a ranked run, nothing plays during a clim
 ## Superseded 2026-12-11: game-over banner checks
 
 - Before real ads, banners over the dimmed game: only ONE MORE STEP! retries now, so check its gap to VIEW LEADERBOARD on the phone.
+
+## Superseded 2026-12-11: the policy's ad wording note
+
+- Before real ads (Open): the policy's Ads wording is still to change (done 2026-11-04, site commit `0a508a4`).
