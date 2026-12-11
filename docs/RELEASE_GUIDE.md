@@ -16,7 +16,7 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | 12 testers for 14 days | Done (owner, 2026-12-11) |
 | Production access | Applied (owner, 2026-12-11); waiting for Google |
 | Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
-| New version, 3 (1.0) | Ready to build and upload (2026-12-12) |
+| New version, 3 (1.0) | Built (2026-12-12), all checks pass, 85 MB without the store screenshots; next: upload to closed testing and check it from Play |
 | Real ads | After publishing |
 
 ## Commands

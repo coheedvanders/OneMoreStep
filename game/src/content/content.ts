@@ -26,7 +26,7 @@ import { sortWorlds } from '../../../shared/src/content/worldOrder';
 // URL: every image and sound under assets/ is bundled (fingerprinted in builds), and a
 // path no file matches fails at startup with the file and field that named it.
 
-const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**', '!../../../assets/store-registration/**'], { eager: true, query: '?url', import: 'default' });
+const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**', '!../../../assets/store-registration/**', '!../../../assets/store-screenshots/**'], { eager: true, query: '?url', import: 'default' });
 const AUDIO_URLS = import.meta.glob<string>('../../../assets/**/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' });
 // Climbs load in levels/climbLibrary.ts; the custom climb phrase list (tests/phrases.test.ts) isn't game content yet, and
 // the reaction list loads in custom/reactions.ts (tests/reactions.test.ts).

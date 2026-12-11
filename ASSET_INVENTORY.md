@@ -276,7 +276,7 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 
 ## Store screenshots (2026-11-04)
 
-`assets/store-registration/`: not game art, kept out of the game's build by the glob in `game/src/content/content.ts`. Eight JPEGs per folder, 9:16, for Google Play: `phone/` and `tablet-7in/` 1080 × 1920, `tablet-10in/` 1440 × 2560. Captured from the game on the dev server in headless Chrome: its dev buttons hidden, no ads (the browser shows none), climbs started partway with the run timer set by script, so floors and times are illustrative. No feature graphic yet.
+`assets/store-registration/` (and `assets/store-screenshots/`, 2026-11-12): not game art, kept out of the game's build by the glob in `game/src/content/content.ts`. Eight JPEGs per folder, 9:16, for Google Play: `phone/` and `tablet-7in/` 1080 × 1920, `tablet-10in/` 1440 × 2560. Captured from the game on the dev server in headless Chrome: its dev buttons hidden, no ads (the browser shows none), climbs started partway with the run timer set by script, so floors and times are illustrative. No feature graphic yet.
 
 ## Profile pictures (2026-11-04)
 
