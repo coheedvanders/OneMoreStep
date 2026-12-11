@@ -516,8 +516,6 @@ GAME_DESIGN §10.3 and "World selection's menu"; mockup `docs/poc/home-navigatio
 - [ ] Try it with a young child.
 - [ ] The Families policy points in `docs/HOME_SCREEN_PROPOSAL.md`.
 
-## Open Decisions Log
-
 ## Milestone 9z43 — Admin app: easier for support, light theme (2026-12-11)
 
 - [x] ui.migslab.com's look, light only; side menu with counts; summary tiles; waiting times; search and report filters; open player from a card; copy IDs; confirms in a dialog. `npm run typecheck`, `npm run build:admin` and `npm test` pass (`tests/adminLists.test.ts` new).
@@ -530,7 +528,10 @@ Owner: no approval for challenge climbs, only a way to watch reports of inapprop
 - [x] API: a cleared climb is live at once; `CLIMB_NAME` reports (hidden at the usual threshold, dismiss / replace name / restore); the review endpoints removed. `dotnet test` 739 pass.
 - [x] Game and admin app: **Report this name** on another player's climb page; review wording and the admin's Climbs tab removed. `npm run build`, `npm test` 449 pass.
 - [x] Local end-to-end run on LocalStack: 76/76 and 12/12 extra checks, no Lambda errors; a climb name reported and replaced.
-- [ ] The Report button and the admin card, tried in the browser or on the phone.
+- [x] On AWS dev: a cleared public climb listed with no review; **Report this name** in the browser answered "Thanks. The report was sent."
+- [ ] The climb name card in the admin app on dev (needs the owner's key); the button on the phone.
+
+## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 

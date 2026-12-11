@@ -431,7 +431,6 @@ export const CUSTOM_CLIMBS = {
     // Reporting another player's climb name (owner, 2026-12-11).
     reportName: 'Report this name',
     reportConfirm: 'Report this climb’s name as inappropriate?',
-    reportYes: 'REPORT',
     reported: 'Thanks. The report was sent.',
     reportNothing: 'There is nothing to report here.',
     privateConfirm: 'Make it private? It leaves the lists and gets a new pass; players already in keep it.',
