@@ -108,6 +108,16 @@ function checkIpa(ipa) {
     const sign = codesign(['-dvv', app]).text;
     check('Signed with an Apple Distribution certificate', /Authority=Apple Distribution/.test(sign) && !/Signature=adhoc/.test(sign), (sign.match(/Authority=[^\n]*/) ?? ['no signature found'])[0]);
     check('The signature is valid and covers everything', codesign(['--verify', '--deep', '--strict', app]).status === 0);
+    // Apple rejects the upload (error 90035) when any framework inside the app keeps another team's signature
+    // (Google's ads frameworks arrive signed by Google). Each one must carry this app's team and certificate.
+    const team = sign.match(/TeamIdentifier=(\S+)/)?.[1];
+    const frameworksDir = join(app, 'Frameworks');
+    const nested = existsSync(frameworksDir) ? readdirSync(frameworksDir).map((name) => join(frameworksDir, name)) : [];
+    const wrong = nested.filter((path) => {
+      const text = codesign(['-dvv', path]).text;
+      return !(/Authority=Apple Distribution/.test(text) && team && text.includes(`TeamIdentifier=${team}`));
+    });
+    check('Every embedded framework is signed by this team with the distribution certificate', nested.length > 0 && wrong.length === 0, wrong.length ? `not re-signed: ${wrong.map((path) => path.split('/').pop()).join(', ')}` : `${nested.length} checked`);
     const entitlements = codesign(['-d', '--entitlements', ':-', app]).text;
     check('Entitlements are present, and not a debug build (get-task-allow off)', /<key>application-identifier<\/key>/.test(entitlements) && !/<key>get-task-allow<\/key>\s*<true\/>/.test(entitlements));
     check('App Store provisioning profile embedded', existsSync(join(app, 'embedded.mobileprovision')));
