@@ -17,12 +17,24 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'bootstrap = create game/ios once; simulator = build, launch and screenshot'
+        description: 'bootstrap = create game/ios once; simulator = build, launch and screenshot; testflight = signed build for TestFlight'
         type: choice
         options:
           - bootstrap
           - simulator
+          - testflight
         default: simulator
+      api:
+        description: 'testflight only: which API the build talks to (dev needs the DEV_GUEST_API_URL and DEV_OPERATION_API_URL repository variables)'
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
+      upload:
+        description: 'testflight only: false = build, sign and check only (a dry run); true = also upload to TestFlight'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,8 +49,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -60,7 +72,7 @@ jobs:
         run: |
           npx cap add ios
           npx cap sync ios
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: game-ios
           path: |
@@ -74,8 +86,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -134,9 +146,104 @@ jobs:
           shoot iphone 'iPhone .*Pro Max' 'iPhone'
           shoot ipad 'iPad.*13-inch' 'iPad'
           echo "SHOTS=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: simulator-screenshots
           path: ${{ env.SHOTS }}
           if-no-files-found: error
           retention-days: 7
+
+  # Signed build for TestFlight. Secrets (environment "ios-release", the owner as required reviewer):
+  # ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (the App Store Connect API key, base64) and
+  # APPLE_TEAM_ID. They are passed only to the steps that need them and never printed. With
+  # upload=false it stops after the checks, so signing can be proven without sending anything.
+  # Cloud-managed signing through the API key: no certificate or profile is stored.
+  testflight:
+    if: ${{ inputs.stage == 'testflight' }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    environment: ios-release
+    env:
+      API: ${{ inputs.api }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode_26* 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; else echo "No Xcode 26 on this image: using the default."; fi
+          xcodebuild -version
+      - name: Check the project files (text only)
+        run: node tools/ios.mjs check-project
+      - run: npm ci
+      - name: Build the game
+        env:
+          DEV_GUEST_API_URL: ${{ vars.DEV_GUEST_API_URL }}
+          DEV_OPERATION_API_URL: ${{ vars.DEV_OPERATION_API_URL }}
+        run: |
+          if [ "$API" = "prod" ]; then
+            npm run build:release
+          else
+            test -n "$DEV_GUEST_API_URL" && test -n "$DEV_OPERATION_API_URL" || { echo "Set the DEV_GUEST_API_URL and DEV_OPERATION_API_URL repository variables (public addresses, not secrets)."; exit 1; }
+            printf 'VITE_GUEST_API_URL=%s\nVITE_OPERATION_API_URL=%s\n' "$DEV_GUEST_API_URL" "$DEV_OPERATION_API_URL" > game/.env
+            npm run build
+          fi
+      - name: Copy the game into the iOS project and write the icons
+        run: |
+          (cd game && npx cap sync ios)
+          python3 -m pip install --quiet "Pillow>=10.4"
+          python3 tools/ios_assets.py icons
+      - name: Write the API key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          test -n "$ASC_KEY_ID" && test -n "$ASC_KEY_P8_BASE64" || { echo "The ios-release environment is missing ASC_KEY_ID or ASC_KEY_P8_BASE64."; exit 1; }
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+      - name: Archive and sign
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcodebuild -project game/ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls "$RUNNER_TEMP/export"
+      - name: Check the built app
+        run: node tools/ios.mjs check-ipa "$RUNNER_TEMP/export/App.ipa" --api "$API" --build "$BUILD_NUMBER"
+      - name: Upload to TestFlight
+        if: ${{ inputs.upload }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: xcrun altool --upload-app --type ios -f "$RUNNER_TEMP/export/App.ipa" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect/private_keys"
