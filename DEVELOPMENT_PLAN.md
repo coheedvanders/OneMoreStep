@@ -516,6 +516,20 @@ GAME_DESIGN §10.3 and "World selection's menu"; mockup `docs/poc/home-navigatio
 
 ## Open Decisions Log
 
+## Milestone 9z43 — Admin app: easier for support, light theme (2026-12-11)
+
+- [x] ui.migslab.com's look, light only; side menu with counts; summary tiles; waiting times; search and report filters; open player from a card; copy IDs; confirms in a dialog. `npm run typecheck`, `npm run build:admin` and `npm test` pass (`tests/adminLists.test.ts` new).
+- [x] In the browser against a stand-in `fetch` (nothing sent to AWS): the three lists, replace name, climb approve and reject, delete message (Cancel), resolve, a second page, history, search and filter, open player, PROD banner, a 401 to settings, 390 px wide, hostile text as plain text.
+- [ ] Not verified: against the real dev Admin API; the Copy buttons; Yes on delete message and delete player; install and offline (the preview browser refused the service worker; `sw.js` is unchanged).
+
+## Milestone 9z44 — No climb approval; climb names can be reported (2026-12-11)
+
+Owner: no approval for challenge climbs, only a way to watch reports of inappropriate names. Pushing the API deploys it to dev.
+- [x] API: a cleared climb is live at once; `CLIMB_NAME` reports (hidden at the usual threshold, dismiss / replace name / restore); the review endpoints removed. `dotnet test` 739 pass.
+- [x] Game and admin app: **Report this name** on another player's climb page; review wording and the admin's Climbs tab removed. `npm run build`, `npm test` 449 pass.
+- [x] Local end-to-end run on LocalStack: 76/76 and 12/12 extra checks, no Lambda errors; a climb name reported and replaced.
+- [ ] The Report button and the admin card, tried in the browser or on the phone.
+
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
@@ -528,7 +542,8 @@ Current decisions only, newest first; superseded rows and their history are in t
 | Treat counts sent with runs (2026-11-12): the run's and the device's running totals, for measuring only; the balance stays on the device (GAME_DESIGN §2 "Treats") | Confirmed (owner approved Phase 0); implemented (9z32), not released. |
 | Custom climbs Phase 3 (2026-11-13): a CUSTOM CHALLENGE tile (three in a row, locked until the atlas is found) opening its own screen: back, CREATE (the maker), a card per own climb with its state and clears; own climbs only until Phase 4; floors and treats per stage, GENERATE / AGAIN / REGENERATE FLOORS; test-play from any floor; 3 drafts on the device; custom treats count with a lower cap; phrases and touch edits later | Confirmed (owner); implemented (9z37); API on dev. Cap 25 + 1 per floor, the default draft, the panel's look and words: mine (temporary). |
 | Custom climbs Phase 4 (2026-11-14): tabs MINE (pins first, then own), NEW, MOST CLEARED and FIND; a climb's page with PLAY, ENTER (25 or the day's free entry) or the pass, PIN and its board; the creator's code, pass, NEW PASS and public/private; private climbs opened by climb code and pass (no QR, links later) | Confirmed (owner); implemented (9z38), on dev. Tabs, page and FIND look and words, 20 a page, phrases dropped when playing until phrases are shown: mine (temporary). |
-| Custom climbs Phase 2b (2026-11-12): the owner's review in the admin app (approve lists, reject goes back to private), lists new and most cleared, name search, favourites (20), the 30-day rule with any run bringing a climb back | Confirmed (owner); implemented (9z36), not deployed. Page sizes 20 (at most 50) and the admin tab's wording: mine. |
+| Custom climbs Phase 2b (2026-11-12): lists new and most cleared, name search, favourites (20), the 30-day rule with any run bringing a climb back | Confirmed (owner); implemented (9z36). Page sizes 20 (at most 50). |
+| Challenge climbs need no approval; players report an inappropriate climb name, watched in the admin app (owner, 2026-12-11; replaces the owner's review of public climbs) | Confirmed; implemented (9z44), not deployed. Hiding at 3 reports, the replacement name and the wording: mine, temporary. |
 | Custom climbs Phase 2a (2026-11-12): private climbs in the API; the creator's clear is the proof, no server checker; preset phrases from a list written from the lore | Confirmed (owner); implemented (9z35), not deployed. The phrase list: mine, awaiting the owner's OK. Pass stored as is, removal marks the climb: mine. |
 | Treat wallet (2026-11-12): the server keeps the balance, fed by an event per climb and per gift; the device takes the server's balance once nothing is waiting; import once up to a cap; earnings capped per floor; gift once a UTC day | Confirmed (owner); implemented (9z34), not deployed. Import cap 5,000, earn cap 50 + 2 per floor, events kept 90 days, 30 requests a minute: mine (temporary). |
 | Recovery code (2026-11-12): every player gets a unique alphanumeric code that recovers their account permanently; saving it is up to the player (replaces "no device migration or recovery") | Confirmed (owner); implemented (9z33), not deployed. Wording and the 5 tries an hour: mine (temporary). |

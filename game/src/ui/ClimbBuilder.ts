@@ -534,7 +534,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     }
     const cancel = el('button', '', copy.wordsCancel);
     cancel.addEventListener('click', () => sheet.remove());
-    box.append(el('h3', '', copy.wordsTitle(index + 1)), el('div', 'cb-small bad', copy.reviewNote), list);
+    box.append(el('h3', '', copy.wordsTitle(index + 1)), list);
     if (mine) {
       const remove = el('button', 'cb-remove', copy.wordsRemove);
       remove.addEventListener('click', () => choose(null));
@@ -982,7 +982,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     const cleared = made && options.clearedKey === layoutKey(climb);
     const bad = treatBreaks(climb).length ? copy.hintTreats : '';
     const placing = tool === 'treat' || mine?.type === 'treat';
-    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? `${copy.hintText} · ${copy.reviewNote}` : placing ? copy.hintTreat : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool === 'fallStart' ? copy.hintFallStart : tool === 'fallStop' ? copy.hintFallStop : tool ? copy.hintPlace : mine ? copy.hintPicked : bad || (cleared ? copy.hintCleared : copy.hint));
+    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? copy.hintText : placing ? copy.hintTreat : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool === 'fallStart' ? copy.hintFallStart : tool === 'fallStop' ? copy.hintFallStop : tool ? copy.hintPlace : mine ? copy.hintPicked : bad || (cleared ? copy.hintCleared : copy.hint));
     hint.className = `cb-hint${warning || (bad && !tool && !mine) ? ' bad' : cleared && !tool && !mine ? ' good' : ''}`;
   }
 

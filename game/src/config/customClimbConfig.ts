@@ -153,8 +153,6 @@ export const CUSTOM_CLIMBS = {
     offline: 'Custom climbs need the internet.',
     states: {
       pending: 'Play it to the top to publish it.',
-      review: 'Waiting for review.',
-      rejected: 'Not approved: it is private now.',
       live: 'Live.',
     },
     public: 'Public',
@@ -279,7 +277,6 @@ export const CUSTOM_CLIMBS = {
       measureHelp: '📏 Select two platforms to measure',
       measureHelpSecond: '📏 Now select the second one',
       hintText: 'Tap a platform to give it words',
-      reviewNote: 'Platforms with texts are subject for review.',
       wordsTitle: (floor: number) => `Words for floor #${floor}`,
       wordsTypes: { encouraging: 'CHEER', challenging: 'DARE', neutral: 'SAY' } as Record<string, string>,
       wordsRemove: 'REMOVE WORDS',
@@ -430,7 +427,13 @@ export const CUSTOM_CLIMBS = {
     newPassConfirm: 'Make a new pass? The old one stops working; players already in keep the climb.',
     makePublic: 'MAKE PUBLIC',
     makePrivate: 'MAKE PRIVATE',
-    publicConfirm: 'Make it public? It goes to review first: until it is approved nobody can play it, you included, and its pass stops working.',
+    publicConfirm: 'Make it public? Anyone can find and play it, and its pass stops working.',
+    // Reporting another player's climb name (owner, 2026-12-11).
+    reportName: 'Report this name',
+    reportConfirm: 'Report this climb’s name as inappropriate?',
+    reportYes: 'REPORT',
+    reported: 'Thanks. The report was sent.',
+    reportNothing: 'There is nothing to report here.',
     privateConfirm: 'Make it private? It leaves the lists and gets a new pass; players already in keep it.',
     yes: 'YES',
     // Phase 5 (owner, 2026-11-14): ratings and reactions.

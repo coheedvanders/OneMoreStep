@@ -4,32 +4,34 @@ import type { AdminApi, IssueModel } from '../adminApi.ts';
 import { button, el, formatDate } from '../dom.ts';
 import type { AdminFailure } from '../failures.ts';
 import { ISSUE_STATUSES, issueActionsFor, type IssueStatus } from '../issueActions.ts';
+import { CardList, describe, segmented } from './CardList.ts';
+import { ago, alertBox, avatar, chip, confirmDialog, details, pageHeader, refreshButton } from './parts.ts';
 
-function facts(issue: IssueModel): HTMLElement {
-  const rows: [string, string | Node][] = [
-    ['Current name', issue.username ?? 'None: the player no longer exists'],
-    ['Sent', formatDate(issue.dateTimeCreated)],
-    ...(issue.status === 'Resolved'
-      ? ([
-          ['Resolved', formatDate(issue.dateTimeResolved)],
-          ['Resolved by', issue.resolvedBy ?? '—'],
-        ] as [string, string][])
-      : []),
-    ['Player ID', el('span', { className: 'mono' }, issue.userId ?? '')],
-    ['Issue ID', el('span', { className: 'mono' }, issue.issueId ?? '')],
-  ];
-  return el('dl', { className: 'facts' }, ...rows.flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, value)]));
+export interface IssuesHooks {
+  onFailure: (failure: AdminFailure) => void;
+  openPlayer: (playerId: string, name: string | null) => void;
+  onCount: (open: string) => void;
 }
 
-function issueCard(start: IssueModel, api: AdminApi, onFailure: (failure: AdminFailure) => void): HTMLElement {
+interface IssueContext extends IssuesHooks {
+  api: AdminApi;
+  // An issue was resolved or deleted.
+  onChanged: () => void;
+}
+
+function issueCard(start: IssueModel, context: IssueContext): HTMLElement {
+  const { api, onFailure } = context;
   const card = el('article', { className: 'card' });
   let issue = start;
-  let confirming = false;
   let busy = false;
-  let message: { text: string; className: string } | null = null;
+  let message: { text: string; tone: 'success' | 'danger' } | null = null;
 
-  // Once it's gone, the card keeps none of the text.
-  const showGone = (text: string) => card.replaceChildren(el('p', { className: 'ok' }, text));
+  // Once it's gone, the card keeps none of the text, nor anything to find it by.
+  const showGone = (text: string) => {
+    describe(card, []);
+    card.replaceChildren(el('p', { className: 'ok' }, text));
+    context.onChanged();
+  };
 
   const resolve = async () => {
     busy = true;
@@ -39,8 +41,9 @@ function issueCard(start: IssueModel, api: AdminApi, onFailure: (failure: AdminF
     busy = false;
     if (answer.ok) {
       if (answer.value?.result) issue = answer.value.result;
-      message = { text: 'Resolved. It expires after 90 days.', className: 'ok' };
+      message = { text: 'Resolved. It expires after 90 days.', tone: 'success' };
       render();
+      context.onChanged();
       return;
     }
     onFailure(answer.failure);
@@ -48,13 +51,12 @@ function issueCard(start: IssueModel, api: AdminApi, onFailure: (failure: AdminF
       showGone('This message is already gone.');
       return;
     }
-    message = { text: answer.failure.text, className: 'error' };
+    message = { text: answer.failure.text, tone: 'danger' };
     render();
   };
 
   const remove = async () => {
     busy = true;
-    confirming = false;
     message = null;
     render();
     const answer = await api.deleteIssue(issue.issueId ?? '');
@@ -68,49 +70,61 @@ function issueCard(start: IssueModel, api: AdminApi, onFailure: (failure: AdminF
       showGone('This message is already gone.');
       return;
     }
-    message = { text: answer.failure.text, className: 'error' };
+    message = { text: answer.failure.text, tone: 'danger' };
     render();
   };
 
-  const confirmBox = () =>
-    el(
-      'div',
-      { className: 'confirm' },
-      el('p', { className: 'danger-note' }, 'This can’t be undone. Only this message is removed, not the player’s other data.'),
-      el('p', {}, `Permanently delete this message, on ${api.stageLabel}?`),
-      el(
-        'div',
-        { className: 'row' },
-        button('Yes, delete this message', () => void remove(), 'danger'),
-        button('Cancel', () => {
-          confirming = false;
-          render();
-        }),
-      ),
-    );
+  const askDelete = () =>
+    confirmDialog(card, {
+      title: 'Delete this message?',
+      body: [
+        el('p', { className: 'snapshot' }, issue.text ?? ''),
+        el('p', { className: 'danger-note' }, 'This can’t be undone. Only this message is removed, not the player’s other data.'),
+        el('p', {}, `Permanently delete this message, on ${api.stageLabel}?`),
+      ],
+      confirm: 'Yes, delete this message',
+      danger: true,
+      onConfirm: () => void remove(),
+    });
 
   const render = () => {
-    const actions = issueActionsFor(issue.status);
-    const resolveButton = button('Resolve', () => void resolve());
+    const resolveButton = button('Mark resolved', () => void resolve(), 'primary');
     resolveButton.title = 'Marks it as handled. It can’t be reopened, and it expires after 90 days.';
     resolveButton.disabled = busy;
-    const deleteButton = button(
-      'Delete…',
-      () => {
-        confirming = true;
-        render();
-      },
-      'danger',
-    );
+    const deleteButton = button('Delete…', askDelete, 'danger-outline');
     deleteButton.title = 'Permanently removes this one message, for example when it holds personal details.';
     deleteButton.disabled = busy;
+    const resolved = issue.status === 'Resolved';
+    describe(card, [(issue.status ?? '').toLowerCase()], issue.text, issue.username, issue.userId, issue.issueId);
     card.replaceChildren(
-      el('div', { className: 'row' }, el('strong', {}, 'Issue or suggestion'), el('span', { className: 'badge' }, issue.status ?? '')),
+      el(
+        'div',
+        { className: 'card-head' },
+        el('div', { className: 'person' }, avatar(issue.username), el('div', {}, el('strong', {}, issue.username ?? 'Player no longer exists'), el('span', { className: 'muted' }, 'Sent ', ago(issue.dateTimeCreated)))),
+        el('span', { className: 'push' }),
+        chip(issue.status ?? '', resolved ? 'success' : 'warning'),
+      ),
       el('p', { className: 'snapshot' }, issue.text ?? ''),
-      facts(issue),
-      ...(message ? [el('p', { className: message.className }, message.text)] : []),
-      el('div', { className: 'row' }, actions.includes('resolve') ? resolveButton : '', deleteButton),
-      ...(confirming ? [confirmBox()] : []),
+      ...(message ? [alertBox(message.tone, message.text)] : []),
+      el(
+        'div',
+        { className: 'card-actions' },
+        issueActionsFor(issue.status).includes('resolve') ? resolveButton : null,
+        deleteButton,
+        el('span', { className: 'push' }),
+        issue.userId ? button('Open player', () => context.openPlayer(issue.userId ?? '', issue.username ?? null), 'ghost') : null,
+      ),
+      details('IDs and dates', [
+        ['Player ID', issue.userId ?? '', 'copy'],
+        ['Issue ID', issue.issueId ?? '', 'copy'],
+        ['Sent', formatDate(issue.dateTimeCreated)],
+        ...(resolved
+          ? ([
+              ['Resolved', formatDate(issue.dateTimeResolved)],
+              ['Resolved by', issue.resolvedBy ?? '—'],
+            ] as [string, string][])
+          : []),
+      ]),
     );
   };
 
@@ -121,22 +135,34 @@ function issueCard(start: IssueModel, api: AdminApi, onFailure: (failure: AdminF
 export class IssuesScreen {
   readonly element = el('div');
   private readonly api: AdminApi;
-  private readonly onFailure: (failure: AdminFailure) => void;
-  private readonly controls = el('section', { className: 'card' });
-  private readonly messageBox = el('p', { className: 'message' });
-  private readonly listBox = el('div');
-  private readonly moreBox = el('div', { className: 'row' });
+  private readonly hooks: IssuesHooks;
+  private readonly context: IssueContext;
+  private readonly list: CardList;
   private status: IssueStatus = 'Open';
   private cursor: string | null = null;
   private loaded = false;
   // Each new list makes an answer still on its way out of date.
   private request = 0;
 
-  constructor(api: AdminApi, onFailure: (failure: AdminFailure) => void) {
+  constructor(api: AdminApi, hooks: IssuesHooks) {
     this.api = api;
-    this.onFailure = onFailure;
-    this.element.append(this.controls, this.messageBox, this.listBox, this.moreBox);
-    this.renderControls();
+    this.hooks = hooks;
+    this.context = { ...hooks, api, onChanged: () => this.changed() };
+    const statuses = segmented(
+      'Status',
+      ISSUE_STATUSES.map((status) => ({ value: status, label: status })),
+      this.status,
+      (value) => {
+        this.status = value as IssueStatus;
+        void this.reload();
+      },
+    );
+    this.list = new CardList({ searchLabel: 'Search message, name or ID', controls: [statuses], onMore: () => void this.loadPage(false) });
+    this.element.append(
+      pageHeader('Issues and suggestions', 'Private messages from players. Open ones oldest first, resolved ones newest first.', refreshButton(() => void this.reload())),
+      alertBox('neutral', 'Nothing filters these messages, and they may hold personal details: if one does, delete it. Resolved messages expire after 90 days, and a player’s messages go when their data is deleted.'),
+      this.list.element,
+    );
   }
 
   // Asked for the first time the tab opens, so the app reads player text only when it's wanted.
@@ -147,7 +173,7 @@ export class IssuesScreen {
   private async reload(): Promise<void> {
     this.loaded = true;
     this.cursor = null;
-    this.moreBox.replaceChildren();
+    this.list.loading();
     await this.loadPage(true);
   }
 
@@ -157,45 +183,19 @@ export class IssuesScreen {
     const answer = await this.api.issues(this.status, this.cursor);
     if (current !== this.request) return;
     if (!answer.ok) {
-      this.say(answer.failure.text, 'error');
-      this.onFailure(answer.failure);
-      this.renderMore();
+      this.list.fail(answer.failure.text);
+      this.hooks.onFailure(answer.failure);
       return;
     }
     const issues: IssueModel[] = answer.value?.result?.issues ?? [];
     this.cursor = answer.value?.result?.nextCursor ?? null;
-    if (first) {
-      this.say('', '');
-      this.listBox.replaceChildren();
-    }
-    this.listBox.append(...issues.map((issue) => issueCard(issue, this.api, this.onFailure)));
-    if (first && issues.length === 0) this.listBox.append(el('p', { className: 'muted' }, `No ${this.status.toLowerCase()} issues.`));
-    this.renderMore();
+    this.list.show(first, issues.map((issue) => issueCard(issue, this.context)), !!this.cursor, `No ${this.status.toLowerCase()} issues.`);
+    this.changed();
   }
 
-  private say(text: string, className: string): void {
-    this.messageBox.className = `message ${className}`;
-    this.messageBox.textContent = text;
-  }
-
-  private renderMore(): void {
-    this.moreBox.replaceChildren(...(this.cursor ? [button('Load more', () => void this.loadPage(false))] : []));
-  }
-
-  private renderControls(): void {
-    const statusButton = (status: IssueStatus) => {
-      const node = button(status, () => {
-        this.status = status;
-        this.renderControls();
-        void this.reload();
-      });
-      if (this.status === status) node.setAttribute('aria-current', 'page');
-      return node;
-    };
-    this.controls.replaceChildren(
-      el('h2', {}, 'Issues and suggestions'),
-      el('p', { className: 'muted' }, 'Private messages from players. Nothing filters them, and they may hold personal details: if one does, delete it. Resolved messages expire after 90 days, and a player’s messages go when their data is deleted.'),
-      el('div', { className: 'row' }, el('div', { className: 'tabs' }, ...ISSUE_STATUSES.map(statusButton)), button('Refresh', () => void this.reload())),
-    );
+  // The menu counts open issues only, so the resolved list leaves it as it was.
+  private changed(): void {
+    this.list.apply();
+    if (this.status === 'Open') this.hooks.onCount(this.list.count('open'));
   }
 }

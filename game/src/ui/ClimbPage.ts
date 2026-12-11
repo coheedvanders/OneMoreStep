@@ -5,7 +5,7 @@ import { ONLINE } from '../config/apiConfig';
 import type { CustomClimbModel } from '../../../shared/src/services/OperationService';
 import { climbAction, climbCode, climbState } from '../custom/myClimbs';
 import { reactionCounts, REACTIONS } from '../custom/reactions';
-import { enterClimb, claimClimbShare, freeEntries, getClimb, newClimbPass, rateClimb, setClimbLook, setClimbVisibility, setFavoriteClimb } from '../online/online';
+import { enterClimb, claimClimbShare, freeEntries, getClimb, newClimbPass, rateClimb, setClimbLook, setClimbVisibility, setFavoriteClimb, myUserId, reportClimbName } from '../online/online';
 import type { ApiResult } from '../online/apiCall';
 import type { FreeEntries } from '../online/online';
 import { treatBalance } from '../state/treatStore';
@@ -235,10 +235,31 @@ export class ClimbPage {
     parts.push(spot(this.ratingBox(), 'ratings'));
 
     if (c.isOwner) parts.push(this.ownerBox());
+    else if (c.isOwner === false && c.ownerId && myUserId()) parts.push(this.reportButton());
 
     const box = el('div', 'field');
     box.append(...parts);
     this.panel.body.replaceChildren(box);
+  }
+
+  // Another player's climb: its name can be reported (owner, 2026-12-11).
+  private reportButton(): HTMLButtonElement {
+    const copy = CUSTOM_CLIMBS.copy;
+    const c = this.climb;
+    const button = el('button', 'plain', copy.reportName);
+    button.addEventListener('click', () =>
+      this.confirm(copy.reportName, copy.reportConfirm, () => {
+        button.disabled = true;
+        this.say(ONLINE.copy.loading);
+        void reportClimbName(c.climbId ?? '', c.ownerId ?? '').then((result) => {
+          button.disabled = false;
+          if (this.panel.isClosed) return;
+          if (result.ok) this.say(copy.reported);
+          else this.say(result.failure.kind === 'nothingToReport' ? copy.reportNothing : failureWords(result.failure), true);
+        });
+      }),
+    );
+    return button;
   }
 
   // With the climb's own link, so a friend can try it. The pass goes out only with the maker's.

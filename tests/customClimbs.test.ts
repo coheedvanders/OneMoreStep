@@ -97,9 +97,7 @@ test('regenerating a stretch changes only that stretch and keeps the climb valid
 test('my climbs: what each shows, and which version PLAY plays', () => {
   assert.equal(climbState({ pendingVersion: 1 }), 'pending');
   assert.equal(versionToPlay({ pendingVersion: 1 }), 1, 'the creator plays the new one to publish it');
-  assert.equal(climbState({ reviewVersion: 1 }), 'review');
-  assert.equal(versionToPlay({ pendingVersion: null, playableVersion: null }), null, 'nothing to play while in review');
-  assert.equal(climbState({ isRejected: true }), 'rejected');
+  assert.equal(versionToPlay({ pendingVersion: null, playableVersion: null }), null, 'nothing to play yet');
   assert.equal(climbState({ playableVersion: 2 }), 'live');
   assert.equal(versionToPlay({ playableVersion: 2 }), 2);
   assert.equal(climbState({ playableVersion: 2, pendingVersion: 3 }), 'pending', 'a new version waits for its clear');

@@ -1746,8 +1746,10 @@ export interface IReportReceivedModel {
 
 export class CreateReportDTO implements ICreateReportDTO {
     targetUserId?: string;
-    /** USERNAME or CELEBRATION_MESSAGE. */
+    /** USERNAME, CELEBRATION_MESSAGE, ASSIST_MESSAGE or CLIMB_NAME. */
     reason?: string;
+    /** The climb whose name is reported, for CLIMB_NAME only; the target is then its creator. */
+    climbId?: string | null;
 
     constructor(data?: ICreateReportDTO) {
         if (data) {
@@ -1762,6 +1764,7 @@ export class CreateReportDTO implements ICreateReportDTO {
         if (_data) {
             this.targetUserId = _data["targetUserId"] !== undefined ? _data["targetUserId"] : null as any;
             this.reason = _data["reason"] !== undefined ? _data["reason"] : null as any;
+            this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : null as any;
         }
     }
 
@@ -1776,14 +1779,17 @@ export class CreateReportDTO implements ICreateReportDTO {
         data = typeof data === 'object' ? data : {};
         data["targetUserId"] = this.targetUserId !== undefined ? this.targetUserId : null as any;
         data["reason"] = this.reason !== undefined ? this.reason : null as any;
+        data["climbId"] = this.climbId !== undefined ? this.climbId : null as any;
         return data;
     }
 }
 
 export interface ICreateReportDTO {
     targetUserId?: string;
-    /** USERNAME or CELEBRATION_MESSAGE. */
+    /** USERNAME, CELEBRATION_MESSAGE, ASSIST_MESSAGE or CLIMB_NAME. */
     reason?: string;
+    /** The climb whose name is reported, for CLIMB_NAME only; the target is then its creator. */
+    climbId?: string | null;
 }
 
 export class UpdateAssistMessageDTO implements IUpdateAssistMessageDTO {

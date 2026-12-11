@@ -32,5 +32,5 @@ export function auditList(title: string, load: () => Promise<AuditAnswer>, onFai
     );
     body.replaceChildren(el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, header), el('tbody', {}, ...rows))));
   });
-  return el('div', {}, el('h3', {}, title), body);
+  return el('div', { className: 'audit' }, el('h3', {}, title), body);
 }

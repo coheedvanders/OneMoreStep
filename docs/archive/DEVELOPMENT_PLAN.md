@@ -1201,3 +1201,7 @@ a warp after PLAY | Confirmed
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). The owner's units in test mode on their phone: Confirmed (owner, 2026-12-11). Real ads, policy, children's rules, consent and testing Open. |
 | Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video as a run ends (owner, 2026-12-11; was before a retry and after picking a climb type); no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). The owner's units in test mode on their phone: Confirmed (owner, 2026-12-11). Real ads, policy, children's rules, consent and testing Open. |
 - [ ] Not seen with the owner's units: a video playing, the daily gift (its video wasn't requested), the other banner places.
+
+## Superseded 2026-12-11: the owner’s review of public custom climbs
+
+| Custom climbs Phase 2b (2026-11-12): the owner's review in the admin app (approve lists, reject goes back to private), lists new and most cleared, name search, favourites (20), the 30-day rule with any run bringing a climb back | Confirmed (owner); implemented (9z36), not deployed. Page sizes 20 (at most 50) and the admin tab's wording: mine. |

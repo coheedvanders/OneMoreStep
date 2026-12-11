@@ -2,6 +2,7 @@
 import { ADMIN, type StageId } from '../config.ts';
 import { button, el, field, textInput } from '../dom.ts';
 import { settingsProblem, type AdminSettings, type SettingsStore } from '../settings.ts';
+import { pageHeader } from './parts.ts';
 
 export function settingsScreen(store: SettingsStore, note: string | null, onChanged: () => void): HTMLElement {
   const saved = store.get();
@@ -44,10 +45,9 @@ export function settingsScreen(store: SettingsStore, note: string | null, onChan
     if (!removed) window.alert('This browser wouldn’t remove them. Clear this site’s data in the browser.');
   };
 
-  return el(
+  const form = el(
     'section',
-    { className: 'card' },
-    el('h2', {}, 'Settings'),
+    { className: 'card form' },
     message,
     field('Stage', stage),
     stageWarning,
@@ -61,4 +61,5 @@ export function settingsScreen(store: SettingsStore, note: string | null, onChan
     ),
     el('div', { className: 'row' }, button('Save', save, 'primary'), button('Forget', forget)),
   );
+  return el('div', {}, pageHeader('Settings', 'Which stage to work on, and the values the API checks.'), form);
 }

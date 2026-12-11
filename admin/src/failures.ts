@@ -67,10 +67,9 @@ export function classifyFailure(status: number | null, retryAfter: string | null
     return failure('rateLimited', `Too many failed attempts from this address. The right values keep working. ${waitWords(wait)}`, wait);
   }
   if (status === 400) return failure('invalid', 'The API refused this: a bad report ID, player ID, issue ID, status, page, cursor or actor, or an action that doesn’t fit the report’s reason.');
-  if (status === 404) return failure('notFound', code === 'USER_NOT_FOUND' ? 'No such player.' : code === 'REPORT_NOT_FOUND' ? 'No such report.' : code === 'ISSUE_NOT_FOUND' ? 'No such issue.' : code === 'CLIMB_NOT_FOUND' ? 'This climb is gone: its creator removed it or deleted their data.' : 'Not found.');
+  if (status === 404) return failure('notFound', code === 'USER_NOT_FOUND' ? 'No such player.' : code === 'REPORT_NOT_FOUND' ? 'No such report.' : code === 'ISSUE_NOT_FOUND' ? 'No such issue.' : 'Not found.');
   if (status === 409) {
     if (code === 'REPORT_CLOSED') return failure('closed', 'A decision has already been made on this report. The list has been refreshed.');
-    if (code === 'NOT_IN_REVIEW') return failure('closed', 'This climb isn’t waiting for review any more: decided already, or its creator made it private.');
     if (code === 'REPORT_CONTENT_CHANGED') return failure('contentChanged', 'The player no longer has the reported text, so there’s nothing to replace or clear. Dismiss it instead.');
     if (code === 'REPORT_NOT_HIDDEN') return failure('notHidden', 'This content isn’t hidden, so there’s nothing to restore.');
     return failure('server', 'The API reported a conflict. Refresh and try again.');

@@ -47,3 +47,18 @@ export function formatDate(date: Date | null | undefined): string {
   if (!date || Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString();
 }
+
+// "3 days ago": how long something has been waiting, at a glance. The full date goes beside it.
+export function formatAgo(date: Date | null | undefined, now: Date = new Date()): string {
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  const words = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return words(minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return words(hours, 'hour');
+  const days = Math.floor(hours / 24);
+  if (days < 30) return words(days, 'day');
+  if (days < 365) return words(Math.floor(days / 30), 'month');
+  return words(Math.floor(days / 365), 'year');
+}

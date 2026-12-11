@@ -443,8 +443,6 @@ export class CustomPanel {
     const builder = el('button', 'maker-big', `🔨 ${copy.build}`);
     builder.addEventListener('click', openBuilder);
     const buildNote = el('div', 'small', copy.buildNote);
-    // Shown while the climb has words on a platform.
-    const reviewNote = el('div', 'small', copy.builder.reviewNote);
     const testFrom = el('button', 'plain', copy.testPlay);
     testFrom.addEventListener('click', () => play(this.readNumber(startAt, 0, CUSTOM_CLIMBS.maxFloors)));
     const testLine = el('div', 'line');
@@ -492,7 +490,7 @@ export class CustomPanel {
       step(1, copy.stepName, nameLine, nameHint),
       step(2, copy.stepWho, whoCards),
       step(3, copy.stepBuild, builder, buildNote),
-      step(4, copy.stepCreate, el('div', 'maker-good', copy.shareReady), el('div', 'small', copy.lookTitle), look, reviewNote, this.priceCard(), create, createStatus),
+      step(4, copy.stepCreate, el('div', 'maker-good', copy.shareReady), el('div', 'small', copy.lookTitle), look, this.priceCard(), create, createStatus),
     ];
     // One step at a time (owner, 2026-12-11): the first one not done is lit, the rest greyed
     // until it is. `follow` scrolls on to a newly lit step.
@@ -506,7 +504,6 @@ export class CustomPanel {
       const what = made ? copy.madeLine(made.platforms.length, made.treats?.length ?? 0) : '';
       buildNote.textContent = [what, topped ? copy.reachedTop : copy.buildNote].filter(Boolean).join(' · ');
       buildNote.className = topped ? 'maker-good' : 'small';
-      reviewNote.style.display = made?.texts?.length ? '' : 'none';
       const chosen = done.who || !!made;
       friends.classList.toggle('picked', chosen && draft.visibility === 'private');
       everyone.classList.toggle('picked', chosen && draft.visibility === 'public');

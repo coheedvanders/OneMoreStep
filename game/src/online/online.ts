@@ -230,6 +230,15 @@ export async function reportPlayer(targetUserId: string, reason: 'USERNAME' | 'C
   return result;
 }
 
+// Reports another player's climb for its name (owner, 2026-12-11). As above: a 404 is about the climb.
+export async function reportClimbName(climbId: string, targetUserId: string): Promise<ApiResult<unknown>> {
+  const me = identity();
+  if (!me) return NOT_READY;
+  const result = await users((c) => c.createReport(me.userId, me.device, new CreateReportDTO({ targetUserId, reason: 'CLIMB_NAME', climbId })));
+  if (!result.ok && result.failure.kind === 'mismatch') saveGuest({ ...loadGuest(), unusable: true });
+  return result;
+}
+
 // A private message to the owner (owner, 2026-11-04). It needs a guest, but no terms; nothing
 // reads it back in the game.
 export async function sendIssue(text: string): Promise<ApiResult<unknown>> {
