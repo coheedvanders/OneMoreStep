@@ -55,8 +55,8 @@ export class StoryReader {
     card.className = 'card';
     // The atlas's banner stays up below the story (GAME_DESIGN §13b).
     if (adsEnabled) {
-      root.style.paddingBottom = `calc(${ADS.bannerRoomPx}px + env(safe-area-inset-bottom, 0px))`;
-      card.style.height = `calc(100dvh - 16px - ${ADS.bannerRoomPx}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
+      root.style.paddingBottom = `calc(${ADS.bannerRoomPx + ADS.storyGapPx}px + env(safe-area-inset-bottom, 0px))`;
+      card.style.height = `calc(100dvh - 16px - ${ADS.bannerRoomPx + ADS.storyGapPx}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
     }
     const head = document.createElement('div');
     head.className = 'head';

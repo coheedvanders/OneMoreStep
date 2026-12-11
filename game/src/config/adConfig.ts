@@ -33,8 +33,9 @@ export const ADS = {
   gameOverBannerDelayMs: 1000,
   // Room kept clear for the 50 px banner, under world selection and the leaderboard (CSS px).
   bannerRoomPx: 58,
-  // More room above it on world selection, so a tap on a climb tile can't land on the ad (owner, 2026-11-04).
-  worldTilesExtraRoomPx: 16,
+  // Extra space between the story reader and the banner (owner, 2026-12-11), so turning pages
+  // doesn't land on the ad.
+  storyGapPx: 24,
   // The pause menu's banner is at the screen's top (owner, 2026-11-04), so the menu moves down (game px).
   pauseMenuDropPx: 40,
 } as const;

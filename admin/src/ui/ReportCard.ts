@@ -6,7 +6,7 @@ import type { AdminFailure } from '../failures.ts';
 import { ACTIONS, actionsFor, type ReportAction } from '../reportActions.ts';
 import { auditList } from './auditList.ts';
 
-const REASONS: Record<string, string> = { USERNAME: 'Name', CELEBRATION_MESSAGE: 'Celebration message' };
+const REASONS: Record<string, string> = { USERNAME: 'Name', CELEBRATION_MESSAGE: 'Celebration message', ASSIST_MESSAGE: 'Assist message' };
 
 export interface ReportCardContext {
   api: AdminApi;

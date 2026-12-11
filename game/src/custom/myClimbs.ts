@@ -40,7 +40,7 @@ export function climbAction(climb: Playable): ClimbAction {
 // A version's leaderboard is the Atlas board of `<climbId>-v<n>` (the API's rule).
 export const boardWorldId = (climbId: string, version: number) => `${climbId}-v${version}`;
 
-// The climb code a creator shares with the pass (owner, 2026-11-14: code + pass, no links yet):
+// The climb code a creator shares with the pass (owner, 2026-11-14; a link carries both, online/climbLink.ts):
 // the climb's id in capitals. What a player types is read back leniently: any case, spaces
 // dropped, the "u-" added if left out.
 export const climbCode = (climbId: string) => climbId.toUpperCase();

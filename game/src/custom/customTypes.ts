@@ -14,9 +14,13 @@ export interface CustomPlay {
 export interface CustomReturn {
   // A test-play's draft: the maker opens on it again.
   draftId?: string;
+  // …in its builder (a test-play left before the top).
+  build?: boolean;
   // A custom climb reached its top.
   cleared?: boolean;
   // Which one (played for real), so the screen opens its page to rate it (Phase 5).
   climbId?: string;
+  // …or opened by its link or QR: just its page.
+  open?: boolean;
   name?: string;
 }

@@ -1174,3 +1174,144 @@ Players see no climb screens until the maker (Phase 3).
 §14 "Custom climbs": `<` top left back to world selection, **CREATE** top right, then a card per climb of the player's in this world (the world's art, the name, floors, public or private with the pass, and the state with clears: "Play it to the top to publish it", "Waiting for review", "Live · 3 clears"); tapping a playable card plays the version waiting for the creator's clear or the live one, sometimes after a video like picking ATLAS or ENDLESS; the banner at the bottom. Other players' climbs come with Phase 4.
 
 §14 "Custom climbs": the game-over card has no leaderboard button on it until Phase 4 (temporary).
+
+## Superseded 2026-12-11: home screen and menu redesign
+
+- World selection (§10.3) is always shown, after pet selection; each card shows its best floor; a greyed "Coming soon" card follows.
+
+- World selection shows ATLAS and ENDLESS as picture tiles (owner, 2026-10-27): ATLAS = the book over the first stage, floors to it or "Found!"; ENDLESS = the last stage's sky with sparkles and the best floor; locked (padlock, "Find the atlas first", shakes and points at ATLAS) until the atlas is found. Found atlases are saved on the device (approved exception to §13).
+
+**Balance on world selection** (the "home page", my reading), under the title: the treat icon and the count.
+
+A pulsing **SHARE THE GAME** button shows on world selection until it is taken.
+
+**Rate ONE MORE STEP**, a button in world selection's menu (§10) after Issues / Suggestions, opens
+
+**Share ONE MORE STEP**, right after it, opens
+
+§10.3: - **World selection** (temporary look): `CHOOSE YOUR WORLD`, a card per world (first tier's background, `BEST n`), locked cards greyed with what opens them; ATLAS / ENDLESS tiles (§1) and a third, **CUSTOM CHALLENGE** (owner, 2026-11-13): locked like ENDLESS (padlock, shakes, points at ATLAS) until the atlas is found, grey with "Needs the internet" offline, otherwise it opens the Custom Challenge screen (§14 "Custom climbs"). Not built: back to pet selection; an unlock message.
+- **Guide to the tiles** (**Confirmed**, owner, 2026-10-31): once a world is selected (by the player or by default), a pulsing gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both) and a tip-style bubble above them, "Start with the ATLAS!" / "Pick your climb!"; every visit, until a tile is tapped; nothing saved. Timing and look temporary (`OPENING.worldSelect.guide`).
+
+On world selection, top corners above the title: left a round avatar button (Profile, the player's picture or a drawn icon) with the username beside it, also opening Profile and cut with "…" before the cup (owner, 2026-11-03), right a round cup button (the selected world's Leaderboards); hidden when the build has no API.
+
+### World selection's menu and pet button (owner, 2026-11-03; **Confirmed**, implemented)
+
+Top right, from the corner: the leaderboard cup (with an API), the menu, then the selected pet's picture, which goes back to pet selection.
+
+The menu is a panel: **Tips**, **Show tips again** (§2 "Tutorial tips"), **About**, **Update Notes**, **Issues / Suggestions** and, in the app, **Rate ONE MORE STEP** and **Share ONE MORE STEP** (§2 "Rating and sharing"), then the switches Sound, Screen shake, Tips messages, Show NPC, Show Dialogues, Floors to best, Controls. They are the pause menu's settings; the two new ones are only here (owner OK'd). Show NPC off: no NPCs in the run. Show Dialogues off: no bubbles at all. **Tips** lists every tip, the same list the loading screen uses, with **View Adventure Dex** at its upper right, opening in the story's reader. The Dex is at `https://onemorestep-adventurereader.pages.dev/dex` (owner). **About** is the owner's text, with the dedication to Choco (the memorial link removed, owner, 2026-11-04). **Update Notes** (owner, 2026-11-04; implemented, look temporary) shows `game/content/update-notes.md`, newest first: the newest open, older ones closed until tapped; it ships with the app, so a new note needs a new build. **Issues / Suggestions** (owner, 2026-11-04; implemented, wording temporary, its personal-details and safety lines follow the privacy policy; only in a build with an API): a private text message, up to 2,000 characters with a count, needing a guest but no terms. SEND is off while empty, over the limit or sending; a thank-you clears the form; after a failure the text stays. The typed text lasts while the menu is open. The banner and its room go while typing. **Privacy Policy** (owner, 2026-11-04; implemented): a button in the menu and a link on the form, opening `https://migslab.com/onemorestep/privacy` outside the game. Temporary: the menu's other wording.
+
+──> World selection ──(ATLAS / ENDLESS)──> Gameplay
+
+found atlases, menu switches, world unlocks, whether the rating card was asked for (owner, 2026-11-12).
+
+(opt-in video, a button under the world selection title, shown once its video has loaded)
+
+at the screen's bottom, with the climb tiles moved up to leave it room, plus 16 px more so a tap on a tile can't land on the ad (owner, 2026-11-04).
+
+## Superseded 2026-12-11: home screen round 2
+
+the treat icon and the count. Tapping it opens the **TREATS** panel.
+
+- **ASK FOR A TREAT:** a QR,
+
+- **SEND TREATS:** a friend's code
+
+padlocked (hold 3 seconds)
+
+A **padlocked** button opens only after a 3-second hold, so a young child doesn't open it by accident; a short press says "Grown-ups: hold 3 seconds".
+
+holding the picture 3 seconds opens Profile.
+
+a **My Runs** tab (unsent runs first, then the API's history with Counted / Not counted, LOAD MORE).
+
+Profile shows it under "Recovery code"
+
+## Superseded 2026-12-11: home screen round 3
+
+a short list of what treats are for (shop refills and boosts during a climb, building a challenge climb, entering others'), and two tabs, **RECEIVE** and **SEND** (owner, 2026-12-11).
+
+**PLAY** plays a short warp before loading (owner, 2026-12-11): rings rush out as the pet spins away.
+
+pet selection (between home and the run), then world selection (always shown)
+
+START → world selection. Pre-selected last pet (Choco first time); START saves it.
+
+Splash ──(~2.5 s or tap)──> Home ──(tap)──> Pet selection ──(START)──> World selection ──(PLAY)──> Gameplay
+
+Own screen between home and world selection (§10.3); changes art and skill only. The last pick is remembered and pre-selected; a first-time player starts with Choco.
+
+## Superseded 2026-12-11: floors, challenge screen, hold-to-open, atlas finish
+
+- a jump past a hundred still counts; a test-play skips hundreds below its start.
+- the daily share (+50, padlocked, until taken)
+- a large **PLAY** under them starts it (the Custom Challenge screen for CHALLENGE, §14).
+- A **padlocked** button opens only after a 2-second hold
+- **PLAY** plays a warp of about 1.5 s before loading:
+- a quarter, temporary) a padlocked star
+- - **Rate the game**, a padlocked tile
+- - **Share**, a padlocked tile in the menu
+- pulsing gently and padlocked (hold 2 seconds)
+- Privacy are padlocked (§10.3).
+- world selection's **CUSTOM CHALLENGE** tile opens its own screen (owner, 2026-11-13): `<` top left back to world selection, **FIND** and **CREATE** top right, then tabs
+- **FIND** searches public climbs by the start of their name (2 letters or more) and opens a private climb by its climb code and pass
+- CREATE asks for the terms if needed, then confirms the 1,500 and the balance).
+- A custom climb's top, its HOME
+- the pet celebrates (`-celebration`), the book flies to it, then the found card
+
+## Superseded 2026-12-11: challenge screen and climb page
+
+- round back and find (magnifier) buttons with the treat balance on top, a big green **CREATE** at the bottom, then tabs
+- tapping a card opens the climb's page (the creator, floors, clears;
+- **ENTER** for a public climb not entered yet, 25 treats or the day's free entry, then unlimited plays; a private one asks for its pass; ☆ PIN; **LEADERBOARD**, the live version's board)
+- and CREATE says how many are missing (owner, 2026-12-11).
+
+## Superseded 2026-12-11: the maker and the challenge title
+
+- **CREATE** opens the maker, **MAKE A CLIMB** (up to 3 drafts on the device: a name, who can play it, floors and treats per stage; GENERATE, GENERATE AGAIN, REGENERATE FLOORS from–to; TEST-PLAY from any floor as practice, back to the draft afterwards; CREATE asks for the terms if needed, then confirms the 1,500 and the balance). With fewer than 1,500 treats the maker shows a **NOT ENOUGH TREATS** warning at the top, and CREATE says how many are missing (owner, 2026-12-11).
+- then tabs **MINE**
+- drawn like the home screen (owner, 2026-12-11):
+
+## Superseded 2026-12-11: maker tabs, tours and free entry
+
+- **ENTER** for a public climb not entered yet, 25 treats or the day's free entry, then unlimited plays;
+- **CREATE** opens the maker, **MAKE A CLIMB** (owner, 2026-12-11: easy enough for a child). Up to 3 drafts on the device.
+- arriving with a burst of rays, fireworks and spark fountains (about 1.5 s, takes no taps):
+
+## Superseded 2026-12-11: maker steps in any order
+
+- Up to 3 drafts on the device. A draft is six numbered cards that turn green as they're done:
+
+## Superseded 2026-12-11: the maker's six cards without a builder
+
+- **CREATE** opens the maker, **MAKE A CLIMB** (owner, 2026-12-11: easy enough for a child), with two tabs: **CREATE** (the treat count and + NEW CLIMB, and the draft being made) and **MY CLIMBS** (the drafts, then the climbs made here, each opening its page), and a **?** button that replays the wisp's tour, which also runs by itself the first time. Up to 3 drafts on the device; + NEW CLIMB reopens an untouched one (no name, not built) instead of adding another, and with 3 in use says so, with SEE MY CLIMBS. A draft is six numbered cards done in order (owner, 2026-12-11): the first not done is lit, later ones are greyed and can't be pressed (the page still scrolls), done ones turn green and stay editable; changing the layout asks for BUILD and TRY IT again. **Name it** (typed, or a dice picks one), **How tall?** (SHORT 60, MIDDLE 150, TALL 300 floors, temporary), **Who can play?** (FRIENDS = private, EVERYONE = public), **Build it**, **Try it** (practice, back to the draft afterwards), **Share it** (CREATE: the terms if needed, then confirms the 1,500 and the balance). **More options (grown-ups)**, folded, holds floors and treats per stage, REGENERATE FLOORS from–to and TEST-PLAY from a floor. The maker always shows the treat icon, the balance out of 1,500 and a bar; with fewer it shows a **NOT ENOUGH TREATS** warning, **+ NEW CLIMB** is off, and CREATE says how many are missing. Both, and a short ENTER, have **ASK FOR TREATS** (the Treats window, then back), **PLAY ENDLESS** and **PLAY ATLAS** (starts that climb to earn some). Phrases and touch edits come later.
+
+## Superseded 2026-12-11: the challenge intro, the 2-second hold, builder warnings
+
+- arriving with a burst of rays, fireworks and spark fountains (about 1.5 s, takes no taps).
+- A button marked with an hourglass opens only after a 2-second hold.
+- In the builder a jump that may be too far is ringed red.
+
+## Superseded 2026-12-11: the storm intro (owner: bad for children)
+
+- arriving with a dare, not a celebration (owner, 2026-12-11): the sky darkens with red edges, ledges climb away to a flag, lightning strikes twice and **CAN YOU BEAT IT?** slams down (about 2.4 s, takes no taps).
+
+## Superseded 2026-12-11: custom climbs without phrases
+
+- Phrases come later; until the game shows phrases, a downloaded climb plays without its texts (temporary).
+
+## Superseded 2026-12-11: ENTER, then PLAY
+
+- The climb's page had one large PLAY or ENTER; ENTER for a public climb not entered yet (25 treats or the day's free entry), then PLAY.
+
+## Superseded 2026-12-11: the hold hint
+
+- A short press said "Grown-ups: hold 1 second".
+
+## Superseded 2026-12-11: no climb links or QR
+
+- PRIVATE opens a climb by its code and pass (owner, 2026-11-14: no QR; links later, they need `assetlinks.json` on the owner's domain).
+
+## Superseded 2026-12-11: unlock message above the climbs, no banner while climbing
+
+- World selection: ENDLESS and CHALLENGE locked until the atlas is found, "Complete the ATLAS to unlock" in a bubble above them, pointing down. Now a label in its own row under them.
+- Ads: no banner during a climb (only on the pause menu, world selection, the atlas and game over). Now one at the top while climbing.

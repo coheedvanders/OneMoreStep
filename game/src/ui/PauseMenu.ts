@@ -12,7 +12,8 @@ const SETTING_ROWS = PAUSE_SETTINGS;
 // RESTART, CHANGE PET and HOME (to world selection), then the switches: sound,
 // screen shake, tips messages (the mana and double-jump bubbles) and floors to best.
 // A World Generator test-play has no home, pet or world screens, so it shows only
-// RESUME, RESTART and the switches. Look and wording TEMPORARY (RUN.menu,
+// RESUME, RESTART and the switches. A climb maker's test run shows only RESUME, RESTART and
+// BACK TO BUILDER (owner, 2026-12-11). Look and wording TEMPORARY (RUN.menu,
 // RUN.copy.menu), in the store panel's style.
 
 const DEPTH = 210; // above the store panel
@@ -20,7 +21,7 @@ const BOX_W = 600;
 const CONFIRM_GUARD_MS = 300; // a double tap on the menu can't also press the question's buttons
 const COLORS = { primary: 0x3f7a5a, plain: 0x7a6a55, on: 0x3f7a5a, off: 0x9a9a8c, ink: '#3f2a1a' } as const;
 
-export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'home';
+export type MenuAction = 'resume' | 'openAtlas' | 'restart' | 'changePet' | 'home' | 'builder';
 
 export interface PauseMenuHandlers {
   open(): void;
@@ -59,6 +60,8 @@ export class PauseMenu {
     private readonly scene: Phaser.Scene,
     private readonly handlers: PauseMenuHandlers,
     private readonly actions: readonly MenuAction[],
+    // A maker's test run has no switches.
+    private readonly rows: typeof PAUSE_SETTINGS | readonly [] = SETTING_ROWS,
   ) {
     const size = RUN.menu.buttonSize;
     const bg = scene.add.graphics();
@@ -94,7 +97,7 @@ export class PauseMenu {
     const scene = this.scene;
     const rowH = 84;
     const switchH = 72;
-    const boxH = 130 + this.actions.length * rowH + 40 + SETTING_ROWS.length * switchH + 40;
+    const boxH = 130 + this.actions.length * rowH + 40 + (this.rows.length ? this.rows.length * switchH + 40 : 0);
     const top = -boxH / 2;
     // The shade takes every tap outside the panel, so nothing under it reacts.
     this.add(scene.add.rectangle(0, 0, 4000, 4000, 0x1d3a2b, 0.6).setInteractive(), 0, 0);
@@ -113,7 +116,7 @@ export class PauseMenu {
     }
     y += 30;
     const settings = this.handlers.settings();
-    for (const id of SETTING_ROWS) {
+    for (const id of this.rows) {
       this.add(scene.add.text(0, 0, copy.switches[id], textStyle(30, COLORS.ink, false)).setOrigin(0, 0.5), -BOX_W / 2 + 50, y);
       const bg = this.add(scene.add.graphics(), 180, y);
       const label = this.add(scene.add.text(0, 0, '', textStyle(26, '#ffffff', false)).setOrigin(0.5), 180, y);

@@ -5,9 +5,16 @@
 
 export type RunStatus = 'running' | 'over';
 
+// The floor number of platform `n`, standing `h` above the base: its platform number, plus
+// one for every bounce wall that lies wholly at or below it (owner, 2026-12-11: a bounce
+// wall passed counts as a floor).
+export function floorNumber(n: number, h: number, walls: readonly { topH: number }[]): number {
+  return n <= 0 ? 0 : n + walls.reduce((count, wall) => count + (wall.topH <= h ? 1 : 0), 0);
+}
+
 export class RunState {
   status: RunStatus = 'running';
-  // Highest platform number stood on (0 = still on the starting ground).
+  // Highest floor stood on (floorNumber; 0 = still on the starting ground).
   platform = 0;
   // Index of the furthest tier reached (0 = Starting).
   furthestTier = 0;

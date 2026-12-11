@@ -30,6 +30,14 @@ export function loadRunSounds(scene: Phaser.Scene, petId: string): void {
   for (const path of paths) if (path && !scene.cache.audio.exists(key(path))) scene.load.audio(key(path), assetUrl(path));
 }
 
+// A few effects for a screen outside a run (call in preload).
+export function loadSounds(scene: Phaser.Scene, ids: readonly SoundId[]): void {
+  for (const id of ids) {
+    const path = GAME.sounds?.[id];
+    if (path && !scene.cache.audio.exists(key(path))) scene.load.audio(key(path), assetUrl(path));
+  }
+}
+
 export function playSound(scene: Phaser.Scene, id: SoundId, rate = 1): void {
   const path = GAME.sounds?.[id];
   if (!path || scene.sound.locked || !scene.cache.audio.exists(key(path))) return;

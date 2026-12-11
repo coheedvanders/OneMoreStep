@@ -1,5 +1,10 @@
 {
   "appId": "com.onemorestepatlas.game",
   "appName": "One More Step",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "App": {
+      "disableBackButtonHandler": true
+    }
+  }
 }

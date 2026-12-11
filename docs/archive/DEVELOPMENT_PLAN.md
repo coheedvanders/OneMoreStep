@@ -1178,3 +1178,18 @@ Milestone 9z37: Not committed.
 ## Superseded 2026-11-14: private climb boards
 
 Milestone 9z38: - [ ] Open: the API's board route doesn't check access, so a private climb's board is readable by anyone with its id (not shown in the game without access).
+
+## Superseded 2026-12-11: no treat trading (docs/CUSTOM_CLIMBS_PLAN.md)
+
+| **Treat trading left out of the first version.** Later, if at all: QR only (in person), with a daily cap, never by username | Agreed |
+- QR treat gifts between players in person, with a daily cap.
+
+## Superseded 2026-12-11: home screen round 2
+
+behind a 3-second hold | Confirmed
+
+Sizes, wording and the 3 seconds: mine (temporary)
+
+## Superseded 2026-12-11: home screen round 3
+
+a warp after PLAY | Confirmed

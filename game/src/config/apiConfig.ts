@@ -24,9 +24,6 @@ export const ONLINE = {
   myChangeOverBoardMs: 60_000,
   // The size a player's picture is drawn at, once per picture (ui/profilePictures.ts).
   pictureBakePx: 400,
-  // The buttons on world selection (ui/OnlineButtons.ts): logical px. pictureBakePx is the
-  // size the player's picture is cut to a circle at.
-  buttons: { size: 72, margin: 16, pictureBakePx: 144, name: { fontSize: 28, gap: 12, strokePx: 5 } },
   // The panels' words (ui/ProfilePanel.ts, ui/LeaderboardPanel.ts). All TEMPORARY.
   // Where the terms are read (owner, 2026-11-04).
   termsUrl: 'https://migslab.com/onemorestep/terms',
@@ -43,6 +40,7 @@ export const ONLINE = {
       title: 'PROFILE',
       tabProfile: 'PROFILE',
       tabRuns: 'MY RUNS',
+      tabRecovery: 'RECOVERY',
       changePicture: 'CHANGE PICTURE',
       picturesTitle: 'Choose your picture',
       selectPicture: 'SELECT',
@@ -60,6 +58,8 @@ export const ONLINE = {
       message: 'Celebration message',
       messagePlaceholder: 'Shown on the leaderboards',
       messageCleared: 'Message removed.',
+      assistMessage: 'Assist message',
+      assistMessagePlaceholder: 'Shown to someone you help',
       nameHidden: "Your name was reported, so others see this one until it's reviewed. Choose a different name and it shows straight away.",
       messageHidden: "Your message was reported, so it's hidden until it's reviewed. Write a different one and it shows straight away.",
       deleteData: 'DELETE MY DATA',
@@ -74,6 +74,9 @@ export const ONLINE = {
       // The recovery code (owner, 2026-11-12). Wording: mine (TEMPORARY).
       recovery: {
         label: 'Recovery code',
+        masked: '****-****',
+        show: '👁️ SHOW',
+        hide: '🙈 HIDE',
         note: "Keep it somewhere safe. It's the only way to get this account back if this device loses the game.",
         none: 'Your code is on its way. Check back in a moment.',
         newCode: 'NEW CODE',

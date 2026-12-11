@@ -886,3 +886,19 @@ Temporary: app ID `com.onemorestepatlas.game`, portrait lock, debug APK.
 ## Superseded 2026-11-14: private climb boards
 
 Custom climbs (Phase 4): The API's board route checks no access, so a private climb's board can be read by anyone who knows its id.
+
+## Superseded 2026-12-11: home screen and menu redesign
+
+- **World selection's menu:** `ui/GameMenuPanel.ts` (an `OnlinePanel`; words and the Dex's address in `OPENING.worldSelect.menu`, tips in `RUN.copy.tipList`), `ui/WorldTopButtons.ts`; `settingsStore` adds `showNpcs` and `showDialogues`, with `MENU_SETTINGS` and `PAUSE_SETTINGS` saying which menu lists what.
+
+under world selection's tiles, the leaderboard
+
+16 more above world selection's tiles,
+
+3 picks (ATLAS or ENDLESS)
+
+the CUSTOM CHALLENGE tile is world selection's `modeTile`, three in a row;
+
+## Superseded 2026-12-11: home screen round 2
+
+(3-second hold on a canvas button

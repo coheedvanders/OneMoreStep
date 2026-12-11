@@ -27,6 +27,10 @@ import { StoryReader } from './StoryReader';
 
 const DEPTH = 220;
 const BOX_W = 620;
+// The open book's page, in the same units as BOX_W: the spine takes the left side.
+const PAGE_LEFT = -BOX_W / 2 + 42;
+const PAGE_RIGHT = BOX_W / 2 - 14;
+const PAGE_MIDDLE = (PAGE_LEFT + PAGE_RIGHT) / 2;
 const COLORS = { primary: 0x3f7a5a, plain: 0x7a6a55, ink: '#3f2a1a', muted: '#7a6a55' } as const;
 
 function bakedKey(world: string): string {
@@ -59,6 +63,11 @@ function textStyle(size: number, color: string = OPENING.text.promptColor, strok
     strokeThickness: stroke ? Math.round(size * 0.16) : 0,
     ...(wrap ? { wordWrap: { width: wrap }, align: 'left' as const } : {}),
   };
+}
+
+// Printed words: serif ink on parchment.
+function inkStyle(size: number, color: string = RUN.atlas.book.ink, fontStyle = 'bold'): Phaser.Types.GameObjects.Text.TextStyle {
+  return { fontFamily: RUN.atlas.book.font, fontStyle, fontSize: `${size}px`, color };
 }
 
 type Placed = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Visible & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth;
@@ -104,11 +113,6 @@ class Layer {
     this.add(this.scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true }), dx, dy).on(Phaser.Input.Events.POINTER_DOWN, onPress);
   }
 
-  box(dy: number, h: number): void {
-    const g = this.add(this.scene.add.graphics(), 0, dy);
-    g.fillStyle(0xfff6e6, 0.97).fillRoundedRect(-BOX_W / 2, -h / 2, BOX_W, h, 36);
-    g.lineStyle(6, 0x3f7a5a, 1).strokeRoundedRect(-BOX_W / 2, -h / 2, BOX_W, h, 36);
-  }
 }
 
 export interface AtlasFoundInfo {
@@ -308,53 +312,133 @@ export class AtlasBook {
 
   private show(page: Page): void {
     if (this.closing) return;
+    const turned = this.page !== null && this.page !== page;
     this.page = page;
     this.pages.clear();
     const s = this.scene;
     const copy = RUN.copy.atlas;
+    const book = RUN.atlas.book;
     const l = this.pages;
     const top = RUN.atlas.pagesDy;
     const boxH = RUN.atlas.pagesHeight;
-    l.box(top + boxH / 2, boxH);
-    const heading = l.add(s.add.text(0, 0, page === 'directory' ? copy.title(this.world.name) : copy.sections[page], textStyle(38, OPENING.text.titleColor)).setOrigin(0.5), 0, top + 52);
-    heading.setStroke(OPENING.text.titleStroke, 7);
+    this.leaves(top, boxH);
+    const sections: Page[] = ['story', 'characters', 'platforms', 'store', 'ambients', 'dangers'];
+    const middle = PAGE_MIDDLE;
+    const title = page === 'directory' ? copy.title(this.world.name) : copy.sections[page];
+    fitWidth(l.add(s.add.text(0, 0, title, inkStyle(40)).setOrigin(0.5), middle, top + 66), PAGE_RIGHT - PAGE_LEFT - 144);
+    const rule = l.add(s.add.graphics(), middle, top + 102);
+    rule.lineStyle(3, book.gold, 1).lineBetween(-170, 0, -16, 0).lineBetween(16, 0, 170, 0);
+    rule.fillStyle(book.gold, 1).fillTriangle(-9, 0, 0, -9, 9, 0).fillTriangle(-9, 0, 0, 9, 9, 0);
+    const number = page === 'directory' ? 1 : sections.indexOf(page) + 2;
+    l.add(s.add.text(0, 0, copy.pageNumber(number), inkStyle(22, book.faded)).setOrigin(0.5), middle, top + boxH - 118);
+    const bottom = top + boxH - 62;
     if (page === 'directory') {
-      const sections: Page[] = ['story', 'characters', 'platforms', 'store', 'ambients', 'dangers'];
+      l.add(s.add.text(0, 0, copy.contentsHeading, inkStyle(28, book.faded, 'italic')).setOrigin(0.5), middle, top + 134);
       // Story opens the world's manga when it has one (owner, 2026-10-27; world.json
       // `atlas.story`); Story without one is still to come.
       const story = this.world.atlas?.story;
-      const ready = (p: Page) => p !== 'story' || !!story;
-      sections.forEach((p, i) => l.button(copy.sections[p], ready(p) ? COLORS.primary : COLORS.plain, 0, top + 130 + i * 74, 440, () => (p === 'story' && story ? this.readStory(story) : this.show(p))));
-      l.button(copy.close, COLORS.plain, 0, top + boxH - 56, 260, () => this.close());
-      return;
-    }
-    const entries = this.entries(page);
-    const first = top + 104;
-    const room = boxH - 104 - 110; // down to above BACK
-    if (entries.length === 0) l.add(s.add.text(0, 0, copy.comingSoon, textStyle(28, COLORS.muted, false)).setOrigin(0.5), 0, first + 60);
-    // Each entry: its picture on the left (owner, 2026-10-27), its words beside it. A long
-    // page shrinks until it fits above BACK.
-    const a = RUN.atlas;
-    for (const k of [1, 0.88, 0.76, 0.66]) {
-      const placed: Placed[] = [];
-      let y = first;
-      const picW = Math.round(a.previewW * k);
-      const picH = Math.round(a.previewH * k);
-      const textX = -BOX_W / 2 + 40 + picW + 16;
-      const wrap = BOX_W / 2 - 36 - textX;
-      for (const e of entries) {
-        const name = l.add(s.add.text(0, 0, e.name, textStyle(Math.round(26 * k), COLORS.ink, false)).setOrigin(0, 0), textX, y);
-        const desc = l.add(s.add.text(0, 0, e.description, { ...textStyle(Math.round(20 * k), COLORS.muted, false, wrap), fontStyle: 'normal' }).setOrigin(0, 0), textX, y + name.height + 2);
-        placed.push(name, desc);
-        const h = Math.max(picH, name.height + 2 + desc.height);
-        const pic = this.picture(page, e.key, picW, picH);
-        if (pic) placed.push(l.add(pic, -BOX_W / 2 + 40 + picW / 2, y + Math.min(h, picH + 20) / 2));
-        y += h + Math.round(14 * k);
+      sections.forEach((p, i) => this.chapter(p, top + book.rowFirstDy + i * book.rowStep, i + 2, p !== 'story' || !!story, () => (p === 'story' && story ? this.readStory(story) : this.show(p))));
+      l.button(copy.closeBook, book.cover, middle, bottom, 300, () => this.close());
+    } else {
+      const entries = this.entries(page);
+      const first = top + 134;
+      const room = boxH - 134 - 150; // down to above the page number
+      if (entries.length === 0) l.add(s.add.text(0, 0, copy.comingSoon, inkStyle(28, book.faded, 'italic')).setOrigin(0.5), middle, first + 60);
+      // Each entry: its picture on the left (owner, 2026-10-27), its words beside it. A long
+      // page shrinks until it fits.
+      const a = RUN.atlas;
+      for (const k of [1, 0.88, 0.76, 0.66]) {
+        const placed: Placed[] = [];
+        let y = first;
+        const picW = Math.round(a.previewW * k);
+        const picH = Math.round(a.previewH * k);
+        const textX = PAGE_LEFT + 24 + picW + 16;
+        const wrap = PAGE_RIGHT - 24 - textX;
+        for (const e of entries) {
+          const name = l.add(s.add.text(0, 0, e.name, inkStyle(Math.round(27 * k))).setOrigin(0, 0), textX, y);
+          const desc = l.add(s.add.text(0, 0, e.description, { ...inkStyle(Math.round(20 * k), book.faded, 'normal'), wordWrap: { width: wrap }, align: 'left' }).setOrigin(0, 0), textX, y + name.height + 2);
+          placed.push(name, desc);
+          const h = Math.max(picH, name.height + 2 + desc.height);
+          const pic = this.picture(page, e.key, picW, picH);
+          if (pic) placed.push(l.add(pic, PAGE_LEFT + 24 + picW / 2, y + Math.min(h, picH + 20) / 2));
+          y += h + Math.round(14 * k);
+        }
+        if (y - first <= room || k === 0.66) break;
+        l.discard(placed);
       }
-      if (y - first <= room || k === 0.66) break;
-      l.discard(placed);
+      l.button(copy.contents, book.cover, middle, bottom, 280, () => this.show('directory'));
     }
-    l.button(copy.back, COLORS.plain, 0, top + boxH - 56, 260, () => this.show('directory'));
+    if (turned) this.turn(top, boxH);
+  }
+
+  // The open book itself: cover, stitched spine, the stack of page edges, the page and a ribbon.
+  private leaves(top: number, height: number): void {
+    const book = RUN.atlas.book;
+    const g = this.pages.add(this.scene.add.graphics(), 0, top);
+    const half = BOX_W / 2;
+    g.fillStyle(0x000000, 0.3).fillRoundedRect(-half - 6, 4, BOX_W + 22, height + 10, 26);
+    g.fillStyle(book.cover, 1).fillRoundedRect(-half - 10, -14, BOX_W + 20, height + 22, 24);
+    g.lineStyle(3, book.gold, 0.9).strokeRoundedRect(-half - 3, -7, BOX_W + 6, height + 8, 18);
+    g.fillStyle(book.spine, 1).fillRoundedRect(-half - 10, -14, 52, height + 22, { tl: 24, bl: 24, tr: 0, br: 0 });
+    g.fillStyle(book.gold, 1);
+    for (let y = 26; y < height - 20; y += 44) g.fillRoundedRect(-half + 6, y, 16, 5, 2);
+    for (let i = 3; i >= 1; i--) {
+      g.fillStyle(i % 2 ? book.edge : book.paper, 1).fillRoundedRect(PAGE_LEFT, 6 + i * 4, PAGE_RIGHT - PAGE_LEFT + i * 4, height - 18, 10);
+    }
+    g.fillStyle(book.paper, 1).fillRoundedRect(PAGE_LEFT, 6, PAGE_RIGHT - PAGE_LEFT, height - 18, 10);
+    // The page curves into the spine.
+    for (let i = 0; i < 8; i++) g.fillStyle(0x7a5a30, 0.2 - i * 0.025).fillRect(PAGE_LEFT + i * 5, 6, 5, height - 18);
+    g.lineStyle(2, 0x8a6a45, 0.55).strokeRect(PAGE_LEFT + 18, 24, PAGE_RIGHT - PAGE_LEFT - 34, height - 56);
+    g.fillStyle(book.ribbon, 1).fillRect(PAGE_RIGHT - 62, -14, 28, 96);
+    g.fillTriangle(PAGE_RIGHT - 62, 82, PAGE_RIGHT - 62, 108, PAGE_RIGHT - 48, 82).fillTriangle(PAGE_RIGHT - 34, 82, PAGE_RIGHT - 34, 108, PAGE_RIGHT - 48, 82);
+    // The page itself swallows taps, so none reach the run behind.
+    this.pages.add(this.scene.add.zone(0, 0, BOX_W, height).setInteractive(), 0, top + height / 2);
+  }
+
+  // A page turning over to the spine, uncovering the one just drawn.
+  private turn(top: number, height: number): void {
+    const book = RUN.atlas.book;
+    const width = PAGE_RIGHT - PAGE_LEFT;
+    const sheet = this.pages.add(this.scene.add.graphics(), PAGE_LEFT, top);
+    sheet.fillStyle(book.paper, 1).fillRect(0, 6, width, height - 18);
+    sheet.fillStyle(0x000000, 0.18).fillRect(width - 34, 6, 34, height - 18);
+    sheet.fillStyle(0xffffff, 0.5).fillRect(width - 10, 6, 10, height - 18);
+    this.scene.tweens.add({ targets: sheet, scaleX: 0, duration: book.turnMs, ease: 'Sine.InOut', onComplete: () => sheet.setVisible(false) });
+  }
+
+  // One line of the contents: its stamp, its name, dots, its page.
+  private chapter(page: Page, dy: number, number: number, ready: boolean, onPress: () => void): void {
+    const s = this.scene;
+    const book = RUN.atlas.book;
+    const copy = RUN.copy.atlas;
+    const stamp = book.stamps[page];
+    const r = book.stampRadius;
+    const left = PAGE_LEFT + 40;
+    const right = PAGE_RIGHT - 40;
+    const glow = this.pages.add(s.add.graphics(), 0, dy);
+    glow.fillStyle(book.gold, 0.35).fillRoundedRect(left - 12, -44, right - left + 24, 88, 16);
+    glow.setAlpha(0);
+    const circle = this.pages.add(s.add.graphics(), left + r, dy);
+    circle.fillStyle(ready ? stamp.color : 0x9c8a6a, 0.22).fillCircle(0, 0, r);
+    circle.lineStyle(4, ready ? stamp.color : 0x9c8a6a, 1).strokeCircle(0, 0, r);
+    circle.lineStyle(1.5, ready ? stamp.color : 0x9c8a6a, 1).strokeCircle(0, 0, r - 7);
+    this.pages.add(s.add.text(0, 0, stamp.icon, { fontSize: '36px', padding: { x: 4, y: 8 } }).setOrigin(0.5), left + r, dy);
+    const words = `${copy.sections[page]}${ready ? '' : ` (${copy.soon})`}`;
+    const name = this.pages.add(s.add.text(0, 0, words, inkStyle(31, ready ? book.ink : book.faded)).setOrigin(0, 0.5), left + r * 2 + 18, dy);
+    fitWidth(name, right - (left + r * 2 + 18) - 52);
+    const folio = this.pages.add(s.add.text(0, 0, String(number), inkStyle(28, book.faded)).setOrigin(1, 0.5), right, dy);
+    const from = left + r * 2 + 30 + name.displayWidth;
+    const dots = this.pages.add(s.add.graphics(), 0, dy);
+    dots.fillStyle(0x8a6a45, 0.8);
+    for (let x = from; x < right - folio.width - 12; x += 13) dots.fillCircle(x, 9, 2);
+    const zone = this.pages.add(s.add.zone(0, 0, right - left + 24, 90).setInteractive({ useHandCursor: true }), (left + right) / 2, dy);
+    zone.on(Phaser.Input.Events.POINTER_DOWN, () => {
+      zone.disableInteractive();
+      s.tweens.add({ targets: glow, alpha: 1, duration: 110, yoyo: true, onComplete: () => {
+        if (zone.scene) zone.setInteractive({ useHandCursor: true });
+        if (glow.scene) onPress();
+      } });
+    });
   }
 
   // A page's names and descriptions, from world.json (World Builder editable).

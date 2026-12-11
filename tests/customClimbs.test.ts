@@ -10,7 +10,9 @@ import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
 import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
-import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
+import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords } from '../game/src/custom/editClimb.ts';
+import { planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
+import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
@@ -134,11 +136,13 @@ test('MINE: pinned climbs of this world first, then the player\'s own, each once
   assert.deepEqual(mineList([], [], 'w'), []);
 });
 
-test('a climb from the API plays without its phrases until the game shows them', async () => {
+test('a climb from the API plays with its phrases as words, unknown ones left out', async () => {
   const { climbForPlaying } = await import('../game/src/custom/makeClimb.ts');
   const official = JSON.parse(readFileSync(new URL('../game/content/worlds/the-sprout-trail/climb/the-sprout-trail-atlas-climb01.json', import.meta.url), 'utf8'));
   const withPhrases = { ...official, texts: [{ ...official.texts[0], text: 'enc-01' }] };
-  assert.deepEqual(climbForPlaying(withPhrases, 'the-sprout-trail')?.texts, []);
+  assert.deepEqual(climbForPlaying(withPhrases, 'the-sprout-trail')?.texts?.map((x) => x.text), ['One more step!']);
+  const unknown = { ...official, texts: [{ ...official.texts[0], text: 'zzz-99' }] };
+  assert.deepEqual(climbForPlaying(unknown, 'the-sprout-trail')?.texts, []);
   assert.equal(climbForPlaying(withPhrases, 'another-world'), null, 'another world is refused');
 });
 
@@ -146,4 +150,154 @@ test('only a custom climb\'s board sends the player\'s ids', () => {
   assert.equal(isCustomBoard(boardWorldId('u-k7p2qx9mab12', 3)), true);
   assert.equal(isCustomBoard('the-sprout-trail'), false);
   assert.equal(isCustomBoard('u-k7p2qx9mab12-v0'), false);
+});
+
+test('the builder’s edits keep platforms numbered by height, with stages and dangers following', () => {
+  const made: Climb = { ...makeCustomClimb(draft(), TIERS, DEPS), dangers: [{ kind: 'chaser', platform: 30, side: 'above', trigger: { on: 'touched' } }] };
+  const dangerOn = (c: Climb) => c.platforms[(c.dangers![0] as { platform: number }).platform - 1];
+  const target = dangerOn(made);
+  const whole = (c: Climb) => {
+    assert.deepEqual(planProblems(c.plan), []);
+    assert.equal(planLength(c.plan), c.platforms.length);
+    assert.deepEqual(uploadProblems(c, 'the-sprout-trail'), []);
+  };
+
+  const added = addPlatform(made, 'mover', 20, made.platforms[9].h + 1);
+  assert.equal(added.index, 10);
+  assert.equal(added.climb.platforms.length, 81);
+  assert.deepEqual(dangerOn(added.climb), target, 'the danger stays with its platform');
+  assert.ok(added.climb.platforms[10].left >= 0 && added.climb.platforms[10].mover);
+  whole(added.climb);
+
+  const up = movePlatform(added.climb, 10, 360, made.platforms[50].h + 1);
+  assert.ok(up.index > 40, 'moved far up, it takes a higher number');
+  assert.ok(up.climb.platforms.every((p, i) => i === 0 || p.h >= up.climb.platforms[i - 1].h));
+  assert.deepEqual(dangerOn(up.climb), target);
+  const down = movePlatform(up.climb, up.index, 360, 100);
+  assert.deepEqual(dangerOn(down.climb), target);
+
+  const removed = removePlatform(added.climb, 10);
+  assert.deepEqual(removed.platforms, made.platforms);
+  assert.equal(removePlatform(made, made.platforms.indexOf(target)).dangers!.length, 0, 'its danger goes with it');
+  const least = { ...made, platforms: made.platforms.slice(0, 50) };
+  assert.equal(removePlatform(least, 0), least, 'never under 50 floors');
+});
+
+test('the builder: bounces, trunks, treats and mover turns', () => {
+  const made = makeCustomClimb(draft(), TIERS, DEPS);
+  const plain = addPlatform(made, 'standard', 360, 90).climb;
+  const bounced = toggleMushroom(plain, 0, 360);
+  assert.deepEqual(bounced.platforms[0].mushroom, { at: 0.5 });
+  assert.equal(toggleMushroom(bounced, 0, 360).platforms[0].mushroom, undefined);
+  const leaf = addPlatform(made, 'leaf', 360, 90).climb;
+  assert.equal(toggleMushroom(leaf, 0, 360), leaf, 'no bounce on a leaf');
+  const mover = addPlatform(made, 'mover', 100, 90).climb;
+  assert.equal(turnMover(mover, 0).platforms[0].mover!.axis, 'y');
+  assert.equal(resizePlatform(plain, 0, 1).platforms[0].right - resizePlatform(plain, 0, 1).platforms[0].left, 190);
+  const wall = addWall(made, 650, 1000, 0.35);
+  assert.equal(wall.climb.walls.at(-1)!.faceDir, -1, 'on the right side, facing in');
+  assert.equal(removeWall(wall.climb, wall.index).walls.length, made.walls.length);
+  const bare = { ...made, treats: [] };
+  const treat = addTreat(bare, -50, made.platforms[9].h);
+  assert.equal(treat.climb.treats![treat.index].x, 20);
+  assert.equal(removeTreat(treat.climb, treat.index).treats!.length, 0);
+});
+
+test('a hand-made layout is the draft’s own, and a clear holds only while the layout is unchanged', () => {
+  const made = makeCustomClimb(draft(), TIERS, DEPS);
+  const edited = addTreat({ ...made, treats: [] }, 360, 500).climb;
+  assert.deepEqual(makeCustomClimb(draft({ edited, name: 'New Name' }), TIERS, DEPS), { ...edited, name: 'New Name' });
+  assert.equal(layoutKey(made), layoutKey({ ...made, name: 'Other' }));
+  assert.notEqual(layoutKey(made), layoutKey(edited));
+  const drafts = new ClimbDrafts(memory());
+  drafts.save(draft({ done: { size: true } }));
+  drafts.markCleared('d1', layoutKey(made));
+  assert.deepEqual(drafts.get('d1')!.done, { size: true, cleared: layoutKey(made) });
+});
+
+test('treats against farming: 75 at most, shared among the stages, with floors between them', () => {
+  const rows = splitFloors(TIERS, 500);
+  assert.equal(totalFloors(rows.floors), 500);
+  assert.equal(totalFloors(splitFloors(TIERS, 9999).floors), 500);
+  assert.equal(totalFloors(splitFloors(TIERS, 3).floors), 50);
+  const big = makeCustomClimb(draft({ floors: rows.floors, treats: rows.floors }), TIERS, DEPS);
+  assert.ok(big.treats!.length <= 75 && big.treats!.length > 40, String(big.treats!.length));
+  assert.deepEqual(treatBreaks(big), []);
+  for (const stage of treatStages(big)) assert.ok(stage.held > 0 && stage.held <= stage.limit, `${stage.held}/${stage.limit}`);
+  assert.deepEqual(limitTreats(big).treats, big.treats, 'already within the rules');
+
+  const bare: Climb = { ...big, treats: [] };
+  const one = addTreat(bare, 360, big.platforms[9].h).climb;
+  assert.equal(treatFloor(one, one.treats![0].h), 10);
+  assert.equal(treatProblem(one, big.platforms[10].h), 'close');
+  assert.equal(addTreat(one, 100, big.platforms[10].h).climb, one);
+  assert.equal(treatProblem(one, big.platforms[12].h), null);
+  const two = addTreat(one, 100, big.platforms[12].h).climb;
+  assert.equal(moveTreat(two, 1, 100, big.platforms[9].h), two, 'a treat can’t be moved next to another');
+  let filled = bare;
+  const first = treatStages(bare)[0];
+  for (let f = 1; f <= first.to; f += 3) filled = addTreat(filled, 360, big.platforms[f - 1].h).climb;
+  assert.equal(treatStages(filled)[0].held, first.limit);
+  assert.equal(treatProblem(filled, big.platforms[first.to - 1].h), 'stage');
+  const squeezed = { ...bare, treats: [big.platforms[9], big.platforms[10]].map((p) => ({ x: 360, h: p.h })) };
+  assert.deepEqual(treatBreaks(squeezed), [1]);
+});
+
+test('the builder’s dangers: a cloud or bees by a ledge, a pusher in a wall', () => {
+  const made: Climb = { ...makeCustomClimb(draft(), TIERS, DEPS), dangers: [] };
+  const stormy = addDanger(made, 'punisher', 9);
+  assert.deepEqual(stormy.dangers![0], { kind: 'punisher', platform: 10, side: 'above', trigger: { on: 'touched' } });
+  assert.equal(addDanger(stormy, 'punisher', 9), stormy, 'one of a kind on a ledge');
+  const target = made.platforms[20];
+  const moved = moveDanger(stormy, 0, (target.left + target.right) / 2, target.h + 10);
+  assert.equal((moved.dangers![0] as { platform: number }).platform, 21);
+  const pushed = addPusher(moved, 700, 900);
+  assert.equal(pushed.dangers![1].side, 'right');
+  assert.equal(moveDanger(pushed, 1, 10, 1200).dangers![1].side, 'left');
+  assert.equal(removeDanger(pushed, 0).dangers!.length, 1);
+  assert.deepEqual(uploadProblems(pushed, 'the-sprout-trail'), []);
+  assert.notEqual(layoutKey(pushed), layoutKey(made), 'a new danger means trying again');
+});
+
+test('the ruler: the sideways gap, the rise and the straight distance', () => {
+  assert.deepEqual(platformDistance({ left: 0, right: 100, h: 100 }, { left: 140, right: 240, h: 220 }), { gap: 40, rise: 120, apart: 184 });
+  assert.deepEqual(platformDistance({ left: 100, right: 300, h: 220 }, { left: 200, right: 400, h: 100 }), { gap: -100, rise: -120, apart: 156 });
+});
+
+test('the ruler’s gap applied to the floors above: the same rise and sideways gap, nothing lost', () => {
+  const made = makeCustomClimb(draft(), TIERS, DEPS);
+  const wanted = platformDistance(made.platforms[0], made.platforms[1]);
+  const next = applyGap(made, 1, 0);
+  assert.deepEqual(next.platforms.slice(0, 2), made.platforms.slice(0, 2), 'the two stay put');
+  assert.equal(next.platforms.length, made.platforms.length);
+  assert.equal(next.treats!.length, made.treats!.length);
+  assert.equal(next.walls.length, made.walls.length);
+  for (let i = 2; i < next.platforms.length; i++) {
+    const p = next.platforms[i];
+    assert.equal(p.h - next.platforms[i - 1].h, wanted.rise, `floor ${i + 1}`);
+    assert.ok(p.left >= 0 && p.right <= 720, `floor ${i + 1} on screen`);
+    assert.equal(p.right - p.left, made.platforms[i].right - made.platforms[i].left);
+  }
+  assert.deepEqual(uploadProblems(next, 'the-sprout-trail'), []);
+  assert.deepEqual(treatBreaks(next), []);
+  assert.equal(applyGap(made, 3, 3), made);
+  assert.equal(applyGap(made, 0, made.platforms.length - 1), made, 'nothing above the top');
+});
+
+test('words on a platform: kept with it as it moves, widens or goes, accepted for upload', () => {
+  const made = makeCustomClimb(draft(), TIERS, DEPS);
+  const worded = setWords(made, 4, 'enc-09');
+  assert.equal(platformWords(worded, 4), 'enc-09');
+  assert.equal(layoutKey(worded), layoutKey(made), 'words do not undo a clear');
+  assert.deepEqual(uploadProblems(worded, 'the-sprout-trail'), []);
+  assert.notDeepEqual(uploadProblems({ ...worded, texts: [{ ...worded.texts![0], text: 'my own words' }] }, 'the-sprout-trail'), []);
+  const p = worded.platforms[4];
+  const moved = movePlatform(worded, 4, 20, p.h + 5);
+  assert.equal(platformWords(moved.climb, moved.index), 'enc-09');
+  assert.equal(platformWords(resizePlatform(moved.climb, moved.index, 1), moved.index), 'enc-09');
+  const above = setWords(made, 9, 'neu-02');
+  assert.equal(platformWords(applyGap(above, 0, 1), 9), 'neu-02');
+  assert.deepEqual(removePlatform(worded, 4).texts, []);
+  assert.deepEqual(setWords(worded, 4, null).texts, []);
+  assert.equal(setWords(made, 4, 'nope'), made);
 });

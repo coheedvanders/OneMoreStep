@@ -1,5 +1,5 @@
 // The treat wallet's events on this device (owner, 2026-11-12): one per real climb (treats
-// collected and spent at stores, the highest floor) and one per daily gift, waiting to be sent
+// collected and spent at stores, the highest floor) and one per daily gift or share reward, waiting to be sent
 // to the server's wallet. A climb's event is written when it starts and updated as it goes, so a
 // climb cut short (the app closed) still arrives next time; it is "open" until the climb ends or
 // the next session starts, and only closed events are sent. Saved like the run queue: one
@@ -15,7 +15,7 @@ const MAX_FLOOR = 999_999;
 // Waiting events beyond this are dropped oldest first, so the queue can't grow without end.
 export const MAX_WALLET_EVENTS = 500;
 
-export type WalletEventKind = 'climb' | 'gift';
+export type WalletEventKind = 'climb' | 'gift' | 'share';
 
 export interface WalletEvent {
   eventId: string;
@@ -50,7 +50,7 @@ const clamp = (n: number, max: number) => Math.min(max, Math.max(0, Math.floor(n
 function isEvent(value: unknown): value is WalletEvent {
   if (typeof value !== 'object' || value === null) return false;
   const e = value as Record<string, unknown>;
-  return typeof e.eventId === 'string' && e.eventId.length > 0 && (e.kind === 'climb' || e.kind === 'gift') && count(e.earned, MAX_TREATS) && count(e.spent, MAX_TREATS) && count(e.floor, MAX_FLOOR) && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.open === 'boolean' && (e.custom === undefined || typeof e.custom === 'boolean');
+  return typeof e.eventId === 'string' && e.eventId.length > 0 && (e.kind === 'climb' || e.kind === 'gift' || e.kind === 'share') && count(e.earned, MAX_TREATS) && count(e.spent, MAX_TREATS) && count(e.floor, MAX_FLOOR) && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.open === 'boolean' && (e.custom === undefined || typeof e.custom === 'boolean');
 }
 
 export function parseWallet(raw: string | null): WalletState | null {
@@ -122,7 +122,16 @@ export class WalletQueue {
   }
 
   addGift(eventId: string, at: number): void {
-    this.change((s) => ({ ...s, events: [...s.events, { eventId, kind: 'gift', earned: 0, spent: 0, floor: 0, at, open: false }] }));
+    this.addReward(eventId, 'gift', at);
+  }
+
+  // The daily reward for sharing the game (owner, 2026-12-11).
+  addShare(eventId: string, at: number): void {
+    this.addReward(eventId, 'share', at);
+  }
+
+  private addReward(eventId: string, kind: 'gift' | 'share', at: number): void {
+    this.change((s) => ({ ...s, events: [...s.events, { eventId, kind, earned: 0, spent: 0, floor: 0, at, open: false }] }));
   }
 
   // Closed events, oldest first, ready to send.

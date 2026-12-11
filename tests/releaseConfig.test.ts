@@ -11,7 +11,7 @@ import { ADMIN } from '../admin/src/config.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROD = { guest: 'https://a5be5zymx3.execute-api.ap-southeast-1.amazonaws.com/prod-v1', operation: 'https://w6elr8oom3.execute-api.ap-southeast-1.amazonaws.com/prod-v1' };
-const DEV_HOSTS = ['0uminkc762', 'dg9ymfk0lb'];
+const DEV_HOSTS = ['hkzbd9mef5', 'o28dw22dq1'];
 
 function envFile(name: string): Record<string, string> {
   const lines = readFileSync(join(ROOT, 'game', name), 'utf8').split(/\r?\n/).filter((line) => line && !line.startsWith('#'));

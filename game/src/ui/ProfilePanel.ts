@@ -3,19 +3,21 @@ import { ADS } from '../config/adConfig';
 import type { GuestProfileModel } from '../../../shared/src/services/GuestService';
 import type { RunModel } from '../../../shared/src/services/OperationService';
 import { ONLINE } from '../config/apiConfig';
+import { HELP } from '../config/helpConfig';
 import { allWorlds, GAME } from '../content/content';
 import { countryOptions } from '../online/countries';
 import { pictureChoices } from '../../../shared/src/content/schema';
 import type { ApiFailure, ApiResult } from '../online/apiCall';
 import { isGeneratedName, isUsername, messageLength } from '../online/identity';
-import { changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myRecoveryCode, myUserId, newRecoveryCode, onlineState, pendingRuns, recoverWithCode, retryNow } from '../online/online';
+import { assistCount, changeAssistMessage, changeCelebrationMessage, changeCountry, changeProfilePicture, changeUsername, deleteMyData, getProfile, getRunHistory, isDeletionPending, isGuestUnusable, myRecoveryCode, myUserId, newRecoveryCode, onlineState, pendingRuns, recoverWithCode, retryNow } from '../online/online';
 import { isTermsFailure, termsNeeded } from '../online/terms';
 import { askTerms as askTermsSheet } from './termsSheet';
 import { formatRunTime } from '../state/runRecordsStore';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 
-// The player's profile (owner, 2026-11-02; GAME_DESIGN.md §10.6): picture, name and country,
-// and a MY RUNS tab with the runs still waiting to send and the API's history, newest first.
+// The player's profile (owner, 2026-11-02; GAME_DESIGN.md §10.6): picture, name and country; a
+// MY RUNS tab with the runs still waiting to send and the API's history, newest first; and a
+// RECOVERY tab with the recovery code (owner, 2026-12-11).
 
 export class ProfilePanel {
   private readonly panel: OnlinePanel;
@@ -42,9 +44,9 @@ export class ProfilePanel {
     this.panel.body.addEventListener('focusout', (event) => {
       if (isField(event)) handlers.onTyping?.(false);
     });
-    this.panel.tabs([copy.tabProfile, copy.tabRuns], (i) => {
+    this.panel.tabs([copy.tabProfile, copy.tabRuns, copy.tabRecovery], (i) => {
       this.tab = i;
-      void (i === 0 ? this.showProfile() : this.showRuns());
+      void this.showTab();
     });
     void this.showProfile();
   }
@@ -62,10 +64,21 @@ export class ProfilePanel {
     else if (!myUserId()) {
       this.panel.note(copy.notReady, () => {
         retryNow();
-        void (this.tab === 0 ? this.showProfile() : this.showRuns());
+        void this.showTab();
       });
     } else return false;
     return true;
+  }
+
+  private async showTab(): Promise<void> {
+    if (this.tab === 1) return this.showRuns();
+    if (this.tab === 2) return this.showRecovery();
+    return this.showProfile();
+  }
+
+  private showRecovery(message = ''): void {
+    if (this.noProfile()) return;
+    this.panel.body.replaceChildren(...(message ? [el('div', 'status', message)] : []), this.recoveryField());
   }
 
   private async showProfile(): Promise<void> {
@@ -171,23 +184,53 @@ export class ProfilePanel {
     });
     countryField.append(el('label', '', copy.country), select, countryStatus);
 
-    const parts: HTMLElement[] = [pictureBox, nameField, this.messageField(profile.celebrationMessage ?? '', !!profile.isCelebrationMessageHidden), countryField];
+    const assists = el('div', 'status');
+    assists.hidden = true;
+    void assistCount().then((n) => {
+      if (n === null) return;
+      assists.textContent = HELP.copy.profileAssists(n);
+      assists.hidden = false;
+    });
+
+    const parts: HTMLElement[] = [pictureBox, assists, nameField, this.messageField({
+      label: copy.message,
+      placeholder: copy.messagePlaceholder,
+      current: profile.celebrationMessage ?? '',
+      hidden: !!profile.isCelebrationMessageHidden,
+      send: changeCelebrationMessage,
+      isHidden: (saved) => !!saved?.isCelebrationMessageHidden,
+    }), this.messageField({
+      label: copy.assistMessage,
+      placeholder: copy.assistMessagePlaceholder,
+      current: profile.assistMessage ?? '',
+      hidden: !!profile.isAssistMessageHidden,
+      send: changeAssistMessage,
+      isHidden: (saved) => !!saved?.isAssistMessageHidden,
+    }), countryField];
     const waiting = pendingRuns().length;
     if (waiting > 0) parts.push(el('div', 'status', copy.waiting(waiting)));
-    parts.push(this.recoveryField(), this.accountField());
+    parts.push(this.accountField());
     this.panel.body.replaceChildren(...parts);
   }
 
-  // The celebration message (owner, 2026-11-03): saved with SAVE; empty removes it. Over the
-  // limit it stays as typed, with the count in red, so the player can trim it.
-  private messageField(current: string, hidden: boolean): HTMLElement {
+  // The celebration message (owner, 2026-11-03) and the assist message (2026-12-11): saved with
+  // SAVE; empty removes it. Over the limit it stays as typed, with the count in red.
+  private messageField(options: {
+    label: string;
+    placeholder: string;
+    current: string;
+    hidden: boolean;
+    send: (message: string | null) => Promise<ApiResult<GuestProfileModel | null>>;
+    isHidden: (saved: GuestProfileModel | null) => boolean;
+  }): HTMLElement {
     const copy = ONLINE.copy.profile;
     const max = ONLINE.messageMaxChars;
+    const { label, placeholder, current, hidden, send, isHidden } = options;
     const field = el('div', 'field');
     const line = el('div', 'line');
     const input = el('input');
     input.value = current;
-    input.placeholder = copy.messagePlaceholder;
+    input.placeholder = placeholder;
     input.autocomplete = 'off';
     const save = el('button', '', copy.save);
     const count = el('div', 'small');
@@ -204,12 +247,12 @@ export class ProfilePanel {
       save.disabled = true;
       this.say(status, ONLINE.copy.loading);
       // Clearing it needs no terms.
-      const result = await (wanted ? this.withTerms(() => changeCelebrationMessage(wanted)) : changeCelebrationMessage(null));
+      const result = await (wanted ? this.withTerms(() => send(wanted)) : send(null));
       recount();
       if (!result) return this.say(status, copy.terms.declined, true);
       if (result.ok) {
         this.profile = result.value ?? this.profile;
-        const stillHidden = !!this.profile?.isCelebrationMessageHidden;
+        const stillHidden = isHidden(this.profile);
         hiddenNote.textContent = stillHidden ? copy.messageHidden : '';
         if (stillHidden) return this.say(status, '');
         return this.say(status, wanted ? copy.saved : copy.messageCleared);
@@ -227,7 +270,7 @@ export class ProfilePanel {
     });
     recount();
     line.append(input, save);
-    field.append(el('label', '', copy.message), line, hiddenNote, count, status);
+    field.append(el('label', '', label), line, hiddenNote, count, status);
     return field;
   }
 
@@ -236,19 +279,39 @@ export class ProfilePanel {
   private recoveryField(): HTMLElement {
     const copy = ONLINE.copy.profile.recovery;
     const field = el('div', 'field');
-    const code = myRecoveryCode();
-    const shown = el('div', 'recovery-code', code ?? copy.none);
-    shown.classList.toggle('small', !code);
+    // Masked until asked for (owner, 2026-12-11), so it isn't read over a shoulder or in a screenshot.
+    let code = myRecoveryCode();
+    let visible = false;
+    const shown = el('div', 'recovery-code');
+    const toggle = el('button', 'plain');
+    const draw = () => {
+      shown.textContent = !code ? copy.none : visible ? code : copy.masked;
+      shown.classList.toggle('small', !code);
+      toggle.textContent = visible ? copy.hide : copy.show;
+      toggle.hidden = !code;
+    };
+    toggle.addEventListener('click', () => {
+      visible = !visible;
+      draw();
+    });
+    draw();
     const status = el('div', 'small');
     const renew = el('button', 'plain', copy.newCode);
-    renew.addEventListener('click', () => this.askNewCode(shown, status));
+    // A code just made is shown, so it can be kept.
+    renew.addEventListener('click', () =>
+      this.askNewCode((made) => {
+        code = made;
+        visible = true;
+        draw();
+      }, status),
+    );
     const have = el('button', 'plain', copy.have);
     have.addEventListener('click', () => this.askRecover());
-    field.append(el('label', '', copy.label), shown, el('div', 'small', copy.note), renew, status, have);
+    field.append(el('label', '', copy.label), shown, toggle, el('div', 'small', copy.note), renew, status, have);
     return field;
   }
 
-  private askNewCode(shown: HTMLElement, where: HTMLElement): void {
+  private askNewCode(onMade: (code: string) => void, where: HTMLElement): void {
     const copy = ONLINE.copy.profile.recovery;
     const status = el('div', 'small');
     const confirm = el('button', '', copy.newConfirm);
@@ -265,8 +328,7 @@ export class ProfilePanel {
           if (!myUserId()) close();
           return result.ok ? this.say(status, ONLINE.copy.failure.offline, true) : this.showFailure(status, result.failure);
         }
-        shown.textContent = result.value;
-        shown.classList.remove('small');
+        onMade(result.value);
         this.say(where, copy.made);
         close();
       });
@@ -300,10 +362,7 @@ export class ProfilePanel {
         close();
         this.profile = null;
         this.onPictureChanged();
-        void this.showProfile().then(() => {
-          const first = this.panel.body.querySelector('.field');
-          if (first && !this.panel.isClosed) first.before(el('div', 'status', copy.recovered));
-        });
+        this.showRecovery(copy.recovered);
       });
     };
     recover.addEventListener('click', go);
@@ -345,7 +404,7 @@ export class ProfilePanel {
         }
         if (!myUserId()) {
           close();
-          return void this.showProfile();
+          return void this.showTab();
         }
         this.say(status, failureText(result.failure), true);
       });
@@ -412,7 +471,7 @@ export class ProfilePanel {
   }
 
   private showFailure(where: HTMLElement, failure: ApiFailure): void {
-    if (!myUserId()) void this.showProfile();
+    if (!myUserId()) void this.showTab();
     else this.say(where, failureText(failure), true);
   }
 

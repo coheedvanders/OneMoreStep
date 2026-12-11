@@ -3,6 +3,7 @@
 // game/content/reactions.json (tests/reactions.test.ts checks it against the API's ids).
 
 export interface Reaction {
+  emoji: string;
   id: string;
   // Who says it ('' for an emote).
   who: string;

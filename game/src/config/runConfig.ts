@@ -64,9 +64,32 @@ export const RUN = {
   // the top of an atlas climb it floats displayHeight tall, hoverPx above the platform,
   // bobbing bobPx over bobMs; the found panel comes celebrateMs after the pet finds it.
   atlas: { bakeHeight: 360, bookHeight: 200, bookDy: -500, pagesDy: -370, pagesHeight: 940, panelBookHeight: 170, displayHeight: 96, hoverPx: 90, bobPx: 10, bobMs: 1400, pickupPx: 70, celebrateMs: 1600,
+    // The celebration on reaching the top (ui/atlasTriumph.ts): how long the pet cheers
+    // first, then the book's rise, the floor count (with `ticks` sounds), a breath, the
+    // banner; a tap goes on `tapAfterMs` after it lands, or it goes on by itself after
+    // `holdMs`. Positions from the screen's middle. TEMPORARY.
+    triumph: { depth: 230, afterMs: 600, riseMs: 700, countMs: 1500, ticks: 18, breathMs: 350, tapAfterMs: 400, holdMs: 2600, bookHeight: 300, bookY: -200, floorsY: 80, timeY: 175, titleY: 300 },
+    // Beating your own time instead (ui/timeTriumph.ts). TEMPORARY.
+    timeTriumph: { streaks: 26, spinMs: 1300, ticks: 14, watchY: -250, timeY: 20, fasterY: 130, titleY: 280 },
     // Each entry's picture on its page (owner, 2026-10-27; ui/atlasPreviews.ts): baked
     // previewBakeHeight px tall, drawn in a previewW × previewH slot left of its words.
     previewBakeHeight: 160, previewW: 120, previewH: 84,
+    // The atlas as an open book (owner, 2026-12-11: "atlas is a book so make it feel like it"):
+    // a leather cover, a stitched spine, parchment pages that turn, and a contents page whose
+    // chapters each have a stamp. TEMPORARY.
+    book: {
+      font: 'Georgia, "Times New Roman", serif',
+      ink: '#4a2f17', faded: '#8a6a45', cover: 0x6b3f1f, spine: 0x4d2c14, gold: 0xe2b452, paper: 0xf6e8c8, edge: 0xdcc596, ribbon: 0xb8362c,
+      rowFirstDy: 214, rowStep: 100, stampRadius: 37, turnMs: 380,
+      stamps: {
+        story: { icon: '📖', color: 0xd9663b },
+        characters: { icon: '🐾', color: 0xd9528a },
+        platforms: { icon: '🪵', color: 0x3f9b57 },
+        store: { icon: '🛍️', color: 0xd99a1e },
+        ambients: { icon: '🦋', color: 0x2f86c9 },
+        dangers: { icon: '⚡', color: 0x7a52b8 },
+      } as Record<string, { icon: string; color: number }>,
+    },
     // The found card (owner, 2026-10-31: "worth it, like the new best"; ui/AtlasBook.ts
     // AtlasFoundPanel, with the new best's confetti, treats, rays and ribbon from
     // RUN.gameOver): its size; the ribbon's centre below its top; the book's centre (from
@@ -221,11 +244,22 @@ export const RUN = {
       found: (world: string) => `You obtained ${world} Atlas!`,
       // The ribbon stamped on the found card (owner, 2026-10-31; TEMPORARY wording).
       foundRibbon: 'ATLAS FOUND!',
+      // The celebration before the card, and after a custom climb (TEMPORARY wording).
+      triumph: 'YOU MADE IT!',
+      cleared: 'CLEARED!',
+      beaten: 'NEW BEST TIME!',
+      faster: (seconds: string) => `${seconds}s faster!`,
+      floors: (n: number) => `${n} FLOORS`,
       unlocked: 'Endless climbs are now open in this world.',
-      open: 'OPEN',
-      close: 'CLOSE',
-      back: 'BACK',
+      open: '📖 OPEN',
+      close: '✖️ CLOSE',
+      back: '◀ BACK',
+      closeBook: '📕 CLOSE BOOK',
+      contents: '◀ CONTENTS',
+      contentsHeading: '~ Contents ~',
+      pageNumber: (n: number) => `- ${n} -`,
       title: (world: string) => `${world} Atlas`,
+      soon: 'soon',
       comingSoon: 'Coming soon.',
       // The Story page: the world's manga, read inside the game (owner, 2026-10-27; ui/StoryReader.ts).
       story: { close: 'CLOSE', newTab: 'Open in a new tab', loading: 'Opening the story…' },
@@ -233,7 +267,7 @@ export const RUN = {
     },
     menu: {
       title: 'PAUSED',
-      actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', home: 'HOME' },
+      actions: { resume: 'RESUME', openAtlas: 'OPEN ATLAS', restart: 'RESTART', changePet: 'CHANGE PET', home: 'HOME', builder: 'BACK TO BUILDER' },
       switches: { sound: 'Sound', shake: 'Screen shake', warnings: 'Tips messages', showNpcs: 'Show NPC', showDialogues: 'Show Dialogues', bestBadge: 'Floors to best', leftHanded: 'Controls' },
       on: 'ON',
       off: 'OFF',

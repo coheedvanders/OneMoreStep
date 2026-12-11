@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ONE MORE STEP: home navigation POC</title>
+<!-- Proof of concept only (2026-12-11): not part of the game, nothing is saved or sent.
+     Art is read from ../../assets, never copied. See ../HOME_SCREEN_PROPOSAL.md. -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  body { background: #1d3a2b; font-family: Nunito, "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; color: #3f2a1a; }
+  #tools { display: flex; gap: 5px; padding: 6px; flex-wrap: wrap; justify-content: center; }
+  #tools button { font: 700 11px inherit; white-space: nowrap; padding: 6px 7px; border-radius: 10px; border: 0; background: #e3d3b6; cursor: pointer; }
+  #tools button.on { background: #ffd35c; }
+  #stage { position: relative; width: 375px; height: 760px; }
+  #phone { position: absolute; left: 0; top: 0; width: 375px; height: 760px; overflow: hidden; transform-origin: top left; background: #bfe0ee url(../../assets/world/the-sprout-trail/background/background-starting.jpg) center / cover; }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  button { font-family: inherit; font-weight: 800; color: inherit; cursor: pointer; border: 0; background: none; }
+  .card { background: #fff6e6; border: 4px solid #3f7a5a; border-radius: 22px; }
+
+  #top { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 14px 0; }
+  #chip { position: relative; height: 62px; padding: 0 18px 0 8px; border-radius: 31px; display: flex; align-items: center; gap: 6px; font-size: 30px; }
+  #badge { position: absolute; top: -8px; left: 40px; min-width: 28px; height: 28px; border-radius: 14px; background: #e0352b; color: #fff; border: 3px solid #fff; font-size: 15px; line-height: 22px; }
+  #menuBtn { width: 66px; height: 66px; border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
+  .bars, .bars::before, .bars::after { display: block; width: 30px; height: 5px; border-radius: 3px; background: #3f7a5a; }
+  .bars { position: relative; } .bars::before, .bars::after { content: ''; position: absolute; left: 0; } .bars::before { top: -10px; } .bars::after { top: 10px; }
+  .tag { position: absolute; bottom: -9px; right: -4px; background: #e8684a; color: #fff; border: 3px solid #fff; border-radius: 12px; font-size: 13px; padding: 0 6px; }
+  .modal { position: absolute; inset: 0; background: rgba(29,58,43,.75); display: flex; align-items: center; padding: 18px; }
+  .modal .sheet { max-height: 100%; }
+  .world { position: relative; flex: none; height: 150px; border-radius: 22px; border: 5px solid #fff; background: #8b948e center / cover; color: #fff6e6; font-size: 22px; text-shadow: 0 0 4px #10261b, 0 2px 3px #10261b; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; }
+  .world.on { border-color: #ffd35c; box-shadow: 0 0 0 4px #ffd35c; }
+  .world.soon { flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .world .big-lock { font-size: 52px; }
+  #middle { flex: 1; min-height: 0; padding-top: 12px; position: relative; display: flex; align-items: center; justify-content: center; }
+  #worldName { align-self: center; margin-bottom: 12px; padding: 5px 20px; border-radius: 22px; background: #fff6e6; border: 3px solid #3f7a5a; font-size: 18px; font-weight: 800; color: #3f7a5a; white-space: nowrap; }
+  #worldName::after { content: ' ▾'; }
+  #avatar { position: relative; width: 68px; height: 68px; flex: none; border-radius: 50%; border: 4px solid #3f7a5a; box-shadow: 0 0 0 3px #fff6e6; background: center / cover; touch-action: none; }
+  #avatar .fill { position: absolute; inset: 0; border-radius: 50%; background: rgba(191,230,201,.75); clip-path: inset(100% 0 0 0); }
+  #avatar.holding .fill { clip-path: inset(0); transition: clip-path var(--hold) linear; }
+  .swap { position: relative; }
+  .swap canvas { margin: 6px auto 0; }
+  .swap b { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; background: #3f7a5a; color: #fff; font-size: 17px; line-height: 24px; }
+  .short #avatar, .short .swap { width: 58px; height: 58px; }
+  .short .swap canvas { height: 40px !important; width: auto !important; }
+  .short .spacer { width: 58px; }
+  .short #username { font-size: 18px; }
+  .short #petColumn { gap: 3px; }
+  .short .mode { height: 96px; padding-bottom: 5px; }
+  .short .mode canvas { height: 34px !important; width: auto !important; }
+  .short .mode .icon { font-size: 32px; }
+  .short #play { height: 86px; margin-top: 24px; }
+  .short #ad { margin-top: 24px; }
+  .short #worldName { margin-bottom: 8px; }
+  .short #unlock { margin-bottom: 8px; }
+  #who { display: flex; align-items: center; gap: 12px; align-self: stretch; padding: 0 14px; }
+  #petColumn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  #petRow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 14px; }
+  #petRow .swap { flex: none; }
+  .spacer { width: 68px; flex: none; }
+  #username { font-size: 22px; font-weight: 800; color: #fff6e6; text-shadow: 0 0 4px #2f5a45, 0 0 4px #2f5a45, 0 2px 4px #2f5a45; }
+  #petBtn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #petBtn canvas { display: block; }
+  .swap { display: block; width: 68px; height: 68px; border-radius: 50%; text-align: center; box-shadow: 0 0 0 3px #fff6e6; }
+  #share { position: relative; width: 66px; height: 66px; border-radius: 50%; border-color: #e8684a; font-size: 30px; line-height: 1; touch-action: none; animation: softPulse 3s ease-in-out infinite; }
+  #share span { position: relative; }
+  #share .fill { position: absolute; inset: 0; border-radius: 50%; background: #bfe6c9; clip-path: inset(100% 0 0 0); }
+  #share.holding .fill { clip-path: inset(0); transition: clip-path var(--hold) linear; }
+  #share .lock { position: absolute; top: -4px; right: -2px; font-size: 18px; }
+  #share .tag { position: absolute; white-space: nowrap; }
+  #topRight { display: flex; gap: 10px; }
+  #gift { width: 66px; height: 66px; border-radius: 50%; font-size: 28px; line-height: 1; }
+  #gift small { display: block; font-size: 12px; }
+  #play { margin: 40px 56px 0; height: 98px; border-radius: 34px; background: #46a566; border: 6px solid #fff6e6; color: #fff; font-size: 38px; display: flex; align-items: center; justify-content: center; gap: 14px; text-shadow: 0 3px 0 #2a6b41; animation: pulse 1.6s ease-in-out infinite; }
+  .tri { width: 0; height: 0; border-left: 30px solid #fff; border-top: 19px solid transparent; border-bottom: 19px solid transparent; }
+  @keyframes softPulse { 50% { transform: scale(1.025); } }
+  @keyframes pulse { 50% { transform: scale(1.04); } }
+  #unlock { align-self: flex-end; white-space: nowrap; margin: 0 12px 12px 0; padding: 6px 8px; position: relative; text-align: center; font-size: 14px; font-weight: 800; }
+  #unlock { border-width: 3px; border-radius: 14px; }
+  #unlock::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -9px; border: 9px solid transparent; border-top-color: #3f7a5a; }
+  #modes { display: flex; gap: 10px; padding: 0 12px; }
+  .mode { flex: 1; height: 116px; border-radius: 18px; border: 4px solid #fff6e6; background: #4c8f6a center / cover; color: #fff6e6; font-size: 17px; text-shadow: 0 0 4px #10261b, 0 2px 3px #10261b; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; position: relative; }
+  .mode small { font-size: 14px; color: #ffe28a; line-height: 1.2; }
+  .mode.best .icon { line-height: 1; }
+  .mode .icon { font-size: 40px; line-height: 1.2; }
+  .mode canvas { margin-bottom: 4px; }
+  .mode.best canvas { margin-bottom: 0; }
+  .mode.on { border-color: #ffd35c; box-shadow: 0 0 0 5px #ffd35c, 0 0 18px 8px #ffe28a; }
+  .mode.locked { filter: grayscale(1) brightness(.8); }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  #ad { margin: 40px 28px 10px; height: 50px; background: #fff; border: 1px dashed #999; color: #777; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+
+  .panel { position: absolute; inset: 0; background: rgba(29,58,43,.75); display: flex; padding: 14px 10px; }
+  .sheet { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 3px solid #e3d3b6; }
+  .head h1 { flex: 1; font-size: 24px; color: #3f7a5a; text-align: center; }
+  .round { width: 56px; height: 56px; border-radius: 50%; background: #3f7a5a; color: #fff; font-size: 28px; flex: none; }
+  .round.ghost { visibility: hidden; }
+  .body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { position: relative; height: 118px; border-radius: 22px; background: #fff; border: 4px solid #e3d3b6; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; touch-action: none; }
+  .tile .icon { font-size: 46px; line-height: 1.1; position: relative; }
+  .tile span:not(.icon):not(.fill):not(.lock):not(.tag) { position: relative; }
+  .tile .lock { position: absolute; top: 5px; right: 8px; font-size: 18px; }
+  .tile .tag { top: 6px; bottom: auto; left: 6px; right: auto; }
+  .tile .fill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: #bfe6c9; }
+  .tile.holding .fill { height: 100%; transition: height var(--hold) linear; }
+  .big { min-height: 64px; border-radius: 20px; background: #3f7a5a; color: #fff; font-size: 20px; }
+  .big.soft { background: #e3d3b6; color: #3f2a1a; }
+  .row { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-size: 17px; font-weight: 800; }
+  .switch { width: 92px; height: 44px; border-radius: 22px; background: #3f7a5a; color: #fff; }
+  .switch.off { background: #9a9a8c; }
+  .mid { text-align: center; font-weight: 700; line-height: 1.4; }
+  #toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: #3f2a1a; color: #fff6e6; border-radius: 14px; padding: 10px 16px; font-weight: 800; white-space: nowrap; z-index: 9; }
+  #toast:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="tools">
+  <button data-found="1" class="on">Atlas found</button>
+  <button data-found="0">New player</button>
+  <button id="short">Short phone</button>
+  <button id="reset">Start over</button>
+</div>
+<div id="stage"><div id="phone"></div></div>
+
+<script>
+const A = '../../assets/';
+const HOLD_MS = 3000;
+const PETS = {
+  choco: { name: 'Choco', sheet: 'pets/choco/choco-selection.png', frames: [[72,624,508,1000],[544,616,1012,1000],[992,540,1404,980],[1396,636,1800,1000],[1840,612,2260,1000],[2268,624,2696,1000]] },
+  boba: { name: 'Boba', sheet: 'pets/boba/boba-selection.png', frames: [[88,456,484,1112],[536,452,928,1112],[968,376,1368,1068],[1396,468,1804,1112],[1788,424,2244,1112],[2288,456,2688,1112]] },
+};
+const TREAT = { sheet: 'item/treats.png', frame: [113,552,513,932] };
+const BOOK = { sheet: 'world/the-sprout-trail/ambient/atlas.png', frame: [44,600,340,1016] };
+const BG = name => `url(${A}world/the-sprout-trail/background/background-${name}.jpg)`;
+
+let state;
+const WORLDS = [{ name: 'The Sprout Trail', art: 'starting' }, { name: 'Coming soon', soon: true }];
+const fresh = (found = true) => ({ found, world: 0, pet: 'choco', mode: found ? 'endless' : 'atlas', treats: 22, gifts: 1, shared: false, video: true, screen: 'home', sound: true });
+
+const images = {};
+const image = path => images[path] ??= Object.assign(new Image(), { src: A + path });
+
+// A canvas that draws one frame of a sheet, `height` tall.
+function sprite(sheet, frame, height, width) {
+  const [x1, y1, x2, y2] = frame;
+  const w = x2 - x1, h = y2 - y1;
+  const c = document.createElement('canvas');
+  const k = height / h;
+  c.width = (width ?? w * k) * 2; c.height = height * 2;
+  c.style.width = c.width / 2 + 'px'; c.style.height = height + 'px';
+  const img = image(sheet);
+  const draw = () => c.getContext('2d').drawImage(img, x1, y1, w, h, (c.width - w * k * 2) / 2, 0, w * k * 2, height * 2);
+  if (img.complete && img.naturalWidth) draw(); else img.addEventListener('load', draw);
+  return c;
+}
+
+// The pet's selection loop, on one canvas with a shared foot line.
+let petTimer;
+function petCanvas(id, size) {
+  const pet = PETS[id];
+  const maxW = Math.max(...pet.frames.map(f => f[2] - f[0])), maxH = Math.max(...pet.frames.map(f => f[3] - f[1]));
+  const k = size / maxH;
+  const c = document.createElement('canvas');
+  c.width = maxW * k * 2; c.height = size * 2;
+  c.style.width = maxW * k + 'px'; c.style.height = size + 'px';
+  const img = image(pet.sheet);
+  let i = 0;
+  const draw = () => {
+    const [x1, y1, x2, y2] = pet.frames[i];
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    const w = (x2 - x1) * k * 2, h = (y2 - y1) * k * 2;
+    g.drawImage(img, x1, y1, x2 - x1, y2 - y1, (c.width - w) / 2, c.height - h, w, h);
+  };
+  if (img.complete && img.naturalWidth) draw(); else img.addEventListener('load', draw);
+  clearInterval(petTimer);
+  petTimer = setInterval(() => { i = (i + 1) % pet.frames.length; if (img.complete) draw(); }, 1000 / 6);
+  return c;
+}
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(Boolean));
+  return node;
+};
+const press = (node, fn) => { node.addEventListener('click', fn); return node; };
+const go = screen => { state.screen = screen; render(); };
+
+let toastTimer;
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.textContent = ''), 1600);
+}
+
+// The world's name opens every world as a big picture card.
+function worldsPopup() {
+  const cards = WORLDS.map((world, i) => {
+    const card = el('button', { className: `world${i === state.world ? ' on' : ''}${world.soon ? ' soon' : ''}` },
+      world.soon && el('span', { className: 'big-lock', textContent: '🔒' }), world.name);
+    if (!world.soon) card.style.backgroundImage = BG(world.art);
+    return press(card, () => {
+      if (world.soon) return toast('This world is on the way');
+      state.world = i;
+      go('home');
+    });
+  });
+  return el('div', { className: 'modal' }, el('div', { className: 'card sheet' },
+    el('div', { className: 'head' }, el('button', { className: 'round ghost' }), el('h1', { textContent: 'WORLDS' }),
+      press(el('button', { className: 'round', textContent: '✕', ariaLabel: 'Close' }), () => go('home'))),
+    el('div', { className: 'body' }, ...cards)));
+}
+
+function home() {
+  const chip = press(el('button', { id: 'chip', className: 'card' }, sprite(TREAT.sheet, TREAT.frame, 42), String(state.treats)), () => go('treats'));
+  if (state.gifts) chip.append(el('span', { id: 'badge', textContent: state.gifts }));
+  const menu = press(el('button', { id: 'menuBtn', className: 'card', ariaLabel: 'Menu' }, el('i', { className: 'bars' })), () => go('menu'));
+  const share = !state.shared && holdToOpen(el('button', { id: 'share', className: 'card', ariaLabel: 'Share the game, hold 3 seconds' },
+    el('span', { className: 'fill' }), el('span', { textContent: '📤' }), el('span', { className: 'lock', textContent: '🔒' }), el('span', { className: 'tag', textContent: '+50' })), shareGame);
+
+  const pet = press(el('button', { id: 'petBtn', ariaLabel: 'Change pet' }, petCanvas(state.pet, 170)), () => go('pets'));
+  const other = PETS[Object.keys(PETS).find(id => id !== state.pet)];
+  const swap = press(el('button', { className: 'card swap', ariaLabel: 'Switch pet' }, sprite(other.sheet, other.frames[0], 48), el('b', { textContent: '⇄' })), () => go('pets'));
+  const avatar = holdToOpen(el('button', { id: 'avatar', ariaLabel: 'My profile, hold 3 seconds' }, el('span', { className: 'fill' })), () => go('profile'));
+  avatar.style.backgroundImage = `url(${A}profile-pictures/choco-1.JPG)`;
+  const gift = state.video && press(el('button', { id: 'gift', className: 'card' }, '🎁', el('small', { textContent: '▶ +10' })), () => {
+    state.video = false; state.treats += 10; render(); toast('A video plays here. +10 treats!');
+  });
+
+  const lock = () => el('span', { className: 'icon', textContent: '🔒' });
+  const tile = (id, label, art, picture, locked, best) => {
+    const b = el('button', { className: `mode${state.mode === id ? ' on' : ''}${locked ? ' locked' : ''}` }, picture, label, best && el('small', { textContent: best }));
+    if (best) b.classList.add('best');
+    b.style.backgroundImage = art;
+    return press(b, () => {
+      if (locked) { b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); toast('Complete the ATLAS to unlock'); return; }
+      state.mode = id; render();
+    });
+  };
+  const modes = el('div', { id: 'modes' },
+    tile('atlas', 'ATLAS', BG('starting'), sprite(BOOK.sheet, BOOK.frame, state.found ? 44 : 56), false, state.found && 'BEST 3:42'),
+    tile('endless', 'ENDLESS', BG('peak'), state.found ? el('span', { className: 'icon', textContent: '∞' }) : lock(), !state.found, state.found && 'BEST 762'),
+    tile('custom', 'CHALLENGE', BG('lower'), state.found ? el('span', { className: 'icon', textContent: '✚' }) : lock(), !state.found));
+
+  return el('div', { className: 'screen' },
+    el('div', { id: 'top' }, chip, el('div', { id: 'topRight' }, share, gift, menu)),
+    el('div', { id: 'middle' }, el('div', { id: 'petColumn' }, el('div', { id: 'who' }, avatar, el('div', { id: 'username', textContent: 'Climber_k7m2pq' })), el('div', { id: 'petRow' }, swap, pet, el('span', { className: 'spacer' })))),
+    press(el('button', { id: 'worldName', textContent: WORLDS[state.world].name }), () => go('worlds')),
+    !state.found && el('div', { id: 'unlock', className: 'card', textContent: '🔒 Complete the ATLAS to unlock' }),
+    modes,
+    press(el('button', { id: 'play' }, el('i', { className: 'tri' }), 'PLAY'), () => go('play')),
+    el('div', { id: 'ad', textContent: 'ad (kept clear of the buttons)' }));
+}
+
+function panel(title, back, ...body) {
+  return el('div', { className: 'panel' }, el('div', { className: 'card sheet' },
+    el('div', { className: 'head' },
+      back ? press(el('button', { className: 'round', textContent: '‹', ariaLabel: 'Back' }), () => go(back)) : el('button', { className: 'round ghost' }),
+      el('h1', { textContent: title }),
+      press(el('button', { className: 'round', textContent: '✕', ariaLabel: 'Close' }), () => go('home'))),
+    el('div', { className: 'body' }, ...body)));
+}
+
+// A menu tile. A locked one opens only after being held, so a young child can't by accident.
+function menuTile(icon, label, action, { locked = false, tag = '' } = {}) {
+  const b = el('button', { className: 'tile' },
+    el('span', { className: 'fill' }),
+    el('span', { className: 'icon', textContent: icon }),
+    el('span', { textContent: label }),
+    locked && el('span', { className: 'lock', textContent: '🔒' }),
+    tag && el('span', { className: 'tag', textContent: tag }));
+  return locked ? holdToOpen(b, action) : press(b, action);
+}
+
+function holdToOpen(b, action) {
+  b.style.setProperty('--hold', HOLD_MS + 'ms');
+  let timer, opened = false;
+  const stop = say => {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    b.classList.remove('holding');
+    if (say && !opened) toast('Grown-ups: hold 3 seconds');
+  };
+  b.addEventListener('pointerdown', () => {
+    opened = false;
+    b.classList.add('holding');
+    timer = setTimeout(() => { opened = true; stop(); action(); }, HOLD_MS);
+  });
+  b.addEventListener('pointerup', () => stop(true));
+  for (const type of ['pointerleave', 'pointercancel']) b.addEventListener(type, () => stop(false));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  return b;
+}
+
+function shareGame() {
+  if (!state.shared) { state.shared = true; state.treats += 50; render(); toast('+50 treats for sharing!'); }
+  else toast('The share sheet opens here');
+}
+
+const placeholder = (title, back, text) => () => panel(title, back, el('p', { className: 'mid', textContent: text }));
+
+const screens = {
+  home: () => null,
+  worlds: worldsPopup,
+  menu: () => panel('MENU', null, el('div', { className: 'grid' },
+    menuTile('📤', 'Share', shareGame, { locked: true, tag: state.shared ? '' : '+50' }),
+    menuTile('🙂', 'My profile', () => go('profile'), { locked: true }),
+    menuTile('🏆', 'Leaderboard', () => go('boards')),
+    menuTile('💡', 'How to play', () => go('tips')),
+    menuTile('⚙️', 'Settings', () => go('settings')),
+    menuTile('➕', 'More', () => go('more')))),
+  settings: () => {
+    const row = (label, key, on = 'ON', off = 'OFF') => {
+      const value = state[key] ?? true;
+      return el('div', { className: 'row' }, label, press(el('button', { className: `switch${value ? '' : ' off'}`, textContent: value ? on : off }), () => { state[key] = !value; render(); }));
+    };
+    return panel('SETTINGS', 'menu', row('Sound', 'sound'), row('Screen shake', 'shake'), row('Tips messages', 'warnings'), row('Show NPC', 'npcs'), row('Show dialogues', 'talk'), row('Floors to best', 'best'), row('Controls', 'hand', 'RIGHT', 'LEFT'));
+  },
+  more: () => panel('MORE', 'menu', el('div', { className: 'grid' },
+    menuTile('⭐', 'Rate the game', () => toast('The Play Store opens here'), { locked: true }),
+    menuTile('✉️', 'Ideas and issues', () => go('issues'), { locked: true }),
+    menuTile('📖', 'About', () => go('about')),
+    menuTile('🆕', "What's new", () => go('news')),
+    menuTile('🔐', 'Privacy', () => toast('The privacy page opens here'), { locked: true }))),
+  profile: placeholder('MY PROFILE', 'menu', 'Name, picture and recovery code, as today.'),
+  boards: placeholder('LEADERBOARD', 'menu', 'The leaderboard, as today.'),
+  tips: placeholder('HOW TO PLAY', 'menu', 'The tips list and "Show tips again", as today.'),
+  issues: placeholder('IDEAS AND ISSUES', 'more', 'The message form, as today.'),
+  about: placeholder('ABOUT', 'more', 'The About page, as today.'),
+  news: placeholder("WHAT'S NEW", 'more', 'Update notes, as today.'),
+  treats: () => panel('TREATS', null,
+    el('p', { className: 'mid', textContent: `You have ${state.treats} treats` }),
+    state.gifts ? press(el('button', { className: 'big', textContent: '🎁 CLAIM 25' }), () => { state.gifts = 0; state.treats += 25; render(); toast('+25 treats!'); }) : null,
+    press(el('button', { className: 'big', textContent: 'ASK FOR A TREAT' }), () => toast('Your QR code shows here')),
+    press(el('button', { className: 'big soft', textContent: 'SEND TREATS' }), () => toast("A friend's code is entered here"))),
+  pets: () => panel('YOUR PET', null, el('div', { className: 'grid' }, ...Object.entries(PETS).map(([id, pet]) => {
+    const b = el('button', { className: 'tile' }, sprite(pet.sheet, pet.frames[0], 72), el('span', { textContent: pet.name }));
+    if (id === state.pet) b.style.borderColor = '#ffd35c';
+    return press(b, () => { state.pet = id; go('home'); });
+  }))),
+  play: () => panel({ atlas: 'ATLAS', endless: 'ENDLESS', custom: 'CHALLENGE' }[state.mode], null,
+    el('p', { className: 'mid', textContent: state.mode === 'custom' ? 'Custom climbs open here.' : 'The climb starts here.' }),
+    press(el('button', { className: 'big', textContent: 'BACK HOME' }), () => go('home'))),
+};
+
+function fitPet() {
+  const canvas = document.querySelector('#petBtn canvas');
+  const column = document.getElementById('petColumn');
+  const room = document.getElementById('middle').clientHeight - (column.offsetHeight - document.getElementById('petRow').offsetHeight) - 18;
+  const height = Math.max(60, Math.min(170, room));
+  const ratio = canvas.width / canvas.height;
+  canvas.style.height = height + 'px';
+  canvas.style.width = height * ratio + 'px';
+}
+
+function render() {
+  const phone = document.getElementById('phone');
+  const over = screens[state.screen]();
+  phone.replaceChildren(home(), ...(over ? [over] : []), Object.assign(document.getElementById('toast') ?? el('div', { id: 'toast' })));
+  fitPet();
+  document.querySelectorAll('[data-found]').forEach(b => b.classList.toggle('on', (b.dataset.found === '1') === state.found));
+}
+
+let screenHeight = 760;
+function fit() {
+  const phone = document.getElementById('phone');
+  phone.style.height = screenHeight + 'px';
+  phone.classList.toggle('short', screenHeight < 720);
+  const room = window.innerHeight - document.getElementById('tools').offsetHeight - 4;
+  const k = Math.min(window.innerWidth / 375, room / screenHeight);
+  document.getElementById('phone').style.transform = `scale(${k})`;
+  const stage = document.getElementById('stage');
+  stage.style.width = 375 * k + 'px';
+  stage.style.height = screenHeight * k + 'px';
+}
+
+document.querySelectorAll('[data-found]').forEach(b => press(b, () => { state = fresh(b.dataset.found === '1'); render(); }));
+press(document.getElementById('reset'), () => { state = fresh(state.found); render(); });
+window.addEventListener('resize', fit);
+press(document.getElementById('short'), e => {
+  screenHeight = screenHeight === 760 ? 667 : 760;
+  e.currentTarget.classList.toggle('on', screenHeight < 720);
+  fit(); render();
+});
+state = fresh();
+render();
+fit();
+</script>
+</body>
+</html>

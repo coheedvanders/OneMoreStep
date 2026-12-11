@@ -24,6 +24,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- "Open in game" on the Dex site's treat page: onemorestep://treat/CODE. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onemorestep" android:host="treat" />
+            </intent-filter>
+
+            <!-- "Open in game" on the Dex site's climb page: onemorestep://climb/CODE#PASS. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onemorestep" android:host="climb" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onemorestep" android:host="help" />
+            </intent-filter>
+
         </activity>
 
         <!-- TEMPORARY: Google's test app ID (strings.xml), until the owner's AdMob account. -->

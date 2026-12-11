@@ -5,6 +5,8 @@
 // missing, invalid or blocked storage means no drafts and never crashes. No game imports, so it
 // can be unit-tested (tests/customClimbs.test.ts).
 
+import type { Climb } from '../../../shared/src/levels/climb.ts';
+
 export const CLIMB_DRAFTS_KEY = 'one-more-step:climb-drafts';
 const VERSION = 1;
 export const MAX_DRAFTS = 3;
@@ -26,6 +28,17 @@ export interface ClimbDraft {
   // always makes the same layout.
   regenerated: { from: number; to: number; seed: number }[];
   updatedAt: number;
+  // Which of the maker's guided steps the player has done that the layout can't show.
+  // `cleared`: the layout (custom/editClimb.ts layoutKey) reached the top in TRY IT; creating
+  // needs it to match the layout as it is now.
+  done?: { size?: boolean; who?: boolean; cleared?: string };
+  // The layout as changed by hand in the builder; without it the layout is made from the seed.
+  edited?: Climb;
+  // Its card's colours in the lists (#rrggbb; missing or '' is the usual look).
+  cardColor?: string;
+  overlayColor?: string;
+  textColor?: string;
+  borderColor?: string;
 }
 
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -103,6 +116,12 @@ export class ClimbDrafts {
     if (others.length >= MAX_DRAFTS) return false;
     this.write([draft, ...others]);
     return true;
+  }
+
+  // A test-play from the bottom reached the top of this layout.
+  markCleared(id: string, layout: string): void {
+    const draft = this.get(id);
+    if (draft) this.save({ ...draft, done: { ...draft.done, cleared: layout } });
   }
 
   remove(id: string): void {

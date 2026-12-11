@@ -22,7 +22,7 @@ sizes) and players can't upload art (no uploads, owner, 2026-11-04).
 | Creating costs **1,500 treats** | Agreed as the starting price; to confirm with real earning data (Phase 0) |
 | The creator must **clear their own climb** before it goes public, besides the automatic finishability check | Agreed |
 | **No 100-treats-a-day upkeep.** A climb nobody plays for 30 days is hidden from discovery (link and name still work), never deleted | Agreed (replaces the daily upkeep) |
-| **Treat trading left out of the first version.** Later, if at all: QR only (in person), with a daily cap, never by username | Agreed |
+| **Treat gifts between players** were added on 2026-12-11 (by QR or link, from the sender's balance, 250 a day per sender; GAME_DESIGN §2 "Treat sharing") | Agreed (owner) |
 | **Entering costs 25 treats**, then unlimited attempts | Agreed |
 | Reactions are **preset only** (emotes and lore phrases), no typed text | Agreed |
 | Rating: one per player, **only after clearing**, average shown from 5 ratings | Agreed |
@@ -131,7 +131,6 @@ The World Builder stays the owner's desktop tool. Players get a simpler maker bu
 - Done when: the owner signs it off for production.
 
 ### Later, only if wanted
-- QR treat gifts between players in person, with a daily cap.
 - A creator's share of entries (not in the first version, owner, 2026-11-12).
 - "Boost": spend treats to feature a climb for a week.
 - Custom endless climbs.

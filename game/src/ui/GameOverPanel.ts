@@ -41,8 +41,10 @@ export interface GameOverInfo {
   newBest: boolean;
   pet: PetId;
   treat: ItemArt['treat'];
-  // Whether this run has a leaderboard to show (online, not practice).
+  // Whether this run has a leaderboard to show (online, not practice), or a second button of
+  // its own, named by `boardsLabel` (a maker's test run: back to the builder).
   boards: boolean;
+  boardsLabel?: string;
 }
 
 export class GameOverPanel {
@@ -117,7 +119,7 @@ export class GameOverPanel {
       return out;
     };
     const pill = (this.again = button(cfg.pill, copy.again));
-    this.boards = info.boards ? button(cfg.boards, copy.boards) : null;
+    this.boards = info.boards ? button(cfg.boards, info.boardsLabel ?? copy.boards) : null;
     const under = gap !== null ? copy.toBeat(gap + 1, close) : this.celebrate ? copy.higher : '';
     const subline = scene.add
       .text(0, info.boards ? cfg.sublineDy.withBoards : cfg.sublineDy.alone, under, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: '26px', color: close ? '#c98a00' : '#7a6a55', align: 'center', wordWrap: { width: w - 60 } })

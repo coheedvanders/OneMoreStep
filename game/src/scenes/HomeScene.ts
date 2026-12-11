@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
+import { DEV_FLAGS } from '../config/devFlags';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { playHomeMusic } from '../audio/gameAudio';
 import { GAME, loadImage, textureKey } from '../content/content';
@@ -56,7 +57,9 @@ export class HomeScene extends Phaser.Scene {
     this.cameras.main.fadeIn(OPENING.home.fadeInMs, fade.red, fade.green, fade.blue);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
       this.input.once(Phaser.Input.Events.POINTER_DOWN, () => {
-        this.scene.start(OPENING.home.startDestination);
+        // The dev flags for a test room or the random run act on pet selection's SELECT.
+        const dev = DEV_FLAGS.randomRun || DEV_FLAGS.roomOverride !== null;
+        this.scene.start(dev ? SCENE_KEYS.petSelect : OPENING.home.startDestination);
       });
     });
   }

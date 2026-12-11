@@ -24,7 +24,7 @@ const CSS = `
 .online-panel .account { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 28px 4px 16px; }
 .online-panel button:disabled { opacity: 0.5; cursor: default; }
 .online-panel .tabs { display: flex; gap: 6px; padding: 8px 10px 0; border-bottom: 3px solid #e3d3b6; }
-.online-panel .tabs button { flex: 1; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
+.online-panel .tabs button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; white-space: nowrap; background: #e3d3b6; color: #3f2a1a; border-radius: 14px 14px 0 0; }
 .online-panel .tabs button.on { background: #3f7a5a; color: #fff; }
 .online-panel .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 12px; }
 .online-panel .foot { flex: none; padding: 6px 12px; border-top: 3px solid #e3d3b6; }
@@ -73,7 +73,9 @@ const CSS = `
 .online-panel .stars { display: flex; gap: 6px; justify-content: center; }
 .online-panel .stars button { flex: 1; max-width: 64px; padding: 4px 0; background: #e3d3b6; color: #b08a3e; font-size: 30px; line-height: 1; }
 .online-panel .stars button.picked { background: #e9a82b; color: #fff; }
-.online-panel .reaction-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.online-panel .reaction-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; align-content: start; gap: 6px; flex: 0 1 auto; min-height: 96px; overflow-y: auto; touch-action: pan-y; padding: 2px; }
+.online-panel .rate-actions { display: flex; flex: none; gap: 8px; }
+.online-panel .rate-actions button { flex: 1; }
 .online-panel .reaction-grid button { min-height: 0; padding: 8px 10px; background: #e3d3b6; color: #3f2a1a; text-align: left; font-size: 14px; border: 3px solid transparent; }
 .online-panel .reaction-grid button.picked { border-color: #3f7a5a; background: #fff; }
 .online-panel .reaction-grid .who, .online-panel .reactions .who { display: block; font-size: 12px; color: #7a6a55; }

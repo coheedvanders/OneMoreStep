@@ -4,6 +4,7 @@
 // so a draft is checked before the 1,500 treats are asked for. Nothing here touches Phaser or
 // the network, so it can be unit-tested (tests/customClimbs.test.ts); the game passes in its
 // placement rules and jump model.
+import { phraseText, withWords } from './phrases.ts';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import type { WorldTier } from '../../../shared/src/content/schema.ts';
 import { plannedTiers, planFromFloors, type Climb, type TierPlan } from '../../../shared/src/levels/climb.ts';
@@ -14,6 +15,7 @@ import type { ReachParams } from '../../../shared/src/levels/reach.ts';
 import { stageAt } from '../../../shared/src/levels/stageAllow.ts';
 import { generateClimbTreats, placeTreats, type TreatPlacement } from '../../../shared/src/levels/treats.ts';
 import type { ClimbDraft } from '../state/climbDrafts.ts';
+import { limitTreats } from './editClimb.ts';
 
 export interface MakeDeps {
   rules: PlacementRules;
@@ -36,6 +38,16 @@ export function defaultRows(tiers: readonly WorldTier[]): { floors: number[]; tr
   const weights = stages.map((t) => Math.max(1, t.platforms ?? 1));
   const sum = weights.reduce((a, b) => a + b, 0);
   const floors = weights.map((w) => Math.max(1, Math.round((CUSTOM_CLIMBS.defaultFloors * w) / sum)));
+  return { floors, treats: floors.map((f) => Math.round(f * CUSTOM_CLIMBS.defaultTreatsPerFloor)) };
+}
+
+// A number of floors shared among the world's stages as its own climbs are, adding up exactly.
+export function splitFloors(tiers: readonly WorldTier[], total: number): { floors: number[]; treats: number[] } {
+  const base = defaultRows(tiers).floors;
+  const sum = totalFloors(base);
+  const wanted = Math.min(CUSTOM_CLIMBS.maxFloors, Math.max(CUSTOM_CLIMBS.minFloors, Math.round(total) || CUSTOM_CLIMBS.defaultFloors));
+  const floors = base.map((f) => Math.max(1, Math.floor((f * wanted) / sum)));
+  floors[floors.length - 1] += wanted - totalFloors(floors);
   return { floors, treats: floors.map((f) => Math.round(f * CUSTOM_CLIMBS.defaultTreatsPerFloor)) };
 }
 
@@ -64,6 +76,9 @@ export function draftPlan(draft: Pick<ClimbDraft, 'floors' | 'treats'>, tiers: r
 
 // The draft's climb: the whole layout from its seed, then its regenerated stretches in order.
 export function makeCustomClimb(draft: ClimbDraft, tiers: readonly WorldTier[], deps: MakeDeps): Climb {
+  // Changed by hand in the builder: that layout is the draft's.
+  const edited = draft.edited;
+  if (edited && edited.world === draft.world && Array.isArray(edited.platforms)) return { ...edited, name: tidyName(draft.name) ?? CUSTOM_CLIMBS.copy.untitled };
   const plan = draftPlan(draft, tiers);
   const made = generateClimbPlatforms(plan, tiers, draft.seed, deps.rules, deps.reach, undefined, undefined, [], { storeEvery: CUSTOM_CLIMBS.storeEvery, reference: plan, type: 'atlas' });
   let climb: Climb = {
@@ -81,7 +96,7 @@ export function makeCustomClimb(draft: ClimbDraft, tiers: readonly WorldTier[], 
     treats: generateClimbTreats(plan, made.platforms, draft.seed, deps.treats, deps.reachParams),
   };
   for (const stretch of draft.regenerated) climb = regenerateFloors(climb, stretch.from, stretch.to, stretch.seed, tiers, deps);
-  return climb;
+  return limitTreats(climb);
 }
 
 // Floors from..to laid out afresh (the World Builder's Range generate, inside the climb only):
@@ -111,8 +126,7 @@ export function regenerateFloors(climb: Climb, fromFloor: number, toFloor: numbe
 }
 
 // The API's format rules for a custom climb (api-contract.md "Custom climbs"), checked before
-// asking for treats; [] when it would be accepted. Phrases (texts) come in a later step, so a
-// maker's climb has none.
+// asking for treats; [] when it would be accepted. A climb's texts are preset phrase ids.
 export function uploadProblems(climb: Climb, baseWorldId: string): string[] {
   const problems: string[] = [];
   const width = CUSTOM_CLIMBS.worldWidth;
@@ -123,15 +137,15 @@ export function uploadProblems(climb: Climb, baseWorldId: string): string[] {
   const finite = (n: unknown, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= max;
   if (climb.platforms.some((p) => !['standard', 'leaf', 'mover'].includes(p.kind) || !finite(p.left, width) || !finite(p.right, width) || !finite(p.h, Number.MAX_VALUE))) problems.push('a platform’s kind or position');
   if ((climb.dangers ?? []).some((d) => !['punisher', 'chaser', 'pusher-blocker'].includes(d.kind))) problems.push('a danger’s kind');
-  if ((climb.texts ?? []).length > 0) problems.push('no texts yet');
+  if ((climb.texts ?? []).some((t) => !phraseText(t.text))) problems.push('a text must be a phrase from the list');
   if (new TextEncoder().encode(JSON.stringify(climb)).length > 64 * 1024) problems.push('over 64 KB');
   return problems;
 }
 
-// A climb from the API, ready to play (Phase 4, 2026-11-14): its phrases (texts, phrase ids the
-// API allows) are left out until the game shows phrases (TEMPORARY), then the same format rules
-// as uploading; null when it breaks them.
+// A climb from the API, ready to play (Phase 4, 2026-11-14): the same format rules as uploading
+// (null when it breaks them), with its phrase ids turned into words; a phrase this build doesn't
+// know is left out.
 export function climbForPlaying(climb: Climb, baseWorldId: string): Climb | null {
-  const playable = { ...climb, texts: [] };
-  return uploadProblems(playable, baseWorldId).length ? null : playable;
+  const known = { ...climb, texts: (climb.texts ?? []).filter((t) => phraseText(t.text)) };
+  return uploadProblems(known, baseWorldId).length ? null : withWords(known);
 }

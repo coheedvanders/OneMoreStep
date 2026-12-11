@@ -53,6 +53,12 @@ export interface IUserClient {
     createReport(userId: string, deviceId: string | null | undefined, createReportDto: CreateReportDTO): Promise<ResponseBaseModelOfReportReceivedModel>;
 
     /**
+     * Sets the message shown to someone this player helped. A null or empty message clears it.
+     * @param deviceId (optional) 
+     */
+    updateAssistMessage(userId: string, deviceId: string | null | undefined, updateMessageDto: UpdateAssistMessageDTO): Promise<ResponseBaseModelOfGuestProfileModel>;
+
+    /**
      * Sets the player's public message. A null or empty message clears it.
      * @param deviceId (optional) 
      */
@@ -787,6 +793,80 @@ export class UserClient implements IUserClient {
     }
 
     /**
+     * Sets the message shown to someone this player helped. A null or empty message clears it.
+     * @param deviceId (optional) 
+     */
+    updateAssistMessage(userId: string, deviceId: string | null | undefined, updateMessageDto: UpdateAssistMessageDTO): Promise<ResponseBaseModelOfGuestProfileModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/assist-message";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(updateMessageDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdateAssistMessage(_response);
+        });
+    }
+
+    protected processUpdateAssistMessage(response: Response): Promise<ResponseBaseModelOfGuestProfileModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfGuestProfileModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfGuestProfileModel>(null as any);
+    }
+
+    /**
      * Sets the player's public message. A null or empty message clears it.
      * @param deviceId (optional) 
      */
@@ -995,6 +1075,9 @@ export class GuestProfileModel implements IGuestProfileModel {
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
     celebrationMessage?: string | null;
+    assistMessage?: string | null;
+    /** The assist message is hidden until reviewed, so AssistMessage is null. */
+    isAssistMessageHidden?: boolean;
     /** The player's name is hidden until reviewed, so Username holds a generated name. */
     isUsernameHidden?: boolean;
     /** The player's message is hidden until reviewed, so CelebrationMessage is null. */
@@ -1034,6 +1117,8 @@ export class GuestProfileModel implements IGuestProfileModel {
                 this.usernameHistory = null as any;
             }
             this.celebrationMessage = _data["celebrationMessage"] !== undefined ? _data["celebrationMessage"] : null as any;
+            this.assistMessage = _data["assistMessage"] !== undefined ? _data["assistMessage"] : null as any;
+            this.isAssistMessageHidden = _data["isAssistMessageHidden"] !== undefined ? _data["isAssistMessageHidden"] : null as any;
             this.isUsernameHidden = _data["isUsernameHidden"] !== undefined ? _data["isUsernameHidden"] : null as any;
             this.isCelebrationMessageHidden = _data["isCelebrationMessageHidden"] !== undefined ? _data["isCelebrationMessageHidden"] : null as any;
             this.petPlayedCount = _data["petPlayedCount"] !== undefined ? _data["petPlayedCount"] : null as any;
@@ -1066,6 +1151,8 @@ export class GuestProfileModel implements IGuestProfileModel {
                 data["usernameHistory"].push(item ? item.toJSON() : null as any);
         }
         data["celebrationMessage"] = this.celebrationMessage !== undefined ? this.celebrationMessage : null as any;
+        data["assistMessage"] = this.assistMessage !== undefined ? this.assistMessage : null as any;
+        data["isAssistMessageHidden"] = this.isAssistMessageHidden !== undefined ? this.isAssistMessageHidden : null as any;
         data["isUsernameHidden"] = this.isUsernameHidden !== undefined ? this.isUsernameHidden : null as any;
         data["isCelebrationMessageHidden"] = this.isCelebrationMessageHidden !== undefined ? this.isCelebrationMessageHidden : null as any;
         data["petPlayedCount"] = this.petPlayedCount !== undefined ? this.petPlayedCount : null as any;
@@ -1088,6 +1175,9 @@ export interface IGuestProfileModel {
     deviceType?: string;
     usernameHistory?: UsernameHistoryModel[];
     celebrationMessage?: string | null;
+    assistMessage?: string | null;
+    /** The assist message is hidden until reviewed, so AssistMessage is null. */
+    isAssistMessageHidden?: boolean;
     /** The player's name is hidden until reviewed, so Username holds a generated name. */
     isUsernameHidden?: boolean;
     /** The player's message is hidden until reviewed, so CelebrationMessage is null. */
@@ -1694,6 +1784,44 @@ export interface ICreateReportDTO {
     targetUserId?: string;
     /** USERNAME or CELEBRATION_MESSAGE. */
     reason?: string;
+}
+
+export class UpdateAssistMessageDTO implements IUpdateAssistMessageDTO {
+    /** The new message. Null, empty or only whitespace clears it. */
+    message?: string | null;
+
+    constructor(data?: IUpdateAssistMessageDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): UpdateAssistMessageDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateAssistMessageDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        return data;
+    }
+}
+
+export interface IUpdateAssistMessageDTO {
+    /** The new message. Null, empty or only whitespace clears it. */
+    message?: string | null;
 }
 
 export class UpdateCelebrationMessageDTO implements IUpdateCelebrationMessageDTO {

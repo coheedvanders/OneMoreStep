@@ -1,7 +1,8 @@
+import { ClimbDrafts } from '../state/climbDrafts';
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
-import { noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
+import { adsEnabled, hideBanner, holdBanner, noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
@@ -32,6 +33,14 @@ import { DizzyStars } from '../effects/DizzyStars';
 import { AtlasBook, AtlasFoundPanel, loadAtlasArt, prepareAtlasArt } from '../ui/AtlasBook';
 import type { BakedFrames } from '../ui/bakeFrames';
 import { hasAtlas, markAtlasFound } from '../state/atlasStore';
+import { noteAtlasTime } from '../state/homeStore';
+import { HELP } from '../config/helpConfig';
+import { atlasFails, noteAtlasFail, setHelpClaim } from '../state/helpStore';
+import { startHelpTimer } from '../ui/helpTimer';
+import { HOME } from '../config/homeConfig';
+import { AtlasTriumph } from '../ui/atlasTriumph';
+import { TimeTriumph } from '../ui/timeTriumph';
+import { formatRunTime } from '../state/runRecordsStore';
 import { ChaserBees, loadChaserArt } from '../effects/ChaserBees';
 import { UltimateOrb } from '../effects/UltimateOrb';
 import { addClimbText } from '../levels/ClimbTexts';
@@ -72,7 +81,7 @@ import { treatStats, type TreatSnapshot } from '../state/treatStats';
 import type { CustomPlay, CustomReturn } from '../custom/customTypes';
 import { getSelectedWorld } from '../state/worldSelectionStore';
 import { getSelectedPet } from '../state/petSelectionStore';
-import { RunState } from '../state/runState';
+import { RunState, floorNumber } from '../state/runState';
 import { comboStage, comboTurnMultiplier, FloorCombo } from '../state/floorCombo';
 import { markTipSeen, tipSeen, type TipId } from '../state/tipsStore';
 import { TipBubble } from '../ui/TipBubble';
@@ -93,7 +102,7 @@ import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
-import { onlineEnabled, reportRun, walletClimbEnd, walletClimbStart, walletClimbUpdate } from '../online/online';
+import { claimHelp, closeMyHelp, completeHelp, onlineEnabled, reportRun, walletClimbEnd, walletClimbStart, walletClimbUpdate, type HelpDone } from '../online/online';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
 import { TOUCH_LAYOUT, TouchControls } from '../ui/TouchControls';
@@ -118,10 +127,16 @@ export interface ClimbSceneData {
   // nothing official (bests, the world's atlas) is touched.
   custom?: CustomPlay;
   // A custom climb's test-play from the maker: practice, back to the maker afterwards.
-  trial?: { draftId: string };
+  // `layout` is set when it plays from the bottom: reaching the top then records the clear.
+  trial?: { draftId: string; layout?: string };
+  // The atlas climbed for someone who asked for help (owner, 2026-12-11): the run and its time
+  // are this player's own; reaching the top pays them.
+  help?: { seekerId: string; name: string };
   // Which of the world's climbs a run plays (owner, 2026-10-26): its atlas climb (the
   // introduction, the atlas at the top) or an endless one. A given climb plays as its type.
   mode?: ClimbType;
+  // Arrived through the home screen's warp: the climb comes out of its light.
+  warp?: boolean;
   startAt?: number; // platform number to start on (0 = the starting ground)
   playtest?: boolean; // started from the World Generator (dev only)
   // The random run (dev room, `?random`): every platform random, a new layout each
@@ -224,6 +239,8 @@ export class ClimbScene extends Phaser.Scene {
   // choice), until game over. null: not started yet.
   private runStartedAt: number | null = null;
   private runTimeMs = 0;
+  // What reaching the top for someone paid, once the server says.
+  private helpDone: HelpDone | null = null;
   private runReported = false;
   private shownTenths = -1;
   private shownFloor = -1;
@@ -251,6 +268,7 @@ export class ClimbScene extends Phaser.Scene {
   private atlasSprite: Phaser.GameObjects.Image | null = null;
   private atlasFound = false;
   private foundPanel?: AtlasFoundPanel;
+  private triumph?: AtlasTriumph | TimeTriumph;
   private atlasBook?: AtlasBook;
   private gameOver?: GameOverPanel;
   private boardsPanel?: LeaderboardPanel;
@@ -341,12 +359,17 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (this.data_.warp) {
+      const light = Phaser.Display.Color.IntegerToColor(HOME.warp.light);
+      this.cameras.main.fadeIn(600, light.red, light.green, light.blue);
+    }
     this.endlessGen = undefined;
     this.randomGen = undefined;
     this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb(this.data_.mode ?? 'atlas'));
     this.mode = this.data_.random ? 'endless' : climbTypeOf(this.climb);
     this.atlasFound = false;
     this.foundPanel = undefined;
+    this.triumph = undefined;
     this.atlasBook = undefined;
     this.gameOver = undefined;
     this.boardsPanel = undefined;
@@ -413,6 +436,7 @@ export class ClimbScene extends Phaser.Scene {
     this.treatsThisRun = 0;
     this.treats = new TreatField(this, this.climb, BASE_Y, this.stream, this.collectedTreats, this.itemArt.treat);
     this.charges = new DoubleJumpCharges(DOUBLE_JUMP.startCharges, DOUBLE_JUMP.chargesPerJump);
+    if (this.data_.help) this.timeHelpRun(this.data_.help);
     this.mana = new ManaPool(MANA.start, MANA.max);
     this.storeBought = {};
     this.doubleJumpedThisAir = false;
@@ -438,7 +462,7 @@ export class ClimbScene extends Phaser.Scene {
     this.runReported = false;
     this.shownTenths = -1;
     this.shownFloor = -1;
-    this.nextFloorMilestone = (Math.floor(startAt / RUN.floorMilestone.every) + 1) * RUN.floorMilestone.every;
+    this.nextFloorMilestone = (Math.floor(this.floorScore(startAt) / RUN.floorMilestone.every) + 1) * RUN.floorMilestone.every;
     this.storePanel = undefined;
     this.resumeGuardUntil = 0;
     this.playtestTreats = treatBalance();
@@ -471,11 +495,17 @@ export class ClimbScene extends Phaser.Scene {
     this.tips = new TipBubble(this);
     // A test-play has no home, pet or world screens: only resume, restart and the switches.
     const atlas: MenuAction[] = hasAtlas(currentWorld().id) && currentWorld().atlas ? ['openAtlas'] : [];
-    const menuActions: MenuAction[] = playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'home'];
+    const trial = !!this.data_.trial;
+    const menuActions: MenuAction[] = trial ? ['resume', 'restart', 'builder'] : playtest ? ['resume', ...atlas, 'restart'] : ['resume', ...atlas, 'restart', 'changePet', 'home'];
     this.atlasArt = prepareAtlasArt(this);
     this.placeAtlas();
-    this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), asksFirst: (a) => this.leavesStartedClimb(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions);
+    this.menu = new PauseMenu(this, { open: () => this.openMenu(), action: (a) => this.menuAction(a), asksFirst: (a) => this.leavesStartedClimb(a), toggle: (id, on) => this.toggleSetting(id, on), settings: () => getSettings() }, menuActions, trial ? [] : undefined);
     this.warnBubble = new WarnBubble(this);
+    // The banner at the top while climbing (owner, 2026-12-11), above the floor counter and the
+    // menu button, away from the controls.
+    hideBanner();
+    holdBanner('top');
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => holdBanner(null));
     this.warnings = new HudWarnings(RUN.warnings);
     // Keyboard: Down or S opens the store on a store platform, and closes it.
     this.input.keyboard?.on('keydown-DOWN', () => this.toggleStore());
@@ -610,7 +640,7 @@ export class ClimbScene extends Phaser.Scene {
       if (n !== null) this.standing = n;
       this.lastGround = this.groundHere(n);
       this.lastGroundFloor = this.floorHere(n);
-      const newTier = this.run.state.stand(this.standing, this.tierIndex(this.standing));
+      const newTier = this.run.state.stand(this.floorScore(this.standing), this.tierIndex(this.standing));
       if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
       // The top of an atlas climb: the atlas is found (after the floor counts).
       if (this.mode === 'atlas' && n !== null && n === this.climb.platforms.length && !this.atlasFound) this.findAtlas();
@@ -1339,10 +1369,20 @@ export class ClimbScene extends Phaser.Scene {
   private drawBestLine(): void {
     const best = this.run.state.bestAtStart;
     if (this.bestLineDrawn || !best) return;
-    const h = this.stream.heightOf(best);
-    if (h === undefined) return;
-    this.run.hud.addBestLine(BASE_Y - h);
-    this.bestLineDrawn = true;
+    // The first platform whose floor number reaches the record (walls count too).
+    for (let n = Math.max(1, best - this.climb.walls.length); n <= best; n++) {
+      const h = this.stream.heightOf(n);
+      if (h === undefined) return;
+      if (this.floorScore(n) < best) continue;
+      this.run.hud.addBestLine(BASE_Y - h);
+      this.bestLineDrawn = true;
+      return;
+    }
+  }
+
+  // The floor number shown and recorded for platform n (state/runState.ts floorNumber).
+  private floorScore(n: number): number {
+    return floorNumber(n, this.stream.heightOf(n) ?? 0, this.climb.walls);
   }
 
   // The run timer at the top, redrawn when its tenths change.
@@ -1571,6 +1611,7 @@ export class ClimbScene extends Phaser.Scene {
     const { state } = this.run;
     if (state.status !== 'running') return;
     this.atlasFound = true;
+    holdBanner(null);
     playSting(this, 'celebration');
     state.end();
     this.npcs.hush();
@@ -1578,11 +1619,27 @@ export class ClimbScene extends Phaser.Scene {
     this.menu.setButtonVisible(false);
     this.updateTimer(this.runStartedAt === null ? 0 : this.time.now - this.runStartedAt);
     this.showCombo(this.combo.end());
+    // The time just beaten, if any: it gets its own celebration.
+    let beaten: number | null = null;
     if (this.data_.custom) {
+      beaten = noteAtlasTime(this.data_.custom.boardWorldId, this.runTimeMs);
       reportRun(this.data_.custom.boardWorldId, 'Atlas', this.runTimeMs, undefined, this.treatSnapshot());
     } else if (!this.practice) {
       markAtlasFound(currentWorld().id);
+      beaten = noteAtlasTime(currentWorld().id, this.runTimeMs);
       reportRun(currentWorld().id, 'Atlas', this.runTimeMs, undefined, this.treatSnapshot());
+      // Reached the top myself: my own request for help is no longer needed.
+      if (!this.data_.help && atlasFails(currentWorld().id) >= HELP.failsNeeded) void closeMyHelp();
+      if (this.data_.help) {
+        // Kept until the server has it; the home screen sends it again if this fails.
+        setHelpClaim({ ...this.data_.help, done: true });
+        this.helpDone = null;
+        void completeHelp(this.data_.help.seekerId).then((result) => {
+          if (!result.ok) return;
+          this.helpDone = result.value;
+          setHelpClaim(null);
+        });
+      }
     }
     this.pet.celebrate();
     const b = this.pet.body;
@@ -1590,9 +1647,64 @@ export class ClimbScene extends Phaser.Scene {
       this.tweens.killTweensOf(this.atlasSprite);
       this.tweens.add({ targets: this.atlasSprite, x: b.center.x, y: b.top - RUN.atlas.pickupPx, duration: 500, ease: 'Back.Out' });
     }
+    const trial = this.data_.trial;
+    if (trial?.layout) new ClimbDrafts().markCleared(trial.draftId, trial.layout);
     // A custom climb (or its test-play) has no atlas book: back to the Custom Challenge screen.
-    if (this.data_.custom || this.data_.trial) this.time.delayedCall(RUN.atlas.celebrateMs, () => this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(true)));
-    else this.time.delayedCall(RUN.atlas.celebrateMs, () => this.showFoundPanel());
+    const custom = !!(this.data_.custom || this.data_.trial);
+    const leave = () => this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(true));
+    // A maker's test-play stays short.
+    if (this.data_.trial) this.time.delayedCall(RUN.atlas.celebrateMs, leave);
+    else
+      this.time.delayedCall(RUN.atlas.triumph.afterMs, () =>
+        this.startTriumph(custom, beaten, () => {
+          if (custom) return leave();
+          if (this.data_.help) return void this.scene.start(SCENE_KEYS.worldSelect, { helped: this.data_.help.name, done: this.helpDone });
+          this.showFoundPanel();
+          this.triumph?.destroy();
+          this.triumph = undefined;
+        }),
+      );
+  }
+
+  // A helper's run has a limit (owner, 2026-12-11: they might idle). Each run claims again, so
+  // the server's hold starts with it.
+  private timeHelpRun(help: { seekerId: string; name: string }): void {
+    const leave = (helpEnded: 'time' | 'lost') => {
+      if (this.scene.isActive() || this.scene.isPaused()) this.scene.start(SCENE_KEYS.worldSelect, { helpEnded });
+    };
+    const stop = startHelpTimer(help.name, () => this.atlasFound, () => leave('time'));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+    void claimHelp(help.seekerId).then((result) => {
+      if (!result.ok && (result.failure.kind === 'conflict' || result.failure.kind === 'notFound')) leave('lost');
+    });
+  }
+
+  // The celebration before the found card (ui/atlasTriumph.ts).
+  private startTriumph(custom: boolean, beaten: number | null, done: () => void): void {
+    const camera = this.cameras.main;
+    const b = this.pet.body;
+    const art = custom ? null : this.atlasArt;
+    this.atlasSprite?.setVisible(false);
+    if (beaten !== null) {
+      this.triumph = new TimeTriumph(
+        this,
+        { treat: this.itemArt.treat, before: formatRunTime(beaten), time: formatRunTime(this.runTimeMs), faster: RUN.copy.atlas.faster((Math.max(100, beaten - this.runTimeMs) / 1000).toFixed(1)), title: RUN.copy.atlas.beaten },
+        done,
+      );
+      return;
+    }
+    this.triumph = new AtlasTriumph(
+      this,
+      {
+        from: { x: (b.center.x - camera.worldView.x) * camera.zoom, y: (b.top - camera.worldView.y) * camera.zoom },
+        book: art ? { art, frame: (currentWorld().atlas?.display ?? 1) - 1 } : null,
+        treat: this.itemArt.treat,
+        floors: this.run.state.platform,
+        time: formatRunTime(this.runTimeMs),
+        title: custom ? RUN.copy.atlas.cleared : RUN.copy.atlas.triumph,
+      },
+      done,
+    );
   }
 
   // The found card: the whole moment the first time (owner, 2026-10-31), settled when it
@@ -1631,6 +1743,7 @@ export class ClimbScene extends Phaser.Scene {
     const { state } = this.run;
     if (state.status !== 'running') return;
     state.end();
+    holdBanner(null);
     this.npcs.hush();
     this.physics.world.pause();
     this.menu.setButtonVisible(false);
@@ -1638,6 +1751,8 @@ export class ClimbScene extends Phaser.Scene {
     this.showCombo(this.combo.end());
     // A new best only where records are kept (endless runs, not practice).
     const keepsRecords = !this.practice && this.mode === 'endless';
+    // Fails of the player's own atlas climb open ASK FOR HELP.
+    if (!this.practice && this.mode === 'atlas' && !this.data_.custom && !this.data_.help && !hasAtlas(currentWorld().id)) noteAtlasFail(currentWorld().id);
     playSting(this, keepsRecords && state.isNewBest ? 'celebration' : 'gameOver');
     const { run } = this.saveRunRecords();
     this.reportEndlessRun();
@@ -1653,7 +1768,8 @@ export class ClimbScene extends Phaser.Scene {
         pet: this.pet.petId,
         treat: this.itemArt.treat,
         // A custom climb's is its version's own board (Phase 4, 2026-11-14).
-        boards: !this.practice && onlineEnabled(),
+        boards: !!this.data_.trial || (!this.practice && onlineEnabled()),
+        boardsLabel: this.data_.trial ? RUN.copy.menu.actions.builder : undefined,
       });
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
@@ -1673,7 +1789,7 @@ export class ClimbScene extends Phaser.Scene {
           void showVideo(this.game).then(go);
           this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
         };
-        this.gameOver?.enable({ again: retry, boards: () => this.openBoards() });
+        this.gameOver?.enable({ again: retry, boards: () => (this.data_.trial ? void this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(false)) : this.openBoards()) });
         this.input.keyboard?.on('keydown-SPACE', retry);
         this.input.keyboard?.on('keydown-ENTER', retry);
       });
@@ -1754,7 +1870,7 @@ export class ClimbScene extends Phaser.Scene {
 
   // Once the timer runs, leaving asks first (not in a test-play: that's for trying things).
   private leavesStartedClimb(action: MenuAction): boolean {
-    return action !== 'resume' && action !== 'openAtlas' && this.runStartedAt !== null && !this.data_.playtest;
+    return action !== 'resume' && action !== 'openAtlas' && this.runStartedAt !== null && !this.data_.playtest && !this.data_.trial;
   }
 
   private menuAction(action: MenuAction): void {
@@ -1775,7 +1891,8 @@ export class ClimbScene extends Phaser.Scene {
 
   // Back to the Custom Challenge screen: a test-play to its draft in the maker.
   private customReturn(cleared: boolean): CustomReturn {
-    if (this.data_.trial) return { draftId: this.data_.trial.draftId };
+    // Left before the top: back into the builder, to change it or try again.
+    if (this.data_.trial) return { draftId: this.data_.trial.draftId, build: !cleared };
     const custom = this.data_.custom;
     return cleared && custom ? { cleared, climbId: custom.climbId, name: custom.name } : { cleared };
   }
@@ -1913,7 +2030,7 @@ export class ClimbScene extends Phaser.Scene {
   private restartRun(): void {
     // The random run stays random: a new layout on every retry.
     // A test-play and a custom climb keep their own climb.
-    this.scene.restart(this.data_.playtest || this.data_.custom || this.data_.trial ? this.data_ : this.data_.random ? { random: true } : { mode: this.mode });
+    this.scene.restart(this.data_.playtest || this.data_.custom || this.data_.trial ? this.data_ : this.data_.random ? { random: true } : { mode: this.mode, help: this.data_.help });
   }
 
   private addDevButton(onPress: () => void): Phaser.GameObjects.Text {
@@ -1945,26 +2062,29 @@ export class ClimbScene extends Phaser.Scene {
     const insets = safeAreaInsets(this.scale);
     const leftHanded = setting('leftHanded');
     this.run.hud.setComboSide(leftHanded);
-    this.run.hud.layout(width, height, insets.top + 16);
-    this.hudTop = insets.top + 16;
+    // The HUD starts under the banner.
+    const topInset = insets.top + (adsEnabled ? ADS.bannerRoomPx * this.scale.displayScale.y : 0);
+    this.run.hud.layout(width, height, topInset + 16);
+    this.hudTop = topInset + 16;
     this.skipChainBanner.layout(width, this.hudTop);
     this.bestBadge?.layout(20, this.run.hud.floorNumberBottom + RUN.bestBadge.belowNumberPx);
     this.tips.layout(width);
     this.warnBubble.layout(width);
-    this.menu.layout(width, height, insets.top);
+    this.menu.layout(width, height, topInset);
     // SHOP: centred just above the control row. The ultimate button sits at the edge on
     // JUMP's side just above SHOP's height, within the thumb's reach (owner, 2026-10-24).
     const shopY = height - insets.bottom - RUN.shopButtonAboveBottom;
     const ultimateCenterY = shopY - this.shopButton.displayHeight / 2 - TOUCH_LAYOUT.ultimateAboveShop - TOUCH_LAYOUT.ultimateSize / 2;
     this.touch.layout(width, height, insets, { leftHanded, ultimateCenterY });
-    this.abilityHud.layout(width, { top: insets.top + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
+    this.abilityHud.layout(width, { top: topInset + 16, jump: this.touch.rectOf('jump')!, skill: this.touch.rectOf('skill') });
     this.shopButton.setPosition(width / 2, shopY);
     this.storePanel?.layout(width, height);
     this.foundPanel?.layout(width, height);
+    this.triumph?.layout(width, height);
     this.atlasBook?.layout(width, height);
     this.gameOver?.layout(width, height);
     // Below the floor counter and its best bubble, so they never cover them (dev server only).
-    let y = insets.top + 200;
+    let y = topInset + 200;
     for (const button of this.devButtons) {
       button.setPosition(16, y);
       y += 60;

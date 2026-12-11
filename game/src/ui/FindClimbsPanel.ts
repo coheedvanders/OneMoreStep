@@ -8,9 +8,10 @@ import { enterClimb, searchClimbs } from '../online/online';
 import { failureWords } from './CustomPanel';
 import { el, OnlinePanel } from './OnlinePanel';
 
-// FIND on the Custom Challenge screen (owner, 2026-11-14; Phase 4): public climbs by the start of
+// FIND on the Custom Challenge screen (owner, 2026-11-14; Phase 4; PUBLIC and PRIVATE tabs,
+// 2026-12-11): public climbs by the start of
 // their name (the API's search, every world, so others are marked), and a private climb opened
-// with its climb code and pass (owner, 2026-11-14: no links or QR yet). Picking one hands it to
+// with its climb code and pass (links and a QR: online/climbLink.ts). Picking one hands it to
 // the screen, which opens its page. Look and words TEMPORARY.
 
 export class FindClimbsPanel {
@@ -56,7 +57,8 @@ export class FindClimbsPanel {
     open.addEventListener('click', () => void this.openPrivate(code.value, pass.value.trim(), open, secretStatus));
     secret.append(el('div', '', copy.privateLabel), el('div', 'small', copy.privateHint), code, pass, open, secretStatus);
 
-    this.panel.body.append(search, this.status, this.results, secret);
+    // Public climbs are searched by name; a private one is opened with its code and pass.
+    this.panel.tabs([...copy.findTabs], (i) => this.panel.body.replaceChildren(...(i === 0 ? [search, this.status, this.results] : [secret])), 0)(0);
   }
 
   close(): void {

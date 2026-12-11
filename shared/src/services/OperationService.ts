@@ -1216,6 +1216,1145 @@ export class FavoriteClient implements IFavoriteClient {
     }
 }
 
+export interface IGiftClient {
+
+    /**
+     * The player's treat code, made the first time.
+     * @param deviceId (optional) 
+     */
+    getTreatCode(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatCodeModel>;
+
+    /**
+     * Who a treat code belongs to, before sending.
+     * @param deviceId (optional) 
+     */
+    findTreatReceiver(userId: string, treatCode: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatReceiverModel>;
+
+    /**
+     * The gifts waiting to be claimed and what can still be sent today.
+     * @param deviceId (optional) 
+     */
+    getGifts(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatGiftsModel>;
+
+    /**
+     * Sends treats from this player's wallet to the owner of a treat code. A repeated gift ID sends nothing more.
+     * @param deviceId (optional) 
+     */
+    sendTreats(userId: string, deviceId: string | null | undefined, sendTreatsDto: SendTreatsDTO): Promise<ResponseBaseModelOfSentTreatsModel>;
+
+    /**
+     * Adds the waiting gifts to the wallet.
+     * @param deviceId (optional) 
+     */
+    claimGifts(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfClaimedTreatsModel>;
+}
+
+export class GiftClient implements IGiftClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    /**
+     * The player's treat code, made the first time.
+     * @param deviceId (optional) 
+     */
+    getTreatCode(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatCodeModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/treat-code";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetTreatCode(_response);
+        });
+    }
+
+    protected processGetTreatCode(response: Response): Promise<ResponseBaseModelOfTreatCodeModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfTreatCodeModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfTreatCodeModel>(null as any);
+    }
+
+    /**
+     * Who a treat code belongs to, before sending.
+     * @param deviceId (optional) 
+     */
+    findTreatReceiver(userId: string, treatCode: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatReceiverModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/treat-receivers/{treatCode}";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (treatCode === undefined || treatCode === null)
+            throw new globalThis.Error("The parameter 'treatCode' must be defined.");
+        url_ = url_.replace("{treatCode}", encodeURIComponent("" + treatCode));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processFindTreatReceiver(_response);
+        });
+    }
+
+    protected processFindTreatReceiver(response: Response): Promise<ResponseBaseModelOfTreatReceiverModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfTreatReceiverModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfTreatReceiverModel>(null as any);
+    }
+
+    /**
+     * The gifts waiting to be claimed and what can still be sent today.
+     * @param deviceId (optional) 
+     */
+    getGifts(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfTreatGiftsModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/gifts";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetGifts(_response);
+        });
+    }
+
+    protected processGetGifts(response: Response): Promise<ResponseBaseModelOfTreatGiftsModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfTreatGiftsModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfTreatGiftsModel>(null as any);
+    }
+
+    /**
+     * Sends treats from this player's wallet to the owner of a treat code. A repeated gift ID sends nothing more.
+     * @param deviceId (optional) 
+     */
+    sendTreats(userId: string, deviceId: string | null | undefined, sendTreatsDto: SendTreatsDTO): Promise<ResponseBaseModelOfSentTreatsModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/gifts";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(sendTreatsDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSendTreats(_response);
+        });
+    }
+
+    protected processSendTreats(response: Response): Promise<ResponseBaseModelOfSentTreatsModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfSentTreatsModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfSentTreatsModel>(null as any);
+    }
+
+    /**
+     * Adds the waiting gifts to the wallet.
+     * @param deviceId (optional) 
+     */
+    claimGifts(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfClaimedTreatsModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/gifts/claim";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processClaimGifts(_response);
+        });
+    }
+
+    protected processClaimGifts(response: Response): Promise<ResponseBaseModelOfClaimedTreatsModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfClaimedTreatsModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfClaimedTreatsModel>(null as any);
+    }
+}
+
+export interface IHelpClient {
+
+    /**
+     * The player's own request. One that ran out is answered once as expired, its treats back.
+     * @param deviceId (optional) 
+     */
+    getMyHelp(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfMyHelpModel>;
+
+    /**
+     * Asks for help with a world's atlas, for treats.
+     * @param deviceId (optional) 
+     */
+    askForHelp(userId: string, deviceId: string | null | undefined, askDto: AskForHelpDTO): Promise<ResponseBaseModelOfMyHelpModel>;
+
+    /**
+     * Takes the player's request away, with its treats back unless it was done.
+     * @param deviceId (optional) 
+     */
+    closeMyHelp(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfMyHelpModel>;
+
+    /**
+     * Who is asking for help on a world, for a player who has reached its top.
+     * @param worldId (optional) 
+     * @param deviceId (optional) 
+     */
+    getHelpRequests(userId: string, worldId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpListModel>;
+
+    /**
+     * One player's request by its code or their name, which is how a private one is reached.
+     * @param worldId (optional) 
+     * @param key (optional) 
+     * @param deviceId (optional) 
+     */
+    findHelpRequest(userId: string, worldId: string | null | undefined, key: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpRequestModel>;
+
+    /**
+     * Picks a request up; nobody else can while it is held.
+     * @param deviceId (optional) 
+     */
+    claimHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpRequestModel>;
+
+    /**
+     * Puts a picked-up request back.
+     * @param deviceId (optional) 
+     */
+    releaseHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpListModel>;
+
+    /**
+     * The helper reached the top: counted, and paid the treats for the first of each day.
+     * @param deviceId (optional) 
+     */
+    completeHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpCompletedModel>;
+}
+
+export class HelpClient implements IHelpClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    /**
+     * The player's own request. One that ran out is answered once as expired, its treats back.
+     * @param deviceId (optional) 
+     */
+    getMyHelp(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfMyHelpModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetMyHelp(_response);
+        });
+    }
+
+    protected processGetMyHelp(response: Response): Promise<ResponseBaseModelOfMyHelpModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfMyHelpModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfMyHelpModel>(null as any);
+    }
+
+    /**
+     * Asks for help with a world's atlas, for treats.
+     * @param deviceId (optional) 
+     */
+    askForHelp(userId: string, deviceId: string | null | undefined, askDto: AskForHelpDTO): Promise<ResponseBaseModelOfMyHelpModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(askDto);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAskForHelp(_response);
+        });
+    }
+
+    protected processAskForHelp(response: Response): Promise<ResponseBaseModelOfMyHelpModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfMyHelpModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfMyHelpModel>(null as any);
+    }
+
+    /**
+     * Takes the player's request away, with its treats back unless it was done.
+     * @param deviceId (optional) 
+     */
+    closeMyHelp(userId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfMyHelpModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCloseMyHelp(_response);
+        });
+    }
+
+    protected processCloseMyHelp(response: Response): Promise<ResponseBaseModelOfMyHelpModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfMyHelpModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfMyHelpModel>(null as any);
+    }
+
+    /**
+     * Who is asking for help on a world, for a player who has reached its top.
+     * @param worldId (optional) 
+     * @param deviceId (optional) 
+     */
+    getHelpRequests(userId: string, worldId: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpListModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help-requests?";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (worldId !== undefined && worldId !== null)
+            url_ += "worldId=" + encodeURIComponent("" + worldId) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetHelpRequests(_response);
+        });
+    }
+
+    protected processGetHelpRequests(response: Response): Promise<ResponseBaseModelOfHelpListModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfHelpListModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfHelpListModel>(null as any);
+    }
+
+    /**
+     * One player's request by its code or their name, which is how a private one is reached.
+     * @param worldId (optional) 
+     * @param key (optional) 
+     * @param deviceId (optional) 
+     */
+    findHelpRequest(userId: string, worldId: string | null | undefined, key: string | null | undefined, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpRequestModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help-requests/find?";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (worldId !== undefined && worldId !== null)
+            url_ += "worldId=" + encodeURIComponent("" + worldId) + "&";
+        if (key !== undefined && key !== null)
+            url_ += "key=" + encodeURIComponent("" + key) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processFindHelpRequest(_response);
+        });
+    }
+
+    protected processFindHelpRequest(response: Response): Promise<ResponseBaseModelOfHelpRequestModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfHelpRequestModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfHelpRequestModel>(null as any);
+    }
+
+    /**
+     * Picks a request up; nobody else can while it is held.
+     * @param deviceId (optional) 
+     */
+    claimHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpRequestModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help-requests/{seekerId}/claim";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (seekerId === undefined || seekerId === null)
+            throw new globalThis.Error("The parameter 'seekerId' must be defined.");
+        url_ = url_.replace("{seekerId}", encodeURIComponent("" + seekerId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processClaimHelpRequest(_response);
+        });
+    }
+
+    protected processClaimHelpRequest(response: Response): Promise<ResponseBaseModelOfHelpRequestModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfHelpRequestModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfHelpRequestModel>(null as any);
+    }
+
+    /**
+     * Puts a picked-up request back.
+     * @param deviceId (optional) 
+     */
+    releaseHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpListModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help-requests/{seekerId}/claim";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (seekerId === undefined || seekerId === null)
+            throw new globalThis.Error("The parameter 'seekerId' must be defined.");
+        url_ = url_.replace("{seekerId}", encodeURIComponent("" + seekerId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processReleaseHelpRequest(_response);
+        });
+    }
+
+    protected processReleaseHelpRequest(response: Response): Promise<ResponseBaseModelOfHelpListModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfHelpListModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfHelpListModel>(null as any);
+    }
+
+    /**
+     * The helper reached the top: counted, and paid the treats for the first of each day.
+     * @param deviceId (optional) 
+     */
+    completeHelpRequest(userId: string, seekerId: string, deviceId: string | null | undefined): Promise<ResponseBaseModelOfHelpCompletedModel> {
+        let url_ = this.baseUrl + "/v1/users/{userId}/help-requests/{seekerId}/complete";
+        if (userId === undefined || userId === null)
+            throw new globalThis.Error("The parameter 'userId' must be defined.");
+        url_ = url_.replace("{userId}", encodeURIComponent("" + userId));
+        if (seekerId === undefined || seekerId === null)
+            throw new globalThis.Error("The parameter 'seekerId' must be defined.");
+        url_ = url_.replace("{seekerId}", encodeURIComponent("" + seekerId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "X-Device-Id": deviceId !== undefined && deviceId !== null ? "" + deviceId : "",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCompleteHelpRequest(_response);
+        });
+    }
+
+    protected processCompleteHelpRequest(response: Response): Promise<ResponseBaseModelOfHelpCompletedModel> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ResponseBaseModelOfHelpCompletedModel.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ResponseBaseModelOfErrorModel.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ResponseBaseModelOfErrorModel.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ResponseBaseModelOfErrorModel.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ResponseBaseModelOfErrorModel.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 429) {
+            return response.text().then((_responseText) => {
+            let result429: any = null;
+            let resultData429 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result429 = ResponseBaseModelOfErrorModel.fromJS(resultData429);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result429);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ResponseBaseModelOfHelpCompletedModel>(null as any);
+    }
+}
+
 export interface IIssueClient {
 
     createIssue(userId: string, deviceId: string | null | undefined, createIssueDto: CreateIssueDTO): Promise<ResponseBaseModelOfIssueCreatedModel>;
@@ -2121,6 +3260,13 @@ export class CustomClimbModel implements ICustomClimbModel {
     climbId?: string;
     ownerId?: string;
     baseWorldId?: string;
+    /** The creator's card colour, #rrggbb. */
+    cardColor?: string | null;
+    overlayColor?: string | null;
+    textColor?: string | null;
+    borderColor?: string | null;
+    /** Treats this rating just paid its player: the first rating of a climb only, else 0. */
+    ratingReward?: number;
     name?: string;
     visibility?: string;
     /** The version other players play, or null before the first clear (and approval, if public). */
@@ -2170,6 +3316,11 @@ export class CustomClimbModel implements ICustomClimbModel {
             this.climbId = _data["climbId"] !== undefined ? _data["climbId"] : null as any;
             this.ownerId = _data["ownerId"] !== undefined ? _data["ownerId"] : null as any;
             this.baseWorldId = _data["baseWorldId"] !== undefined ? _data["baseWorldId"] : null as any;
+            this.cardColor = _data["cardColor"] !== undefined ? _data["cardColor"] : null as any;
+            this.overlayColor = _data["overlayColor"] !== undefined ? _data["overlayColor"] : null as any;
+            this.textColor = _data["textColor"] !== undefined ? _data["textColor"] : null as any;
+            this.borderColor = _data["borderColor"] !== undefined ? _data["borderColor"] : null as any;
+            this.ratingReward = _data["ratingReward"] !== undefined ? _data["ratingReward"] : null as any;
             this.name = _data["name"] !== undefined ? _data["name"] : null as any;
             this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : null as any;
             this.playableVersion = _data["playableVersion"] !== undefined ? _data["playableVersion"] : null as any;
@@ -2216,6 +3367,11 @@ export class CustomClimbModel implements ICustomClimbModel {
         data["climbId"] = this.climbId !== undefined ? this.climbId : null as any;
         data["ownerId"] = this.ownerId !== undefined ? this.ownerId : null as any;
         data["baseWorldId"] = this.baseWorldId !== undefined ? this.baseWorldId : null as any;
+        data["cardColor"] = this.cardColor !== undefined ? this.cardColor : null as any;
+        data["overlayColor"] = this.overlayColor !== undefined ? this.overlayColor : null as any;
+        data["textColor"] = this.textColor !== undefined ? this.textColor : null as any;
+        data["borderColor"] = this.borderColor !== undefined ? this.borderColor : null as any;
+        data["ratingReward"] = this.ratingReward !== undefined ? this.ratingReward : null as any;
         data["name"] = this.name !== undefined ? this.name : null as any;
         data["visibility"] = this.visibility !== undefined ? this.visibility : null as any;
         data["playableVersion"] = this.playableVersion !== undefined ? this.playableVersion : null as any;
@@ -2252,6 +3408,13 @@ export interface ICustomClimbModel {
     climbId?: string;
     ownerId?: string;
     baseWorldId?: string;
+    /** The creator's card colour, #rrggbb. */
+    cardColor?: string | null;
+    overlayColor?: string | null;
+    textColor?: string | null;
+    borderColor?: string | null;
+    /** Treats this rating just paid its player: the first rating of a climb only, else 0. */
+    ratingReward?: number;
     name?: string;
     visibility?: string;
     /** The version other players play, or null before the first clear (and approval, if public). */
@@ -2433,6 +3596,14 @@ export class CreateCustomClimbDTO implements ICreateCustomClimbDTO {
     visibility?: string | null;
     /** The climb in the game's climb format. */
     climb?: any;
+    /** The climb's card colour in the lists, #rrggbb; none for the usual look. */
+    cardColor?: string | null;
+    /** The tint over the world's picture on that card, #rrggbb. */
+    overlayColor?: string | null;
+    /** The words on that card, #rrggbb; none for the usual ones. */
+    textColor?: string | null;
+    /** The card's frame, #rrggbb; none to follow the card colour. */
+    borderColor?: string | null;
 
     constructor(data?: ICreateCustomClimbDTO) {
         if (data) {
@@ -2449,6 +3620,10 @@ export class CreateCustomClimbDTO implements ICreateCustomClimbDTO {
             this.baseWorldId = _data["baseWorldId"] !== undefined ? _data["baseWorldId"] : null as any;
             this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : null as any;
             this.climb = _data["climb"] !== undefined ? _data["climb"] : null as any;
+            this.cardColor = _data["cardColor"] !== undefined ? _data["cardColor"] : null as any;
+            this.overlayColor = _data["overlayColor"] !== undefined ? _data["overlayColor"] : null as any;
+            this.textColor = _data["textColor"] !== undefined ? _data["textColor"] : null as any;
+            this.borderColor = _data["borderColor"] !== undefined ? _data["borderColor"] : null as any;
         }
     }
 
@@ -2465,6 +3640,10 @@ export class CreateCustomClimbDTO implements ICreateCustomClimbDTO {
         data["baseWorldId"] = this.baseWorldId !== undefined ? this.baseWorldId : null as any;
         data["visibility"] = this.visibility !== undefined ? this.visibility : null as any;
         data["climb"] = this.climb !== undefined ? this.climb : null as any;
+        data["cardColor"] = this.cardColor !== undefined ? this.cardColor : null as any;
+        data["overlayColor"] = this.overlayColor !== undefined ? this.overlayColor : null as any;
+        data["textColor"] = this.textColor !== undefined ? this.textColor : null as any;
+        data["borderColor"] = this.borderColor !== undefined ? this.borderColor : null as any;
         return data;
     }
 }
@@ -2476,6 +3655,14 @@ export interface ICreateCustomClimbDTO {
     visibility?: string | null;
     /** The climb in the game's climb format. */
     climb?: any;
+    /** The climb's card colour in the lists, #rrggbb; none for the usual look. */
+    cardColor?: string | null;
+    /** The tint over the world's picture on that card, #rrggbb. */
+    overlayColor?: string | null;
+    /** The words on that card, #rrggbb; none for the usual ones. */
+    textColor?: string | null;
+    /** The card's frame, #rrggbb; none to follow the card colour. */
+    borderColor?: string | null;
 }
 
 export class ResponseBaseModelOfCustomClimbListModel implements IResponseBaseModelOfCustomClimbListModel {
@@ -2608,6 +3795,14 @@ export interface INewClimbVersionDTO {
 export class UpdateCustomClimbDTO implements IUpdateCustomClimbDTO {
     name?: string | null;
     visibility?: string | null;
+    /** Left out: unchanged. Empty: the usual look. */
+    cardColor?: string | null;
+    /** Left out: unchanged. Empty: no tint. */
+    overlayColor?: string | null;
+    /** Left out: unchanged. Empty: the usual words. */
+    textColor?: string | null;
+    /** Left out: unchanged. Empty: follows the card colour. */
+    borderColor?: string | null;
 
     constructor(data?: IUpdateCustomClimbDTO) {
         if (data) {
@@ -2622,6 +3817,10 @@ export class UpdateCustomClimbDTO implements IUpdateCustomClimbDTO {
         if (_data) {
             this.name = _data["name"] !== undefined ? _data["name"] : null as any;
             this.visibility = _data["visibility"] !== undefined ? _data["visibility"] : null as any;
+            this.cardColor = _data["cardColor"] !== undefined ? _data["cardColor"] : null as any;
+            this.overlayColor = _data["overlayColor"] !== undefined ? _data["overlayColor"] : null as any;
+            this.textColor = _data["textColor"] !== undefined ? _data["textColor"] : null as any;
+            this.borderColor = _data["borderColor"] !== undefined ? _data["borderColor"] : null as any;
         }
     }
 
@@ -2636,6 +3835,10 @@ export class UpdateCustomClimbDTO implements IUpdateCustomClimbDTO {
         data = typeof data === 'object' ? data : {};
         data["name"] = this.name !== undefined ? this.name : null as any;
         data["visibility"] = this.visibility !== undefined ? this.visibility : null as any;
+        data["cardColor"] = this.cardColor !== undefined ? this.cardColor : null as any;
+        data["overlayColor"] = this.overlayColor !== undefined ? this.overlayColor : null as any;
+        data["textColor"] = this.textColor !== undefined ? this.textColor : null as any;
+        data["borderColor"] = this.borderColor !== undefined ? this.borderColor : null as any;
         return data;
     }
 }
@@ -2643,6 +3846,14 @@ export class UpdateCustomClimbDTO implements IUpdateCustomClimbDTO {
 export interface IUpdateCustomClimbDTO {
     name?: string | null;
     visibility?: string | null;
+    /** Left out: unchanged. Empty: the usual look. */
+    cardColor?: string | null;
+    /** Left out: unchanged. Empty: no tint. */
+    overlayColor?: string | null;
+    /** Left out: unchanged. Empty: the usual words. */
+    textColor?: string | null;
+    /** Left out: unchanged. Empty: follows the card colour. */
+    borderColor?: string | null;
 }
 
 export class EnterCustomClimbDTO implements IEnterCustomClimbDTO {
@@ -2833,6 +4044,1098 @@ export interface IFavoriteClimbsModel {
     climbs?: CustomClimbModel[];
     /** Pinned climbs the player can no longer open (removed, or private without access). */
     goneClimbIds?: string[];
+}
+
+export class ResponseBaseModelOfTreatCodeModel implements IResponseBaseModelOfTreatCodeModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatCodeModel | null;
+
+    constructor(data?: IResponseBaseModelOfTreatCodeModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? TreatCodeModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfTreatCodeModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfTreatCodeModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfTreatCodeModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatCodeModel | null;
+}
+
+export class TreatCodeModel implements ITreatCodeModel {
+    /** What others use to send this player treats. Not a secret: it can only be used to give. */
+    treatCode?: string;
+
+    constructor(data?: ITreatCodeModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.treatCode = _data["treatCode"] !== undefined ? _data["treatCode"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): TreatCodeModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new TreatCodeModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["treatCode"] = this.treatCode !== undefined ? this.treatCode : null as any;
+        return data;
+    }
+}
+
+export interface ITreatCodeModel {
+    /** What others use to send this player treats. Not a secret: it can only be used to give. */
+    treatCode?: string;
+}
+
+export class ResponseBaseModelOfTreatReceiverModel implements IResponseBaseModelOfTreatReceiverModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatReceiverModel | null;
+
+    constructor(data?: IResponseBaseModelOfTreatReceiverModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? TreatReceiverModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfTreatReceiverModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfTreatReceiverModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfTreatReceiverModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatReceiverModel | null;
+}
+
+export class TreatReceiverModel implements ITreatReceiverModel {
+    username?: string;
+
+    constructor(data?: ITreatReceiverModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.username = _data["username"] !== undefined ? _data["username"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): TreatReceiverModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new TreatReceiverModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["username"] = this.username !== undefined ? this.username : null as any;
+        return data;
+    }
+}
+
+export interface ITreatReceiverModel {
+    username?: string;
+}
+
+export class ResponseBaseModelOfTreatGiftsModel implements IResponseBaseModelOfTreatGiftsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatGiftsModel | null;
+
+    constructor(data?: IResponseBaseModelOfTreatGiftsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? TreatGiftsModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfTreatGiftsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfTreatGiftsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfTreatGiftsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: TreatGiftsModel | null;
+}
+
+export class TreatGiftsModel implements ITreatGiftsModel {
+    /** The oldest gifts waiting to be claimed, at most what one claim takes. */
+    pending?: PendingGiftModel[];
+    /** All the gifts waiting, for the counter on the treat icon. */
+    pendingCount?: number;
+    /** What this player has sent today, by the server's UTC day. */
+    sentToday?: number;
+    dailySendLimit?: number;
+
+    constructor(data?: ITreatGiftsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["pending"])) {
+                this.pending = [] as any;
+                for (let item of _data["pending"])
+                    this.pending!.push(PendingGiftModel.fromJS(item));
+            }
+            else {
+                this.pending = null as any;
+            }
+            this.pendingCount = _data["pendingCount"] !== undefined ? _data["pendingCount"] : null as any;
+            this.sentToday = _data["sentToday"] !== undefined ? _data["sentToday"] : null as any;
+            this.dailySendLimit = _data["dailySendLimit"] !== undefined ? _data["dailySendLimit"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): TreatGiftsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new TreatGiftsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.pending)) {
+            data["pending"] = [];
+            for (let item of this.pending)
+                data["pending"].push(item ? item.toJSON() : null as any);
+        }
+        data["pendingCount"] = this.pendingCount !== undefined ? this.pendingCount : null as any;
+        data["sentToday"] = this.sentToday !== undefined ? this.sentToday : null as any;
+        data["dailySendLimit"] = this.dailySendLimit !== undefined ? this.dailySendLimit : null as any;
+        return data;
+    }
+}
+
+export interface ITreatGiftsModel {
+    /** The oldest gifts waiting to be claimed, at most what one claim takes. */
+    pending?: PendingGiftModel[];
+    /** All the gifts waiting, for the counter on the treat icon. */
+    pendingCount?: number;
+    /** What this player has sent today, by the server's UTC day. */
+    sentToday?: number;
+    dailySendLimit?: number;
+}
+
+export class PendingGiftModel implements IPendingGiftModel {
+    giftId?: string;
+    /** Null when the sender no longer exists. */
+    senderName?: string | null;
+    amount?: number;
+    dateTimeSent?: Date;
+
+    constructor(data?: IPendingGiftModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.giftId = _data["giftId"] !== undefined ? _data["giftId"] : null as any;
+            this.senderName = _data["senderName"] !== undefined ? _data["senderName"] : null as any;
+            this.amount = _data["amount"] !== undefined ? _data["amount"] : null as any;
+            this.dateTimeSent = _data["dateTimeSent"] ? new Date(_data["dateTimeSent"].toString()) : null as any;
+        }
+    }
+
+    static fromJS(data: any): PendingGiftModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new PendingGiftModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["giftId"] = this.giftId !== undefined ? this.giftId : null as any;
+        data["senderName"] = this.senderName !== undefined ? this.senderName : null as any;
+        data["amount"] = this.amount !== undefined ? this.amount : null as any;
+        data["dateTimeSent"] = this.dateTimeSent ? this.dateTimeSent.toISOString() : null as any;
+        return data;
+    }
+}
+
+export interface IPendingGiftModel {
+    giftId?: string;
+    /** Null when the sender no longer exists. */
+    senderName?: string | null;
+    amount?: number;
+    dateTimeSent?: Date;
+}
+
+export class ResponseBaseModelOfSentTreatsModel implements IResponseBaseModelOfSentTreatsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: SentTreatsModel | null;
+
+    constructor(data?: IResponseBaseModelOfSentTreatsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? SentTreatsModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfSentTreatsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfSentTreatsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfSentTreatsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: SentTreatsModel | null;
+}
+
+export class SentTreatsModel implements ISentTreatsModel {
+    wallet?: WalletModel;
+    sentToday?: number;
+    dailySendLimit?: number;
+
+    constructor(data?: ISentTreatsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.wallet = _data["wallet"] ? WalletModel.fromJS(_data["wallet"]) : null as any;
+            this.sentToday = _data["sentToday"] !== undefined ? _data["sentToday"] : null as any;
+            this.dailySendLimit = _data["dailySendLimit"] !== undefined ? _data["dailySendLimit"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): SentTreatsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new SentTreatsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["wallet"] = this.wallet ? this.wallet.toJSON() : null as any;
+        data["sentToday"] = this.sentToday !== undefined ? this.sentToday : null as any;
+        data["dailySendLimit"] = this.dailySendLimit !== undefined ? this.dailySendLimit : null as any;
+        return data;
+    }
+}
+
+export interface ISentTreatsModel {
+    wallet?: WalletModel;
+    sentToday?: number;
+    dailySendLimit?: number;
+}
+
+export class WalletModel implements IWalletModel {
+    balance?: number;
+    isImported?: boolean;
+    /** Whether today's gift was credited, by the server's UTC day. */
+    isGiftTakenToday?: boolean;
+    /** Whether today's reward for sharing the game was credited. */
+    isShareTakenToday?: boolean;
+    /** Whether no free entry to a public climb is left today. */
+    isFreeEntryTakenToday?: boolean;
+    /** The free entries to public climbs still there today. */
+    freeEntriesLeftToday?: number;
+    /** Whether today's extra free entries for sharing someone's climb were given. */
+    isClimbShareTakenToday?: boolean;
+    /** The players this one has helped reach the top of an atlas. */
+    assistsTotal?: number;
+
+    constructor(data?: IWalletModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.balance = _data["balance"] !== undefined ? _data["balance"] : null as any;
+            this.isImported = _data["isImported"] !== undefined ? _data["isImported"] : null as any;
+            this.isGiftTakenToday = _data["isGiftTakenToday"] !== undefined ? _data["isGiftTakenToday"] : null as any;
+            this.isShareTakenToday = _data["isShareTakenToday"] !== undefined ? _data["isShareTakenToday"] : null as any;
+            this.isFreeEntryTakenToday = _data["isFreeEntryTakenToday"] !== undefined ? _data["isFreeEntryTakenToday"] : null as any;
+            this.freeEntriesLeftToday = _data["freeEntriesLeftToday"] !== undefined ? _data["freeEntriesLeftToday"] : null as any;
+            this.isClimbShareTakenToday = _data["isClimbShareTakenToday"] !== undefined ? _data["isClimbShareTakenToday"] : null as any;
+            this.assistsTotal = _data["assistsTotal"] !== undefined ? _data["assistsTotal"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): WalletModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new WalletModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["balance"] = this.balance !== undefined ? this.balance : null as any;
+        data["isImported"] = this.isImported !== undefined ? this.isImported : null as any;
+        data["isGiftTakenToday"] = this.isGiftTakenToday !== undefined ? this.isGiftTakenToday : null as any;
+        data["isShareTakenToday"] = this.isShareTakenToday !== undefined ? this.isShareTakenToday : null as any;
+        data["isFreeEntryTakenToday"] = this.isFreeEntryTakenToday !== undefined ? this.isFreeEntryTakenToday : null as any;
+        data["freeEntriesLeftToday"] = this.freeEntriesLeftToday !== undefined ? this.freeEntriesLeftToday : null as any;
+        data["isClimbShareTakenToday"] = this.isClimbShareTakenToday !== undefined ? this.isClimbShareTakenToday : null as any;
+        data["assistsTotal"] = this.assistsTotal !== undefined ? this.assistsTotal : null as any;
+        return data;
+    }
+}
+
+export interface IWalletModel {
+    balance?: number;
+    isImported?: boolean;
+    /** Whether today's gift was credited, by the server's UTC day. */
+    isGiftTakenToday?: boolean;
+    /** Whether today's reward for sharing the game was credited. */
+    isShareTakenToday?: boolean;
+    /** Whether no free entry to a public climb is left today. */
+    isFreeEntryTakenToday?: boolean;
+    /** The free entries to public climbs still there today. */
+    freeEntriesLeftToday?: number;
+    /** Whether today's extra free entries for sharing someone's climb were given. */
+    isClimbShareTakenToday?: boolean;
+    /** The players this one has helped reach the top of an atlas. */
+    assistsTotal?: number;
+}
+
+export class SendTreatsDTO implements ISendTreatsDTO {
+    /** A lowercase UUID made by the game; a repeated one sends nothing more. */
+    giftId?: string;
+    /** The receiver's treat code; case, spaces and hyphens are ignored. */
+    treatCode?: string;
+    amount?: number;
+
+    constructor(data?: ISendTreatsDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.giftId = _data["giftId"] !== undefined ? _data["giftId"] : null as any;
+            this.treatCode = _data["treatCode"] !== undefined ? _data["treatCode"] : null as any;
+            this.amount = _data["amount"] !== undefined ? _data["amount"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): SendTreatsDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new SendTreatsDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["giftId"] = this.giftId !== undefined ? this.giftId : null as any;
+        data["treatCode"] = this.treatCode !== undefined ? this.treatCode : null as any;
+        data["amount"] = this.amount !== undefined ? this.amount : null as any;
+        return data;
+    }
+}
+
+export interface ISendTreatsDTO {
+    /** A lowercase UUID made by the game; a repeated one sends nothing more. */
+    giftId?: string;
+    /** The receiver's treat code; case, spaces and hyphens are ignored. */
+    treatCode?: string;
+    amount?: number;
+}
+
+export class ResponseBaseModelOfClaimedTreatsModel implements IResponseBaseModelOfClaimedTreatsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClaimedTreatsModel | null;
+
+    constructor(data?: IResponseBaseModelOfClaimedTreatsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? ClaimedTreatsModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfClaimedTreatsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfClaimedTreatsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfClaimedTreatsModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: ClaimedTreatsModel | null;
+}
+
+export class ClaimedTreatsModel implements IClaimedTreatsModel {
+    wallet?: WalletModel;
+    /** The treats this call added. */
+    claimed?: number;
+    /** Gifts still waiting. */
+    remaining?: number;
+
+    constructor(data?: IClaimedTreatsModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.wallet = _data["wallet"] ? WalletModel.fromJS(_data["wallet"]) : null as any;
+            this.claimed = _data["claimed"] !== undefined ? _data["claimed"] : null as any;
+            this.remaining = _data["remaining"] !== undefined ? _data["remaining"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): ClaimedTreatsModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ClaimedTreatsModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["wallet"] = this.wallet ? this.wallet.toJSON() : null as any;
+        data["claimed"] = this.claimed !== undefined ? this.claimed : null as any;
+        data["remaining"] = this.remaining !== undefined ? this.remaining : null as any;
+        return data;
+    }
+}
+
+export interface IClaimedTreatsModel {
+    wallet?: WalletModel;
+    /** The treats this call added. */
+    claimed?: number;
+    /** Gifts still waiting. */
+    remaining?: number;
+}
+
+export class ResponseBaseModelOfMyHelpModel implements IResponseBaseModelOfMyHelpModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: MyHelpModel | null;
+
+    constructor(data?: IResponseBaseModelOfMyHelpModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? MyHelpModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfMyHelpModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfMyHelpModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfMyHelpModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: MyHelpModel | null;
+}
+
+export class MyHelpModel implements IMyHelpModel {
+    /** The player's own request, or null with none. */
+    request?: HelpRequestModel | null;
+    cost?: number;
+    wallet?: WalletModel;
+
+    constructor(data?: IMyHelpModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.request = _data["request"] ? HelpRequestModel.fromJS(_data["request"]) : null as any;
+            this.cost = _data["cost"] !== undefined ? _data["cost"] : null as any;
+            this.wallet = _data["wallet"] ? WalletModel.fromJS(_data["wallet"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): MyHelpModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new MyHelpModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["request"] = this.request ? this.request.toJSON() : null as any;
+        data["cost"] = this.cost !== undefined ? this.cost : null as any;
+        data["wallet"] = this.wallet ? this.wallet.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IMyHelpModel {
+    /** The player's own request, or null with none. */
+    request?: HelpRequestModel | null;
+    cost?: number;
+    wallet?: WalletModel;
+}
+
+export class HelpRequestModel implements IHelpRequestModel {
+    seekerId?: string;
+    seekerName?: string | null;
+    worldId?: string;
+    /** open, assisting, done or expired. */
+    status?: string;
+    helperName?: string | null;
+    seekerPictureRef?: string | null;
+    helperId?: string | null;
+    helperPictureRef?: string | null;
+    /** The helper's words, told to the seeker only. */
+    helperMessage?: string | null;
+    /** The reader is the one helping. */
+    isMine?: boolean;
+    isPrivate?: boolean;
+    /** A private request's code, told to its seeker only. */
+    code?: string | null;
+    dateTimeCreated?: Date;
+    dateTimeExpires?: Date;
+
+    constructor(data?: IHelpRequestModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.seekerId = _data["seekerId"] !== undefined ? _data["seekerId"] : null as any;
+            this.seekerName = _data["seekerName"] !== undefined ? _data["seekerName"] : null as any;
+            this.worldId = _data["worldId"] !== undefined ? _data["worldId"] : null as any;
+            this.status = _data["status"] !== undefined ? _data["status"] : null as any;
+            this.helperName = _data["helperName"] !== undefined ? _data["helperName"] : null as any;
+            this.seekerPictureRef = _data["seekerPictureRef"] !== undefined ? _data["seekerPictureRef"] : null as any;
+            this.helperId = _data["helperId"] !== undefined ? _data["helperId"] : null as any;
+            this.helperPictureRef = _data["helperPictureRef"] !== undefined ? _data["helperPictureRef"] : null as any;
+            this.helperMessage = _data["helperMessage"] !== undefined ? _data["helperMessage"] : null as any;
+            this.isMine = _data["isMine"] !== undefined ? _data["isMine"] : null as any;
+            this.isPrivate = _data["isPrivate"] !== undefined ? _data["isPrivate"] : null as any;
+            this.code = _data["code"] !== undefined ? _data["code"] : null as any;
+            this.dateTimeCreated = _data["dateTimeCreated"] ? new Date(_data["dateTimeCreated"].toString()) : null as any;
+            this.dateTimeExpires = _data["dateTimeExpires"] ? new Date(_data["dateTimeExpires"].toString()) : null as any;
+        }
+    }
+
+    static fromJS(data: any): HelpRequestModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new HelpRequestModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["seekerId"] = this.seekerId !== undefined ? this.seekerId : null as any;
+        data["seekerName"] = this.seekerName !== undefined ? this.seekerName : null as any;
+        data["worldId"] = this.worldId !== undefined ? this.worldId : null as any;
+        data["status"] = this.status !== undefined ? this.status : null as any;
+        data["helperName"] = this.helperName !== undefined ? this.helperName : null as any;
+        data["seekerPictureRef"] = this.seekerPictureRef !== undefined ? this.seekerPictureRef : null as any;
+        data["helperId"] = this.helperId !== undefined ? this.helperId : null as any;
+        data["helperPictureRef"] = this.helperPictureRef !== undefined ? this.helperPictureRef : null as any;
+        data["helperMessage"] = this.helperMessage !== undefined ? this.helperMessage : null as any;
+        data["isMine"] = this.isMine !== undefined ? this.isMine : null as any;
+        data["isPrivate"] = this.isPrivate !== undefined ? this.isPrivate : null as any;
+        data["code"] = this.code !== undefined ? this.code : null as any;
+        data["dateTimeCreated"] = this.dateTimeCreated ? this.dateTimeCreated.toISOString() : null as any;
+        data["dateTimeExpires"] = this.dateTimeExpires ? this.dateTimeExpires.toISOString() : null as any;
+        return data;
+    }
+}
+
+export interface IHelpRequestModel {
+    seekerId?: string;
+    seekerName?: string | null;
+    worldId?: string;
+    /** open, assisting, done or expired. */
+    status?: string;
+    helperName?: string | null;
+    seekerPictureRef?: string | null;
+    helperId?: string | null;
+    helperPictureRef?: string | null;
+    /** The helper's words, told to the seeker only. */
+    helperMessage?: string | null;
+    /** The reader is the one helping. */
+    isMine?: boolean;
+    isPrivate?: boolean;
+    /** A private request's code, told to its seeker only. */
+    code?: string | null;
+    dateTimeCreated?: Date;
+    dateTimeExpires?: Date;
+}
+
+export class AskForHelpDTO implements IAskForHelpDTO {
+    worldId?: string | null;
+    /** On no list: helped only by someone with its code or the player's name. */
+    isPrivate?: boolean;
+
+    constructor(data?: IAskForHelpDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.worldId = _data["worldId"] !== undefined ? _data["worldId"] : null as any;
+            this.isPrivate = _data["isPrivate"] !== undefined ? _data["isPrivate"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): AskForHelpDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new AskForHelpDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["worldId"] = this.worldId !== undefined ? this.worldId : null as any;
+        data["isPrivate"] = this.isPrivate !== undefined ? this.isPrivate : null as any;
+        return data;
+    }
+}
+
+export interface IAskForHelpDTO {
+    worldId?: string | null;
+    /** On no list: helped only by someone with its code or the player's name. */
+    isPrivate?: boolean;
+}
+
+export class ResponseBaseModelOfHelpListModel implements IResponseBaseModelOfHelpListModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpListModel | null;
+
+    constructor(data?: IResponseBaseModelOfHelpListModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? HelpListModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfHelpListModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfHelpListModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfHelpListModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpListModel | null;
+}
+
+export class HelpListModel implements IHelpListModel {
+    requests?: HelpRequestModel[];
+    /** Assists that still pay today; helping itself has no limit. */
+    rewardsLeftToday?: number;
+    reward?: number;
+
+    constructor(data?: IHelpListModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["requests"])) {
+                this.requests = [] as any;
+                for (let item of _data["requests"])
+                    this.requests!.push(HelpRequestModel.fromJS(item));
+            }
+            else {
+                this.requests = null as any;
+            }
+            this.rewardsLeftToday = _data["rewardsLeftToday"] !== undefined ? _data["rewardsLeftToday"] : null as any;
+            this.reward = _data["reward"] !== undefined ? _data["reward"] : null as any;
+        }
+    }
+
+    static fromJS(data: any): HelpListModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new HelpListModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.requests)) {
+            data["requests"] = [];
+            for (let item of this.requests)
+                data["requests"].push(item ? item.toJSON() : null as any);
+        }
+        data["rewardsLeftToday"] = this.rewardsLeftToday !== undefined ? this.rewardsLeftToday : null as any;
+        data["reward"] = this.reward !== undefined ? this.reward : null as any;
+        return data;
+    }
+}
+
+export interface IHelpListModel {
+    requests?: HelpRequestModel[];
+    /** Assists that still pay today; helping itself has no limit. */
+    rewardsLeftToday?: number;
+    reward?: number;
+}
+
+export class ResponseBaseModelOfHelpRequestModel implements IResponseBaseModelOfHelpRequestModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpRequestModel;
+
+    constructor(data?: IResponseBaseModelOfHelpRequestModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? HelpRequestModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfHelpRequestModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfHelpRequestModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfHelpRequestModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpRequestModel;
+}
+
+export class ResponseBaseModelOfHelpCompletedModel implements IResponseBaseModelOfHelpCompletedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpCompletedModel | null;
+
+    constructor(data?: IResponseBaseModelOfHelpCompletedModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isSuccess = _data["isSuccess"] !== undefined ? _data["isSuccess"] : null as any;
+            this.message = _data["message"] !== undefined ? _data["message"] : null as any;
+            this.result = _data["result"] ? HelpCompletedModel.fromJS(_data["result"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): ResponseBaseModelOfHelpCompletedModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ResponseBaseModelOfHelpCompletedModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isSuccess"] = this.isSuccess !== undefined ? this.isSuccess : null as any;
+        data["message"] = this.message !== undefined ? this.message : null as any;
+        data["result"] = this.result ? this.result.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IResponseBaseModelOfHelpCompletedModel {
+    isSuccess?: boolean;
+    message?: string;
+    result?: HelpCompletedModel | null;
+}
+
+export class HelpCompletedModel implements IHelpCompletedModel {
+    /** The treats paid for this one: none past the day's rewards. */
+    reward?: number;
+    seekerName?: string | null;
+    seekerPictureRef?: string | null;
+    wallet?: WalletModel;
+
+    constructor(data?: IHelpCompletedModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.reward = _data["reward"] !== undefined ? _data["reward"] : null as any;
+            this.seekerName = _data["seekerName"] !== undefined ? _data["seekerName"] : null as any;
+            this.seekerPictureRef = _data["seekerPictureRef"] !== undefined ? _data["seekerPictureRef"] : null as any;
+            this.wallet = _data["wallet"] ? WalletModel.fromJS(_data["wallet"]) : null as any;
+        }
+    }
+
+    static fromJS(data: any): HelpCompletedModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new HelpCompletedModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["reward"] = this.reward !== undefined ? this.reward : null as any;
+        data["seekerName"] = this.seekerName !== undefined ? this.seekerName : null as any;
+        data["seekerPictureRef"] = this.seekerPictureRef !== undefined ? this.seekerPictureRef : null as any;
+        data["wallet"] = this.wallet ? this.wallet.toJSON() : null as any;
+        return data;
+    }
+}
+
+export interface IHelpCompletedModel {
+    /** The treats paid for this one: none past the day's rewards. */
+    reward?: number;
+    seekerName?: string | null;
+    seekerPictureRef?: string | null;
+    wallet?: WalletModel;
 }
 
 export class ResponseBaseModelOfIssueCreatedModel implements IResponseBaseModelOfIssueCreatedModel {
@@ -3597,52 +5900,6 @@ export interface IResponseBaseModelOfWalletModel {
     result?: WalletModel | null;
 }
 
-export class WalletModel implements IWalletModel {
-    balance?: number;
-    isImported?: boolean;
-    /** Whether today's gift was credited, by the server's UTC day. */
-    isGiftTakenToday?: boolean;
-
-    constructor(data?: IWalletModel) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.balance = _data["balance"] !== undefined ? _data["balance"] : null as any;
-            this.isImported = _data["isImported"] !== undefined ? _data["isImported"] : null as any;
-            this.isGiftTakenToday = _data["isGiftTakenToday"] !== undefined ? _data["isGiftTakenToday"] : null as any;
-        }
-    }
-
-    static fromJS(data: any): WalletModel {
-        data = typeof data === 'object' ? data : {};
-        let result = new WalletModel();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["balance"] = this.balance !== undefined ? this.balance : null as any;
-        data["isImported"] = this.isImported !== undefined ? this.isImported : null as any;
-        data["isGiftTakenToday"] = this.isGiftTakenToday !== undefined ? this.isGiftTakenToday : null as any;
-        return data;
-    }
-}
-
-export interface IWalletModel {
-    balance?: number;
-    isImported?: boolean;
-    /** Whether today's gift was credited, by the server's UTC day. */
-    isGiftTakenToday?: boolean;
-}
-
 export class ImportWalletDTO implements IImportWalletDTO {
     /** The game's treat balance from before the wallet, without events still waiting to be sent. */
     balance?: number;
@@ -3888,7 +6145,7 @@ export interface IWalletEventsDTO {
 export class WalletEventDTO implements IWalletEventDTO {
     /** A lowercase UUID made by the game; a repeated one changes nothing. */
     eventId?: string;
-    /** climb or gift. */
+    /** climb, gift, share or climbShare. */
     kind?: string;
     /** Climb only: treats collected. */
     earned?: number;
@@ -3944,7 +6201,7 @@ export class WalletEventDTO implements IWalletEventDTO {
 export interface IWalletEventDTO {
     /** A lowercase UUID made by the game; a repeated one changes nothing. */
     eventId?: string;
-    /** climb or gift. */
+    /** climb, gift, share or climbShare. */
     kind?: string;
     /** Climb only: treats collected. */
     earned?: number;

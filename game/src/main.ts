@@ -10,6 +10,7 @@ import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
 import { loadTextFonts } from './ui/textFonts';
 import { startOnline } from './online/online';
+import { startTreatLinks } from './online/treatInbox';
 import { prepareSaves } from './state/nativeSaves';
 import { setupAudio } from './audio/gameAudio';
 import { startAds } from './ads/ads';
@@ -50,6 +51,7 @@ function start(): void {
 void prepareSaves().then(() => {
   // The guest and the unsent runs, in the background: play never waits on them.
   startOnline();
+  startTreatLinks();
   startAds();
   start();
 });

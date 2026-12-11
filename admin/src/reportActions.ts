@@ -16,7 +16,7 @@ export function actionsFor(report: ReportState): ReportAction[] {
   const actions: ReportAction[] = ['dismiss'];
   // Once the player has moved on, replacing or clearing would hit new content.
   if (report.isCurrentContent && report.reason === 'USERNAME') actions.push('replaceName');
-  if (report.isCurrentContent && report.reason === 'CELEBRATION_MESSAGE') actions.push('clearMessage');
+  if (report.isCurrentContent && (report.reason === 'CELEBRATION_MESSAGE' || report.reason === 'ASSIST_MESSAGE')) actions.push('clearMessage');
   if (report.isHidden) actions.push('restore');
   return actions;
 }

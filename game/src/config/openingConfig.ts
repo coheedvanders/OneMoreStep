@@ -12,9 +12,9 @@ export const OPENING = {
   home: {
     startPrompt: 'TAP TO START',
     fadeInMs: 400, // TEMPORARY tuning value
-    // Confirmed: tap anywhere. Pet selection is its own screen between the home
-    // screen and the run (Confirmed, owner, 2026-10-22; GAME_DESIGN.md §10.3).
-    startDestination: SCENE_KEYS.petSelect as SceneKey,
+    // Confirmed: tap anywhere. Straight to world selection (owner, 2026-12-11); pet
+    // selection is reached from there.
+    startDestination: SCENE_KEYS.worldSelect as SceneKey,
     // The title is the supplied logo, drawn over the background, not text (owner,
     // 2026-10-22). Its image, measured visible box, and where it and the prompt sit
     // on the home image come from content/game.json (opening.home).
@@ -26,12 +26,12 @@ export const OPENING = {
     },
   },
   petSelect: {
-    // Where START leads: world selection, always (owner, 2026-10-24; it was skipped
+    // Where SELECT leads: world selection, always (owner, 2026-10-24; it was skipped
     // with one world). A ?room= URL flag opens that dev test room instead.
     destination: SCENE_KEYS.worldSelect as SceneKey,
     // TEMPORARY wording, look, and timing (Open).
     title: 'CHOOSE YOUR PET',
-    startButton: 'START',
+    startButton: 'SELECT',
     fadeInMs: 300,
     // The pets are shown this much larger than in play.
     petScale: 1.5,
@@ -39,23 +39,27 @@ export const OPENING = {
   worldSelect: {
     // START opens the run in the selected world (Confirmed, owner, 2026-10-22).
     destination: SCENE_KEYS.climb as SceneKey,
-    // TEMPORARY wording, look, and timing (Open).
-    title: 'CHOOSE YOUR WORLD',
+    // TEMPORARY wording, look, and timing (Open). The home screen's layout, sizes and its
+    // other words are HOME (homeConfig.ts).
     // The menu (owner, 2026-11-03; ui/GameMenuPanel.ts). TEMPORARY wording.
     menu: {
       title: 'MENU',
-      tips: 'Tips',
+      tips: 'How to play',
+      settings: 'Settings',
+      more: 'More',
+      profile: 'My profile',
+      boards: 'Leaderboard',
       // Every tutorial tip shows again in the next run (owner, 2026-11-12; resetTipsSeen).
       showTipsAgain: 'Show tips again',
       tipsWillShow: 'Tips will show again ✓',
       about: 'About',
-      updateNotes: 'Update Notes',
-      issues: 'Issues / Suggestions',
+      updateNotes: "What's new",
+      issues: 'Ideas and issues',
       // Opens the game's Play Store page; only in the app (owner, 2026-11-12; RATING.storeUrl).
-      rate: 'Rate ONE MORE STEP',
+      rate: 'Rate the game',
       // Android's share sheet with the best floor and the store link (owner, 2026-11-12; RATING.share).
-      share: 'Share ONE MORE STEP',
-      privacy: 'Privacy Policy',
+      share: 'Share',
+      privacy: 'Privacy',
       back: '‹ Back',
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',
@@ -70,39 +74,6 @@ export const OPENING = {
         dedicationTitle: 'A Special Dedication',
         dedication: "This game is dedicated to Choco, our beloved companion, who crossed the rainbow bridge on October 4, 2026. You may no longer be walking beside us, but you'll always be part of our journey.",
       },
-    },
-    // The daily treat gift (owner's plan, 2026-11-03; GAME_DESIGN §13b). TEMPORARY wording and look.
-    gift: { offer: 'Watch a video: +{n} treats', got: '+{n} treats!', roomPx: 72, width: 460, height: 56, fontSize: 28, treatSize: 40, gotMs: 1600 },
-    startButton: 'START',
-    // The world's two kinds of climb (owner, 2026-10-26), as two picture tiles
-    // (owner, 2026-10-27: "not just dull buttons"; WorldSelectScene). {floors}, {best}
-    // are filled in.
-    atlasButton: 'ATLAS',
-    atlasHint: 'Climb {floors} floors to find the book',
-    atlasHintPlain: 'Find the book at the top',
-    atlasFound: 'Beat your time and climb the ranks!',
-    endlessButton: 'ENDLESS',
-    endlessHint: 'Climb forever',
-    endlessBest: 'BEST {best}',
-    endlessLocked: 'Find the atlas first',
-    // The tiles' size and motion (logical px, ms).
-    modeTile: { width: 300, height: 330, gap: 28, radius: 26, bookHeight: 150, bobPx: 8, bobMs: 1600, sparkles: 7, sparkleMs: 2600 },
-    // The guide to the tiles (owner, 2026-10-31): once a world is selected, a pulsing
-    // gold glow on the tiles to pick (ATLAS alone until the atlas is found, then both)
-    // and a tip-style bubble above them, every visit, until a tile is tapped.
-    // Presentation only. Logical px, ms.
-    guide: {
-      delayMs: 500,
-      color: 0xffe28a,
-      rings: 3,
-      ringWidth: 6,
-      ringSpread: 9,
-      pulseMs: 800,
-      pulseScale: 0.03,
-      minAlpha: 0.3,
-      bubble: { fontSize: 30, padding: 16, arrow: 18, gap: 14, bobPx: 6, bobMs: 1100 },
-      pick: 'Pick your climb!',
-      atlasFirst: 'Start with the ATLAS!',
     },
     bestFloor: 'BEST FLOOR',
     noBest: 'No best yet',

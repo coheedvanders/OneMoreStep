@@ -22,6 +22,10 @@ let onGiftReady: (() => void) | null = null;
 export type BannerPlace = 'top' | 'bottom';
 let bannerWanted: BannerPlace | null = null;
 let bannerShown: BannerPlace | null = null;
+// A run holds the banner at the top: while it is held, no screen's call can move it to the bottom,
+// where the controls are (a screen being left may still ask as the run starts).
+let bannerHeld: BannerPlace | null = null;
+const bannerTarget = () => bannerHeld ?? bannerWanted;
 // What ends the full-screen ad on show, and whether it paid out the gift.
 let endFullScreen: (() => void) | null = null;
 let giftEarned = false;
@@ -157,11 +161,17 @@ export async function showDailyGift(game: Phaser.Game): Promise<number> {
 }
 
 // The banner at the screen's bottom: on world selection, Profile, game over and the atlas; at
-// the top on the pause menu (owner, 2026-11-04). Screens hand over within one tick (hide, then show), which leaves it up; what's
+// the top while climbing (owner, 2026-12-11) and on the pause menu (owner, 2026-11-04). Screens hand over within one tick (hide, then show), which leaves it up; what's
 // wanted is also checked again when each call comes back.
 export function showBanner(place: BannerPlace = 'bottom'): void {
   if (!adsEnabled) return;
   bannerWanted = place;
+  syncBanner();
+}
+
+export function holdBanner(place: BannerPlace | null): void {
+  if (!adsEnabled) return;
+  bannerHeld = place;
   syncBanner();
 }
 
@@ -182,9 +192,9 @@ function syncBanner(): void {
 
 // One step at a time: a banner in the wrong place goes first, then the next check shows the new one.
 function applyBanner(): void {
-  if (!started || bannerBusy || bannerWanted === bannerShown) return;
+  if (!started || bannerBusy || bannerTarget() === bannerShown) return;
   bannerBusy = true;
-  const wanted = bannerWanted;
+  const wanted = bannerTarget();
   const next = bannerShown !== null ? null : wanted;
   const position = wanted === 'top' ? BannerAdPosition.TOP_CENTER : BannerAdPosition.BOTTOM_CENTER;
   const call = next !== null ? AdMob.showBanner({ adId: ADS.ids.banner, adSize: BannerAdSize.BANNER, position, isTesting: ADS.testing }) : AdMob.removeBanner();
@@ -197,6 +207,6 @@ function applyBanner(): void {
     .catch(() => undefined)
     .finally(() => {
       bannerBusy = false;
-      if (bannerWanted !== wanted || (worked && bannerWanted !== bannerShown)) syncBanner();
+      if (bannerTarget() !== wanted || (worked && bannerTarget() !== bannerShown)) syncBanner();
     });
 }
