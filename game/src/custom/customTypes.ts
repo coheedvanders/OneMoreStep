@@ -23,4 +23,6 @@ export interface CustomReturn {
   // …or opened by its link or QR: just its page.
   open?: boolean;
   name?: string;
+  // A cleared climb's score, to share from its page.
+  score?: import('../rating/shareMessage').Score;
 }

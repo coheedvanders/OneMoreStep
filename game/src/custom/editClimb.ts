@@ -4,9 +4,9 @@
 // Platforms stay numbered from the bottom up, and the stages and dangers follow the numbers.
 // No Phaser and no storage, so it can be unit-tested (tests/customClimbs.test.ts).
 import { WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb.ts';
-import { isPusher, renumberDangers, type ClimbDanger, type PlatformDangerKind } from '../../../shared/src/levels/dangers.ts';
+import { isPusher, renumberDangers, type ClimbDanger, type DangerSide, type DangerTrigger, type PlatformDangerKind } from '../../../shared/src/levels/dangers.ts';
 import { DANGERS } from '../../../shared/src/config/dangerConfig.ts';
-import { anchoredFace, anchorWallAt } from '../../../shared/src/levels/wallAnchor.ts';
+import { anchoredFace, anchorWallAt, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor.ts';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import { phraseText } from './phrases.ts';
 
@@ -213,6 +213,38 @@ export function moveWall(climb: Climb, index: number, x: number, bottom: number,
   const { generated: _generated, anywhere: _anywhere, ...rest } = old;
   const wall = anchorWallAt({ ...rest, bottomH, topH: bottomH + (old.topH - old.bottomH) }, x, core, CUSTOM_CLIMBS.builder.trunkBury);
   return { ...climb, walls: climb.walls.map((w, i) => (i === index ? wall : w)) };
+}
+
+// A trunk's side, height off the ground, size, or how much of it sits in the wall. Its width
+// follows its size, so it is set against its wall again.
+export function setTrunk(climb: Climb, index: number, change: { side?: WallSide; bottomH?: number; height?: number; bury?: number }, core: number): Climb {
+  const old = climb.walls[index];
+  if (!old) return climb;
+  const { trunkHeights, trunkBury } = CUSTOM_CLIMBS.builder;
+  const height = Math.round(clamp(change.height ?? old.topH - old.bottomH, trunkHeights[0], trunkHeights[1]));
+  const bottomH = Math.round(Math.max(0, change.bottomH ?? old.bottomH));
+  const bury = clamp(change.bury ?? wallBury(old, core * (old.topH - old.bottomH)), trunkBury[0], trunkBury[1]);
+  const { generated: _generated, anywhere: _anywhere, ...rest } = old;
+  const wall: ClimbWall = { ...rest, ...anchoredFace(change.side ?? wallSide(old), core * height, bury), bottomH, topH: bottomH + height };
+  return { ...climb, walls: climb.walls.map((w, i) => (i === index ? wall : w)) };
+}
+
+// Where a danger waits (a cloud or bees by their platform; a pusher: its wall and height) and
+// what sets it off.
+export function setDanger(climb: Climb, index: number, change: { side?: DangerSide; h?: number; trigger?: DangerTrigger }): Climb {
+  const old = climb.dangers?.[index];
+  if (!old) return climb;
+  const { generated: _generated, ...kept } = old;
+  let next = { ...kept } as ClimbDanger;
+  if (change.trigger) next.trigger = change.trigger;
+  if (isPusher(next)) {
+    if (change.side === 'left' || change.side === 'right') next.side = change.side;
+    if (change.h !== undefined) next.h = Math.round(Math.max(CUSTOM_CLIMBS.builder.minHeight, change.h));
+  } else if (change.side) {
+    const { x: _x, h: _h, ...rest } = next;
+    next = { ...rest, side: change.side };
+  }
+  return { ...climb, dangers: climb.dangers!.map((d, i) => (i === index ? next : d)) };
 }
 
 export function removeWall(climb: Climb, index: number): Climb {

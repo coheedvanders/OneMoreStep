@@ -6,6 +6,8 @@ import type { ApiFailure } from '../online/apiCall';
 import { treatBalance } from '../state/treatStore';
 import { helpShareUrl } from '../online/climbLink';
 import { shareClimbText, shareEnabled } from '../rating/rating';
+import type { Score } from '../rating/shareMessage';
+import { scoreButton } from './scoreButton';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
 import { lockedAssist } from './lockedAssist';
 
@@ -98,7 +100,7 @@ export function helperCard(title: string, words: string, request: HelpRequestMod
 }
 
 // The helper's card: a short exchange with the player they got to the top.
-export function thanksCard(seeker: string, done: HelpDone | null, closed: () => void): OnlinePanel {
+export function thanksCard(seeker: string, done: HelpDone | null, closed: () => void, score?: Score): OnlinePanel {
   addStyle();
   const panel = new OnlinePanel(copy.helpedTitle, '', closed);
   const ok = el('button', '', copy.ok);
@@ -110,6 +112,7 @@ export function thanksCard(seeker: string, done: HelpDone | null, closed: () => 
     chat(copy.thanksBubble, false, avatar(done?.seekerPictureRef, seeker)),
     mine,
     el('p', '', copy.helpedWords(seeker, done?.reward ?? null)),
+    ...(score && shareEnabled ? [scoreButton(score)] : []),
     actions(ok),
   );
   void getProfile().then((result) => {

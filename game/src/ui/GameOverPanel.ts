@@ -10,6 +10,7 @@ import { formatRunTime } from '../state/runRecordsStore';
 import { Celebration } from './celebration';
 import { colorOf, ensureHudFont, fitWidth, hudText } from './hudFont';
 import type { ItemArt } from './itemArt';
+import { scorePill } from './scorePill';
 
 // The game-over screen (owner, 2026-10-27, replacing the panel of stats and then a
 // table of them: "it looks like entering an accounting system; make it satisfying").
@@ -45,6 +46,8 @@ export interface GameOverInfo {
   // its own, named by `boardsLabel` (a maker's test run: back to the builder).
   boards: boolean;
   boardsLabel?: string;
+  // SHARE, under the card, showing the score (an endless run's).
+  share?: string;
 }
 
 export class GameOverPanel {
@@ -53,6 +56,8 @@ export class GameOverPanel {
   private readonly fx: Celebration;
   private readonly again: Phaser.GameObjects.Container;
   private readonly boards: Phaser.GameObjects.Container | null;
+  private readonly share: Phaser.GameObjects.Container | null;
+  private onShare: (() => void) | null = null;
   // When the buttons start to work (a new best's stamp is seen first).
   readonly readyInMs: number;
 
@@ -126,6 +131,8 @@ export class GameOverPanel {
       .setOrigin(0.5)
       .setAlpha(0);
     card.add([pill, ...(this.boards ? [this.boards] : []), subline]);
+    this.share = info.share ? scorePill(scene, info.share, h / 2 + 62, () => this.onShare?.()).setAlpha(0) : null;
+    if (this.share) card.add(this.share);
 
     // The card pops in.
     card.setScale(0.6).setAlpha(0);
@@ -153,7 +160,7 @@ export class GameOverPanel {
         number.setText(String(info.platform));
         scene.tweens.add({ targets: number, scale: 1.18, duration: 110, yoyo: true, ease: 'Quad.Out' });
         scene.tweens.add({ targets: time, alpha: 1, y: { from: 62, to: 40 }, duration: 260, ease: 'Quad.Out' });
-        scene.tweens.add({ targets: [pill, ...(this.boards ? [this.boards] : []), subline], alpha: 1, duration: 260, delay: 120 });
+        scene.tweens.add({ targets: [pill, ...(this.boards ? [this.boards] : []), subline, ...(this.share ? [this.share] : [])], alpha: 1, duration: 260, delay: 120 });
         scene.tweens.add({ targets: pill, scale: 1.06, duration: 620, delay: 400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
         // The new best's moment: the ribbon stamps NEW BEST! on where the headline is.
         if (this.celebrate) this.fx.stamp(headline.y, RUN.copy.newBest);
@@ -165,7 +172,8 @@ export class GameOverPanel {
   }
 
   // Makes the buttons work. Scroll factor 0 on each: a press is tested against the camera.
-  enable(handlers: { again: () => void; boards: () => void }): void {
+  enable(handlers: { again: () => void; boards: () => void; share: () => void }): void {
+    this.onShare = handlers.share;
     const live = (target: Phaser.GameObjects.Container, press: () => void) => {
       target.setScrollFactor(0, 0).setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.POINTER_DOWN, press);
     };
@@ -177,8 +185,9 @@ export class GameOverPanel {
     // Shrunk to fit a short or narrow screen, centred a little high (the pet stands on top).
     // In the room above the banner.
     const room = height - safeAreaInsets(this.root.scene.scale).bottom - (adsEnabled ? ADS.bannerRoomPx * this.root.scene.scale.displayScale.y : 0);
-    const s = Math.min(1, (width - 40) / RUN.gameOver.card.width, (room - 160) / (RUN.gameOver.card.height + 140));
-    this.root.setScale(s).setPosition(width / 2, room * 0.5 + 30 * s);
+    const under = this.share ? 100 : 0;
+    const s = Math.min(1, (width - 40) / RUN.gameOver.card.width, (room - 160) / (RUN.gameOver.card.height + 140 + under));
+    this.root.setScale(s).setPosition(width / 2, room * 0.5 + (30 - under / 2) * s);
   }
 
   destroy(): void {

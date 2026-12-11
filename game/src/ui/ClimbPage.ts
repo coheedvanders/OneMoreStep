@@ -14,6 +14,8 @@ import { avatar, el, OnlinePanel } from './OnlinePanel';
 import { treatShortButtons, type TreatShortHooks } from './treatShort';
 import { climbShareUrl } from '../online/climbLink';
 import { shareClimbText, shareEnabled } from '../rating/rating';
+import type { Score } from '../rating/shareMessage';
+import { scoreButton } from './scoreButton';
 import { drawQr } from './qr';
 import { cardLookPicker } from './cardLook';
 import { copyText } from './copyText';
@@ -80,7 +82,7 @@ export class ClimbPage {
   private free: boolean | null = null;
   private entries: FreeEntries | null = null;
 
-  constructor(climb: CustomClimbModel, worldName: string, private readonly hooks: ClimbPageHooks, private readonly art: ClimbPageArt, private readonly justCleared = false) {
+  constructor(climb: CustomClimbModel, worldName: string, private readonly hooks: ClimbPageHooks, private readonly art: ClimbPageArt, private readonly justCleared = false, private readonly score?: Score) {
     if (!document.getElementById('climb-page-style')) {
       const style = el('style', '', STYLE);
       style.id = 'climb-page-style';
@@ -209,6 +211,8 @@ export class ClimbPage {
     };
     hero.append(stat(String(c.floors ?? 0), copy.pageFloors), stat(String(c.clears ?? 0), copy.pageClears), stat(c.rating != null ? `★${c.rating.toFixed(1)}` : '★', copy.pageStars));
     parts.push(spot(hero, 'numbers'));
+    // Just reached its top: the score to share, first.
+    if (this.score && shareEnabled) parts.push(this.scoreShare(this.score));
 
     parts.push(spot(this.actionBox(), 'play'));
     parts.push(this.status);
@@ -235,6 +239,13 @@ export class ClimbPage {
     const box = el('div', 'field');
     box.append(...parts);
     this.panel.body.replaceChildren(box);
+  }
+
+  // With the climb's own link, so a friend can try it. The pass goes out only with the maker's.
+  private scoreShare(score: Score): HTMLElement {
+    const c = this.climb;
+    const pass = c.isOwner && c.visibility === 'private' ? (c.pass ?? null) : null;
+    return scoreButton(score, climbShareUrl(CUSTOM_CLIMBS.link.linkBase, c.climbId ?? '', pass));
   }
 
   private actionBox(): HTMLElement {
@@ -396,7 +407,7 @@ export class ClimbPage {
       for (const choice of choices) choice.button.classList.toggle('picked', choice.id === reactionId);
     };
     mark();
-    const close = this.panel.sheet(copy.rateTitle, [...(this.climb.myStars ? [] : [el('p', '', copy.rateReward(CUSTOM_CLIMBS.ratingReward))]), el('p', '', copy.rateStars), starRow, el('p', '', copy.rateReaction), grid, note, actions]);
+    const close = this.panel.sheet(copy.rateTitle, [...(this.score && shareEnabled ? [this.scoreShare(this.score)] : []), ...(this.climb.myStars ? [] : [el('p', '', copy.rateReward(CUSTOM_CLIMBS.ratingReward))]), el('p', '', copy.rateStars), starRow, el('p', '', copy.rateReaction), grid, note, actions]);
     cancel.addEventListener('click', () => close());
     send.addEventListener('click', async () => {
       if (this.busy) return;

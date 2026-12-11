@@ -5,14 +5,16 @@ import { OPENING } from '../config/openingConfig';
 import type { Rect, WorldContent } from '../../../shared/src/content/schema';
 import { WORLD_WIDTH, type Climb } from '../../../shared/src/levels/climb';
 import { mushroomWidth, type ReachParams } from '../../../shared/src/levels/reach';
-import { dangerSpot, type DangerKind } from '../../../shared/src/levels/dangers';
+import { DANGER_TRIGGERS, dangerSpot, isPusher, pusherArmLength, type DangerKind } from '../../../shared/src/levels/dangers';
+import { PLACEMENT } from '../../../shared/src/config/placementConfig';
+import { wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
 import { adsEnabled } from '../ads/ads';
 import { assetUrl } from '../content/content';
 import { splitFloors, totalFloors } from '../custom/makeClimb';
 import { HOME } from '../config/homeConfig';
 import { noteTour, tourSeen } from '../state/homeStore';
 import { panelGuide } from './panelGuide';
-import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
+import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, setTrunk, setDanger, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
 import { el } from './OnlinePanel';
 
 // The maker's builder (owner, 2026-12-11: "they should be able to edit the build", the World
@@ -87,10 +89,12 @@ const STYLE = `
 .climb-builder button.cb-cog { position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: #fff6e6; border: 3px solid #e9a82b; font-size: 22px; line-height: 1; z-index: 6; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); }
 .climb-builder .cb-props { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; text-align: left; }
 .climb-builder .cb-props > span { color: #7a6a55; font-size: 14px; }
-.climb-builder .cb-props .cb-row { gap: 6px; }
+.climb-builder .cb-props .cb-row { gap: 6px; flex-wrap: wrap; }
+.climb-builder .cb-props .cb-row:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
 .climb-builder .cb-props .cb-row button { min-width: 0; min-height: 44px; padding: 4px 6px; font-size: 14px; }
 .climb-builder .cb-props .cb-row b { min-width: 52px; text-align: center; }
 .climb-builder .cb-item.broken { opacity: 0.55; }
+.climb-builder .cb-socket { position: absolute; top: 0; box-sizing: border-box; background: #8d8576; border: 2px solid #5b5246; border-radius: 6px; pointer-events: none; }
 .climb-builder .cb-item.broken::after { content: '⚠️'; position: absolute; right: -4px; top: -4px; font-size: 16px; }
 .climb-builder .cb-art { position: absolute; background-repeat: no-repeat; pointer-events: none; }
 .climb-builder .cb-tag { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font-size: 10px; color: #fff; background: rgba(29, 58, 43, 0.7); border-radius: 8px; padding: 0 5px; white-space: nowrap; pointer-events: none; }
@@ -260,7 +264,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   const dangerArt: Partial<Record<DangerKind, { image: string; box: Rect }>> = {
     punisher: world.storm && { image: world.storm.image, box: world.storm.frames[0] },
     chaser: world.chaser && { image: world.chaser.image, box: world.chaser.frames[0] },
-    'pusher-blocker': world.pusher && (world.pusher.base ?? world.pusher.arm),
+    'pusher-blocker': world.pusher?.arm,
   };
   const dangersHere = DANGER_KINDS.filter((kind) => dangerArt[kind]);
   let top = 0;
@@ -532,37 +536,62 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     card.append(sheet);
   };
 
-  // The picked platform's card (owner, 2026-12-11): each change is made at once, as in the words
+  // The picked piece's card (owner, 2026-12-11): each change is made at once, as in the words
   // picker, and ↶ takes it back.
-  const askProps = (first: number) => {
+  type Kit = {
+    index: number;
+    button(label: string, run: () => void, on?: boolean): HTMLElement;
+    row(name: string, ...parts: (HTMLElement | string)[]): void;
+    steps(name: string, value: number, less: () => void, more: () => void, marks?: string[]): void;
+    // The change made, and the piece's number afterwards.
+    act(next: Climb, at?: number): void;
+    redraw(): void;
+  };
+  const openCard = (type: Picked['type'], first: number, draw: (kit: Kit) => { title: string; notes?: string[] } | null) => {
     let index = first;
-    const names = copy.props;
     const sheet = el('div', 'cb-sheet');
     const box = el('div', 'cb-box');
-    const act = (next: Climb, at = index) => {
-      warning = '';
-      change(next);
-      index = at;
-      picked = { type: 'platform', index };
-      render();
-      fill();
-    };
     const button = (label: string, run: () => void, on = false) => {
       const made = el('button', on ? 'on-size' : '', label);
       made.addEventListener('click', run);
       return made;
     };
     const fill = () => {
-      const p = climb.platforms[index];
-      if (!p) return sheet.remove();
       const list = el('div', 'cb-props');
       const row = (name: string, ...parts: (HTMLElement | string)[]) => {
         const line = el('div', 'cb-row');
         line.append(...parts);
         list.append(el('span', '', name), line);
       };
-      const steps = (name: string, value: number, less: () => void, more: () => void, marks = ['−', '+']) =>
-        row(name, button(marks[0], less), el('b', '', String(Math.round(value))), button(marks[1], more));
+      const shown = draw({
+        index,
+        button,
+        row,
+        steps: (name, value, less, more, marks = ['−', '+']) => row(name, button(marks[0], less), el('b', '', String(Math.round(value * 10) / 10)), button(marks[1], more)),
+        act: (next, at = index) => {
+          warning = '';
+          change(next);
+          index = at;
+          picked = { type, index };
+          render();
+          fill();
+        },
+        redraw: () => fill(),
+      });
+      if (!shown) return sheet.remove();
+      box.replaceChildren(el('h3', '', shown.title), list, ...(shown.notes ?? []).map((note) => el('div', 'cb-small', note)), button(copy.propsClose, () => sheet.remove()));
+    };
+    sheet.append(box);
+    card.style.position = 'relative';
+    card.append(sheet);
+    fill();
+  };
+
+  const askPlatform = (first: number) =>
+    openCard('platform', first, ({ index, button, row, steps, act, redraw }) => {
+      const p = climb.platforms[index];
+      if (!p) return null;
+      const names = copy.props;
       const centre = (p.left + p.right) / 2;
       const move = (x: number, h: number) => {
         const moved = movePlatform(climb, index, x, h);
@@ -585,7 +614,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       }
       if (canBehave(p)) row(names.behavior, ...([null, 'falling', 'fading'] as const).map((b) => button(b ? copy.behaviors[b] : copy.none, () => act(setBehavior(climb, index, b)), (p.behavior ?? null) === b)));
       const words = platformWords(climb, index);
-      row(names.words, button((words && phraseText(words)) || copy.addWords, () => askWords(index, fill)));
+      row(names.words, button((words && phraseText(words)) || copy.addWords, () => askWords(index, redraw)));
 
       const notes: string[] = [];
       const below = climb.platforms[index - 1];
@@ -596,13 +625,45 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       if (p.gate) notes.push(copy.needs(copy.gates[p.gate]));
       const waiting = (climb.dangers ?? []).filter((x) => 'platform' in x && x.platform === index + 1).map((x) => copy.tools[x.kind]);
       if (waiting.length) notes.push(copy.waiting(waiting.join(', ')));
-      box.replaceChildren(el('h3', '', copy.propsTitle(index + 1)), list, ...notes.map((note) => el('div', 'cb-small', note)), button(copy.propsClose, () => sheet.remove()));
-    };
-    sheet.append(box);
-    card.style.position = 'relative';
-    card.append(sheet);
-    fill();
-  };
+      return { title: copy.propsTitle(index + 1), notes };
+    });
+
+  const askTrunk = (first: number) =>
+    openCard('wall', first, ({ index, button, row, steps, act }) => {
+      const w = climb.walls[index];
+      if (!w) return null;
+      const names = copy.trunk;
+      const { trunkStep, buryStep } = CUSTOM_CLIMBS.builder;
+      const height = w.topH - w.bottomH;
+      const bury = Math.max(0, wallBury(w, core() * height));
+      const set = (next: Parameters<typeof setTrunk>[2]) => act(setTrunk(climb, index, next, core()));
+      row(names.side, ...(['left', 'right'] as const).map((side) => button(copy.wallSides[side], () => set({ side }), wallSide(w) === side)));
+      steps(names.height, height, () => set({ height: height - trunkStep }), () => set({ height: height + trunkStep }));
+      steps(names.up, w.bottomH, () => set({ bottomH: w.bottomH - trunkStep }), () => set({ bottomH: w.bottomH + trunkStep }), ['▼', '▲']);
+      steps(names.bury, Math.round(bury * 100), () => set({ bury: bury - buryStep }), () => set({ bury: bury + buryStep }));
+      return { title: copy.tools.wall };
+    });
+
+  const askDanger = (first: number) =>
+    openCard('danger', first, ({ index, button, row, steps, act }) => {
+      const d = climb.dangers?.[index];
+      if (!d) return null;
+      const names = copy.danger;
+      const { waitSeconds, waitStep, trunkStep } = CUSTOM_CLIMBS.builder;
+      const set = (next: Parameters<typeof setDanger>[2]) => act(setDanger(climb, index, next));
+      if (isPusher(d)) {
+        row(names.wall, ...(['left', 'right'] as const).map((side) => button(copy.wallSides[side], () => set({ side }), d.side === side)));
+        steps(names.height, d.h, () => set({ h: d.h - trunkStep }), () => set({ h: d.h + trunkStep }), ['▼', '▲']);
+      } else row(names.waits, ...(['above', 'left', 'right'] as const).map((side) => button(copy.waitSides[side], () => set({ side }), d.side === side)));
+      const on = d.trigger.on;
+      row(names.trigger, ...DANGER_TRIGGERS.map((next) => button(copy.triggers[next], () => on !== next && set({ trigger: next === 'visible' ? { on: next, seconds: 2 } : { on: next } }), on === next)));
+      if (d.trigger.on === 'visible') {
+        const seconds = d.trigger.seconds;
+        const wait = (to: number) => set({ trigger: { on: 'visible', seconds: Math.min(waitSeconds[1], Math.max(waitSeconds[0], to)) } });
+        steps(names.seconds, seconds, () => wait(seconds - waitStep), () => wait(seconds + waitStep));
+      }
+      return { title: isPusher(d) ? copy.tools[d.kind] : copy.by(copy.tools[d.kind], d.platform) };
+    });
 
   const isPicked = (type: Picked['type'], index: number) => picked?.type === type && picked.index === index;
 
@@ -636,6 +697,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       nodes.push(node);
     });
 
+    const firstPlatform = nodes.length;
     climb.platforms.forEach((p, i) => {
       const width = p.right - p.left;
       const kind = p.anchor && art.sideAnchor ? 'anchor' : p.kind === 'leaf' ? 'leaf' : p.kind === 'mover' ? 'mover' : 'standard';
@@ -723,33 +785,36 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       const drawing = a[d.kind];
       if (!spot || !drawing) return;
       const [x0, y0, x1, y1] = drawing.box;
+      if (isPusher(d)) {
+        const band = PLACEMENT.rules.pushers.halfBand * 2;
+        const reach = pusherArmLength(drawing.box, band / 2);
+        const left = d.side === 'left';
+        const node = el('div', `cb-item cb-pusher${isPicked('danger', i) ? ' on' : ''}`);
+        put(node, left ? 0 : WORLD_WIDTH - reach, d.h + spot.height / 2, reach, spot.height);
+        const arm = crop(drawing, reach * k);
+        arm.style.top = `${((spot.height - band) / 2) * k}px`;
+        arm.style.opacity = '0.8';
+        // The art's head points right: mirrored out of the right wall, as in a run.
+        if (!left) arm.style.transform = 'scaleX(-1)';
+        const block = el('div', 'cb-socket');
+        block.style.cssText = `${left ? 'left' : 'right'}:0;width:${spot.width * k}px;height:100%;`;
+        node.append(arm, block);
+        node.addEventListener('click', (e) => e.stopPropagation());
+        movable(node, { type: 'danger', index: i }, (dx, dh) => change(moveDanger(climb, i, spot.x + dx, spot.h + dh)));
+        // Under the platforms, so its long arm never hides one from a tap.
+        nodes.splice(firstPlatform, 0, node);
+        return;
+      }
       const width = Math.max(spot.width, 44 / k);
       const height = (width * (y1 - y0)) / (x1 - x0);
       const node = el('div', `cb-item${isPicked('danger', i) ? ' on' : ''}`);
       put(node, spot.x - width / 2, spot.h + height / 2, width, height);
       const picture = crop(drawing, width * k);
-      // The pusher comes out of its own wall.
-      if (d.kind === 'pusher-blocker' && d.side === 'right') picture.style.transform = 'scaleX(-1)';
       node.append(picture);
       node.addEventListener('click', (e) => e.stopPropagation());
       movable(node, { type: 'danger', index: i }, (dx, dh) => change(moveDanger(climb, i, spot.x + dx, spot.h + dh)));
       nodes.push(node);
     });
-
-    // The picked platform's ⚙, above its right end and kept on screen.
-    const chosen = picked?.type === 'platform' ? picked.index : -1;
-    const p = climb.platforms[chosen];
-    if (p) {
-      const cog = el('button', 'cb-cog', copy.propsButton);
-      cog.setAttribute('aria-label', copy.propsLabel);
-      cog.style.left = `${Math.max(2, Math.min(p.right * k - 16, stage.clientWidth - 46))}px`;
-      cog.style.top = `${Math.max(2, (top - p.h) * k - 52)}px`;
-      cog.addEventListener('click', (e) => {
-        e.stopPropagation();
-        askProps(chosen);
-      });
-      nodes.push(cog);
-    }
 
     const broken = new Set(treatBreaks(climb));
     (climb.treats ?? []).forEach((t, i) => {
@@ -777,6 +842,26 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       node.style.height = `${(toH - fromH) * k}px`;
       nodes.unshift(node);
     };
+    // The picked piece's ⚙: above a platform or danger, and half way up a trunk (it is tall).
+    const mine = picked && picked.type !== 'treat' ? picked : null;
+    const chosen = mine && nodes.find((node) => node.classList.contains('on'));
+    if (mine && chosen) {
+      const left = parseFloat(chosen.style.left);
+      const right = left + parseFloat(chosen.style.width);
+      const wallAt = mine.type === 'wall' ? parseFloat(chosen.style.top) + parseFloat(chosen.style.height) / 2 : parseFloat(chosen.style.top) - 52;
+      // Beside the end that is inside the screen.
+      const x = right > stage.clientWidth - 30 ? Math.max(left, 0) - 28 : right - 16;
+      const cog = el('button', 'cb-cog', copy.propsButton);
+      cog.setAttribute('aria-label', copy.propsLabel);
+      cog.style.left = `${Math.max(2, Math.min(x, stage.clientWidth - 46))}px`;
+      cog.style.top = `${Math.max(2, wallAt)}px`;
+      cog.addEventListener('click', (e) => {
+        e.stopPropagation();
+        (mine.type === 'platform' ? askPlatform : mine.type === 'wall' ? askTrunk : askDanger)(mine.index);
+      });
+      nodes.push(cog);
+    }
+
     const placing = tool === 'treat' || picked?.type === 'treat';
     const stages = treatStages(climb);
     stages.forEach((s, i) => {

@@ -1,3 +1,4 @@
+import type { Score } from '../rating/shareMessage';
 import { HELP } from '../config/helpConfig';
 import { atlasFails, helpClaim, setHelpClaim, setToldHelper, toldHelper } from '../state/helpStore';
 import { askHelpPanel, assistPanel, cancelHelpPanel, helpNotice, helperCard, thanksCard } from '../ui/HelpPanel';
@@ -111,7 +112,7 @@ export class WorldSelectScene extends Phaser.Scene {
 
   // askRating: back from a found atlas (ClimbScene), so Google Play's rating card may be asked
   // for, once ever (§2 "Rating and sharing").
-  create(data?: { askRating?: boolean; helped?: string; done?: HelpDone | null; helpEnded?: 'time' | 'lost' }): void {
+  create(data?: { askRating?: boolean; helped?: string; done?: HelpDone | null; helpEnded?: 'time' | 'lost'; score?: Score }): void {
     // Told once: Phaser keeps a scene's data and would hand it back on the next visit.
     this.sys.settings.data = {};
     playHomeMusic(this);
@@ -174,8 +175,8 @@ export class WorldSelectScene extends Phaser.Scene {
       this.ready = true;
       this.openTreatLink();
       if (data?.helped) {
-        const { helped, done } = data;
-        this.showHelpPanel((closed) => thanksCard(helped, done ?? null, closed));
+        const { helped, done, score } = data;
+        this.showHelpPanel((closed) => thanksCard(helped, done ?? null, closed, score));
       }
       if (data?.helpEnded === 'time') this.notice(HELP.copy.timeoutTitle, HELP.copy.timeoutWords(HELP.runMinutes));
       if (data?.helpEnded === 'lost') this.notice(HELP.copy.lostTitle, HELP.copy.lostWords);

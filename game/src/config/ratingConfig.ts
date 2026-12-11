@@ -16,4 +16,11 @@ export const RATING = {
     noBest: 'Climb a giant tree with Choco and Boba in ONE MORE STEP! {url}',
     dialogTitle: 'Share ONE MORE STEP',
   },
+  // A finished climb's score (owner, 2026-12-11): the button shows it, the message leads with it.
+  score: {
+    button: (floors: number, time: string) => `SHARE ${floors} FLOORS IN ${time}`,
+    top: '🏆 {floors} FLOORS in ⏱ {time}! I reached the top of {where} in ONE MORE STEP. Can you beat it? {url}',
+    endless: '🧗 FLOOR {floors} in ⏱ {time}! That’s my climb on {where} in ONE MORE STEP. Can you go higher? {url}',
+    dialogTitle: 'Share your score',
+  },
 };

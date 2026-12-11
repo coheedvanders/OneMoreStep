@@ -102,6 +102,9 @@ import { loadItemArt, prepareItemArt, type ItemArt } from '../ui/itemArt';
 import { StorePanel } from '../ui/StorePanel';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
+import { shareEnabled, shareScore } from '../rating/rating';
+import type { Score } from '../rating/shareMessage';
+import { RATING } from '../config/ratingConfig';
 import { claimHelp, closeMyHelp, completeHelp, onlineEnabled, reportRun, walletClimbEnd, walletClimbStart, walletClimbUpdate, type HelpDone } from '../online/online';
 import { mountRunNotes, type RunNote } from '../ui/RunNotesPanel';
 import { RunHud } from '../ui/RunHud';
@@ -1659,7 +1662,7 @@ export class ClimbScene extends Phaser.Scene {
       this.time.delayedCall(RUN.atlas.triumph.afterMs, () =>
         this.startTriumph(custom, beaten, () => {
           if (custom) return leave();
-          if (this.data_.help) return void this.scene.start(SCENE_KEYS.worldSelect, { helped: this.data_.help.name, done: this.helpDone });
+          if (this.data_.help) return void this.scene.start(SCENE_KEYS.worldSelect, { helped: this.data_.help.name, done: this.helpDone, score: this.score(true) });
           this.showFoundPanel();
           this.triumph?.destroy();
           this.triumph = undefined;
@@ -1712,7 +1715,9 @@ export class ClimbScene extends Phaser.Scene {
   // comes back after the book.
   private showFoundPanel(celebrate = true): void {
     this.foundPanel?.destroy();
-    this.foundPanel = new AtlasFoundPanel(this, currentWorld(), this.atlasArt, { pet: this.pet.petId, treat: this.itemArt.treat, celebrate }, {
+    const score = !this.practice && shareEnabled ? this.score(true) : null;
+    this.foundPanel = new AtlasFoundPanel(this, currentWorld(), this.atlasArt, { pet: this.pet.petId, treat: this.itemArt.treat, celebrate, share: score && RATING.score.button(score.floors, score.time) }, {
+      share: () => void (score && shareScore(score)),
       open: () => {
         this.foundPanel?.destroy();
         this.foundPanel = undefined;
@@ -1761,7 +1766,9 @@ export class ClimbScene extends Phaser.Scene {
     this.time.delayedCall(RUN.endScreenDelayMs, () => {
       // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
       // time; a new best where records are kept.
+      const score = keepsRecords && shareEnabled && state.platform > 0 ? this.score(false) : null;
       this.gameOver = new GameOverPanel(this, {
+        share: score ? RATING.score.button(score.floors, score.time) : undefined,
         platform: state.platform,
         timeMs: run.timeMs,
         previousBest: keepsRecords ? state.bestAtStart : null,
@@ -1790,7 +1797,7 @@ export class ClimbScene extends Phaser.Scene {
           void showVideo(this.game).then(go);
           this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
         };
-        this.gameOver?.enable({ again: retry, boards: () => (this.data_.trial ? void this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(false)) : this.openBoards()) });
+        this.gameOver?.enable({ again: retry, share: () => void (score && shareScore(score)), boards: () => (this.data_.trial ? void this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(false)) : this.openBoards()) });
         this.input.keyboard?.on('keydown-SPACE', retry);
         this.input.keyboard?.on('keydown-ENTER', retry);
       });
@@ -1891,11 +1898,16 @@ export class ClimbScene extends Phaser.Scene {
   }
 
   // Back to the Custom Challenge screen: a test-play to its draft in the maker.
+  // What a finished climb's SHARE says (owner, 2026-12-11).
+  private score(top: boolean): Score {
+    return { floors: this.run.state.platform, time: formatRunTime(this.runTimeMs), where: this.data_.custom?.name ?? currentWorld().name, top };
+  }
+
   private customReturn(cleared: boolean): CustomReturn {
     // Left before the top: back into the builder, to change it or try again.
     if (this.data_.trial) return { draftId: this.data_.trial.draftId, build: !cleared };
     const custom = this.data_.custom;
-    return cleared && custom ? { cleared, climbId: custom.climbId, name: custom.name } : { cleared };
+    return cleared && custom ? { cleared, climbId: custom.climbId, name: custom.name, score: this.score(true) } : { cleared };
   }
 
   private toggleSetting(id: SettingId, on: boolean): GameSettings {

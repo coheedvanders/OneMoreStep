@@ -100,6 +100,8 @@ export const RUN = {
       // OPEN and CLOSE: each button's size, its centre this far either side of the card's
       // middle, the label's size, shrunk to fit inside `padX` from each end (owner, 2026-10-31).
       button: { width: 220, height: 64, apart: 130, labelSize: 28, padX: 20 } } },
+  // SHARE under a finished climb's card, showing the score.
+  scorePill: { width: 560, height: 84, labelSize: 34, padX: 28, color: 0xd9920f },
   tips: { showMs: 4500, fadeMs: 250, gapMs: 400, maxQueued: 2, fontSize: 28, maxWidth: 470, padding: 18, arrow: 18, gap: 8, manaLowShare: 0.5 },
   floorMilestone: { every: 100, size: 84, popMs: 260, holdMs: 1300, fadeMs: 400 },
   // TEMPORARY: how long a pop-up (+1, MAX) takes to rise and fade.

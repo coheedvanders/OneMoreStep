@@ -57,6 +57,13 @@ export const CUSTOM_CLIMBS = {
     minHeight: 60,
     trunkHeight: 440,
     trunkBury: [0, 0.8] as const,
+    // A trunk's card: its height's limits and ± step, and the ± step for how deep it sits.
+    trunkHeights: [150, 1200] as const,
+    trunkStep: 40,
+    buryStep: 0.1,
+    // A danger's "on screen" wait, seconds: limits and ± step.
+    waitSeconds: [0.5, 8] as const,
+    waitStep: 0.5,
     treatMargin: 20,
     // A drag shorter than this, screen px, is a tap.
     tapPx: 8,
@@ -344,6 +351,13 @@ export const CUSTOM_CLIMBS = {
       needs: (what: string) => `Needs ${what}`,
       waiting: (who: string) => `Waiting by it: ${who}`,
       gates: { momentum: 'a running jump', skill: 'the pet’s skill', doubleJump: 'a double jump', wall: 'a trunk bounce' },
+      // The same card for a trunk and for a danger.
+      trunk: { side: 'On the', height: 'Height', up: 'Up / down', bury: 'In the wall %' },
+      danger: { wall: 'In the', waits: 'Waits', height: 'Up / down', trigger: 'Starts', seconds: 'Seconds' },
+      wallSides: { left: '◀ LEFT', right: 'RIGHT ▶' },
+      waitSides: { above: '▲ ABOVE', left: '◀ LEFT', right: 'RIGHT ▶' },
+      triggers: { visible: 'ON SCREEN', passed: 'PASSED', touched: 'LEDGE TOUCHED', collision: 'BUMPED' },
+      by: (name: string, floor: number) => `${name} by floor #${floor}`,
     },
     noDrafts: 'Nothing here yet. Make your first climb!',
     draftsHead: 'Still building',

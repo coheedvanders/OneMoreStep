@@ -1315,3 +1315,7 @@ Own screen between home and world selection (§10.3); changes art and skill only
 
 - World selection: ENDLESS and CHALLENGE locked until the atlas is found, "Complete the ATLAS to unlock" in a bubble above them, pointing down. Now a label in its own row under them.
 - Ads: no banner during a climb (only on the pause menu, world selection, the atlas and game over). Now one at the top while climbing.
+
+## Superseded 2026-12-11: where sharing is offered
+
+- **Share**, a hold-to-open tile in the menu, opens Android's share sheet; the player picks the app. The message (temporary wording): "I reached floor {best} in ONE MORE STEP! Can you climb higher?" with the selected world's best floor, or "Climb a giant tree with Choco and Boba in ONE MORE STEP!" with none, then the Play Store link. The first share of a UTC day earns 50 treats ("Treat sharing" above); nothing else is saved or sent. Not on game over or the found card (§13, §10.6).

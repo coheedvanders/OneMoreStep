@@ -7,7 +7,7 @@ import { TREATS } from '../config/treatConfig';
 import { walletShare } from '../online/online';
 import { markShareRewarded, shareRewardDue } from '../state/shareStore';
 import { addTreats } from '../state/treatStore';
-import { shareMessage } from './shareMessage';
+import { scoreMessage, shareMessage, type Score } from './shareMessage';
 
 // Google Play's rating card and Android's share sheet (owner, 2026-11-12; GAME_DESIGN §2
 // "Rating and sharing"). Only in the packaged app. Google decides whether the rating card
@@ -61,6 +61,11 @@ export async function shareClimbText(text: string, dialogTitle: string): Promise
   } catch {
     return false;
   }
+}
+
+// A finished climb's score, with the climb's own link when it has one. No treats.
+export function shareScore(score: Score, url: string = RATING.storeUrl): Promise<boolean> {
+  return shareClimbText(scoreMessage(score, RATING.score, url), RATING.score.dialogTitle);
 }
 
 // A request for treats: the link to this player's page, which also invites others to the game.

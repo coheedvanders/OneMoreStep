@@ -6,3 +6,17 @@ export function shareMessage(best: number | null, copy: { withBest: string; noBe
   const has = best !== null && Number.isInteger(best) && best > 0;
   return (has ? copy.withBest.replace('{best}', String(best)) : copy.noBest).replace('{url}', url);
 }
+
+// A finished climb (owner, 2026-12-11). `top`: it was reached, otherwise an endless climb.
+export interface Score {
+  floors: number;
+  time: string;
+  where: string;
+  top: boolean;
+}
+
+export function scoreMessage(score: Score, copy: { top: string; endless: string }, url: string): string {
+  const words = score.top ? copy.top : copy.endless;
+  // The name goes in last, so nothing in it is read as a place to fill.
+  return words.replace('{floors}', String(score.floors)).replace('{time}', score.time).replace('{url}', url).replace('{where}', () => score.where);
+}

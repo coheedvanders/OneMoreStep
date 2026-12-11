@@ -125,6 +125,8 @@ export class CustomClimbsScene extends Phaser.Scene {
 
   // data: back from a custom climb (cleared: it reached the top) or a test-play (draftId).
   create(data?: CustomReturn): void {
+    // Told once: Phaser keeps a scene's data and would hand it back on the next visit.
+    this.sys.settings.data = {};
     const copy = CUSTOM_CLIMBS.copy;
     const cfg = CUSTOM_CLIMBS.screen;
     const { text } = OPENING;
@@ -194,7 +196,7 @@ export class CustomClimbsScene extends Phaser.Scene {
       this.ready = true;
       if (data?.draftId) this.openMaker(data.draftId, data.build);
       // Back from reaching a climb's top: its page, with the rating sheet (Phase 5).
-      else if (data?.cleared && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel, true);
+      else if (data?.cleared && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel, true, data.score);
       else if (data?.open && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel);
     });
   }
@@ -412,7 +414,7 @@ export class CustomClimbsScene extends Phaser.Scene {
     );
   }
 
-  private openPage(climb: CustomClimbModel, justCleared = false): void {
+  private openPage(climb: CustomClimbModel, justCleared = false, score?: CustomReturn['score']): void {
     if (!this.ready || this.panel) return;
     const page = this.opened(
       new ClimbPage(
@@ -436,6 +438,7 @@ export class CustomClimbsScene extends Phaser.Scene {
         },
         { scene: assetUrl(this.world.tiers[Math.min(1, this.world.tiers.length - 1)].background), card: assetUrl(this.world.tiers[0].background), treat: this.textures.exists(TREAT_KEY) ? this.textures.getBase64(TREAT_KEY) : null },
         justCleared,
+        score,
       ),
     );
   }

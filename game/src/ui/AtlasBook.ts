@@ -11,6 +11,7 @@ import type { PetId } from '../pets/petIds';
 import { bakeFrames, type BakedFrames } from './bakeFrames';
 import { Celebration } from './celebration';
 import { ensureHudFont, fitWidth } from './hudFont';
+import { scorePill } from './scorePill';
 import type { ItemArt } from './itemArt';
 import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
 import { drawUltimateIcon } from './ultimateIcons';
@@ -120,6 +121,8 @@ export interface AtlasFoundInfo {
   treat: ItemArt['treat'];
   // The first time: the whole moment. Shown again (after the book): settled at once.
   celebrate: boolean;
+  // SHARE, under the card, showing the score (null: this run isn't shared).
+  share: string | null;
 }
 
 // "You obtained {world} Atlas!" with OPEN and CLOSE, after the pet finds it. Finding the
@@ -133,8 +136,9 @@ export class AtlasFoundPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly fx: Celebration;
   private ready = false; // the buttons answer once they are shown
+  private shares = false;
 
-  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, info: AtlasFoundInfo, handlers: { open(): void; close(): void }) {
+  constructor(scene: Phaser.Scene, world: WorldContent, art: BakedFrames | null, info: AtlasFoundInfo, handlers: { open(): void; close(): void; share(): void }) {
     const cfg = RUN.atlas.found;
     const copy = RUN.copy.atlas;
     ensureHudFont(scene);
@@ -174,6 +178,9 @@ export class AtlasFoundPanel {
     const open = this.button(scene, copy.open, COLORS.primary, -cfg.button.apart, cfg.buttonsDy, handlers.open);
     const close = this.button(scene, copy.close, COLORS.plain, cfg.button.apart, cfg.buttonsDy, handlers.close);
     card.add([title, unlocked, open, close]);
+    const share = info.share ? scorePill(scene, info.share, h / 2 + 62, () => this.ready && handlers.share()) : null;
+    this.shares = !!share;
+    if (share) card.add(share);
 
     const ribbonY = -h / 2 + cfg.ribbonBelowTop;
     if (!info.celebrate) {
@@ -186,6 +193,7 @@ export class AtlasFoundPanel {
     card.setScale(0.6).setAlpha(0);
     scene.tweens.add({ targets: card, scale: 1, alpha: 1, duration: 360, ease: 'Back.Out' });
     for (const o of [title, unlocked, open, close]) o.setAlpha(0);
+    share?.setAlpha(0);
     if (book) {
       const scale = book.scale;
       book.setScale(0).setAngle(-25);
@@ -196,7 +204,7 @@ export class AtlasFoundPanel {
         const m = cfg.revealMs;
         scene.tweens.add({ targets: title, alpha: 1, y: { from: cfg.titleDy + 22, to: cfg.titleDy }, duration: m, ease: 'Quad.Out' });
         scene.tweens.add({ targets: unlocked, alpha: 1, duration: m, delay: 120 });
-        scene.tweens.add({ targets: [open, close], alpha: 1, duration: m, delay: 240, onComplete: () => (this.ready = true) });
+        scene.tweens.add({ targets: share ? [open, close, share] : [open, close], alpha: 1, duration: m, delay: 240, onComplete: () => (this.ready = true) });
         scene.tweens.add({ targets: open, scale: 1.06, duration: 620, delay: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }),
     );
@@ -217,8 +225,9 @@ export class AtlasFoundPanel {
   layout(width: number, height: number): void {
     // Shrunk to fit a short or narrow screen, centred a little high (the pet stands on top).
     const { width: w, height: h } = RUN.atlas.found.card;
-    const s = Math.min(1, (width - 40) / w, (height - 160) / (h + 140));
-    this.root.setScale(s).setPosition(width / 2, height * 0.5 + 30 * s);
+    const under = this.shares ? 100 : 0;
+    const s = Math.min(1, (width - 40) / w, (height - 160) / (h + 140 + under));
+    this.root.setScale(s).setPosition(width / 2, height * 0.5 + (30 - under / 2) * s);
   }
 
   destroy(): void {

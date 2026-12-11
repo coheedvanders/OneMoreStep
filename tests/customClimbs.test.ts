@@ -10,7 +10,7 @@ import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
 import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
-import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave } from '../game/src/custom/editClimb.ts';
+import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave, setTrunk, setDanger } from '../game/src/custom/editClimb.ts';
 import { planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
@@ -321,4 +321,17 @@ test('a platform’s card changes its kind, behaviour and travel', () => {
   const leaf = setKind(toggleMushroom(climb, 0, 180), 0, 'leaf');
   assert.equal(first(leaf).kind, 'leaf');
   assert.equal(first(leaf).mushroom, undefined);
+});
+
+test('a trunk’s and a danger’s card keep them against the wall and change what sets them off', () => {
+  const climb = { version: 1, world: 'the-sprout-trail', id: 'custom', name: '', seed: 0, plan: [], platforms: [], walls: [{ faceX: 60, faceDir: 1, bottomH: 100, topH: 540 }], dangers: [{ kind: 'pusher-blocker', side: 'left', h: 300, trigger: { on: 'passed' }, generated: true }] } as unknown as Climb;
+  const core = 0.2;
+
+  const moved = setTrunk(climb, 0, { side: 'right', height: 5000, bury: 0.5 }, core).walls[0];
+  assert.equal(moved.faceDir, -1);
+  assert.equal(moved.topH - moved.bottomH, 1200);
+  assert.equal(moved.faceX, 720 - 120);
+
+  const pusher = setDanger(climb, 0, { side: 'right', h: 10, trigger: { on: 'visible', seconds: 3 } }).dangers![0];
+  assert.deepEqual(pusher, { kind: 'pusher-blocker', side: 'right', h: 60, trigger: { on: 'visible', seconds: 3 } });
 });
