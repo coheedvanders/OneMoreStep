@@ -12,6 +12,9 @@ Welcome to ONE MORE STEP! Help a small pet climb a giant magical tree, one jump 
 - Two pets to play as: Boba and Choco, each with a skill and an ultimate of their own.
 - Atlas: climb to find the book and read its story, and race your best time.
 - Endless: see how many floors you can climb.
+- Challenge: build your own climb, share it with a code, and play and rate other players' climbs.
+- Help: can't reach the atlas? Ask for help, or help another climber.
 - Leaderboards: an Atlas and an Endless board for each world.
-- Profile: choose your name, picture, country and a message for the leaderboards.
-- Treats, a shop for the climb, and friendly characters along the trail.
+- Profile: choose your name, picture, country and a message for the leaderboards, and keep a recovery code to get your account back.
+- Treats: spend them at the shop on the climb, or send some to a friend.
+- Friendly characters along the trail.

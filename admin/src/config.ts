@@ -8,7 +8,7 @@ export const ADMIN = {
   port: 4175,
   stages: {
     dev: { label: 'dev', baseUrl: 'https://x9xx53dhmg.execute-api.ap-southeast-1.amazonaws.com/dev-v1' },
-    prod: { label: 'PROD (real players)', baseUrl: 'https://6j0m247bmd.execute-api.ap-southeast-1.amazonaws.com/prod-v1' },
+    prod: { label: 'PROD (real players)', baseUrl: 'https://8auqe69jw3.execute-api.ap-southeast-1.amazonaws.com/prod-v1' },
   } satisfies Record<StageId, { label: string; baseUrl: string }>,
   defaultStage: 'dev' as StageId,
   defaultActor: 'owner',

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ADMIN } from '../admin/src/config.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PROD = { guest: 'https://a5be5zymx3.execute-api.ap-southeast-1.amazonaws.com/prod-v1', operation: 'https://w6elr8oom3.execute-api.ap-southeast-1.amazonaws.com/prod-v1' };
+const PROD = { guest: 'https://t8w2fvm5y0.execute-api.ap-southeast-1.amazonaws.com/prod-v1', operation: 'https://wjkfgd2e12.execute-api.ap-southeast-1.amazonaws.com/prod-v1' };
 const DEV_HOSTS = ['hkzbd9mef5', 'o28dw22dq1'];
 
 function envFile(name: string): Record<string, string> {
@@ -47,7 +47,7 @@ test('the release file is in git, and other env files stay out', () => {
 });
 
 test('the admin app names the same stage: prod-v1', () => {
-  assert.equal(ADMIN.stages.prod.baseUrl, 'https://6j0m247bmd.execute-api.ap-southeast-1.amazonaws.com/prod-v1');
+  assert.equal(ADMIN.stages.prod.baseUrl, 'https://8auqe69jw3.execute-api.ap-southeast-1.amazonaws.com/prod-v1');
 });
 
 test('a release build talks to prod and has no dev address in it', () => {

@@ -14,7 +14,9 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | Internal test live, installed from Play and played on a phone | Done |
 | Closed test set up; submitted to the Testers Community service | Done (owner); Google's approval not confirmed here |
 | 12 testers for 14 days | Done (owner, 2026-12-11) |
-| Production access, publish | Next. The prod servers were removed on 2026-12-11: recreate them, put their addresses in `game/.env.release` and upload a new version first |
+| Production access | Applied (owner, 2026-12-11); waiting for Google |
+| Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
+| New version, 3 (1.0) | Ready to build and upload (2026-12-12) |
 | Real ads | After publishing |
 
 ## Commands
@@ -72,6 +74,16 @@ Run this in your own terminal, because it asks for the password with hidden typi
 
 ```bash
 npm run android:release
+```
+
+On the PC set up on 2026-12-10, run these first, in the same window:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
+```
+
+```powershell
+$env:JAVA_TOOL_OPTIONS = '-Djdk.net.unixdomain.tmpdir=C:/Android/tmp'
 ```
 
 ### 3. Read the checks
