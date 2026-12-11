@@ -2,12 +2,14 @@
 #
 # DRAFT, never run. Written on Windows with no Mac, so the Xcode steps are unverified: the first
 # run is the test. macOS minutes are billed 10x on a private repo, so every job has a timeout
-# and nothing runs by itself.
+# and nothing runs by itself. No Linux precheck job (owner, 2026-12-12): a failed build here
+# costs macOS minutes.
 #
 # Stage "bootstrap": makes game/ios with `cap add ios` and uploads it as an artifact. Download
 #   it, put it in game/ios, add @capacitor/ios 8.6.0 to game/package.json (exact version) and
 #   commit both. Once.
-# Stage "simulator": builds game/ios for the iOS Simulator, launches it, takes screenshots.
+# Stage "simulator": builds game/ios for the iOS Simulator, launches it on an iPhone and an iPad
+#   simulator (owner, 2026-12-12: iPhone and iPad), takes screenshots.
 #   Needs game/ios committed.
 name: iOS (manual)
 
@@ -30,22 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Cheap checks on Linux first, so a broken build never spends macOS minutes.
-  precheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-
   bootstrap:
-    needs: precheck
     if: ${{ inputs.stage == 'bootstrap' }}
     runs-on: macos-latest
     timeout-minutes: 25
@@ -74,7 +61,6 @@ jobs:
           retention-days: 7
 
   simulator:
-    needs: precheck
     if: ${{ inputs.stage == 'simulator' }}
     runs-on: macos-latest
     timeout-minutes: 30
@@ -99,21 +85,31 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
-      - name: Launch in a Pro Max simulator and take screenshots
+      - name: Launch in an iPhone and an iPad simulator and take screenshots
         run: |
-          UDID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro Max' | head -1 | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')
-          test -n "$UDID" || (xcrun simctl list devices available && echo "No Pro Max simulator on this image." && exit 1)
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
           APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name 'App.app' -maxdepth 3 | head -1)
-          xcrun simctl install "$UDID" "$APP"
+          test -n "$APP" || { echo "No App.app was built."; exit 1; }
           mkdir -p "$RUNNER_TEMP/shots"
-          xcrun simctl launch "$UDID" com.onemorestepatlas.game
-          for n in 1 2 3 4; do
-            sleep 12
-            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/sim-$n.png"
-          done
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' > "$RUNNER_TEMP/shots/app-log.txt" || true
+          shoot() {
+            NAME="$1"; PATTERN="$2"; FALLBACK="$3"
+            LIST=$(xcrun simctl list devices available)
+            UDID=$(echo "$LIST" | grep -E "$PATTERN" | head -1 | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)
+            [ -n "$UDID" ] || UDID=$(echo "$LIST" | grep -E "$FALLBACK" | head -1 | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)
+            if [ -z "$UDID" ]; then echo "No $NAME simulator on this image:"; echo "$LIST"; return 1; fi
+            echo "$NAME simulator $UDID"
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl launch "$UDID" com.onemorestepatlas.game
+            for n in 1 2 3 4; do
+              sleep 12
+              xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/$NAME-$n.png"
+            done
+            xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "App"' > "$RUNNER_TEMP/shots/$NAME-log.txt" || true
+            xcrun simctl shutdown "$UDID" || true
+          }
+          shoot iphone 'iPhone .*Pro Max' 'iPhone'
+          shoot ipad 'iPad.*13-inch' 'iPad'
           echo "SHOTS=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:

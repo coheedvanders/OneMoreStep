@@ -124,12 +124,12 @@ This is D3, the most consequential decision.
 
 ### 6.1 What the workflow would be
 
-A file `.github/workflows/ios.yml`: **drafted 2026-12-12, never run, not committed** (YAML parses; the Xcode steps are unverified, so the first run is the test). It has `precheck` (Linux: build and tests), `bootstrap` and `simulator`; the `testflight` job is not written yet. **Manual trigger only** (`workflow_dispatch`), so it never spends minutes by itself and never runs on someone else's pull request; every job has a timeout. The actions are pinned by version tag (`@v4`), not yet by commit hash: pin them before any secret is added. [CODE]
+A file `.github/workflows/ios.yml`: **drafted 2026-12-12, never run, not committed** (YAML parses; the Xcode steps are unverified, so the first run is the test). It has `bootstrap` and `simulator`; the `testflight` job is not written yet. The Linux `precheck` job was removed at the owner's request (2026-12-12), so a failing build costs macOS minutes; the owner also left the GitHub spending limit unset for now. **Manual trigger only** (`workflow_dispatch`), so it never spends minutes by itself and never runs on someone else's pull request; every job has a timeout. The actions are pinned by version tag (`@v4`), not yet by commit hash: pin them before any secret is added. [CODE]
 
 | Job | Does | Secrets | When |
 |---|---|---|---|
 | `bootstrap` (once) | `cap add ios`, upload `game/ios/` | none | first run only |
-| `simulator` | `npm ci`, `npm run build` (dev API), `cap sync ios`, `xcodebuild` for the iOS Simulator, boot a simulator, install, launch, take screenshots (`xcrun simctl io screenshot`), upload them | none | step 4, repeatable |
+| `simulator` | `npm ci`, `npm run build` (dev API), `cap sync ios`, `xcodebuild` for the iOS Simulator, boot an iPhone Pro Max and an iPad 13-inch simulator in turn (D4), install, launch, take screenshots of each (`xcrun simctl io screenshot`), upload them | none | step 4, repeatable |
 | `testflight` | `npm ci`, `npm run build:release` or the dev build (D7), `cap sync ios`, copy icons, set build number, archive, sign, export `.ipa`, run `ios:check-release`, upload to App Store Connect | `ios-release` environment, owner approval | step 6 |
 
 Guards: pin each GitHub action to a commit (only GitHub's own `actions/*` where possible); use no third-party action that sees the secrets unless the owner agrees; secrets never printed; the environment needs the owner's approval; logs reviewed for leaks. **The prod API URLs are public; the AdMob real IDs are never in the workflow.**
@@ -242,14 +242,14 @@ Apple asks per data type: collected or not, **linked to the user's identity**, *
 | # | Question | Recommendation |
 |---|---|---|
 | **D1** | Enrol as an **individual** or an **organization**? | Individual, as on Play (MigsLab). Organization only if there is a legal entity and a D-U-N-S number. |
-| **D2** | Which **bundle ID**? Permanent. | `com.onemorestepatlas.game`, the same as Android. |
-| **D3** | **Kids Category or not, and do ads ship on iOS v1?** A: Kids Category, no ads. B: general category, child-directed ads as on Android. C: general category, **no ads in v1**, add them in an update after approval. | **C.** It matches Android's "real ads after publishing", removes the biggest review risk and the AdMob plist, `SKAdNetwork` and label work from the first review, and keeps the Kids Category open for later. Note: the AdMob plugin stays linked even if unused; its manifest and label impact need a check. |
-| **D4** | **iPhone only, or iPhone and iPad?** | iPhone only for v1 (no iPad screenshots, no iPad layout testing; an iPhone app still runs on iPad in a smaller window). |
-| **D5** | **Universal links** or only the `onemorestep://` scheme for shared links? | Scheme only for now (parity with Android). Universal links later. |
+| **D2** | Which **bundle ID**? Permanent. | **Decided (owner, 2026-12-12): `com.onemorestepatlas.game`**, the same as Android. |
+| **D3** | **Kids Category or not, and do ads ship on iOS v1?** | **Decided (owner, 2026-12-12): ads on.** So: general category, **not** the Kids Category; child-directed AdMob requests, no ATT, no advertising ID, G content rating, as on Android. Apple may still read the app as children-directed (5.1.4, 1.3): the review risk stays and is in §8. Needs iOS AdMob app and ad units (owner action), Google's iOS test IDs while testing, `GADApplicationIdentifier`, `SKAdNetworkItems`, and the ad rows in the label (§7.3). EU/UK/Switzerland stay out of v1, as on Android (D14). |
+| **D4** | **iPhone only, or iPhone and iPad?** | **Decided (owner, 2026-12-12): iPhone and iPad.** Consequences: iPad screenshots (13-inch, e.g. 2064 × 2752); `UIRequiresFullScreen` true so portrait-only is allowed; the portrait 720 × 1280 game gets side bars or extra width on a 4:3 screen (`Phaser.Scale.EXPAND`) and the banner on iPad needs a check; **App Review often tests on an iPad**, and the owner has no iPad here, so the simulator job also runs an iPad simulator and the owner looks at its screenshots before every submission. |
+| **D5** | **Universal links** or only the `onemorestep://` scheme for shared links? | **Decided (owner, 2026-12-12): the scheme only** (my recommendation); universal links later. |
 | **D6** | **Signing:** cloud-managed through the API key, or a stored certificate and profile? | The API key with cloud-managed signing. |
 | **D7** | Do the **first TestFlight builds** use the **dev** or the **prod** API? | Dev first (needs CORS on dev), then a prod release candidate. The Play version writes real data to prod; do the same only once. |
 | **D8** | **Where to build?** | GitHub runner (the owner's choice), plus a one-off rented Mac session if CI cannot explain a problem. |
-| **D9** | **Is there an iPhone to test on** (the owner's, a friend's or a family member's)? If not, TestFlight cannot be tested at all, and the first real device test would be the review itself. | Borrow one for the internal TestFlight round. Do not submit blind. |
+| **D9** | **Is there an iPhone to test on?** | **Yes (owner, 2026-12-12).** TestFlight installs over the internet through the TestFlight app: no cable, no Mac. The iPhone must run iOS 15 or later (Capacitor 8) and its Apple ID must be an App Store Connect user for internal testing. No iPad to test on (see D4). |
 | **D10** | The App Store **name** and subtitle. | "One More Step: Atlas" if free; the owner writes the rest. |
 | **D11** | **Launch screen and status bar:** plain `#1d3a2b` and hidden status bar, or something else? | Plain colour, status bar hidden in play. |
 | **D12** | **Support URL:** a new page on `migslab.com`, or the privacy page's contact section? | A short support page with an email, linked from the privacy page. |
