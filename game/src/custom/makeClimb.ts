@@ -9,6 +9,7 @@ import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import type { WorldTier } from '../../../shared/src/content/schema.ts';
 import { plannedTiers, planFromFloors, type Climb, type TierPlan } from '../../../shared/src/levels/climb.ts';
 import { isPusher, renumberDangers } from '../../../shared/src/levels/dangers.ts';
+import { fallLineProblems } from '../../../shared/src/levels/fallLines.ts';
 import { generateClimbPlatforms, generateRange, mulberry32 } from '../../../shared/src/levels/generator.ts';
 import type { PlacementReach, PlacementRules } from '../../../shared/src/levels/placement.ts';
 import type { ReachParams } from '../../../shared/src/levels/reach.ts';
@@ -122,7 +123,10 @@ export function regenerateFloors(climb: Climb, fromFloor: number, toFloor: numbe
   const dangers = (climb.dangers ?? [])
     .filter((d) => !(isPusher(d) && inBand(guards(d.h))))
     .map((d) => (isPusher(d) && guards(d.h) > oldTopH ? { ...d, h: d.h + delta } : d));
-  return { ...climb, platforms, walls, treats, dangers: [...renumberDangers(dangers, (n) => (n < from ? n : n > to ? n + grown : null)), ...made.dangers] };
+  // A line above the stretch moves with the floors; one inside keeps its share of the way up.
+  const stretch = (h: number) => (h > oldTopH ? h + delta : h > belowH ? Math.round(belowH + ((h - belowH) * (oldTopH + delta - belowH)) / (oldTopH - belowH || 1)) : h);
+  const fallLines = climb.fallLines?.map((line) => ({ ...line, h: stretch(line.h) }));
+  return { ...climb, platforms, walls, treats, ...(fallLines ? { fallLines } : {}), dangers: [...renumberDangers(dangers, (n) => (n < from ? n : n > to ? n + grown : null)), ...made.dangers] };
 }
 
 // The API's format rules for a custom climb (api-contract.md "Custom climbs"), checked before
@@ -136,6 +140,7 @@ export function uploadProblems(climb: Climb, baseWorldId: string): string[] {
   if (climb.platforms.length < CUSTOM_CLIMBS.minFloors || climb.platforms.length > CUSTOM_CLIMBS.maxFloors) problems.push('50 to 500 platforms');
   const finite = (n: unknown, max: number) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= max;
   if (climb.platforms.some((p) => !['standard', 'leaf', 'mover'].includes(p.kind) || !finite(p.left, width) || !finite(p.right, width) || !finite(p.h, Number.MAX_VALUE))) problems.push('a platform’s kind or position');
+  if (fallLineProblems(climb.fallLines ?? []).length) problems.push('the falling lines');
   if ((climb.dangers ?? []).some((d) => !['punisher', 'chaser', 'pusher-blocker'].includes(d.kind))) problems.push('a danger’s kind');
   if ((climb.texts ?? []).some((t) => !phraseText(t.text))) problems.push('a text must be a phrase from the list');
   if (new TextEncoder().encode(JSON.stringify(climb)).length > 64 * 1024) problems.push('over 64 KB');

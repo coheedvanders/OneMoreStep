@@ -10,7 +10,7 @@ import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
 import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
-import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave, setTrunk, setDanger } from '../game/src/custom/editClimb.ts';
+import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, layoutKey as keyOf } from '../game/src/custom/editClimb.ts';
 import { planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
@@ -334,4 +334,20 @@ test('a trunk’s and a danger’s card keep them against the wall and change wh
 
   const pusher = setDanger(climb, 0, { side: 'right', h: 10, trigger: { on: 'visible', seconds: 3 } }).dangers![0];
   assert.deepEqual(pusher, { kind: 'pusher-blocker', side: 'right', h: 60, trigger: { on: 'visible', seconds: 3 } });
+});
+
+test('the falling lines keep their order, count as a change, and a start takes its stop', () => {
+  const climb = { version: 1, world: 'the-sprout-trail', id: 'custom', name: '', seed: 0, plan: [], platforms: [], walls: [] } as unknown as Climb;
+  assert.equal(addFallLine(climb, 'stop', 500).problem, 'needStart');
+
+  const started = addFallLine(climb, 'start', 400).climb;
+  const both = addFallLine(started, 'stop', 900).climb;
+  assert.deepEqual(both.fallLines, [{ kind: 'start', h: 400 }, { kind: 'stop', h: 900 }]);
+  assert.notEqual(keyOf(both), keyOf(climb));
+  assert.equal(moveFallLine(both, 1, 100).problem, 'order');
+  assert.equal(moveFallLine(both, 1, 700).climb.fallLines![1].h, 700);
+
+  const gone = removeFallLine(both, 0);
+  assert.equal(gone.fallLines, undefined);
+  assert.equal(keyOf(gone), keyOf(climb));
 });

@@ -8,13 +8,14 @@ import { mushroomWidth, type ReachParams } from '../../../shared/src/levels/reac
 import { DANGER_TRIGGERS, dangerSpot, isPusher, pusherArmLength, type DangerKind } from '../../../shared/src/levels/dangers';
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
+import type { FallLineKind } from '../../../shared/src/levels/fallLines';
 import { adsEnabled } from '../ads/ads';
 import { assetUrl } from '../content/content';
 import { splitFloors, totalFloors } from '../custom/makeClimb';
 import { HOME } from '../config/homeConfig';
 import { noteTour, tourSeen } from '../state/homeStore';
 import { panelGuide } from './panelGuide';
-import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, setTrunk, setDanger, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
+import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
 import { el } from './OnlinePanel';
 
 // The maker's builder (owner, 2026-12-11: "they should be able to edit the build", the World
@@ -43,10 +44,13 @@ export interface BuilderOptions {
   onDone(): void;
 }
 
-type Tool = NewPlatform | 'mushroom' | 'wall' | 'treat' | 'ruler' | 'text' | DangerKind;
+type FallTool = 'fallStart' | 'fallStop';
+type Tool = NewPlatform | 'mushroom' | 'wall' | 'treat' | 'ruler' | 'text' | FallTool | DangerKind;
 type Measured = { type: 'platform' | 'wall'; index: number };
-type Picked = { type: 'platform' | 'wall' | 'treat' | 'danger'; index: number };
+type Picked = { type: 'platform' | 'wall' | 'treat' | 'danger' | 'line'; index: number };
 
+const FALL_TOOLS: Record<FallTool, FallLineKind> = { fallStart: 'start', fallStop: 'stop' };
+const isFallTool = (tool: string | null): tool is FallTool => tool === 'fallStart' || tool === 'fallStop';
 const PIECES: readonly Tool[] = ['standard', 'mover', 'leaf', 'mushroom', 'wall', 'treat'];
 // The ruler comes after the dangers.
 const DANGER_KINDS: readonly DangerKind[] = ['punisher', 'chaser', 'pusher-blocker'];
@@ -94,6 +98,12 @@ const STYLE = `
 .climb-builder .cb-props .cb-row button { min-width: 0; min-height: 44px; padding: 4px 6px; font-size: 14px; }
 .climb-builder .cb-props .cb-row b { min-width: 52px; text-align: center; }
 .climb-builder .cb-item.broken { opacity: 0.55; }
+.climb-builder .cb-line { display: flex; align-items: center; justify-content: center; --line: #d9533c; }
+.climb-builder .cb-line.stop { --line: #2f8f55; }
+.climb-builder .cb-line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 4px dashed var(--line); }
+.climb-builder .cb-line span { position: relative; padding: 1px 8px; border-radius: 10px; background: var(--line); color: #fff; font-size: 11px; font-weight: 800; pointer-events: none; }
+.climb-builder .cb-tools i.cb-line-icon::before { content: ''; position: absolute; left: 2px; right: 2px; top: 13px; border-top: 4px dashed #d9533c; }
+.climb-builder .cb-tools i.cb-line-icon.stop::before { border-top-color: #2f8f55; }
 .climb-builder .cb-socket { position: absolute; top: 0; box-sizing: border-box; background: #8d8576; border: 2px solid #5b5246; border-radius: 6px; pointer-events: none; }
 .climb-builder .cb-item.broken::after { content: '⚠️'; position: absolute; right: -4px; top: -4px; font-size: 16px; }
 .climb-builder .cb-art { position: absolute; background-repeat: no-repeat; pointer-events: none; }
@@ -103,7 +113,7 @@ const STYLE = `
 .climb-builder .cb-pick { position: absolute; left: 0; right: 0; top: 0; z-index: 7; display: flex; gap: 8px; padding: 6px 8px; justify-content: center; background: rgba(253, 233, 174, 0.96); }
 .climb-builder .cb-pick button { flex: 1; background: #fff; }
 .climb-builder .cb-pick button.cb-remove { background: #b4472f; color: #fff; }
-.climb-builder .cb-tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 0 6px 6px; }
+.climb-builder .cb-tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 6px 6px; }
 .climb-builder .cb-tools button.danger-tool { background: #f6d9cc; }
 .climb-builder .cb-tools button.danger-tool.on { background: #fff7d6; }
 .climb-builder .cb-tools button { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; min-height: 56px; font-size: 12px; border: 3px solid transparent; }
@@ -665,6 +675,25 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       return { title: isPusher(d) ? copy.tools[d.kind] : copy.by(copy.tools[d.kind], d.platform) };
     });
 
+  const moveLine = (index: number, h: number) => {
+    const moved = moveFallLine(climb, index, h);
+    if (moved.problem) warning = copy.lineProblems[moved.problem];
+    else change(moved.climb);
+  };
+
+  const askLine = (first: number) =>
+    openCard('line', first, ({ index, steps, act }) => {
+      const line = climb.fallLines?.[index];
+      if (!line) return null;
+      const { trunkStep } = CUSTOM_CLIMBS.builder;
+      const set = (h: number) => {
+        const moved = moveFallLine(climb, index, h);
+        if (!moved.problem) act(moved.climb, moved.index);
+      };
+      steps(copy.danger.height, line.h, () => set(line.h - trunkStep), () => set(line.h + trunkStep), ['▼', '▲']);
+      return { title: copy.tools[line.kind === 'start' ? 'fallStart' : 'fallStop'] };
+    });
+
   const isPicked = (type: Picked['type'], index: number) => picked?.type === type && picked.index === index;
 
   function drawStage(): void {
@@ -672,7 +701,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     const a = arts;
     const k = scale();
     const fromBottom = stage.offsetHeight ? stage.offsetHeight - scroller.scrollTop : null;
-    const highest = Math.max(0, ...climb.platforms.map((p) => p.h), ...climb.walls.map((w) => w.topH));
+    const highest = Math.max(0, ...climb.platforms.map((p) => p.h), ...climb.walls.map((w) => w.topH), ...(climb.fallLines ?? []).map((l) => l.h));
     top = highest + SKY;
     const nodes: HTMLElement[] = [];
     const ground = el('div', 'cb-ground');
@@ -842,6 +871,17 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       node.style.height = `${(toH - fromH) * k}px`;
       nodes.unshift(node);
     };
+    // The falling lines, across the whole width.
+    (climb.fallLines ?? []).forEach((line, i) => {
+      const half = 22;
+      const node = el('div', `cb-item cb-line ${line.kind}${isPicked('line', i) ? ' on' : ''}`);
+      put(node, 0, line.h + half, WORLD_WIDTH, half * 2);
+      node.append(el('span', '', copy.lineLabels[line.kind]));
+      node.addEventListener('click', (e) => e.stopPropagation());
+      movable(node, { type: 'line', index: i }, (_dx, dh) => moveLine(i, line.h + dh));
+      nodes.push(node);
+    });
+
     // The picked piece's ⚙: above a platform or danger, and half way up a trunk (it is tall).
     const mine = picked && picked.type !== 'treat' ? picked : null;
     const chosen = mine && nodes.find((node) => node.classList.contains('on'));
@@ -857,7 +897,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       cog.style.top = `${Math.max(2, wallAt)}px`;
       cog.addEventListener('click', (e) => {
         e.stopPropagation();
-        (mine.type === 'platform' ? askPlatform : mine.type === 'wall' ? askTrunk : askDanger)(mine.index);
+        (mine.type === 'platform' ? askPlatform : mine.type === 'wall' ? askTrunk : mine.type === 'line' ? askLine : askDanger)(mine.index);
       });
       nodes.push(cog);
     }
@@ -903,6 +943,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         if (mine.type === 'wall') change(removeWall(climb, mine.index));
         else if (mine.type === 'treat') change(removeTreat(climb, mine.index));
         else if (mine.type === 'danger') change(removeDanger(climb, mine.index));
+        else if (mine.type === 'line') change(removeFallLine(climb, mine.index));
         else {
           const next = removePlatform(climb, mine.index);
           if (next === climb) return void (warning = copy.tooFew(CUSTOM_CLIMBS.minFloors));
@@ -941,7 +982,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     const cleared = made && options.clearedKey === layoutKey(climb);
     const bad = treatBreaks(climb).length ? copy.hintTreats : '';
     const placing = tool === 'treat' || mine?.type === 'treat';
-    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? `${copy.hintText} · ${copy.reviewNote}` : placing ? copy.hintTreat : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool ? copy.hintPlace : mine ? copy.hintPicked : bad || (cleared ? copy.hintCleared : copy.hint));
+    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? `${copy.hintText} · ${copy.reviewNote}` : placing ? copy.hintTreat : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool === 'fallStart' ? copy.hintFallStart : tool === 'fallStop' ? copy.hintFallStop : tool ? copy.hintPlace : mine ? copy.hintPicked : bad || (cleared ? copy.hintCleared : copy.hint));
     hint.className = `cb-hint${warning || (bad && !tool && !mine) ? ' bad' : cleared && !tool && !mine ? ' good' : ''}`;
   }
 
@@ -962,6 +1003,11 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       else change(added.climb);
     } else if (tool === 'wall') change(addWall(climb, x, h, core()).climb);
     else if (tool === 'pusher-blocker') change(addPusher(climb, x, h));
+    else if (isFallTool(tool)) {
+      const added = addFallLine(climb, FALL_TOOLS[tool], h);
+      if (added.problem) warning = copy.lineProblems[added.problem];
+      else change(added.climb);
+    }
     else if (tool === 'treat') {
       const why = treatProblem(climb, h);
       if (why) warning = sayTreat(why);
@@ -1058,13 +1104,15 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       anchor: { ...anchor, box: (art.sideAnchor ?? art.standard).bbox },
     };
     dangersHere.forEach((kind, i) => (arts![kind] = { ...dangers[i], box: dangerArt[kind]!.box }));
-    for (const kind of [...PIECES, ...dangersHere, 'text' as const, 'ruler' as const]) {
+    for (const kind of [...PIECES, ...dangersHere, 'fallStart' as const, 'fallStop' as const, 'text' as const, 'ruler' as const]) {
       const button = el('button', isDanger(kind) ? 'danger-tool' : '');
       button.dataset.tool = kind;
       const icon = el('i');
       if (kind === 'ruler' || kind === 'text') {
         icon.textContent = kind === 'ruler' ? '📏' : '💬';
         icon.style.cssText = 'font-size:24px;line-height:30px;text-align:center;';
+      } else if (isFallTool(kind)) {
+        icon.className = `cb-line-icon ${FALL_TOOLS[kind]}`;
       } else if (kind === 'treat') {
         if (options.treatIcon) icon.style.cssText = `background:url("${options.treatIcon}") center/contain no-repeat;`;
       } else {

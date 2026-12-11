@@ -4,6 +4,7 @@
 // Platforms stay numbered from the bottom up, and the stages and dangers follow the numbers.
 // No Phaser and no storage, so it can be unit-tested (tests/customClimbs.test.ts).
 import { WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type TierPlan } from '../../../shared/src/levels/climb.ts';
+import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from '../../../shared/src/levels/fallLines.ts';
 import { isPusher, renumberDangers, type ClimbDanger, type DangerSide, type DangerTrigger, type PlatformDangerKind } from '../../../shared/src/levels/dangers.ts';
 import { DANGERS } from '../../../shared/src/config/dangerConfig.ts';
 import { anchoredFace, anchorWallAt, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor.ts';
@@ -25,7 +26,8 @@ const sweep = (s: { left: number; right: number }) => {
 
 // What a layout is (its name aside), for telling whether it has changed since it was cleared.
 export function layoutKey(climb: Climb): string {
-  const text = JSON.stringify([climb.platforms, climb.walls, climb.treats ?? [], climb.dangers ?? []]);
+  // The lines only when there are some, so layouts cleared before they existed stay cleared.
+  const text = JSON.stringify([climb.platforms, climb.walls, climb.treats ?? [], climb.dangers ?? [], ...(climb.fallLines?.length ? [climb.fallLines] : [])]);
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   return `${(hash >>> 0).toString(36)}-${text.length}`;
@@ -247,6 +249,42 @@ export function setDanger(climb: Climb, index: number, change: { side?: DangerSi
   return { ...climb, dangers: climb.dangers!.map((d, i) => (i === index ? next : d)) };
 }
 
+// ---- The falling lines (as the World Builder's: from the bottom up start, stop, start, stop…) ----
+
+export type LineProblem = 'needStart' | 'order';
+
+// The climb with these lines, and where `line` is among them; unchanged when they break the order.
+function withLines(climb: Climb, lines: FallLine[], line: FallLine): { climb: Climb; index: number; problem: LineProblem | null } {
+  const problem: LineProblem | null = !lines.some((l) => l.kind === 'start') ? 'needStart' : fallLineProblems(lines).length ? 'order' : null;
+  if (problem) return { climb, index: -1, problem };
+  const sorted = sortedLines(lines);
+  return { climb: { ...climb, fallLines: sorted }, index: sorted.indexOf(line), problem };
+}
+
+const lineHeight = (h: number) => Math.round(Math.max(CUSTOM_CLIMBS.builder.minHeight, h));
+
+export function addFallLine(climb: Climb, kind: FallLineKind, h: number) {
+  const line: FallLine = { kind, h: lineHeight(h) };
+  return withLines(climb, [...(climb.fallLines ?? []), line], line);
+}
+
+export function moveFallLine(climb: Climb, index: number, h: number) {
+  const lines = climb.fallLines ?? [];
+  if (!lines[index]) return { climb, index: -1, problem: null };
+  const line: FallLine = { ...lines[index], h: lineHeight(h) };
+  return withLines(climb, lines.map((l, i) => (i === index ? line : l)), line);
+}
+
+// A start takes the stop above it too (a stop needs its start).
+export function removeFallLine(climb: Climb, index: number): Climb {
+  const lines = climb.fallLines ?? [];
+  if (!lines[index]) return climb;
+  const paired = lines[index].kind === 'start' && lines[index + 1]?.kind === 'stop' ? index + 1 : -1;
+  const kept = lines.filter((_, i) => i !== index && i !== paired);
+  const { fallLines: _lines, ...rest } = climb;
+  return kept.length ? { ...climb, fallLines: kept } : rest;
+}
+
 export function removeWall(climb: Climb, index: number): Climb {
   return { ...climb, walls: climb.walls.filter((_, i) => i !== index) };
 }
@@ -295,6 +333,13 @@ export function applyGap(climb: Climb, one: number, other: number): Climb {
     return i > top ? { x: middle(platforms[i]) - middle(old[i]), h: platforms[i].h - old[i].h } : { x: 0, h: 0 };
   };
   const margin = CUSTOM_CLIMBS.builder.treatMargin;
+  const fallLines = climb.fallLines?.map((line) => {
+    const i = placeFor(old, line.h) - 1;
+    if (i < top) return line;
+    const next = old[i + 1];
+    const h = next ? platforms[i].h + ((line.h - old[i].h) / (next.h - old[i].h || 1)) * (platforms[i + 1].h - platforms[i].h) : platforms[i].h + (line.h - old[i].h);
+    return { ...line, h: Math.round(h) };
+  });
   const walls = climb.walls.map((w) => ({ ...w, bottomH: w.bottomH + shift(w.bottomH).h, topH: w.topH + shift(w.bottomH).h }));
   const treats = (climb.treats ?? []).map((t) => {
     const by = shift(t.h);
@@ -308,7 +353,7 @@ export function applyGap(climb: Climb, one: number, other: number): Climb {
     return d.h === undefined ? d : { ...d, h: Math.round(d.h + shift(d.h).h) };
   });
   const texts = carryWords(climb, old.slice(top + 1).map((p, i) => [p, platforms[top + 1 + i]] as const));
-  return { ...climb, platforms, walls, treats, dangers, texts };
+  return { ...climb, platforms, walls, treats, ...(fallLines ? { fallLines } : {}), dangers, texts };
 }
 
 // ---- Dangers: a storm cloud or bees waiting by a platform, a pusher in a wall ----

@@ -633,3 +633,4 @@ Current decisions only, newest first; superseded rows and their history are in t
 - 2026-12-11: ⚙ on a picked platform in the builder, its properties editable; the helper's card shows once; walls made in the endless part count as floors: Implemented (card tried in the browser, the helper card on the phone, 444 tests; endless wall count not played).
 - 2026-12-11: the builder's cog on trunks and dangers too, with editable properties; the pusher drawn at its size in a run: Implemented (tried in the browser at phone width, 445 tests).
 - 2026-12-11: SHARE with the score when a climb is finished (replaces "no share on game over or the found card"); the Challenge screen no longer repeats a cleared climb's page on the next visit: Implemented.
+- 2026-12-11: Falling start / stop lines in the climb builder; a cleared trial opens on the Share it step, with a note that the climb must be finishable: Implemented.

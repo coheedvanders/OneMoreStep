@@ -492,11 +492,13 @@ export class CustomPanel {
       step(1, copy.stepName, nameLine, nameHint),
       step(2, copy.stepWho, whoCards),
       step(3, copy.stepBuild, builder, buildNote),
-      step(4, copy.stepCreate, el('div', 'small', copy.lookTitle), look, reviewNote, this.priceCard(), create, createStatus),
+      step(4, copy.stepCreate, el('div', 'maker-good', copy.shareReady), el('div', 'small', copy.lookTitle), look, reviewNote, this.priceCard(), create, createStatus),
     ];
     // One step at a time (owner, 2026-12-11): the first one not done is lit, the rest greyed
     // until it is. `follow` scrolls on to a newly lit step.
     let active = -1;
+    // The last step is taller than the screen: shown from its heading.
+    const blockFor = (i: number): ScrollLogicalPosition => (i === steps.length - 1 ? 'start' : 'center');
     const refresh = (follow = true) => {
       for (const b of [regenerate, testFrom]) b.disabled = !made;
       const topped = cleared();
@@ -516,7 +518,7 @@ export class CustomPanel {
         box.classList.toggle('locked', i > next);
         box.inert = i > next;
       });
-      if (follow && active >= 0 && next > active) steps[next].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (follow && active >= 0 && next > active) steps[next].scrollIntoView({ block: blockFor(next), behavior: 'smooth' });
       active = next;
     };
     refresh();
@@ -531,7 +533,7 @@ export class CustomPanel {
     this.panel.body.replaceChildren(...this.treatCount(), ...this.shortWarning(), ...steps, more, column(backButton, remove));
     // Opens on the lit step (a draft part made); the tour, if it runs, comes back to it.
     const toActive = () => {
-      if (active > 0) steps[active].scrollIntoView({ block: 'center' });
+      if (active > 0) steps[active].scrollIntoView({ block: blockFor(active) });
       else this.panel.body.scrollTop = 0;
     };
     toActive();
