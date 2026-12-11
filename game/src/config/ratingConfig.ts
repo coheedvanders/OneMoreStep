@@ -1,7 +1,13 @@
+import { Capacitor } from '@capacitor/core';
 // Rating and sharing the game (owner, 2026-11-12; GAME_DESIGN §2 "Rating and sharing"): the
 // menu's Rate and Share buttons and Google Play's rating card, asked once after the first
 // ATLAS FOUND!. All only in the app.
-const storeUrl = 'https://play.google.com/store/apps/details?id=com.onemorestepatlas.game';
+const playUrl = 'https://play.google.com/store/apps/details?id=com.onemorestepatlas.game';
+// TEMPORARY: the App Store ID (digits) from App Store Connect once the app record exists. Until then
+// the iOS app links to the Dex site, never to Google Play.
+const APP_STORE_ID = '';
+const iosUrl = APP_STORE_ID ? `https://apps.apple.com/app/id${APP_STORE_ID}` : 'https://onemorestep-adventurereader.pages.dev/';
+const storeUrl = Capacitor.getPlatform() === 'ios' ? iosUrl : playUrl;
 
 export const RATING = {
   // The game's Play Store page (the app id in capacitor.config.json).
