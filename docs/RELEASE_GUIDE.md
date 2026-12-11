@@ -16,7 +16,7 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | 12 testers for 14 days | Done (owner, 2026-12-11) |
 | Production access | Applied (owner, 2026-12-11); waiting for Google |
 | Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
-| New version, 3 (1.0) | Sent to closed testing (owner, 2026-12-12), in review; next: check it from Play. Use this version, not 2, for production: 2 points at the removed servers |
+| New version, 3 (1.0) | Published on closed testing (2026-12-12). The owner installed it from Play and tested profile, leaderboard, challenge, treats, help and test ads against prod: all work (reported, not seen from here). Next: production access. Use this version, not 2, for production: 2 points at the removed servers |
 | Real ads | After publishing |
 
 ## Commands
