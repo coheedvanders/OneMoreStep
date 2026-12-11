@@ -14,9 +14,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_ID = 'com.onemorestepatlas.game';
 const IOS = join(ROOT, 'game/ios/App');
-// Google's public iOS test banner unit; the owner's AdMob publisher ID must not appear while ads are in test mode.
+// Google's public iOS test banner unit. The owner's own unit IDs are in the bundle too (adConfig.ts keeps both sets), so the test one being there only shows the test set exists; adConfig's `testing` flag is what picks it.
 const TEST_AD_BANNER = 'ca-app-pub-3940256099942544/2934735716';
-const OWNER_PUBLISHER = 'ca-app-pub-4416480215780062';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
@@ -132,7 +131,7 @@ function checkIpa(ipa) {
     }
     const hooks = ['__game', '__climb', '__online', '__playground'].filter((hook) => game.includes(hook));
     check('Dev tools compiled out', hooks.length === 0, hooks.join(', '));
-    check('Test ad units only (ads are in test mode)', game.includes(TEST_AD_BANNER) && !game.includes(OWNER_PUBLISHER));
+    check('Google\'s iOS test ad units are in the game', game.includes(TEST_AD_BANNER));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

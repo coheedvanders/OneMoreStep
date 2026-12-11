@@ -14,15 +14,19 @@ const OWNER_IDS = {
   video: 'ca-app-pub-4416480215780062/5376050290',
   dailyGift: 'ca-app-pub-4416480215780062/5671563764',
 };
-// iOS has its own AdMob app and ad units (owner, 2026-12-12: ads on). Google's public iOS test units
-// while `testing`; the owner's iOS units don't exist yet, so they are empty and a live iOS build
-// without them shows no ads rather than test ads.
+// iOS has its own AdMob app and ad units (owner, 2026-12-12: ads on): Google's public iOS test units
+// while `testing`. Going live on iOS also needs the iOS app ID (ca-app-pub-...~...) in Info.plist's
+// GADApplicationIdentifier, which still holds Google's sample app ID: change both together.
 const IOS_TEST_IDS = {
   banner: 'ca-app-pub-3940256099942544/2934735716',
   video: 'ca-app-pub-3940256099942544/4411468910',
   dailyGift: 'ca-app-pub-3940256099942544/1712485313',
 };
-const IOS_OWNER_IDS = { banner: '', video: '', dailyGift: '' };
+const IOS_OWNER_IDS = {
+  banner: 'ca-app-pub-4416480215780062/2257030926',
+  video: 'ca-app-pub-4416480215780062/9943949255',
+  dailyGift: 'ca-app-pub-4416480215780062/8713086075',
+};
 const ios = Capacitor.getPlatform() === 'ios';
 const testing = true;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
