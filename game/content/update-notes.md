@@ -18,3 +18,4 @@ Welcome to ONE MORE STEP! Help a small pet climb a giant magical tree, one jump 
 - Profile: choose your name, picture, country and a message for the leaderboards, and keep a recovery code to get your account back.
 - Treats: spend them at the shop on the climb, or send some to a friend.
 - Friendly characters along the trail.
+- Ads: in the EU, UK and Switzerland the game first asks about ads. Say no and you still play the offline Atlas climb with Boba or Choco, with no ads and nothing sent online. You can change your mind under More, Ad choices.

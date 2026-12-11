@@ -16,6 +16,7 @@ import type { ItemArt } from './itemArt';
 import { preparePreviews, previewTexture, type AtlasPage } from './atlasPreviews';
 import { drawUltimateIcon } from './ultimateIcons';
 import { StoryReader } from './StoryReader';
+import { allows } from '../state/limitedPlay';
 
 // The world's atlas (owner, 2026-10-26): the book found at the top of an atlas climb,
 // and opened from there or later from the run's menu (Open atlas). The art is the
@@ -345,7 +346,8 @@ export class AtlasBook {
       l.add(s.add.text(0, 0, copy.contentsHeading, inkStyle(28, book.faded, 'italic')).setOrigin(0.5), middle, top + 134);
       // Story opens the world's manga when it has one (owner, 2026-10-27; world.json
       // `atlas.story`); Story without one is still to come.
-      const story = this.world.atlas?.story;
+      // The story is a web page: not in the limited play mode (owner, 2026-12-12), where it reads as still to come.
+      const story = allows('webPages') ? this.world.atlas?.story : undefined;
       sections.forEach((p, i) => this.chapter(p, top + book.rowFirstDy + i * book.rowStep, i + 2, p !== 'story' || !!story, () => (p === 'story' && story ? this.readStory(story) : this.show(p))));
       l.button(copy.closeBook, book.cover, middle, bottom, 300, () => this.close());
     } else {

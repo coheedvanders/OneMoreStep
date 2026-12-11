@@ -1210,3 +1210,7 @@ a warp after PLAY | Confirmed
 
 - [ ] Not seen: a video after a real fall or from TRY IT; the game-over banner (asked for each time, Google returned no ad, error 3, as it once did for the top banner too).
 - [ ] The game-over banner's gap to VIEW LEADERBOARD, seen on the phone. Test ads stay on.
+
+## Superseded 2026-12-12: version code of the first production release
+
+- First production release (2026-12-12): version name stays 1.0; the "Initial launch" note also covers Challenge, help, the recovery code and sending treats. `versionCode` 3 | Confirmed (owner); implemented (wording mine, temporary)

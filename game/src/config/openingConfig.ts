@@ -60,6 +60,8 @@ export const OPENING = {
       // Android's share sheet with the best floor and the store link (owner, 2026-11-12; RATING.share).
       share: 'Share',
       privacy: 'Privacy',
+      // Google's privacy options form, where ads consent applies (owner, 2026-12-12; TEMPORARY wording).
+      adChoices: 'Ad choices',
       back: '‹ Back',
       dex: 'View Adventure Dex',
       dexTitle: 'Adventure Dex',

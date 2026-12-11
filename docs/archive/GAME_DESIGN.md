@@ -1350,3 +1350,10 @@ Rule: an ad never buys an advantage in a ranked run, nothing plays during a clim
 ## Superseded 2026-12-11: the policy's ad wording note
 
 - Before real ads (Open): the policy's Ads wording is still to change (done 2026-11-04, site commit `0a508a4`).
+
+## Superseded 2026-12-12: ads consent entry before it was built
+
+The entry as it stood at the top of §14 (owner's text, 2026-12-12), and the sentence in §13b "Before real ads":
+
+- **Ads consent for the EU, UK and Switzerland** (**Recommended**, owner's idea, 2026-12-12; not built, not approved): a consent prompt in those regions on the first start. A player who accepts gets the full game with ads. A player who declines gets only the offline atlas mode: World 1's atlas climb, with choosing a pet; no leaderboard, no Profile, no endless climbs, no challenge, no other world, and no call to the server. Until it is built the three regions stay unticked in Play Console (**Confirmed**, owner, 2026-12-11). **Open:** whether regulators accept a reduced game for those who decline; how Google's consent tool treats an app for all ages including under 13; the Data safety form and privacy policy wording for those players; what else stays (treats, the daily gift, the Help screen); iOS. Owner's additions (2026-12-12): the limited play is also for every player who does not want ads, in any region (owner, 2026-12-12; **Recommended**, not built; **Open:** how it sits with §13, which keeps paid "remove ads" out, and with the ads' income), and a player can change their decision later, which switches between the limited and the full game (Google's consent tool asks for a way to do this, by my understanding, not checked).
+- consent: the app asks for none, so the first release leaves out the EU, UK and Switzerland in Play Console (**Confirmed**, owner, 2026-12-11; adding them later needs Google's consent step before ads start);

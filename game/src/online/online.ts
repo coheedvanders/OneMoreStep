@@ -17,6 +17,7 @@ import { loadRecoveryCode, normalizeRecoveryCode, saveRecoveryCode } from './rec
 import { WalletQueue } from './walletQueue.ts';
 import { addTreats, setTreatBalance, spendTreats, treatBalance } from '../state/treatStore.ts';
 import type { TreatSnapshot } from '../state/treatStats.ts';
+import { guardedFetch, isLimited } from '../state/limitedPlay.ts';
 
 // The game's one door to the API (owner, 2026-11-02; GAME_DESIGN.md §13). The game must
 // play the same with no network, a failing API or no addresses set (then all of this is off):
@@ -32,7 +33,8 @@ const deviceTypeNow = (): string => {
   return platform === 'ios' ? ONLINE.deviceType.ios : platform === 'android' ? ONLINE.deviceType.android : ONLINE.deviceType.web;
 };
 
-const send = (url: RequestInfo, init?: RequestInit) => fetch(url, init);
+// The one door to the network. The limited play mode refuses here, under every other check (owner, 2026-12-12).
+const send = guardedFetch((url: RequestInfo, init?: RequestInit) => fetch(url, init));
 const users = <T>(use: (client: UserClient) => Promise<T>) => callApi((http) => new UserClient(guestUrl, http), send, use);
 const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => new RunClient(operationUrl, http), send, use);
 const boards = <T>(use: (client: LeaderboardClient) => Promise<T>) => callApi((http) => new LeaderboardClient(operationUrl, http), send, use);
@@ -89,12 +91,19 @@ export function startOnline(): void {
   wallet = new WalletQueue();
   // Climbs the last session left open ended with it.
   wallet.closeAllOpen();
-  sync = new OnlineSync({ api: syncApi, queue, wallet, treats: { get: treatBalance, set: (n) => void setTreatBalance(n) }, deviceId, country: () => countryFromLocales(navigator.languages ?? [navigator.language]) });
+  sync = new OnlineSync({ api: syncApi, allowed: () => !isLimited(), queue, wallet, treats: { get: treatBalance, set: (n) => void setTreatBalance(n) }, deviceId, country: () => countryFromLocales(navigator.languages ?? [navigator.language]) });
   window.addEventListener('online', () => sync?.online());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') sync?.kick();
   });
   sync.kick();
+}
+
+// The full game starts (or, after the limited mode, resumes) the sync. Runs and treats from the
+// limited mode wait in the on-device queues and go now.
+export function resumeOnline(): void {
+  startOnline();
+  sync?.kick();
 }
 
 // The treat wallet (owner, 2026-11-12). A real climb (not a test-play or the random run) opens its
@@ -141,7 +150,7 @@ export function reportRun(worldId: string, worldType: WorldType, durationMs: num
 
 function identity(): { userId: string; device: string } | null {
   const { userId, unusable } = loadGuest();
-  return userId && deviceId && !unusable ? { userId, device: deviceId } : null;
+  return userId && deviceId && !unusable && !isLimited() ? { userId, device: deviceId } : null;
 }
 
 // A 403 on the stored guest: stop for good (owner, 2026-11-02). A 404 USER_NOT_FOUND: it's gone,
@@ -154,8 +163,8 @@ function noteGuestFailure<T>(result: ApiResult<T>): ApiResult<T> {
 }
 
 // For the UI: whether this build has an API at all, and how the guest stands.
-export const onlineEnabled = () => sync !== null;
-export const onlineState = () => sync?.state ?? 'off';
+export const onlineEnabled = () => sync !== null && !isLimited();
+export const onlineState = () => (isLimited() ? 'off' : (sync?.state ?? 'off'));
 export const isDeletionPending = () => sync?.deletionPending ?? false;
 export const isGuestUnusable = () => loadGuest().unusable;
 export const myUserId = () => identity()?.userId ?? null;

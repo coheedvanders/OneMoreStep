@@ -6,6 +6,7 @@ import updateNotes from '../../content/update-notes.md?raw';
 import { parseUpdateNotes } from '../content/updateNotes';
 import { canSendIssue, issueFailureText, issueLength } from '../online/issueForm';
 import { onlineEnabled, sendIssue } from '../online/online';
+import { allows, privacyOptionsShown } from '../state/limitedPlay';
 import { RUN } from '../config/runConfig';
 import { RATING } from '../config/ratingConfig';
 import { ratingEnabled, shareEnabled, shareGame } from '../rating/rating';
@@ -75,6 +76,7 @@ const ICONS = {
   issues: '<rect x="5" y="11" width="38" height="27" rx="4" fill="#3f7a5a"/><path d="M7 14l17 13 17-13" fill="none" stroke="#fff" stroke-width="4"/>',
   about: '<circle cx="24" cy="24" r="20" fill="#3f7a5a"/><path d="M24 22v13M24 13v3" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
   news: '<rect x="9" y="5" width="30" height="38" rx="4" fill="#3f7a5a"/><path d="M16 15h16M16 24h16M16 33h10" stroke="#fff" stroke-width="4"/>',
+  adChoices: '<g fill="none" stroke="#3f7a5a" stroke-width="5" stroke-linecap="round"><path d="M8 14h32M8 24h32M8 34h32"/></g><g fill="#e0a92e" stroke="#fff" stroke-width="3"><circle cx="16" cy="14" r="5"/><circle cx="32" cy="24" r="5"/><circle cx="20" cy="34" r="5"/></g>',
   privacy: '<path d="M24 4l17 6v12c0 11-8 19-17 22C15 41 7 33 7 22V10z" fill="#3f7a5a"/><path d="M16 24l6 6 11-12" fill="none" stroke="#fff" stroke-width="5"/>',
   lock: '<g fill="#e0a92e"><rect x="9" y="4" width="30" height="7" rx="3"/><rect x="9" y="37" width="30" height="7" rx="3"/><path d="M12 11h24L24 24zM12 37h24L24 24z"/></g>',
 } as const;
@@ -108,11 +110,13 @@ export class GameMenuPanel {
 
   private readonly onProfile: () => void;
   private readonly onBoards: () => void;
+  private readonly onAdChoices: () => void;
 
-  constructor(handlers: { onSound: (on: boolean) => void; onTyping: (typing: boolean) => void; onClosed: () => void; onProfile: () => void; onBoards: () => void }) {
+  constructor(handlers: { onSound: (on: boolean) => void; onTyping: (typing: boolean) => void; onClosed: () => void; onProfile: () => void; onBoards: () => void; onAdChoices: () => void }) {
     this.onSound = handlers.onSound;
     this.onProfile = handlers.onProfile;
     this.onBoards = handlers.onBoards;
+    this.onAdChoices = handlers.onAdChoices;
     if (!document.getElementById('game-menu-style')) {
       const style = el('style');
       style.id = 'game-menu-style';
@@ -171,12 +175,17 @@ export class GameMenuPanel {
       open();
     };
     this.grid(
-      ...(shareEnabled ? [{ icon: 'share', label: copy.share, locked: true, tag: shareRewardDue(new Date()) ? `+${TREATS.shareReward}` : '', open: () => void this.share() } as const] : []),
+      ...(shareEnabled && allows('treatReward') ? [{ icon: 'share', label: copy.share, locked: true, tag: shareRewardDue(new Date()) ? `+${TREATS.shareReward}` : '', open: () => void this.share() } as const] : []),
       ...(online ? [{ icon: 'profile', label: copy.profile, locked: true, open: instead(this.onProfile) } as const, { icon: 'boards', label: copy.boards, open: instead(this.onBoards) } as const] : []),
       { icon: 'tips', label: copy.tips, open: () => this.showTips() },
       { icon: 'settings', label: copy.settings, open: () => this.showSettings() },
       { icon: 'more', label: copy.more, open: () => this.showMore() },
     );
+  }
+
+  private closeThen(open: () => void): void {
+    this.close();
+    open();
   }
 
   private showMore(): void {
@@ -187,6 +196,8 @@ export class GameMenuPanel {
       { icon: 'about', label: copy.about, open: () => this.showAbout() },
       { icon: 'news', label: copy.updateNotes, open: () => this.showUpdateNotes() },
       { icon: 'privacy', label: copy.privacy, locked: true, onRelease: true, open: () => this.openOutside(ONLINE.privacyUrl) },
+      // Only where Google says consent applies; the same form takes the player to the full or the limited game.
+      ...(privacyOptionsShown() ? [{ icon: 'adChoices', label: copy.adChoices, open: () => this.closeThen(this.onAdChoices) } as const] : []),
     );
     this.panel.body.firstElementChild?.prepend(this.backRow(() => this.showMenu()));
   }
@@ -304,8 +315,9 @@ export class GameMenuPanel {
   private showTips(): void {
     const copy = OPENING.worldSelect.menu;
     const top = el('div', 'menu-top');
-    const dex = this.button(copy.dex, () => new StoryReader(copy.dexUrl, copy.dexTitle, () => undefined), 'menu-link');
-    top.append(this.button(copy.back, () => this.showMenu(), 'menu-back'), dex);
+    top.append(this.button(copy.back, () => this.showMenu(), 'menu-back'));
+    // The Dex is a web page: not in the limited play mode (owner, 2026-12-12).
+    if (allows('webPages')) top.append(this.button(copy.dex, () => new StoryReader(copy.dexUrl, copy.dexTitle, () => undefined), 'menu-link'));
     this.page(top, this.tipsAgainButton(), ...RUN.copy.tipList.map((tip) => el('div', 'menu-tip', tip)));
   }
 

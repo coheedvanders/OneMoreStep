@@ -34,6 +34,10 @@ const testing = true;
 // uses the owner's units only on that device and Google's test ads on any other. Never in a release.
 const testDevice = import.meta.env.MODE === 'release' ? '' : ((import.meta.env.VITE_AD_TEST_DEVICE as string | undefined) ?? '');
 
+// A check of the consent form in a debug build (docs/RELEASE_GUIDE.md): VITE_CONSENT_DEBUG=EEA makes
+// this phone count as in the EEA, for the device named in VITE_AD_TEST_DEVICE. Never in a release.
+const consentDebug = import.meta.env.MODE === 'release' ? '' : ((import.meta.env.VITE_CONSENT_DEBUG as string | undefined) ?? '').toUpperCase();
+
 // Every other value here is a starting guess, to be tested.
 export const ADS = {
   testing,
@@ -44,6 +48,9 @@ export const ADS = {
   // The occasional video as a run ends.
   video: { minGapMs: 5 * 60 * 1000, minRuns: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },
+  // Google's consent step (owner, 2026-12-12): how long a start waits for the SDK's answer before
+  // playing with the last one (temporary), and the debug region (debug builds only).
+  consent: { waitMs: 6000, debugGeography: consentDebug },
   // A video that never reports its end: a tap goes on, but only after this long (not a tap still coming from play).
   videoFallbackTapMs: 2000,
   // The wait before a video, so a tap still coming from play can't land on the ad (Google's

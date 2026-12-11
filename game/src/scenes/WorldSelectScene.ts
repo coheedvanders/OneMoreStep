@@ -25,6 +25,7 @@ import { loadAtlasArt, prepareAtlasArt } from '../ui/AtlasBook';
 import { reportLoadErrors, showLoading, TREAT_KEY } from '../loading';
 import { loadBestPlatforms } from '../state/bestPlatformStore';
 import { treatBalance } from '../state/treatStore';
+import { allows, isLimited } from '../state/limitedPlay';
 import { hasAtlas, markAtlasFound } from '../state/atlasStore';
 import { atlasBestTime, guideSeen, noteRateOpened, playMode, rateOpened, saveClimbMode, savedClimbMode, setGuideSeen, type ClimbMode } from '../state/homeStore';
 import { formatRunTime } from '../state/runRecordsStore';
@@ -43,6 +44,7 @@ import { LeaderboardPanel } from '../ui/LeaderboardPanel';
 import { TreatPanel } from '../ui/TreatPanel';
 import { WorldPanel } from '../ui/WorldPanel';
 import { adsEnabled, dailyGiftReady, hideBanner, showBanner, showDailyGift } from '../ads/ads';
+import { openPrivacyOptions } from '../ads/consent';
 import { askForRatingOnce, ratingEnabled, shareEnabled, shareGame } from '../rating/rating';
 import { getGifts, onlineEnabled, waitingGiftCount } from '../online/online';
 import { onTreatLink, takeClimbLink, takeHelpLink, takeTreatCode } from '../online/treatInbox';
@@ -146,7 +148,8 @@ export class WorldSelectScene extends Phaser.Scene {
       });
     this.layout();
     playEntrance(this, this.root, this.pet, () => playSound(this, 'landSoft'));
-    if (!guideSeen()) this.time.delayedCall(HOME.guide.startDelayMs, () => this.startGuide());
+    // The limited play mode has no tour: it points at things that mode doesn't have (temporary).
+    if (!guideSeen() && !isLimited()) this.time.delayedCall(HOME.guide.startDelayMs, () => this.startGuide());
     showBanner();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     // A gift may have arrived while the app was in the background.
@@ -182,7 +185,7 @@ export class WorldSelectScene extends Phaser.Scene {
       if (data?.helpEnded === 'lost') this.notice(HELP.copy.lostTitle, HELP.copy.lostWords);
       this.settleHelp();
       this.time.addEvent({ delay: HELP.pollMs, loop: true, callback: () => this.checkMyHelp() });
-      if (data?.askRating) this.time.delayedCall(RATING.askDelayMs, askForRatingOnce);
+      if (data?.askRating && allows('ratingCard')) this.time.delayedCall(RATING.askDelayMs, askForRatingOnce);
     });
   }
 
@@ -195,6 +198,8 @@ export class WorldSelectScene extends Phaser.Scene {
   }
 
   private mode(): ClimbMode {
+    // The limited play mode has the atlas climb only (owner, 2026-12-12).
+    if (isLimited()) return 'atlas';
     return playMode(hasAtlas(this.selected), onlineEnabled(), savedClimbMode());
   }
 
@@ -229,6 +234,8 @@ export class WorldSelectScene extends Phaser.Scene {
     const tall = bottom + banner - top >= HOME.tallFrom;
     const middle = LOGICAL_WIDTH / 2;
     const found = hasAtlas(this.selected);
+    // The limited mode has one climb, so no padlocked ones and no label about unlocking them.
+    const settled = found || isLimited();
 
     const topY = top + HOME.margin + HOME.top.size / 2;
     this.buildTopRow(topY);
@@ -243,7 +250,7 @@ export class WorldSelectScene extends Phaser.Scene {
     const u = HOME.unlock;
     // Between the climbs and PLAY: the unlock label with its own room, or just the gap.
     const unlockRow = u.gap + u.height + u.below;
-    const used = under + (tall ? HOME.play.tall + HOME.tiles.tall : HOME.play.short + HOME.tiles.short) + (found ? gap : unlockRow) + HOME.worldChip.gap + HOME.worldChip.height;
+    const used = under + (tall ? HOME.play.tall + HOME.tiles.tall : HOME.play.short + HOME.tiles.short) + (settled ? gap : unlockRow) + HOME.worldChip.gap + HOME.worldChip.height;
     const snug = bottom - used - petFrom < HOME.pet.comfort;
     const playHeight = tall && !snug ? HOME.play.tall : HOME.play.short;
     // Help with the atlas (owner, 2026-12-11): under PLAY, only while ATLAS is what PLAY starts.
@@ -259,9 +266,9 @@ export class WorldSelectScene extends Phaser.Scene {
     this.buildPlay(middle, playY, playHeight);
     const tileHeight = tall && !snug ? HOME.tiles.tall : HOME.tiles.short;
     const playTop = playY - playHeight / 2;
-    const tilesY = playTop - (found ? (snug ? HOME.gap.short : gap) : unlockRow) - tileHeight / 2;
+    const tilesY = playTop - (settled ? (snug ? HOME.gap.short : gap) : unlockRow) - tileHeight / 2;
     this.buildTiles(tilesY, tileHeight);
-    if (!found) {
+    if (!settled) {
       // A label under ENDLESS and CHALLENGE, the two it is about.
       const label = this.pill(u.text, u.fontSize, u.height, u.padding, INK);
       const underLocked = middle + (HOME.tiles.width + HOME.tiles.gap) / 2;
@@ -271,9 +278,10 @@ export class WorldSelectScene extends Phaser.Scene {
     const above = tilesY - tileHeight / 2;
     const chip = HOME.worldChip;
     const chipY = above - chip.gap - chip.height / 2;
-    const name = this.pill(`${this.world().name} ▾`, chip.fontSize, chip.height, chip.padding, '#3f7a5a');
+    // The limited mode has the first world only: its name, with nothing to open.
+    const name = this.pill(isLimited() ? this.world().name : `${this.world().name} ▾`, chip.fontSize, chip.height, chip.padding, '#3f7a5a');
     name.container.setPosition(middle, chipY);
-    this.press(name.container, name.width, chip.height, () => this.openWorlds());
+    if (allows('otherWorlds')) this.press(name.container, name.width, chip.height, () => this.openWorlds());
     this.root.add(name.container);
 
     // The player, then the pet in the room that is left.
@@ -290,7 +298,8 @@ export class WorldSelectScene extends Phaser.Scene {
     const t = HOME.tiles;
     this.spots.treats = { x: HOME.margin + HOME.top.chipWidth / 2, y: topY, w: HOME.top.chipWidth, h: HOME.top.chipHeight };
     this.spots.menu = { x: LOGICAL_WIDTH - HOME.margin - HOME.top.size / 2, y: topY, w: HOME.top.size, h: HOME.top.size };
-    this.spots.tiles = { x: middle, y: tilesY, w: t.width * 3 + t.gap * 2, h: tileHeight };
+    const climbs = isLimited() ? 1 : 3;
+    this.spots.tiles = { x: middle, y: tilesY, w: t.width * climbs + t.gap * (climbs - 1), h: tileHeight };
     this.spots.play = { x: middle, y: playY, w: HOME.play.width, h: playHeight };
     if (this.guideStep !== null) this.showGuide();
   }
@@ -361,7 +370,7 @@ export class WorldSelectScene extends Phaser.Scene {
       x -= t.size + t.gap;
     }
 
-    if (shareEnabled && shareRewardDue(new Date())) {
+    if (shareEnabled && allows('treatReward') && shareRewardDue(new Date())) {
       const icon = this.add.graphics();
       icon.lineStyle(8, EDGE, 1).lineBetween(-20, -6, 18, -28).lineBetween(-20, -6, 18, 16);
       icon.fillStyle(EDGE, 1).fillCircle(-20, -6, 14).fillCircle(18, -28, 14).fillCircle(18, 16, 14);
@@ -415,7 +424,8 @@ export class WorldSelectScene extends Phaser.Scene {
     this.badgeText = this.add.text(0, 0, '', { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: `${dot.fontSize}px`, color: '#ffffff' }).setOrigin(0.5);
     this.badge = this.add.container(-w / 2 + 94, -h / 2 + 8, [circle, this.badgeText]).setVisible(false);
     const chip = this.add.container(x, y, [...parts, this.badge]);
-    this.press(chip, w, h, () => this.openTreats());
+    // The treats panel is the server's (gifts, sending), so the limited mode only shows the balance.
+    if (allows('server')) this.press(chip, w, h, () => this.openTreats());
     this.root.add(chip);
     this.update();
   }
@@ -658,37 +668,44 @@ export class WorldSelectScene extends Phaser.Scene {
     atlas.push(this.label(HOME.copy.atlas, t.labelSize).setPosition(0, labelY));
     if (time) atlas.push(this.label(HOME.copy.best.replace('{best}', formatRunTime(time)), t.bestSize, '#ffe28a').setPosition(0, bestY));
 
-    // ENDLESS: the last stage's sky with sparkles rising, and the best floor.
-    const endless: Phaser.GameObjects.GameObject[] = [this.tileBackdrop(world.tiers[world.tiers.length - 1].background, height, !found)];
-    if (found) {
-      for (let i = 0; i < t.sparkles; i++) {
-        const dot = this.add.graphics().fillStyle(0xfff6c9, 0.9).fillCircle(0, 0, 4 + (i % 3) * 2);
-        dot.setPosition(-t.width / 2 + 24 + ((i * 71) % (t.width - 48)), height / 2 - 80);
-        this.tweens.add({ targets: dot, y: -height / 2 + 14, alpha: { from: 1, to: 0 }, duration: t.sparkleMs, delay: (i * t.sparkleMs) / t.sparkles, repeat: -1, ease: 'Sine.Out' });
-        endless.push(dot);
-      }
-      endless.push(this.infinity(0, signY));
-    } else endless.push(this.padlock(0, signY - 8, 0.62));
-    const floor = found ? this.best[world.id] : 0;
-    endless.push(this.label(HOME.copy.endless, t.labelSize, found ? '#fff6e6' : '#d6dcd8').setPosition(0, labelY));
-    if (floor) endless.push(this.label(HOME.copy.best.replace('{best}', String(floor)), t.bestSize, '#ffe28a').setPosition(0, bestY));
+    const limited = isLimited();
+    const parts: Partial<Record<ClimbMode, Phaser.GameObjects.GameObject[]>> = { atlas };
+    // The limited play mode has the ATLAS tile alone (owner, 2026-12-12): nothing else is drawn.
+    if (!limited) {
+      // ENDLESS: the last stage's sky with sparkles rising, and the best floor.
+      const endless: Phaser.GameObjects.GameObject[] = [this.tileBackdrop(world.tiers[world.tiers.length - 1].background, height, !found)];
+      if (found) {
+        for (let i = 0; i < t.sparkles; i++) {
+          const dot = this.add.graphics().fillStyle(0xfff6c9, 0.9).fillCircle(0, 0, 4 + (i % 3) * 2);
+          dot.setPosition(-t.width / 2 + 24 + ((i * 71) % (t.width - 48)), height / 2 - 80);
+          this.tweens.add({ targets: dot, y: -height / 2 + 14, alpha: { from: 1, to: 0 }, duration: t.sparkleMs, delay: (i * t.sparkleMs) / t.sparkles, repeat: -1, ease: 'Sine.Out' });
+          endless.push(dot);
+        }
+        endless.push(this.infinity(0, signY));
+      } else endless.push(this.padlock(0, signY - 8, 0.62));
+      const floor = found ? this.best[world.id] : 0;
+      endless.push(this.label(HOME.copy.endless, t.labelSize, found ? '#fff6e6' : '#d6dcd8').setPosition(0, labelY));
+      if (floor) endless.push(this.label(HOME.copy.best.replace('{best}', String(floor)), t.bestSize, '#ffe28a').setPosition(0, bestY));
 
-    // CHALLENGE (the custom climbs): a middle stage with a gold plus; locked until the atlas is
-    // found, grey while offline.
-    const open = found && online;
-    const custom: Phaser.GameObjects.GameObject[] = [this.tileBackdrop(world.tiers[Math.min(1, world.tiers.length - 1)].background, height, !open)];
-    custom.push(found ? this.plusBadge(0, signY, open) : this.padlock(0, signY - 8, 0.62));
-    custom.push(this.label(HOME.copy.custom, t.labelSize - 4, open ? '#fff6e6' : '#d6dcd8').setPosition(0, labelY));
+      // CHALLENGE (the custom climbs): a middle stage with a gold plus; locked until the atlas is
+      // found, grey while offline.
+      const open = found && online;
+      const custom: Phaser.GameObjects.GameObject[] = [this.tileBackdrop(world.tiers[Math.min(1, world.tiers.length - 1)].background, height, !open)];
+      custom.push(found ? this.plusBadge(0, signY, open) : this.padlock(0, signY - 8, 0.62));
+      custom.push(this.label(HOME.copy.custom, t.labelSize - 4, open ? '#fff6e6' : '#d6dcd8').setPosition(0, labelY));
+      parts.endless = endless;
+      parts.custom = custom;
+    }
 
-    const parts: Record<ClimbMode, Phaser.GameObjects.GameObject[]> = { atlas, endless, custom };
     const chosen = this.mode();
-    MODES.forEach((mode, i) => {
+    const shown = MODES.filter((mode) => parts[mode]);
+    shown.forEach((mode, i) => {
       const frame = this.add.graphics();
       if (mode === chosen) {
         for (let ring = 3; ring >= 1; ring--) frame.lineStyle(8, GOLD, 0.3).strokeRoundedRect(-t.width / 2 - ring * 5, -height / 2 - ring * 5, t.width + ring * 10, height + ring * 10, t.radius + ring * 5);
       }
       frame.lineStyle(mode === chosen ? 12 : 7, mode === chosen ? GOLD : CREAM, 1).strokeRoundedRect(-t.width / 2, -height / 2, t.width, height, t.radius);
-      const tile = this.add.container(LOGICAL_WIDTH / 2 + (i - 1) * (t.width + t.gap), y, [...parts[mode], frame]);
+      const tile = this.add.container(LOGICAL_WIDTH / 2 + (i - (shown.length - 1) / 2) * (t.width + t.gap), y, [...parts[mode]!, frame]);
       this.press(tile, t.width, height, () => this.pick(mode));
       this.tiles[mode] = tile;
       this.root.add(tile);
@@ -795,7 +812,7 @@ export class WorldSelectScene extends Phaser.Scene {
   // ---- The wisp's tour ----
 
   private startGuide(): void {
-    if (this.guideStep !== null || this.warping || guideSeen()) return;
+    if (this.guideStep !== null || this.warping || guideSeen() || isLimited()) return;
     this.guideStep = 0;
     this.wispAt = { x: -60, y: this.columnHeight * 0.4 };
     this.build();
@@ -889,7 +906,8 @@ export class WorldSelectScene extends Phaser.Scene {
 
   // A treat link opened the app: straight to sending, once this screen is free.
   private openTreatLink(): void {
-    if (!this.ready || this.onlinePanel) return;
+    // A link waits (untouched) while the limited mode holds: all of its uses call the server.
+    if (!this.ready || this.onlinePanel || !allows('server')) return;
     const code = takeTreatCode();
     if (code) return this.openTreats(code);
     const helpLink = takeHelpLink();
@@ -985,7 +1003,19 @@ export class WorldSelectScene extends Phaser.Scene {
       },
       onProfile: () => this.openProfile(),
       onBoards: () => this.openBoards(),
+      onAdChoices: () => void this.openAdChoices(),
     });
+  }
+
+  // Google's privacy options form (owner, 2026-12-12). The mode follows the answer: the screen is
+  // drawn again for the full or the limited game.
+  private async openAdChoices(): Promise<void> {
+    if (!this.ready || this.onlinePanel) return;
+    hideBanner();
+    const { changed } = await openPrivacyOptions();
+    if (!this.scene.isActive()) return;
+    if (changed) return void this.scene.restart();
+    showBanner();
   }
 
   private openProfile(): void {

@@ -13,7 +13,7 @@ import { startOnline } from './online/online';
 import { startTreatLinks } from './online/treatInbox';
 import { prepareSaves } from './state/nativeSaves';
 import { setupAudio } from './audio/gameAudio';
-import { startAds } from './ads/ads';
+import { startPlayMode } from './ads/consent';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
@@ -48,10 +48,14 @@ function start(): void {
 }
 
 // The packaged app's saves come back first: the guest and every store read them.
-void prepareSaves().then(() => {
-  // The guest and the unsent runs, in the background: play never waits on them.
+void prepareSaves().then(async () => {
+  // Google's consent step first (owner, 2026-12-12): where it is needed, the first start shows its
+  // form, and the answer decides the full game with ads or the limited offline atlas mode. It
+  // starts the ads and, in the full game, the online sync; the SDK's request is time-limited.
+  await startPlayMode();
+  // The guest and the unsent runs, in the background: play never waits on them. In the limited
+  // mode only the on-device queues are made: nothing is sent (online/online.ts).
   startOnline();
   startTreatLinks();
-  startAds();
   start();
 });

@@ -531,6 +531,19 @@ Owner: no approval for challenge climbs, only a way to watch reports of inapprop
 - [x] On AWS dev: a cleared public climb listed with no review; **Report this name** in the browser answered "Thanks. The report was sent."
 - [ ] The climb name card in the admin app on dev (needs the owner's key); the button on the phone.
 
+## Milestone 9z45 — Ads consent and the limited play mode (2026-12-12; version 4, Android)
+
+Owner's request (2026-12-12): Google's consent prompt where it applies; a decline plays only the offline atlas mode, with no call to the server. Design and temporary defaults: GAME_DESIGN §13b and §14.
+
+- [x] Limited-mode rules in one module, tests: `state/limitedPlay.ts`, `tests/limitedPlay.test.ts` (8 tests; `npm test` 458 pass)
+- [x] Consent step and privacy options form wired to the ad plugin's UMP calls: `ads/consent.ts`, `main.ts` (typechecked and built; **not run against Google's servers or a phone**)
+- [x] No API call in the limited mode: `send` guard, paused `OnlineSync`, `identity()` null; a browser run with fake API addresses showed no request in the limited mode (title, world selection, menu, pet choice, an atlas climb, pause, HOME) and the guest request in the full game
+- [x] Limited screens: ATLAS tile alone, no profile, help, gift, endless, challenge, other worlds, Dex or Story link (browser, `?limited`)
+- [x] `versionCode` 4, name 1.0; update note says what the build does
+- [ ] Google's consent form seen on a phone in a debug geography (the owner sets up the AdMob message first: `docs/RELEASE_GUIDE.md`)
+- [x] Signed bundle, code 4 (1.0), every release check PASS (2026-12-12, owner typed the key password; not uploaded)
+- [ ] The any-region part for players who don't want ads (**Recommended**, not built)
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
@@ -538,7 +551,8 @@ Current decisions only, newest first; superseded rows and their history are in t
 | Decision | Status |
 |---|---|
 | Play counts the automatic guest as an account (2026-12-12): deletion requests by email through the privacy policy, still no deletion web page of its own (`docs/PLAY_DATA_SAFETY.md`) | Confirmed (owner); policy published (MigsLab_Web `6013e8d`, seen live) |
-| First production release (2026-12-12): version name stays 1.0; the "Initial launch" note also covers Challenge, help, the recovery code and sending treats. `versionCode` 3 | Confirmed (owner); implemented (wording mine, temporary) |
+| Ads consent and the limited play mode (2026-12-12): Google's consent prompt where it applies; a decline plays the offline atlas mode only (World 1's atlas, choosing a pet), no call to the server; changeable later from More, Ad choices; Android only. The any-region "no ads" option is not built | Built at the owner's request (9z45); design **Recommended**, not approved; open questions in GAME_DESIGN §14. Temporary defaults: wording, Ad choices place, what stays (treat balance, Rate), 6 s wait, limited with no answer |
+| First production release (2026-12-12): version name stays 1.0; the "Initial launch" note also covers Challenge, help, the recovery code and sending treats (and, from version 4, the ads choice). `versionCode` 4 (3 was the closed-testing build; Play already holds it) | Confirmed (owner); implemented (wording mine, temporary) |
 | Home screen for all ages (2026-12-11): PLAY with tiles that only choose; CHALLENGE (was CUSTOM CHALLENGE); world name chip with a list; tiled menu; share, profile, rate, issues and privacy behind a 2-second hold; Profile tabs PROFILE / MY RUNS / RECOVERY; Treats tabs RECEIVE / SEND with what treats are for; a Rate star on some visits; a warp after PLAY; title screen straight to world selection; a Treats USE tab; a wisp tour; an entrance animation; bounce walls count as floors; a celebration on reaching the top; the challenge screen like the home screen | Confirmed (owner, from the mockup); implemented (9z42). Sizes, wording, the 2 seconds, how often the star shows and the warp: mine (temporary). +250 treats for rating: not built (Play forbids it), Open |
 | Treat sharing (2026-12-11): balance and red counter on world selection; ask by QR or link to a Dex site page; send 1–250 from your own balance, 250 a day per sender; claim to receive; +50 once a UTC day for sharing, paid when an app is picked | Confirmed (owner); implemented (9z41). Menu and treat-link shares also earning the 50, no limit on receiving, gifts kept 90 days: mine (temporary) |
 | Custom climbs cached on the device (2026-11-14): played versions kept in browser storage, outside the phone save mirror, the oldest played dropped past 20 | Confirmed (owner); implemented (9z40). The count of 20: mine (temporary). |

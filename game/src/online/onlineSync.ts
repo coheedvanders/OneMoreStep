@@ -42,6 +42,9 @@ export interface SyncDeps {
   deviceId: string | null;
   country: () => string | null;
   storage?: KeyValueStorage | null;
+  // False pauses the sync: nothing is asked of the API (the limited play mode, owner, 2026-12-12).
+  // Queued runs and wallet events stay on the device and go once it is true again.
+  allowed?: () => boolean;
   now?: () => number;
   random?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
@@ -96,6 +99,7 @@ export class OnlineSync {
   }
 
   kick(): void {
+    if (this.deps.allowed && !this.deps.allowed()) return;
     if (this.running) {
       this.again = true;
       return;

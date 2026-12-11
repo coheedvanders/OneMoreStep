@@ -11,10 +11,14 @@ import { walletGift } from '../online/online';
 // World Builder show none. Ads never hold up play: a video that isn't loaded yet is simply
 // skipped, and nothing here can throw into the game.
 
-export const adsEnabled = Capacitor.isNativePlatform();
+const native = Capacitor.isNativePlatform();
+// Live: false while the limited play mode holds (no consent for ads), so every screen that makes
+// room for a banner or offers an ad sees it change (ads/consent.ts).
+export let adsEnabled = false;
 
 let record: AdRecord = NO_ADS_YET;
 let started = false;
+let starting = false;
 let videoLoaded = false;
 let giftLoaded = false;
 let giftLoading = false;
@@ -47,12 +51,33 @@ function save(change: Partial<AdRecord>): void {
   }
 }
 
-// In the background at the game's start; play never waits on it.
-export function startAds(): void {
-  if (!adsEnabled) return;
-  record = loadRecord();
-  save({ sessions: record.sessions + 1, firstSeenAt: record.firstSeenAt ?? Date.now() });
-  void (async () => {
+let sessionCounted = false;
+
+// The consent step's answer (ads/consent.ts): ads may be requested, or not at all (the limited play
+// mode, owner, 2026-12-12). Nothing of Google's ads starts before it is allowed. The session counts
+// for the ad pacing only when ads are allowed, so a player who accepts later is a new player to it.
+export function setAdsAllowed(allowed: boolean): void {
+  if (!native) return;
+  adsEnabled = allowed;
+  if (!allowed) {
+    bannerWanted = null;
+    bannerHeld = null;
+    syncBanner();
+    return;
+  }
+  if (!sessionCounted) {
+    sessionCounted = true;
+    record = loadRecord();
+    save({ sessions: record.sessions + 1, firstSeenAt: record.firstSeenAt ?? Date.now() });
+  }
+  void startAds();
+}
+
+// In the background; play never waits on it.
+async function startAds(): Promise<void> {
+  if (started || starting) return;
+  starting = true;
+  await (async () => {
     try {
       await AdMob.initialize({ initializeForTesting: ADS.testing, testingDevices: ADS.testDevices, tagForChildDirectedTreatment: ADS.childDirected, maxAdContentRating: MaxAdContentRating.General });
       const end = () => endFullScreen?.();
@@ -71,6 +96,7 @@ export function startAds(): void {
       // No ads this session.
     }
   })();
+  starting = false;
 }
 
 function loadVideo(): void {
@@ -116,7 +142,7 @@ export function noteRunEnded(): void {
 }
 
 export function runEndVideoReady(newBest: boolean): boolean {
-  return videoLoaded && runEndVideoDue(record, Date.now(), dayOf(new Date()), ADS.video, newBest);
+  return adsEnabled && videoLoaded && runEndVideoDue(record, Date.now(), dayOf(new Date()), ADS.video, newBest);
 }
 
 // The occasional video. Resolves when it is over.
@@ -132,6 +158,7 @@ export async function showVideo(game: Phaser.Game): Promise<void> {
 // Whether the gift can be offered right now; `onReady` is called if its video loads later.
 export function dailyGiftReady(onReady: (() => void) | null): boolean {
   onGiftReady = onReady;
+  if (!adsEnabled) return false;
   loadGift();
   return giftLoaded && giftAvailable(record, dayOf(new Date()));
 }

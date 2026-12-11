@@ -17,7 +17,8 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | Production access | Applied (owner, 2026-12-11); waiting for Google |
 | Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
 | New version, 3 (1.0) | Published on closed testing (2026-12-12). The owner installed it from Play and tested profile, leaderboard, challenge, treats, help and test ads against prod: all work (reported, not seen from here). Next: production access. Use this version, not 2, for production: 2 points at the removed servers |
-| Real ads | After publishing |
+| Version 4 (1.0): the ads consent step and the limited offline mode | Code, tests and browser checks done in the worktree `OneMoreStep_consent` (2026-12-12; **not committed or merged**); not seen against Google's real consent form. Signed bundle built 2026-12-12 (code 4, name 1.0), every check PASS, not uploaded. It is the first public release and replaces 3 for production. The EU, UK and Switzerland stay unticked in Play Console until the consent message below is set up and tried |
+| Real ads | After publishing (version 5, branch `v4-real-ads`) |
 
 ## Commands
 
@@ -128,6 +129,50 @@ Version 1.1: What changed.
 ### 5. Check it on the phone
 Install from Play and play it. **The Play version writes real data to prod**, so use a name you're happy for others to see.
 
+## Ads consent: set up and try (version 4)
+
+The game asks Google's consent tool on every start (GAME_DESIGN §13b). The tool shows a form only where it says consent is needed, and only if the **owner has made a consent message in AdMob**: without one nothing shows and the tool allows ads. Menu names below are from memory of AdMob's site and may differ; none of it was checked from here.
+
+### In AdMob (Privacy & messaging)
+1. Open **Privacy & messaging**, then **European regulations (GDPR)**, and **create a message** for the app `OneMoreStep: Atlas`.
+2. Pick a message that **lets the player decline** (a consent choice with "Do not consent" or "Manage options"), not one with only an accept button. A decline is what starts the limited mode.
+3. Check that the message's regions cover the EEA, the UK and Switzerland, and turn on the **privacy options entry point** (the game's **More > Ad choices** menu entry opens it; without it the player can't change their mind).
+4. Leave the ad partners at AdMob's default list, then **publish** the message. It can take a while to reach devices.
+5. Questions to settle before ticking the three regions in Play Console (see GAME_DESIGN §14): how the message works for an app for all ages including under 13 (the game sends child-directed ad requests and passes no under-age flag to the consent request); whether the reduced game for those who decline is accepted; the Data safety form and privacy policy wording.
+
+### Try it on your phone, with a debug region
+Needs the phone's test device ID (the first list above) and the debug build, which can pretend to be in the EEA. Release builds can't.
+
+```powershell
+$env:VITE_AD_TEST_DEVICE = 'PASTE_THE_ID'
+```
+
+```powershell
+$env:VITE_CONSENT_DEBUG = 'EEA'
+```
+
+```powershell
+npm run android:build; npm run android:install
+```
+
+```powershell
+Remove-Item Env:VITE_AD_TEST_DEVICE, Env:VITE_CONSENT_DEBUG
+```
+
+If the form doesn't show, search the log for `addTestDeviceHashedId`: the consent tool prints the ID it expects there.
+
+```powershell
+C:\Android\platform-tools\adb.exe -d logcat -d | Select-String addTestDeviceHashedId
+```
+
+Then check, on a fresh install each time (an uninstall resets Google's saved answer):
+- **Accept:** the full game, with Google's test ads (each labelled Test Ad), the profile, leaderboards and the other climbs.
+- **Decline:** the limited game: ATLAS only, no profile, Help, gift, Endless, Challenge, or other worlds, no banner. More shows **Ad choices**.
+- **Ad choices, then the other answer:** the screen redraws as the other game.
+- **Region `US` or `OTHER`:** no form, the full game, and no Ad choices entry.
+- **Airplane mode on a first start:** the limited game; turn the network on and restart for the real answer.
+- Never tap an ad that isn't labelled Test Ad.
+
 ## First-time setup
 
 ### The upload key
@@ -167,6 +212,7 @@ The closed test's join link is `https://play.google.com/apps/testing/com.onemore
    - In `game/src/config/adConfig.ts`, set `testing` to false.
    - In `game/android/app/src/main/res/values/strings.xml`, use your own AdMob app ID.
    - Update the test-ad checks in `tools/android.mjs`.
+   - Version 4's consent step stays: real ads need the AdMob consent message above before the EU, UK and Switzerland are ticked.
 
 Until then, everyone sees Google's test ads and nothing is earned. Never tap your own real ads, because Google can suspend the account.
 
