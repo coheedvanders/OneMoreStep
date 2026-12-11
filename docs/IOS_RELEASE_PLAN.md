@@ -168,7 +168,7 @@ Data from GitHub's [billing page](https://docs.github.com/en/billing/concepts/pr
 | Support URL | Needs a page with a contact (D12) | [OWNER] / D12 |
 | Marketing URL | `https://migslab.com`, optional | [OWNER] |
 | Terms | The Play flow already links the terms; for Apple add a Terms of Use link in the description (or use Apple's standard EULA). | [OWNER] |
-| Description, keywords, promotional text, what's new | Reuse the Play listing text; keywords at most 100 characters. | [OWNER] |
+| Description, keywords, promotional text, what's new | Drafted in `docs/IOS_LISTING.md` (2026-12-12, Recommended; the repo holds no Play listing text to reuse). Keywords at most 100 characters. | [OWNER] |
 | Copyright, contact details for App Review | The owner's. Phone number required for review contact. | [OWNER] |
 
 ### 7.2 Age rating
@@ -279,6 +279,7 @@ Made here after the owner's go (D2–D5, D9 decided; `cap add ios` works on Wind
 - Launch screen: plain `#1d3a2b`, Capacitor's placeholder splash removed. `game/capacitor.config.json` gains an `ios` block (`contentInset` never, background colour); Android keys untouched.
 - Icons: `tools/ios_assets.py icons` writes the owner's `assets/app-icon/ios` set into the git-ignored `AppIcon.appiconset` with the alpha channel dropped (the 1024 marketing icon had one, fully opaque). Nothing under `assets/` is changed. The simulator job runs it.
 - Store screenshots: `tools/ios_store_shots.mjs` renders 8 iPhone 6.9-inch (1320 × 2868) and 6 iPad 13-inch (2064 × 2752) PNGs into new folders `assets/store-screenshots/ios-iphone-6.9/` and `ios-ipad-13/`, from the existing raw captures and the Play screenshots' look; `tools/ios_assets.py screenshots` checks size, RGB and count (all PASS). They are captures of the web/Android build framed with captions; Apple accepts that, the owner should look at them. Real iPhone and iPad simulator screenshots come from the workflow.
+- Checked 2026-12-12 in the browser pane (web build, not an iOS web view): the title, home and menu screens at iPhone 13 mini size (375 x 812) and iPad portrait (820 x 1180) fit, with no letterbox or cut-off controls. The game reads the notch and home-bar insets itself (`game/src/ui/safeArea.ts`); they are 0 in a desktop browser, so the notch layout is still unverified.
 - Done since: platform-specific AdMob test IDs, `deviceType` and store link in the code (`npm test` 450 pass, `npm run build` passes); `tools/ios.mjs` (`check-project`: 14 text checks, run here and shown to fail when Info.plist is broken; `check-ipa`: reads the exported `.ipa` on macOS, unverified); the `testflight` job. Still to do: the App Store ID and the iOS AdMob units.
 
 ## 12. Not in this plan
