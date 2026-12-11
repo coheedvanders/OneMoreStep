@@ -26,6 +26,12 @@ import type { TreatSnapshot } from '../state/treatStats.ts';
 const guestUrl = import.meta.env.VITE_GUEST_API_URL as string | undefined;
 const operationUrl = import.meta.env.VITE_OPERATION_API_URL as string | undefined;
 
+// The platform the API is told about: the Android app, the iOS app, or a browser.
+const deviceTypeNow = (): string => {
+  const platform = Capacitor.getPlatform();
+  return platform === 'ios' ? ONLINE.deviceType.ios : platform === 'android' ? ONLINE.deviceType.android : ONLINE.deviceType.web;
+};
+
 const send = (url: RequestInfo, init?: RequestInit) => fetch(url, init);
 const users = <T>(use: (client: UserClient) => Promise<T>) => callApi((http) => new UserClient(guestUrl, http), send, use);
 const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => new RunClient(operationUrl, http), send, use);
@@ -47,7 +53,7 @@ let deviceId: string | null = null;
 
 const syncApi: SyncApi = {
   register: async (device, username, countryCode) => {
-    const result = await users((c) => c.registerGuest(new RegisterGuestDTO({ deviceId: device, deviceType: Capacitor.isNativePlatform() ? ONLINE.deviceType.native : ONLINE.deviceType.web, countryCode, username, profilePictureRef: randomProfilePicture(GAME.profilePictures, Math.random) })));
+    const result = await users((c) => c.registerGuest(new RegisterGuestDTO({ deviceId: device, deviceType: deviceTypeNow(), countryCode, username, profilePictureRef: randomProfilePicture(GAME.profilePictures, Math.random) })));
     return result.ok ? { ok: true, value: result.value?.result ?? null } : result;
   },
   createRecoveryCode: async (device, userId) => {
@@ -284,7 +290,7 @@ export async function recoverWithCode(typed: string): Promise<ApiResult<GuestPro
   if (!code) return { ok: false, failure: { kind: 'invalid', message: null, code: 'RECOVERY_CODE_INVALID' } };
   if (!deviceId || !guestUrl) return NOT_READY;
   const device = deviceId;
-  const deviceType = Capacitor.isNativePlatform() ? ONLINE.deviceType.native : ONLINE.deviceType.web;
+  const deviceType = deviceTypeNow();
   const result = await users((c) => c.recover(new RecoverGuestDTO({ deviceId: device, deviceType, recoveryCode: code })));
   if (!result.ok) return result;
   const profile = result.value?.result ?? null;

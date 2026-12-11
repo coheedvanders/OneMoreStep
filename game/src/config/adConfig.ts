@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 // The ads (owner's plan, 2026-11-03; GAME_DESIGN §13b).
 // TEMPORARY: `testing` true, so only Google's test ads show and nothing is earned. Never tap the
 // owner's real ads: Google can suspend the account. Going live means the Open checks in §13b,
@@ -13,6 +14,20 @@ const OWNER_IDS = {
   video: 'ca-app-pub-4416480215780062/5376050290',
   dailyGift: 'ca-app-pub-4416480215780062/5671563764',
 };
+// iOS has its own AdMob app and ad units (owner, 2026-12-12: ads on): Google's public iOS test units
+// while `testing`. Going live on iOS also needs the iOS app ID (ca-app-pub-...~...) in Info.plist's
+// GADApplicationIdentifier, which still holds Google's sample app ID: change both together.
+const IOS_TEST_IDS = {
+  banner: 'ca-app-pub-3940256099942544/2934735716',
+  video: 'ca-app-pub-3940256099942544/4411468910',
+  dailyGift: 'ca-app-pub-3940256099942544/1712485313',
+};
+const IOS_OWNER_IDS = {
+  banner: 'ca-app-pub-4416480215780062/2257030926',
+  video: 'ca-app-pub-4416480215780062/9943949255',
+  dailyGift: 'ca-app-pub-4416480215780062/8713086075',
+};
+const ios = Capacitor.getPlatform() === 'ios';
 const testing = true;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
 // VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library
@@ -25,7 +40,7 @@ export const ADS = {
   testDevices: testDevice ? [testDevice] : [],
   // Ad requests are child-directed: the audience is all ages, including under 13 (owner, 2026-11-04).
   childDirected: true,
-  ids: testing && !testDevice ? TEST_IDS : OWNER_IDS,
+  ids: ios ? (testing ? IOS_TEST_IDS : IOS_OWNER_IDS) : testing && !testDevice ? TEST_IDS : OWNER_IDS,
   // The occasional video as a run ends.
   video: { minGapMs: 5 * 60 * 1000, minRuns: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },

@@ -1,0 +1,16 @@
+App/build
+App/Pods
+App/output
+App/App/public
+DerivedData
+xcuserdata
+
+# Cordova plugins for Capacitor
+capacitor-cordova-ios-plugins
+
+# Generated Config files
+App/App/capacitor.config.json
+App/App/config.xml
+
+# Written by tools/ios_assets.py icons from assets/app-icon/ios (never edited by hand)
+App/App/Assets.xcassets/AppIcon.appiconset

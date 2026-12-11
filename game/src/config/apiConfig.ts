@@ -2,7 +2,7 @@
 // aren't here: they are Vite environment variables, read in online/online.ts. The limits
 // are the API's own; the rest (delays, sizes, the username's look) is TEMPORARY tuning.
 export const ONLINE = {
-  deviceType: { web: 'Web', native: 'Android' },
+  deviceType: { web: 'Web', android: 'Android', ios: 'iOS' },
   username: { prefix: 'Climber_', suffixLength: 6, attempts: 3 },
   runs: {
     atlasMs: { min: 10_000, max: 86_400_000 },
