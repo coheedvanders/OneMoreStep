@@ -42,7 +42,7 @@ import { GameMenuPanel } from '../ui/GameMenuPanel';
 import { LeaderboardPanel } from '../ui/LeaderboardPanel';
 import { TreatPanel } from '../ui/TreatPanel';
 import { WorldPanel } from '../ui/WorldPanel';
-import { adsEnabled, dailyGiftReady, hideBanner, noteClimbPicked, showBanner, showDailyGift, showVideo } from '../ads/ads';
+import { adsEnabled, dailyGiftReady, hideBanner, showBanner, showDailyGift } from '../ads/ads';
 import { askForRatingOnce, ratingEnabled, shareEnabled, shareGame } from '../rating/rating';
 import { getGifts, onlineEnabled, waitingGiftCount } from '../online/online';
 import { onTreatLink, takeClimbLink, takeHelpLink, takeTreatCode } from '../online/treatInbox';
@@ -840,16 +840,7 @@ export class WorldSelectScene extends Phaser.Scene {
   private start(mode: ClimbType): void {
     // Saving here too means a first-time player who keeps the start world is remembered.
     setSelectedWorld(this.selected);
-    let started = false;
-    const go = () => {
-      if (started) return;
-      started = true;
-      this.scene.start(OPENING.worldSelect.destination, { mode, warp: true });
-    };
-    // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
-    if (!noteClimbPicked()) return go();
-    void showVideo(this.game).then(go);
-    this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
+    this.scene.start(OPENING.worldSelect.destination, { mode, warp: true });
   }
 
   // The selected world's custom climbs (owner, 2026-11-13): their own screen.

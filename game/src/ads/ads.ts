@@ -2,7 +2,7 @@ import { AdMob, BannerAdPosition, BannerAdSize, InterstitialAdPluginEvents, MaxA
 import { Capacitor } from '@capacitor/core';
 import type Phaser from 'phaser';
 import { ADS } from '../config/adConfig';
-import { ADS_KEY, climbPickVideoDue, dayOf, giftAvailable, NO_ADS_YET, parseAdRecord, retryVideoDue, serializeAdRecord, type AdRecord } from '../state/adRules';
+import { ADS_KEY, dayOf, giftAvailable, NO_ADS_YET, parseAdRecord, runEndVideoDue, serializeAdRecord, type AdRecord } from '../state/adRules';
 import { addTreats } from '../state/treatStore';
 import { treatStats } from '../state/treatStats';
 import { walletGift } from '../online/online';
@@ -115,15 +115,8 @@ export function noteRunEnded(): void {
   if (adsEnabled) save({ runsSinceAd: record.runsSinceAd + 1 });
 }
 
-export function retryVideoReady(newBest: boolean): boolean {
-  return videoLoaded && retryVideoDue(record, Date.now(), dayOf(new Date()), ADS.video, newBest);
-}
-
-// ATLAS or ENDLESS was picked: counts the pick, and says whether a video should play first.
-export function noteClimbPicked(): boolean {
-  if (!adsEnabled) return false;
-  save({ picksSinceAd: record.picksSinceAd + 1 });
-  return videoLoaded && climbPickVideoDue(record, Date.now(), dayOf(new Date()), ADS.video);
+export function runEndVideoReady(newBest: boolean): boolean {
+  return videoLoaded && runEndVideoDue(record, Date.now(), dayOf(new Date()), ADS.video, newBest);
 }
 
 // The occasional video. Resolves when it is over.
@@ -132,7 +125,7 @@ export async function showVideo(game: Phaser.Game): Promise<void> {
   hideBanner();
   await new Promise((done) => window.setTimeout(done, ADS.videoTapPauseMs));
   const today = dayOf(new Date());
-  save({ lastAdAt: Date.now(), runsSinceAd: 0, picksSinceAd: 0, videoDay: today, videosOnDay: record.videoDay === today ? record.videosOnDay + 1 : 1 });
+  save({ lastAdAt: Date.now(), runsSinceAd: 0, videoDay: today, videosOnDay: record.videoDay === today ? record.videosOnDay + 1 : 1 });
   await fullScreen(game, () => AdMob.showInterstitial());
   loadVideo();
 }

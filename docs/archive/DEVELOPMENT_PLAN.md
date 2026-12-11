@@ -1193,3 +1193,11 @@ Sizes, wording and the 3 seconds: mine (temporary)
 ## Superseded 2026-12-11: home screen round 3
 
 a warp after PLAY | Confirmed
+
+## Superseded 2026-12-11: retry and climb-pick videos
+
+- [ ] Before real ads: **Open**, no consent form with every request child-tagged. No lawyer will be used (owner, 2026-11-04). **Recommended**, not decided: leave the EU, UK and Switzerland out of the first release in Play Console, and check AdMob's dashboard for privacy warnings.
+| Custom climbs Phase 3 (2026-11-13): a CUSTOM CHALLENGE tile (three in a row, locked until the atlas is found) opening its own screen: back, CREATE (the maker), a card per own climb with its state and clears, a video sometimes on picking one; own climbs only until Phase 4; floors and treats per stage, GENERATE / AGAIN / REGENERATE FLOORS; test-play from any floor; 3 drafts on the device; custom treats count with a lower cap; phrases and touch edits later | Confirmed (owner); implemented (9z37); API on dev. Cap 25 + 1 per floor, the default draft, the panel's look and words: mine (temporary). |
+| Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video before a retry and after picking a climb type; no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). The owner's units in test mode on their phone: Confirmed (owner, 2026-12-11). Real ads, policy, children's rules, consent and testing Open. |
+| Ads (2026-11-03): daily gift, banners on world selection, Profile, pause, game over and atlas, an occasional video as a run ends (owner, 2026-12-11; was before a retry and after picking a climb type); no ad buys an advantage (GAME_DESIGN §13b) | Confirmed (owner asked to build them); implemented with test ads (9z25). AdMob, limits and amounts: mine (temporary). The owner's units in test mode on their phone: Confirmed (owner, 2026-12-11). Real ads, policy, children's rules, consent and testing Open. |
+- [ ] Not seen with the owner's units: a video playing, the daily gift (its video wasn't requested), the other banner places.

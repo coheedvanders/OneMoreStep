@@ -26,13 +26,13 @@ export const ADS = {
   // Ad requests are child-directed: the audience is all ages, including under 13 (owner, 2026-11-04).
   childDirected: true,
   ids: testing && !testDevice ? TEST_IDS : OWNER_IDS,
-  // The occasional video before a retry or after picking a climb type.
-  video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
+  // The occasional video as a run ends.
+  video: { minGapMs: 5 * 60 * 1000, minRuns: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },
-  // A video that never reports its end: a tap goes on, but only after this long (not the tap that started it).
+  // A video that never reports its end: a tap goes on, but only after this long (not a tap still coming from play).
   videoFallbackTapMs: 2000,
-  // The wait between the tap and a video, so a quick second tap can't land on the ad (Google's
-  // guidance for screens with repeated tapping; owner, 2026-11-04). The banner goes at the tap.
+  // The wait before a video, so a tap still coming from play can't land on the ad (Google's
+  // guidance for screens with repeated tapping; owner, 2026-11-04). The banner goes first.
   videoTapPauseMs: 1000,
   // The game-over banner waits this long, past the first quick taps of a retry.
   gameOverBannerDelayMs: 1000,

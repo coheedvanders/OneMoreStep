@@ -5,7 +5,7 @@ import { BACKGROUND_COLOR, LOGICAL_WIDTH } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { wordsOutline } from '../state/cardColors';
-import { adsEnabled, hideBanner, noteClimbPicked, showBanner, showVideo } from '../ads/ads';
+import { adsEnabled, hideBanner, showBanner } from '../ads/ads';
 import { loadSounds, playHomeMusic } from '../audio/gameAudio';
 import { challengeWelcome } from '../ui/challengeWelcome';
 import { fitCount } from '../ui/fitCount';
@@ -778,25 +778,11 @@ export class CustomClimbsScene extends Phaser.Scene {
     this.go({ mode: 'atlas', climb: loaded, custom: { climbId: climb.climbId, version, boardWorldId: board, name: climb.name ?? undefined } }, true);
   }
 
-  // Into the climb. A real one, and a try from the builder (owner, 2026-12-11), counts as a climb
-  // pick for the video rule (ads/ads.ts). Only a real one warps in.
-  private go(data: ClimbSceneData, pick = false): void {
+  // Into the climb. Only a real one warps in; a try from the builder or a test-play doesn't.
+  private go(data: ClimbSceneData, warp = false): void {
     this.ready = false;
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      this.scene.start(SCENE_KEYS.climb, pick ? { ...data, warp: true } : data);
-    };
-    const afterVideo = () => {
-      if (!noteClimbPicked()) return start();
-      void showVideo(this.game).then(start);
-      this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, start));
-    };
-    // Entering a challenge: the warp, then sometimes a video.
-    if (pick) return playWarpOver(this, afterVideo);
-    if (data.trial) return afterVideo();
-    start();
+    if (warp) return playWarpOver(this, () => this.scene.start(SCENE_KEYS.climb, { ...data, warp: true }));
+    this.scene.start(SCENE_KEYS.climb, data);
   }
 
   // ---- Layout ----

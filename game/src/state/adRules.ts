@@ -1,6 +1,6 @@
 // When ads may play (owner's plan, 2026-11-03; GAME_DESIGN §13b), and the record of them kept on
 // the device. Pure, no imports (tests/adRules.test.ts). The rule behind it: no ad buys an
-// advantage in a ranked run, nothing plays during a climb, and a retry is never always an ad.
+// advantage in a ranked run, nothing plays during a climb, and a video never starts on a tap.
 
 export const ADS_KEY = 'one-more-step:ads';
 const VERSION = 1;
@@ -10,7 +10,6 @@ export interface AdRecord {
   firstSeenAt: number | null; // when this device first ran the game with ads (ms since 1970)
   lastAdAt: number | null; // when the last full-screen ad played (ms since 1970)
   runsSinceAd: number; // runs ended since then
-  picksSinceAd: number; // climb types picked since then
   giftDay: string | null; // the local day the daily treat gift was last taken
   videoDay: string | null; // the local day of the last full-screen video
   videosOnDay: number; // how many played that day
@@ -18,26 +17,25 @@ export interface AdRecord {
 
 export interface VideoRules {
   minGapMs: number; // since the last full-screen ad of any kind
-  minRuns: number; // before a retry video
-  minPicks: number; // before a climb-pick video
+  minRuns: number; // runs ended since the last video
   newPlayerMs: number; // no video until a player is this old
-  maxPerDay: number; // videos a local day, the two kinds together
+  maxPerDay: number; // videos a local day
 }
 
-export const NO_ADS_YET: AdRecord = { sessions: 0, firstSeenAt: null, lastAdAt: null, runsSinceAd: 0, picksSinceAd: 0, giftDay: null, videoDay: null, videosOnDay: 0 };
+export const NO_ADS_YET: AdRecord = { sessions: 0, firstSeenAt: null, lastAdAt: null, runsSinceAd: 0, giftDay: null, videoDay: null, videosOnDay: 0 };
 
 export function parseAdRecord(raw: string | null): AdRecord | null {
   if (raw === null) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { v, sessions, firstSeenAt = null, lastAdAt, runsSinceAd, picksSinceAd = 0, giftDay, videoDay = null, videosOnDay = 0 } = value as Record<string, unknown>;
-    if (v !== VERSION || !isCount(sessions) || !isCount(runsSinceAd) || !isCount(picksSinceAd)) return null;
+    const { v, sessions, firstSeenAt = null, lastAdAt, runsSinceAd, giftDay, videoDay = null, videosOnDay = 0 } = value as Record<string, unknown>;
+    if (v !== VERSION || !isCount(sessions) || !isCount(runsSinceAd)) return null;
     if (lastAdAt !== null && !isCount(lastAdAt)) return null;
     if (firstSeenAt !== null && !isCount(firstSeenAt)) return null;
     if (giftDay !== null && typeof giftDay !== 'string') return null;
     if ((videoDay !== null && typeof videoDay !== 'string') || !isCount(videosOnDay)) return null;
-    return { sessions, firstSeenAt, lastAdAt, runsSinceAd, picksSinceAd, giftDay, videoDay, videosOnDay };
+    return { sessions, firstSeenAt, lastAdAt, runsSinceAd, giftDay, videoDay, videosOnDay };
   } catch {
     return null;
   }
@@ -51,17 +49,13 @@ function isCount(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0;
 }
 
-// Sometimes, not always: never after a new best, and only with enough runs since the last ad
-// as well as what every video needs, so that quick falls don't bring more ads.
-export function retryVideoDue(record: AdRecord, now: number, today: string, rules: VideoRules, newBest: boolean): boolean {
+// As a run ends (owner, 2026-12-11: Google Play bars a video between a tap and what it asked
+// for, and at a level's start). Sometimes, not always: never after a new best, and only with
+// enough runs since the last ad as well as what every video needs, so that quick falls don't
+// bring more ads.
+export function runEndVideoDue(record: AdRecord, now: number, today: string, rules: VideoRules, newBest: boolean): boolean {
   if (newBest || record.runsSinceAd < rules.minRuns) return false;
   return videoAllowed(record, now, today, rules);
-}
-
-// After picking ATLAS or ENDLESS: sometimes too, counted in picks. Players usually pick once a
-// session, so time alone would put an ad at the start of nearly every session.
-export function climbPickVideoDue(record: AdRecord, now: number, today: string, rules: VideoRules): boolean {
-  return record.picksSinceAd >= rules.minPicks && videoAllowed(record, now, today, rules);
 }
 
 // What every video needs (owner, 2026-11-03): not a first session, not a player under 30 minutes

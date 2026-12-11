@@ -2,7 +2,7 @@ import { ClimbDrafts } from '../state/climbDrafts';
 import Phaser from 'phaser';
 import { DOUBLE_JUMP, MANA, SKIP_REWARDS, TREATS, ULTIMATE, ULTIMATE_TAP_PROMPT } from '../config/abilityConfig';
 import { bigJump, skipRewards } from '../state/skipRewards';
-import { adsEnabled, hideBanner, holdBanner, noteRunEnded, retryVideoReady, showBanner, showVideo } from '../ads/ads';
+import { adsEnabled, hideBanner, holdBanner, noteRunEnded, runEndVideoReady, showBanner, showVideo } from '../ads/ads';
 import { ADS } from '../config/adConfig';
 import { loadRunSounds, playClimbMusic, playSkillSound, playSound, playSting } from '../audio/gameAudio';
 import { auraRise, comboTickRate, StepTimer, type AuraLevel } from '../audio/soundRules';
@@ -1763,7 +1763,7 @@ export class ClimbScene extends Phaser.Scene {
     const { run } = this.saveRunRecords();
     this.reportEndlessRun();
     noteRunEnded();
-    this.time.delayedCall(RUN.endScreenDelayMs, () => {
+    const showCard = () => {
       // The game-over screen (owner, 2026-10-27; ui/GameOverPanel.ts): this run's floor and
       // time; a new best where records are kept.
       const score = keepsRecords && shareEnabled && state.platform > 0 ? this.score(false) : null;
@@ -1782,25 +1782,30 @@ export class ClimbScene extends Phaser.Scene {
       this.time.delayedCall(ADS.gameOverBannerDelayMs, showBanner);
       // ONE MORE STEP! (or Space/Enter) starts a new run (a new best's stamp is seen first).
       this.time.delayedCall(this.gameOver.readyInMs, () => {
-        // Sometimes a video first (ads/ads.ts). If it never reports its end, a tap still goes on.
-        let restarted = false;
-        const go = () => {
-          if (restarted) return;
-          restarted = true;
-          this.restartRun();
-        };
         let pressed = false;
         const retry = () => {
           if (pressed || this.boardsPanel) return;
           pressed = true;
-          if (!retryVideoReady(keepsRecords && state.isNewBest)) return go();
-          void showVideo(this.game).then(go);
-          this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, go));
+          this.restartRun();
         };
         this.gameOver?.enable({ again: retry, share: () => void (score && shareScore(score)), boards: () => (this.data_.trial ? void this.scene.start(SCENE_KEYS.customClimbs, this.customReturn(false)) : this.openBoards()) });
         this.input.keyboard?.on('keydown-SPACE', retry);
         this.input.keyboard?.on('keydown-ENTER', retry);
       });
+    };
+    this.time.delayedCall(RUN.endScreenDelayMs, () => {
+      // Sometimes a video first, as the run ends and never on a tap (ads/ads.ts; owner, 2026-12-11).
+      if (!runEndVideoReady(keepsRecords && state.isNewBest)) return showCard();
+      let shown = false;
+      const after = () => {
+        // The run may have been left while the video played (a helper's time limit).
+        if (shown || this.run.state !== state || !(this.scene.isActive() || this.scene.isPaused())) return;
+        shown = true;
+        showCard();
+      };
+      void showVideo(this.game).then(after);
+      // If it never reports its end, a tap still goes on.
+      this.time.delayedCall(ADS.videoFallbackTapMs, () => this.input.once(Phaser.Input.Events.POINTER_DOWN, after));
     });
   }
 
