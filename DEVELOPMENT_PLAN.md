@@ -630,3 +630,4 @@ Current decisions only, newest first; superseded rows and their history are in t
 
 - 2026-12-11: assist message, the two help cards, the "rewarded assists left" label and SHOW / HIDE on the recovery code: Implemented.
 - 2026-12-11: climb page COPY buttons and wisp guide; top ad banner while climbing; new-player home fix and unlock label; help panel buttons; climb cards' text and border colours, own colours, SURPRISE ME, no play mark, loading cards; 250 treats for a first climb rating: Implemented. Checked on a phone against LocalStack; needs the API deployed to dev (text and border colours, rating reward).
+- 2026-12-11: ⚙ on a picked platform in the builder, its properties editable; the helper's card shows once; walls made in the endless part count as floors: Implemented (card tried in the browser, the helper card on the phone, 444 tests; endless wall count not played).

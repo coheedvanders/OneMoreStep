@@ -121,6 +121,9 @@ export class ClimbStream {
   private peakGenerated = 0;
   // The climb's trunks followed by the Peak's (a copy, so the saved climb is untouched).
   private readonly trunks: ClimbWall[];
+  get allTrunks(): readonly ClimbWall[] {
+    return this.trunks;
+  }
   // The dangers placed by platforms (owner, 2026-10-28): shown near the view, triggered
   // and played by DangerField (the scene runs its update with the run's frame).
   readonly dangers: DangerField | null;

@@ -12,7 +12,7 @@ import { splitFloors, totalFloors } from '../custom/makeClimb';
 import { HOME } from '../config/homeConfig';
 import { noteTour, tourSeen } from '../state/homeStore';
 import { panelGuide } from './panelGuide';
-import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
+import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
 import { el } from './OnlinePanel';
 
 // The maker's builder (owner, 2026-12-11: "they should be able to edit the build", the World
@@ -84,6 +84,12 @@ const STYLE = `
 .climb-builder .cb-phrases { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .climb-builder .cb-phrases button { min-height: 40px; font-size: 14px; }
 .climb-builder .cb-phrases button.on { box-shadow: inset 0 0 0 3px #e9a82b; background: #fff7d6; }
+.climb-builder button.cb-cog { position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; background: #fff6e6; border: 3px solid #e9a82b; font-size: 22px; line-height: 1; z-index: 6; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); }
+.climb-builder .cb-props { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; text-align: left; }
+.climb-builder .cb-props > span { color: #7a6a55; font-size: 14px; }
+.climb-builder .cb-props .cb-row { gap: 6px; }
+.climb-builder .cb-props .cb-row button { min-width: 0; min-height: 44px; padding: 4px 6px; font-size: 14px; }
+.climb-builder .cb-props .cb-row b { min-width: 52px; text-align: center; }
 .climb-builder .cb-item.broken { opacity: 0.55; }
 .climb-builder .cb-item.broken::after { content: '⚠️'; position: absolute; right: -4px; top: -4px; font-size: 16px; }
 .climb-builder .cb-art { position: absolute; background-repeat: no-repeat; pointer-events: none; }
@@ -492,7 +498,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   };
 
   // The preset words for a platform.
-  const askWords = (index: number) => {
+  const askWords = (index: number, after?: () => void) => {
     const sheet = el('div', 'cb-sheet');
     const box = el('div', 'cb-box');
     const list = el('div', 'cb-phrases');
@@ -502,6 +508,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       warning = '';
       change(setWords(climb, index, id));
       render();
+      after?.();
     };
     for (const [type, title] of Object.entries(copy.wordsTypes)) {
       list.append(el('div', 'cb-small', title));
@@ -523,6 +530,78 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     sheet.append(box);
     card.style.position = 'relative';
     card.append(sheet);
+  };
+
+  // The picked platform's card (owner, 2026-12-11): each change is made at once, as in the words
+  // picker, and ↶ takes it back.
+  const askProps = (first: number) => {
+    let index = first;
+    const names = copy.props;
+    const sheet = el('div', 'cb-sheet');
+    const box = el('div', 'cb-box');
+    const act = (next: Climb, at = index) => {
+      warning = '';
+      change(next);
+      index = at;
+      picked = { type: 'platform', index };
+      render();
+      fill();
+    };
+    const button = (label: string, run: () => void, on = false) => {
+      const made = el('button', on ? 'on-size' : '', label);
+      made.addEventListener('click', run);
+      return made;
+    };
+    const fill = () => {
+      const p = climb.platforms[index];
+      if (!p) return sheet.remove();
+      const list = el('div', 'cb-props');
+      const row = (name: string, ...parts: (HTMLElement | string)[]) => {
+        const line = el('div', 'cb-row');
+        line.append(...parts);
+        list.append(el('span', '', name), line);
+      };
+      const steps = (name: string, value: number, less: () => void, more: () => void, marks = ['−', '+']) =>
+        row(name, button(marks[0], less), el('b', '', String(Math.round(value))), button(marks[1], more));
+      const centre = (p.left + p.right) / 2;
+      const move = (x: number, h: number) => {
+        const moved = movePlatform(climb, index, x, h);
+        act(moved.climb, moved.index);
+      };
+
+      if (p.store || p.anchor) row(names.type, p.store ? copy.shop : copy.branch);
+      else row(names.type, ...(['standard', 'mover', 'leaf'] as const).map((kind) => button(copy.tools[kind], () => act(setKind(climb, index, kind)), p.kind === kind)));
+      steps(names.width, p.right - p.left, () => act(resizePlatform(climb, index, -1)), () => act(resizePlatform(climb, index, 1)));
+      steps(names.height, p.h, () => move(centre, p.h - CUSTOM_CLIMBS.builder.heightStep), () => move(centre, p.h + CUSTOM_CLIMBS.builder.heightStep));
+      if (p.anchor) row(names.edge, ...(['left', 'right'] as const).map((side) => button(copy.edges[side], () => move(side === 'left' ? 0 : WORLD_WIDTH, p.h), p.anchor === side)));
+      else steps(names.across, p.left, () => move(centre - CUSTOM_CLIMBS.builder.widthStep, p.h), () => move(centre + CUSTOM_CLIMBS.builder.widthStep, p.h), ['◀', '▶']);
+      if (p.mover) {
+        row(names.moves, ...(['x', 'y'] as const).map((axis) => button(copy.axes[axis], () => p.mover!.axis !== axis && act(turnMover(climb, index)), p.mover!.axis === axis)));
+        steps(names.travel, Math.abs(p.mover.range), () => act(resizeTravel(climb, index, -1)), () => act(resizeTravel(climb, index, 1)));
+      }
+      if (p.kind !== 'leaf' && !p.store) {
+        const flip = (want: boolean) => !!p.mushroom !== want && act(toggleMushroom(climb, index, centre));
+        row(names.bounce, button(copy.none, () => flip(false), !p.mushroom), button(copy.bounceOn, () => flip(true), !!p.mushroom));
+      }
+      if (canBehave(p)) row(names.behavior, ...([null, 'falling', 'fading'] as const).map((b) => button(b ? copy.behaviors[b] : copy.none, () => act(setBehavior(climb, index, b)), (p.behavior ?? null) === b)));
+      const words = platformWords(climb, index);
+      row(names.words, button((words && phraseText(words)) || copy.addWords, () => askWords(index, fill)));
+
+      const notes: string[] = [];
+      const below = climb.platforms[index - 1];
+      if (below) {
+        const d = platformDistance(below, p);
+        notes.push(copy.fromBelow(copy.measureLabel(d.gap, d.rise)));
+      }
+      if (p.gate) notes.push(copy.needs(copy.gates[p.gate]));
+      const waiting = (climb.dangers ?? []).filter((x) => 'platform' in x && x.platform === index + 1).map((x) => copy.tools[x.kind]);
+      if (waiting.length) notes.push(copy.waiting(waiting.join(', ')));
+      box.replaceChildren(el('h3', '', copy.propsTitle(index + 1)), list, ...notes.map((note) => el('div', 'cb-small', note)), button(copy.propsClose, () => sheet.remove()));
+    };
+    sheet.append(box);
+    card.style.position = 'relative';
+    card.append(sheet);
+    fill();
   };
 
   const isPicked = (type: Picked['type'], index: number) => picked?.type === type && picked.index === index;
@@ -656,6 +735,21 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       movable(node, { type: 'danger', index: i }, (dx, dh) => change(moveDanger(climb, i, spot.x + dx, spot.h + dh)));
       nodes.push(node);
     });
+
+    // The picked platform's ⚙, above its right end and kept on screen.
+    const chosen = picked?.type === 'platform' ? picked.index : -1;
+    const p = climb.platforms[chosen];
+    if (p) {
+      const cog = el('button', 'cb-cog', copy.propsButton);
+      cog.setAttribute('aria-label', copy.propsLabel);
+      cog.style.left = `${Math.max(2, Math.min(p.right * k - 16, stage.clientWidth - 46))}px`;
+      cog.style.top = `${Math.max(2, (top - p.h) * k - 52)}px`;
+      cog.addEventListener('click', (e) => {
+        e.stopPropagation();
+        askProps(chosen);
+      });
+      nodes.push(cog);
+    }
 
     const broken = new Set(treatBreaks(climb));
     (climb.treats ?? []).forEach((t, i) => {
@@ -793,7 +887,9 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   });
   // A tap anywhere but a piece or a button lets the picked one go.
   card.addEventListener('click', (e) => {
-    if (!picked || (e.target as HTMLElement).closest('button, .cb-item, .cb-pick, .cb-sheet')) return;
+    const target = e.target as HTMLElement;
+    // A button the card's refill has already replaced is no longer in the page.
+    if (!picked || !target.isConnected || target.closest('button, .cb-item, .cb-pick, .cb-sheet')) return;
     picked = null;
     warning = '';
     render();

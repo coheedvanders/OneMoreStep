@@ -10,7 +10,7 @@ import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
 import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
-import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords } from '../game/src/custom/editClimb.ts';
+import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave } from '../game/src/custom/editClimb.ts';
 import { planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
 import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
@@ -300,4 +300,25 @@ test('words on a platform: kept with it as it moves, widens or goes, accepted fo
   assert.deepEqual(removePlatform(worded, 4).texts, []);
   assert.deepEqual(setWords(worded, 4, null).texts, []);
   assert.equal(setWords(made, 4, 'nope'), made);
+});
+
+test('a platform’s card changes its kind, behaviour and travel', () => {
+  const climb = { version: 1, world: 'the-sprout-trail', id: 'custom', name: '', seed: 0, plan: [], walls: [], platforms: [{ kind: 'standard', left: 100, right: 260, h: 200 }] } as Climb;
+  const first = (c: Climb) => c.platforms[0];
+
+  const falling = setBehavior(climb, 0, 'falling');
+  assert.equal(first(falling).behavior, 'falling');
+
+  const mover = setKind(falling, 0, 'mover');
+  assert.equal(first(mover).mover?.axis, 'x');
+  assert.equal(first(mover).behavior, undefined);
+  assert.equal(canBehave(first(mover)), false);
+  assert.equal(setBehavior(mover, 0, 'fading'), mover);
+
+  assert.equal(first(resizeTravel(mover, 0, -1)).mover?.range, 130);
+  assert.equal(first(resizeTravel(mover, 0, 99)).mover?.range, 460);
+
+  const leaf = setKind(toggleMushroom(climb, 0, 180), 0, 'leaf');
+  assert.equal(first(leaf).kind, 'leaf');
+  assert.equal(first(leaf).mushroom, undefined);
 });

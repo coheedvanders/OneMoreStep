@@ -153,6 +153,40 @@ export function turnMover(climb: Climb, index: number): Climb {
   return replace(climb, index, { ...old, mover: old.mover.axis === 'x' ? { axis: 'y', range: CUSTOM_CLIMBS.builder.moverRange } : { axis: 'x', range: sweep(old) } });
 }
 
+// A ledge, mover or leaf made into another of the three. A shop or a side branch stays what it is.
+export function setKind(climb: Climb, index: number, kind: NewPlatform): Climb {
+  const old = climb.platforms[index];
+  if (!old || old.store || old.anchor || old.kind === kind) return climb;
+  const { mover: _mover, behavior, mushroom, gate: _gate, ...rest } = old;
+  const made: ClimbPlatform = { ...rest, kind };
+  if (kind === 'mover') made.mover = { axis: 'x', range: sweep(old) };
+  if (mushroom && kind !== 'leaf') made.mushroom = mushroom;
+  if (behavior && kind === 'standard' && !mushroom) made.behavior = behavior;
+  return replace(climb, index, made);
+}
+
+// Whether a platform can fall or fade: a plain ledge only (as in the World Builder).
+export const canBehave = (p: ClimbPlatform) => p.kind === 'standard' && !p.mover && !p.mushroom && !p.store && !p.anchor;
+
+export function setBehavior(climb: Climb, index: number, behavior: ClimbPlatform['behavior'] | null): Climb {
+  const old = climb.platforms[index];
+  if (!old || !canBehave(old) || (old.behavior ?? null) === (behavior ?? null)) return climb;
+  const { behavior: _behavior, gate: _gate, ...rest } = old;
+  return replace(climb, index, behavior ? { ...rest, behavior } : rest);
+}
+
+// How far a mover travels, a step more or less; sideways it stays on the screen.
+export function resizeTravel(climb: Climb, index: number, steps: number): Climb {
+  const old = climb.platforms[index];
+  if (!old?.mover) return climb;
+  const { widthStep, widthRange } = CUSTOM_CLIMBS.builder;
+  const { axis, range } = old.mover;
+  const way = range < 0 ? -1 : 1;
+  const room = axis === 'y' ? widthRange[1] : way > 0 ? WORLD_WIDTH - old.right : old.left;
+  const far = Math.round(clamp(Math.abs(range) + steps * widthStep, Math.min(widthStep, room), Math.max(0, room)));
+  return far === Math.abs(range) ? climb : replace(climb, index, { ...old, mover: { axis, range: way * far } });
+}
+
 // A mushroom put on a platform at `x`, or taken off. Leaves and shop platforms take none.
 export function toggleMushroom(climb: Climb, index: number, x: number): Climb {
   const old = climb.platforms[index];

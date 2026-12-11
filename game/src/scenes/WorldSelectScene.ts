@@ -112,6 +112,8 @@ export class WorldSelectScene extends Phaser.Scene {
   // askRating: back from a found atlas (ClimbScene), so Google Play's rating card may be asked
   // for, once ever (§2 "Rating and sharing").
   create(data?: { askRating?: boolean; helped?: string; done?: HelpDone | null; helpEnded?: 'time' | 'lost' }): void {
+    // Told once: Phaser keeps a scene's data and would hand it back on the next visit.
+    this.sys.settings.data = {};
     playHomeMusic(this);
     preparePetVisuals(this, petIds());
     this.selected = getSelectedWorld();

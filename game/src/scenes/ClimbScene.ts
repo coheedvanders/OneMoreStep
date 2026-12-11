@@ -1370,7 +1370,7 @@ export class ClimbScene extends Phaser.Scene {
     const best = this.run.state.bestAtStart;
     if (this.bestLineDrawn || !best) return;
     // The first platform whose floor number reaches the record (walls count too).
-    for (let n = Math.max(1, best - this.climb.walls.length); n <= best; n++) {
+    for (let n = Math.max(1, best - this.stream.allTrunks.length); n <= best; n++) {
       const h = this.stream.heightOf(n);
       if (h === undefined) return;
       if (this.floorScore(n) < best) continue;
@@ -1382,7 +1382,8 @@ export class ClimbScene extends Phaser.Scene {
 
   // The floor number shown and recorded for platform n (state/runState.ts floorNumber).
   private floorScore(n: number): number {
-    return floorNumber(n, this.stream.heightOf(n) ?? 0, this.climb.walls);
+    // The stream's trunks: the endless part's walls count too.
+    return floorNumber(n, this.stream.heightOf(n) ?? 0, this.stream.allTrunks);
   }
 
   // The run timer at the top, redrawn when its tenths change.
