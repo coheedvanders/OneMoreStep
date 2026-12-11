@@ -49,10 +49,11 @@
 
         </activity>
 
-        <!-- TEMPORARY: Google's test app ID (strings.xml), until the owner's AdMob account. -->
+        <!-- TEMPORARY: Google's test app ID (strings.xml) until real ads go live. build.gradle
+             sets the owner's only for a debug check of their ad units. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="@string/admob_app_id"/>
+            android:value="${admobAppId}"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"

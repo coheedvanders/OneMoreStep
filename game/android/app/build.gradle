@@ -9,6 +9,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2
         versionName "1.0"
+        // Google's test app ID (res/values/strings.xml).
+        manifestPlaceholders = [admobAppId: "@string/admob_app_id"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -32,6 +34,9 @@ android {
         // Installs next to the Play version, which is signed with another key.
         debug {
             applicationIdSuffix ".debug"
+            // A check of the owner's ad units on a test phone (game/src/config/adConfig.ts) needs
+            // the owner's app ID with them.
+            if (System.getenv('VITE_AD_TEST_DEVICE')) manifestPlaceholders.admobAppId = "ca-app-pub-4416480215780062~5778093719"
         }
         release {
             if (uploadKey) signingConfig signingConfigs.release

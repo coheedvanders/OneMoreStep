@@ -14,13 +14,18 @@ const OWNER_IDS = {
   dailyGift: 'ca-app-pub-4416480215780062/5671563764',
 };
 const testing = true;
+// A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
+// VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library
+// uses the owner's units only on that device and Google's test ads on any other. Never in a release.
+const testDevice = import.meta.env.MODE === 'release' ? '' : ((import.meta.env.VITE_AD_TEST_DEVICE as string | undefined) ?? '');
 
 // Every other value here is a starting guess, to be tested.
 export const ADS = {
   testing,
+  testDevices: testDevice ? [testDevice] : [],
   // Ad requests are child-directed: the audience is all ages, including under 13 (owner, 2026-11-04).
   childDirected: true,
-  ids: testing ? TEST_IDS : OWNER_IDS,
+  ids: testing && !testDevice ? TEST_IDS : OWNER_IDS,
   // The occasional video before a retry or after picking a climb type.
   video: { minGapMs: 5 * 60 * 1000, minRuns: 3, minPicks: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
   dailyGift: { treats: 10 },

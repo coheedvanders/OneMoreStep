@@ -13,8 +13,8 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | Signed bundle, version 1 (1.0), all checks pass | Done |
 | Internal test live, installed from Play and played on a phone | Done |
 | Closed test set up; submitted to the Testers Community service | Done (owner); Google's approval not confirmed here |
-| 12 testers for 14 days | Next |
-| Production access, publish | After the 14 days |
+| 12 testers for 14 days | Done (owner, 2026-12-11) |
+| Production access, publish | Next. The prod servers were removed on 2026-12-11: recreate them, put their addresses in `game/.env.release` and upload a new version first |
 | Real ads | After publishing |
 
 ## Commands
@@ -27,6 +27,36 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | `npm run android:install` | Puts that test copy on the USB phone and opens it. |
 
 The test copy is named **OMS Dev** and installs next to the Play version. Nothing done in it reaches prod.
+
+## Your own ad units on your phone, in test mode
+
+A test copy that uses your AdMob ad units on one registered phone. Release builds can't do this. Run these in PowerShell, with the phone on USB.
+
+1. Open OMS Dev, wait for an ad, then find the phone's test device ID:
+
+```powershell
+C:\Android\platform-tools\adb.exe -d logcat -d | Select-String setTestDeviceIds
+```
+
+2. Put that ID in the first line, then build and install:
+
+```powershell
+$env:VITE_AD_TEST_DEVICE = 'PASTE_THE_ID'
+```
+
+```powershell
+npm run android:build; npm run android:install
+```
+
+```powershell
+Remove-Item Env:VITE_AD_TEST_DEVICE
+```
+
+3. Every ad must be labelled **Test Ad**. If one isn't, don't tap it, and install a normal build.
+
+- On any other phone this build shows Google's test ads.
+- Keep the ID out of the repo.
+- Adding the phone in AdMob's website isn't enough for this: that list uses the advertising ID, which the app doesn't ask for.
 
 ## Bundle and deploy an update
 
