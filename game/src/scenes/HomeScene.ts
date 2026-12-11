@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { DEV_FLAGS } from '../config/devFlags';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { playHomeMusic } from '../audio/gameAudio';
@@ -25,7 +26,7 @@ export class HomeScene extends Phaser.Scene {
     // Normally already loaded during the splash; this covers starting here directly.
     reportLoadErrors(this);
     showLoading(this);
-    loadImage(this, GAME.opening.home.image);
+    loadImage(this, GAME.opening.home.image, TEXTURE_BUDGET.welcome);
     if (!this.textures.exists(LOGO_DISPLAY_KEY)) loadImage(this, GAME.opening.home.logo.image);
   }
 

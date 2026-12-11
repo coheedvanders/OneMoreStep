@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { currentWorld, loadImage, textureKey } from '../content/content';
 import type { WorldContent } from '../../../shared/src/content/schema';
 import { mix } from '../../../shared/src/levels/stages';
@@ -7,7 +8,7 @@ import { mix } from '../../../shared/src/levels/stages';
 // tiers (The Sprout Trail: Starting → Lower → Mid → Higher → Peak). Decoration only;
 // never collision.
 export function loadBackgrounds(scene: Phaser.Scene, world: WorldContent = currentWorld()): void {
-  for (const tier of world.tiers) loadImage(scene, tier.background);
+  for (const tier of world.tiers) loadImage(scene, tier.background, TEXTURE_BUDGET.background);
 }
 
 // Tier progression (GAME_DESIGN.md §8). Progress runs 0 → 1 across the climb; each

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { EFFECT_ATLAS } from '../config/effectsConfig';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { currentWorld, loadImage, textureKey } from '../content/content';
+import { sourceScale } from '../ui/shrinkTexture';
 import { effectIds, worldEffects, type EffectId, type EffectSheet, type Rect } from './effectSheets';
 
 // Builds one small atlas for the world's ambient and effect sheets at runtime,
@@ -43,7 +45,7 @@ export function hasEffects(scene: Phaser.Scene): boolean {
 // Queue the source sheets unless the atlas already exists (call in preload).
 export function loadEffectSources(scene: Phaser.Scene): void {
   if (hasEffects(scene)) return;
-  for (const id of effectIds()) loadImage(scene, sheetOf(id).image);
+  for (const id of effectIds()) loadImage(scene, sheetOf(id).image, TEXTURE_BUDGET.sheet);
 }
 
 // Build the atlas and animations once per game (they live in the shared texture
@@ -139,18 +141,19 @@ function buildAtlas(scene: Phaser.Scene): Visuals {
     const id = plan.id;
     const sheet = sheetOf(id);
     const source = scene.textures.get(effectSourceKey(id)).getSourceImage() as HTMLImageElement;
+    const k = sourceScale(scene.textures.get(effectSourceKey(id))); // 1 unless the sheet was shrunk
     const frameNames: string[] = [];
     sheet.frames.forEach((rect, i) => {
       const { ax, ay } = anchorOf(sheet, rect);
       const sx = Math.max(0, rect[0] - CUT_PADDING);
       const sy = Math.max(0, rect[1] - CUT_PADDING);
-      const sw = Math.min(source.width, rect[2] + CUT_PADDING) - sx;
-      const sh = Math.min(source.height, rect[3] + CUT_PADDING) - sy;
+      const sw = Math.min(source.width / k, rect[2] + CUT_PADDING) - sx;
+      const sh = Math.min(source.height / k, rect[3] + CUT_PADDING) - sy;
       const { x, y } = cells[i];
       // The anchor sits at the cell's horizontal centre and `up` from its top.
       const dx = x + (sx - (ax - plan.halfW)) * scale;
       const dy = y + (sy - (ay - plan.up)) * scale;
-      ctx.drawImage(source, sx, sy, sw, sh, dx, dy, sw * scale, sh * scale);
+      ctx.drawImage(source, sx * k, sy * k, sw * k, sh * k, dx, dy, sw * scale, sh * scale);
       const name = `${id}-${i + 1}`;
       atlas.add(name, 0, x, y, cellW, cellH);
       frameNames.push(name);

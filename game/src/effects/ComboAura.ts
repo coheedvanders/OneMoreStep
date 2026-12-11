@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COMBO_FEEDBACK } from '../config/effectsConfig';
 import { PET_BODY } from '../config/petConfig';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { GAME, loadImage, textureKey } from '../content/content';
 import { AURA_STAGES, type AuraStageId } from '../../../shared/src/content/schema';
 import type { ComboStage } from '../state/floorCombo';
@@ -23,7 +24,7 @@ const ANIM = (stage: AuraStageId) => `aura:${stage}-loop`;
 export function loadAuraArt(scene: Phaser.Scene): void {
   const aura = GAME.aura;
   if (!aura) return;
-  for (const stage of AURA_STAGES) if (!scene.textures.exists(KEY(stage))) loadImage(scene, aura[stage].image);
+  for (const stage of AURA_STAGES) if (!scene.textures.exists(KEY(stage))) loadImage(scene, aura[stage].image, TEXTURE_BUDGET.sheet);
 }
 
 export class ComboAura {

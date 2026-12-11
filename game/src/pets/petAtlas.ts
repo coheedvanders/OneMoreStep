@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT } from '../config/gameConfig';
 import { PET_BODY, PET_SIZE } from '../config/petConfig';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { loadImage, petContent, textureKey } from '../content/content';
+import { sourceScale } from '../ui/shrinkTexture';
 import { allFrameRefs, extraFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
 import type { PetId } from './petIds';
 import { petSheets, type PetSheetName, type Rect } from './petSheets';
@@ -63,7 +65,7 @@ export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
 export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
   for (const pet of pets) {
     if (hasPetVisual(scene, pet)) continue;
-    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image);
+    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image, TEXTURE_BUDGET.sheet);
   }
 }
 
@@ -145,16 +147,18 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   ctx.imageSmoothingQuality = 'high';
 
   refs.forEach((ref, i) => {
-    const source = scene.textures.get(petSourceKey(pet, ref.sheet)).getSourceImage() as HTMLImageElement;
+    const sourceTexture = scene.textures.get(petSourceKey(pet, ref.sheet));
+    const source = sourceTexture.getSourceImage() as HTMLImageElement;
+    const k = sourceScale(sourceTexture); // 1 unless the sheet was shrunk
     const rect = sheets[ref.sheet].frames[ref.frame - 1];
-    const cut = cutFrame(source, rect, overlapsNeighbour(sheets[ref.sheet].frames, ref.frame - 1));
+    const cut = cutFrame(source, k, rect, overlapsNeighbour(sheets[ref.sheet].frames, ref.frame - 1));
     const { ax, ay } = anchorOf(ref);
     const cellX = (i % cols) * cellW;
     const cellY = Math.floor(i / cols) * cellH;
     // Source point (ax, ay) lands at (halfW, up) inside the cell.
     const dx = cellX + (halfW - (ax - cut.sx)) * atlasScale;
     const dy = cellY + (up - (ay - cut.sy)) * atlasScale;
-    ctx.drawImage(cut.canvas, dx, dy, cut.canvas.width * atlasScale, cut.canvas.height * atlasScale);
+    ctx.drawImage(cut.canvas, dx, dy, cut.w * atlasScale, cut.h * atlasScale);
     atlas.add(frameName(ref), 0, cellX, cellY, cellW, cellH);
   });
   atlas.refresh();
@@ -184,26 +188,30 @@ function overlapsNeighbour(frames: readonly Rect[], index: number): boolean {
 // that belong to other frames (pixel cleanup is skipped otherwise, for speed).
 function cutFrame(
   source: HTMLImageElement,
+  k: number, // the share of its original size the source has (1 unless it was shrunk)
   rect: Rect,
   clean: boolean,
-): { canvas: HTMLCanvasElement; sx: number; sy: number } {
+): { canvas: HTMLCanvasElement; sx: number; sy: number; w: number; h: number } {
   const sx = Math.max(0, rect[0] - CUT_PADDING);
   const sy = Math.max(0, rect[1] - CUT_PADDING);
-  const ex = Math.min(source.width, rect[2] + CUT_PADDING);
-  const ey = Math.min(source.height, rect[3] + CUT_PADDING);
+  const ex = Math.min(source.width / k, rect[2] + CUT_PADDING);
+  const ey = Math.min(source.height / k, rect[3] + CUT_PADDING);
+  // w × h: the cut in the sheet's original pixels; the canvas has k of that.
   const w = ex - sx;
   const h = ey - sy;
+  const cw = Math.max(1, Math.round(w * k));
+  const ch = Math.max(1, Math.round(h * k));
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d', { willReadFrequently: clean });
   if (!ctx) throw new Error('2D canvas unavailable');
-  ctx.drawImage(source, sx, sy, w, h, 0, 0, w, h);
-  if (!clean) return { canvas, sx, sy };
-  const image = ctx.getImageData(0, 0, w, h);
-  isolateMainBlob(image.data, w, h);
+  ctx.drawImage(source, sx * k, sy * k, w * k, h * k, 0, 0, cw, ch);
+  if (!clean) return { canvas, sx, sy, w, h };
+  const image = ctx.getImageData(0, 0, cw, ch);
+  isolateMainBlob(image.data, cw, ch);
   ctx.putImageData(image, 0, 0);
-  return { canvas, sx, sy };
+  return { canvas, sx, sy, w, h };
 }
 
 // Keep the largest 8-connected blob of visible pixels plus any blob that does not

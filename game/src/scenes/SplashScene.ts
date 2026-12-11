@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BACKGROUND_COLOR } from '../config/gameConfig';
 import { OPENING } from '../config/openingConfig';
+import { TEXTURE_BUDGET } from '../config/textureConfig';
 import { SCENE_KEYS } from '../config/sceneKeys';
 import { GAME, loadImage, textureKey } from '../content/content';
 import { loadLoadingArt, prepareLoadingArt, reportLoadErrors, showLoading } from '../loading';
@@ -23,7 +24,7 @@ export class SplashScene extends Phaser.Scene {
   preload(): void {
     reportLoadErrors(this);
     showLoading(this);
-    loadImage(this, GAME.opening.splash.image);
+    loadImage(this, GAME.opening.splash.image, TEXTURE_BUDGET.welcome);
   }
 
   create(): void {

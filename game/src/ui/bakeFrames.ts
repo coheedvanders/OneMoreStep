@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Rect } from '../../../shared/src/content/schema';
+import { sourceScale } from './shrinkTexture';
 
 // Cut frames out of a large source image into one small canvas texture, each frame
 // scaled to `height` px tall in equal cells (frame names "0", "1", …), with
@@ -25,6 +26,7 @@ export function bakeFrames(scene: Phaser.Scene, sourceKey: string, rects: readon
   const frames = rects.map((_, i) => String(i));
   if (scene.textures.exists(outKey)) return { key: outKey, frames, width: cellW, height: cellH };
   const source = scene.textures.get(sourceKey).getSourceImage() as HTMLImageElement;
+  const k = sourceScale(scene.textures.get(sourceKey)); // 1 unless the sheet was shrunk
   const canvas = scene.textures.createCanvas(outKey, cellW * rects.length, cellH);
   if (!canvas) throw new Error(`Could not create canvas texture ${outKey}`);
   const ctx = canvas.getContext();
@@ -35,7 +37,7 @@ export function bakeFrames(scene: Phaser.Scene, sourceKey: string, rects: readon
     const dw = w * scale;
     const dh = h * scale;
     // Centred across the cell, standing on its bottom, so equal boxes keep their alignment.
-    ctx.drawImage(source, r[0], r[1], w, h, i * cellW + (cellW - dw) / 2, cellH - dh, dw, dh);
+    ctx.drawImage(source, r[0] * k, r[1] * k, w * k, h * k, i * cellW + (cellW - dw) / 2, cellH - dh, dw, dh);
     if (edgeFade > 0) fadeCellEdges(ctx, i * cellW, cellW, cellH, Math.min(0.5, edgeFade));
     canvas.add(String(i), 0, i * cellW, 0, cellW, cellH);
   });

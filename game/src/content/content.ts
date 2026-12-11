@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { shrinkWhenLoaded } from '../ui/shrinkTexture';
 import {
   crossCheck,
   gameAssetPaths,
@@ -189,9 +190,14 @@ export function textureKey(path: string): string {
   return `asset:${path}`;
 }
 
-// Queue an image for loading unless its texture already exists (call in preload).
-export function loadImage(scene: Phaser.Scene, path: string): string {
+// Queue an image for loading unless its texture already exists (call in preload). `shrink`
+// (0–1, phones only, TEXTURE_BUDGET) keeps that share of its size once loaded; give it only
+// for art drawn whole or by frame boxes, never art that is cropped from its source.
+export function loadImage(scene: Phaser.Scene, path: string, shrink?: number): string {
   const key = textureKey(path);
-  if (!scene.textures.exists(key)) scene.load.image(key, assetUrl(path));
+  if (!scene.textures.exists(key)) {
+    scene.load.image(key, assetUrl(path));
+    if (shrink) shrinkWhenLoaded(scene, key, shrink);
+  }
   return key;
 }
