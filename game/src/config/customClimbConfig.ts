@@ -25,7 +25,7 @@ export const CUSTOM_CLIMBS = {
     ] as const,
     maker: { treats: 'Making a climb costs treats', create: 'Tap here to start a new climb' },
     editor: ['Give it a name, or roll the dice 🎲', 'Who can play it?', 'Build your climb here, then TRY IT to the top!', 'Share it. It costs treats!'],
-    builder: ['How many floors? Change it here', 'Swipe to look. Drag a piece to move it', 'Pick a piece, then tap the sky', 'Treats: spread them out, not too many', 'TRY IT! Reach the top to share it', 'All done? Tap here'],
+    builder: ['How many floors? Change it here', 'Swipe to look. Drag a piece to move it', 'Pick a piece, then tap the sky', 'TRY IT! Reach the top to share it', 'All done? Tap here'],
     // The climb page's, from its ? (only what the page shows is told).
     page: {
       numbers: 'How tall it is, who cleared it, and its stars',
@@ -67,6 +67,11 @@ export const CUSTOM_CLIMBS = {
     treatMargin: 20,
     // A drag shorter than this, screen px, is a tap.
     tapPx: 8,
+    // A click this soon after a press picked a piece is that press's own.
+    clickAfterPickMs: 350,
+    // DUPLICATE: how far above a platform or pusher its copy goes, and the gap over a copied log.
+    copyRise: 120,
+    copyGap: 40,
     // The floors' − and +: a tap steps this many; held, again after a moment, then steadily.
     floorStep: 10,
     // Words on a platform: how they're drawn in the climb, how far above it, and a letter's width
@@ -75,9 +80,9 @@ export const CUSTOM_CLIMBS = {
     holdAfterMs: 350,
     holdEveryMs: 90,
   },
-  // Against farming (owner, 2026-12-11): a climb holds at most this many treats, shared among its
-  // stages by their floors, with floors between one treat and the next (the gap is TEMPORARY).
-  treatRules: { maxPerClimb: 75, floorsApart: 3 },
+  // A challenge climb's treats (owner, 2026-12-12): scattered by the game, a different number each
+  // run. trunkClear: how far off a trunk's face, on its solid side, they keep.
+  challengeTreats: { min: 30, max: 75, trunkClear: 160 },
   // The maker's three sizes and the names its dice offers (owner, 2026-12-11; TEMPORARY).
   sizes: [{ id: 'short', floors: 60 }, { id: 'medium', floors: 150 }, { id: 'tall', floors: 300 }],
   nameFirst: ['Bouncy', 'Happy', 'Sunny', 'Mossy', 'Fluffy', 'Zippy', 'Giggly', 'Sparkly', 'Jumpy', 'Cosy'],
@@ -152,9 +157,12 @@ export const CUSTOM_CLIMBS = {
     clears: (n: number) => `${n} ${n === 1 ? 'clear' : 'clears'}`,
     offline: 'Custom climbs need the internet.',
     states: {
-      pending: 'Play it to the top to publish it.',
+      pending: '⚠ Not published yet: play it to the top.',
       live: 'Live.',
     },
+    // Over an unpublished climb of the player's own (owner, 2026-12-12: easy to miss).
+    publishBadge: '▶ FINISH IT TO PUBLISH',
+    publishButton: 'FINISH IT',
     public: 'Public',
     private: 'Private',
     pass: (pass: string) => `Pass: ${pass}`,
@@ -174,7 +182,6 @@ export const CUSTOM_CLIMBS = {
     visibility: 'Who can play it',
     stages: 'Floors and treats per stage',
     stageFloors: 'Floors',
-    stageTreats: 'Treats',
     total: (n: number) => `${n} floors in all (50 to 500)`,
     regenerate: 'REGENERATE FLOORS',
     regenerateFrom: 'From',
@@ -264,16 +271,23 @@ export const CUSTOM_CLIMBS = {
     loseYes: 'YES, START OVER',
     buildNote: 'To go on to “Share it”, your climb must be possible to finish: reach the top in TRY IT.',
     shareReady: '✓ You reached the top! Your climb is ready to share.',
-    madeLine: (floors: number, treats: number) => `${floors} floors · ${treats} treats`,
+    madeLine: (floors: number) => `${floors} floors`,
     reachedTop: '✓ You reached the top!',
+    certificate: (name: string, floors: number, time: string) => `🏆 CERTIFICATE\n${name} cleared!\n${floors} floors in ${time}`,
+    certificatePublish: 'PUBLISH IT',
+    certificateLater: 'LATER',
     builder: {
       done: '✓ DONE',
       tryIt: '▶ TRY IT',
+      jumpHere: '🐾 Jump here',
       undo: '↶',
       undoLabel: 'Undo',
       toTop: 'To the top',
       toBottom: 'To the start',
-      tools: { standard: 'Ledge', mover: 'Mover', leaf: 'Leaf', mushroom: 'Bounce', wall: 'Trunk', treat: 'Treat', punisher: 'Storm', chaser: 'Bees', 'pusher-blocker': 'Pusher', fallStart: 'Fall start', fallStop: 'Fall stop', ruler: 'Ruler', text: 'Text' },
+      reset: 'Start again from the ground',
+      more: 'Top, start and start again',
+      hintShort: (more: number) => `Add ${more} more floor${more === 1 ? '' : 's'} to TRY IT.`,
+      tools: { standard: 'Ledge', mover: 'Mover', leaf: 'Leaf', branch: 'Branch', mushroom: 'Bounce', wall: 'Trunk', punisher: 'Storm', chaser: 'Bees', 'pusher-blocker': 'Pusher', fallStart: 'Fall start', fallStop: 'Fall stop', ruler: 'Ruler', text: 'Text' },
       measureHelp: '📏 Select two platforms to measure',
       measureHelpSecond: '📏 Now select the second one',
       hintText: 'Tap a platform to give it words',
@@ -297,14 +311,7 @@ export const CUSTOM_CLIMBS = {
         `${a} → ${b}: ${gap >= 0 ? `${gap} sideways` : `overlap ${-gap}`}, ${Math.abs(rise)} ${rise >= 0 ? 'up' : 'down'}, ${apart} apart`,
       hint: 'Pick a piece, then tap the sky. To share it, reach the top in TRY IT.',
       floorsChip: (n: number) => `📏 ${n} floors ✎`,
-      floorsSheet: { title: 'How many floors?', advanced: '⚙ ADVANCED', go: 'GENERATE', keep: 'KEEP MY CLIMB', later: 'NOT NOW' },
-      treatRule: (max: number, apart: number) => `Up to ${max} treats, spread over the parts, ${apart} floors apart.`,
-      treatMax: (max: number) => `${max} treats is the most!`,
-      treatStage: 'This part is full. Put it in another part.',
-      treatClose: (apart: number) => `Too close! Leave ${apart} floors between treats.`,
-      hintTreat: 'Spread treats out. Not in the striped places!',
-      hintTreats: 'Move or remove the red treats first',
-      stageLine: (name: string, held: number, limit: number) => `${name} · 🐾 ${held}/${limit}${held >= limit ? ' FULL' : ''}`,
+      floorsSheet: { title: 'How many floors?', empty: 'START EMPTY', advanced: '⚙ ADVANCED', go: 'GENERATE', keep: 'KEEP MY CLIMB', later: 'NOT NOW' },
       hintPlace: 'Tap where it goes',
       hintBounce: 'Tap a ledge to add or take off a bounce',
       hintPicked: 'Drag it, or use the buttons',
@@ -317,9 +324,10 @@ export const CUSTOM_CLIMBS = {
       hasDanger: 'That ledge already has one',
       hintCleared: '✓ You reached the top! Tap DONE to share it.',
       noBounce: 'A bounce can’t go there',
-      tooFew: (n: number) => `A climb needs at least ${n} floors`,
       tooMany: (n: number) => `A climb can have ${n} floors at most`,
       remove: '🗑 REMOVE',
+      duplicate: '⧉ DUPLICATE',
+      noCopy: 'No room for a copy',
       smaller: '− SMALLER',
       wider: '+ WIDER',
       turn: '↔↕ TURN',
@@ -354,7 +362,7 @@ export const CUSTOM_CLIMBS = {
       waiting: (who: string) => `Waiting by it: ${who}`,
       gates: { momentum: 'a running jump', skill: 'the pet’s skill', doubleJump: 'a double jump', wall: 'a trunk bounce' },
       // The same card for a trunk and for a danger.
-      trunk: { side: 'On the', height: 'Height', up: 'Up / down', bury: 'In the wall %' },
+      trunk: { side: 'On the', free: 'FREE', across: 'Across', height: 'Height', up: 'Up / down', bury: 'In the wall %' },
       danger: { wall: 'In the', waits: 'Waits', height: 'Up / down', trigger: 'Starts', seconds: 'Seconds' },
       wallSides: { left: '◀ LEFT', right: 'RIGHT ▶' },
       waitSides: { above: '▲ ABOVE', left: '◀ LEFT', right: 'RIGHT ▶' },

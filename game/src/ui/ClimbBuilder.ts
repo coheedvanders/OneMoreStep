@@ -1,5 +1,6 @@
 import { ADS } from '../config/adConfig';
-import { PHRASES, phraseText } from '../custom/phrases';
+import { PHRASES, phraseText, withWords } from '../custom/phrases';
+import type Phaser from 'phaser';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig';
 import { OPENING } from '../config/openingConfig';
 import type { Rect, WorldContent } from '../../../shared/src/content/schema';
@@ -9,30 +10,39 @@ import { DANGER_TRIGGERS, dangerSpot, isPusher, pusherArmLength, type DangerKind
 import { PLACEMENT } from '../../../shared/src/config/placementConfig';
 import { wallBury, wallSide } from '../../../shared/src/levels/wallAnchor';
 import type { FallLineKind } from '../../../shared/src/levels/fallLines';
-import { adsEnabled } from '../ads/ads';
+import { adsEnabled, showBanner } from '../ads/ads';
 import { assetUrl } from '../content/content';
 import { splitFloors, totalFloors } from '../custom/makeClimb';
 import { HOME } from '../config/homeConfig';
 import { noteTour, tourSeen } from '../state/homeStore';
 import { panelGuide } from './panelGuide';
-import { addDanger, addPlatform, applyGap, addPusher, addTreat, addWall, layoutKey, moveDanger, movePlatform, moveTreat, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeTreat, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, toggleMushroom, treatBreaks, treatProblem, treatStages, turnMover, type NewPlatform } from '../custom/editClimb';
+import { duplicateDanger, duplicatePlatform, duplicateWall, snapBranch, addBranch, addDanger, addPlatform, applyGap, addPusher, addWall, layoutKey, moveDanger, movePlatform, moveWall, platformDistance, platformWords, setWords, removeDanger, removePlatform, removeWall, resizePlatform, resizeTravel, setBehavior, setKind, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, toggleMushroom, turnMover, type NewPlatform } from '../custom/editClimb';
+import type { ClimbScene } from '../scenes/ClimbScene';
 import { el } from './OnlinePanel';
 
-// The maker's builder (owner, 2026-12-11: "they should be able to edit the build", the World
-// Builder's way of editing made for fingers, with TRY IT inside). The climb drawn with the world's
-// own art at its real places, scrolled by swiping: pick a piece below and tap the sky to add it,
-// drag a piece to move it, tap one to remove or change it, tap elsewhere to let go. Reaching the top in TRY IT is what lets the climb be created. Look TEMPORARY.
+// The maker's builder (owner, 2026-12-11: "they should be able to edit the build"), laid over the
+// climb as it plays, with the pet, its controls and unlimited mana and double jumps (owner,
+// 2026-12-12): pick a piece and tap the sky to add it, drag a piece to move it, tap one to remove
+// or change it, swipe to look around. Its pieces are unseen handles over the game's own. Reaching
+// the top in TRY IT is what lets the climb be created. Look TEMPORARY.
 
 export interface BuilderOptions {
+  // The running climb the builder is laid over (owner, 2026-12-12: "the testing is live").
+  scene: ClimbScene;
+  // Ask the floors at once (a draft with no layout yet).
+  askFirst?: boolean;
   world: WorldContent;
   // Null until the floors have been asked and a layout generated.
   climb: Climb | null;
-  // The world's stages, in order, and the draft's floors and treats in each.
+  // The world's stages, in order, and the draft's floors and treats in each (the treats are only
+  // carried along: the game scatters a challenge's own).
   stageNames: string[];
   floors: number[];
   treats: number[];
   // A new layout with these floors and treats per stage.
   generate(floors: number[], treats: number[]): Climb;
+  // Nothing but a first ledge, to build from.
+  empty(): Climb;
   // The layout was changed by hand before this visit.
   edited: boolean;
   reachParams: ReachParams;
@@ -45,39 +55,43 @@ export interface BuilderOptions {
 }
 
 type FallTool = 'fallStart' | 'fallStop';
-type Tool = NewPlatform | 'mushroom' | 'wall' | 'treat' | 'ruler' | 'text' | FallTool | DangerKind;
+type Tool = NewPlatform | 'branch' | 'mushroom' | 'wall' | 'ruler' | 'text' | FallTool | DangerKind;
 type Measured = { type: 'platform' | 'wall'; index: number };
-type Picked = { type: 'platform' | 'wall' | 'treat' | 'danger' | 'line'; index: number };
+type Picked = { type: 'platform' | 'wall' | 'danger' | 'line' | 'mushroom'; index: number };
 
 const FALL_TOOLS: Record<FallTool, FallLineKind> = { fallStart: 'start', fallStop: 'stop' };
 const isFallTool = (tool: string | null): tool is FallTool => tool === 'fallStart' || tool === 'fallStop';
-const PIECES: readonly Tool[] = ['standard', 'mover', 'leaf', 'mushroom', 'wall', 'treat'];
+const PIECES: readonly Tool[] = ['standard', 'mover', 'leaf', 'branch', 'mushroom', 'wall'];
 // The ruler comes after the dangers.
 const DANGER_KINDS: readonly DangerKind[] = ['punisher', 'chaser', 'pusher-blocker'];
 const isDanger = (tool: Tool | null): tool is DangerKind => !!tool && (DANGER_KINDS as readonly string[]).includes(tool);
-// Room above the highest piece and under the ground, world px.
+// Room above the highest piece, world px.
 const SKY = 500;
-const GROUND = 90;
 
 const STYLE = `
-.climb-builder { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; background: #1d3a2b; touch-action: auto;
+.climb-builder { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; pointer-events: none; touch-action: none;
   font: 700 16px/1.25 ${OPENING.text.fontFamily}; color: #3f2a1a; -webkit-user-select: none; user-select: none; }
-.climb-builder .cb-card { box-sizing: border-box; width: min(600px, 100vw); height: 100%; display: flex; flex-direction: column; background: #fff6e6;
-  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
-.climb-builder button { font: inherit; border: 0; border-radius: 16px; min-height: 48px; padding: 6px 12px; background: #e3d3b6; color: #3f2a1a; cursor: pointer; }
+.climb-builder .cb-card { box-sizing: border-box; width: min(600px, 100vw); height: 100%; display: flex; flex-direction: column; }
+.climb-builder .cb-top { display: flex; flex-direction: column; background: #fff6e6; padding-top: env(safe-area-inset-top, 0px); border-radius: 0 0 18px 18px; touch-action: auto; }
+.climb-builder .cb-top, .climb-builder .cb-item, .climb-builder .cb-cog, .climb-builder .cb-words, .climb-builder .cb-pick, .climb-builder .cb-sheet, .climb-builder .cb-apply, .climb-builder .cb-jump { pointer-events: auto; }
+.climb-builder button { font: inherit; border: 0; border-radius: 16px; min-height: 40px; padding: 6px 12px; background: #e3d3b6; color: #3f2a1a; cursor: pointer; }
 .climb-builder button:disabled { opacity: 0.4; }
-.climb-builder .cb-head { display: flex; gap: 8px; padding: 8px; align-items: stretch; }
+.climb-builder .cb-head { display: flex; gap: 6px; padding: 8px; align-items: stretch; }
+.climb-builder .cb-head button { white-space: nowrap; padding: 6px 9px; }
+.climb-builder .cb-head button.cb-help { padding: 0; width: 40px; }
 .climb-builder .cb-head .cb-done { background: #3f7a5a; color: #fff; }
-.climb-builder .cb-head .cb-try { flex: 1; background: #46a566; color: #fff; font-size: 22px; }
+.climb-builder .cb-head .cb-try { flex: 1; background: #46a566; color: #fff; font-size: 19px; }
 .climb-builder .cb-hint { padding: 4px 10px 6px; text-align: center; font-size: 14px; color: #7a6a55; min-height: 20px; }
 .climb-builder .cb-hint.good { color: #2f7d4a; }
 .climb-builder .cb-hint.bad { color: #b4472f; }
-.climb-builder .cb-view { position: relative; flex: 1; min-height: 0; }
-.climb-builder .cb-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; background: linear-gradient(#bfe6ff, #e6f6df); }
-.climb-builder .cb-stage { position: relative; width: 100%; overflow: hidden; }
+.climb-builder .cb-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.climb-builder .cb-stage { position: absolute; }
+/* The game draws the pieces; a handle shows its art only while it is dragged. */
+.climb-builder .cb-item:not(.cb-danger) > .cb-art { opacity: 0; }
+.climb-builder .cb-item.moving > .cb-art { opacity: 0.75; }
 .climb-builder .cb-item { position: absolute; background-repeat: no-repeat; touch-action: none; }
-.climb-builder .cb-item.cb-wall { touch-action: pan-y; }
-.climb-builder .cb-item.cb-wall.on { touch-action: none; }
+/* A finger's reach around a platform, which is only as tall as its top strip. */
+.climb-builder .cb-item.cb-plat::before { content: ''; position: absolute; inset: -18px -8px -8px; }
 .climb-builder .cb-item.on { outline: 4px solid #e9a82b; outline-offset: 2px; border-radius: 10px; z-index: 5; }
 .climb-builder .cb-item.measured { outline: 4px solid #2f7fd0; outline-offset: 2px; border-radius: 10px; }
 .climb-builder .cb-rule { position: absolute; height: 4px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, #2f7fd0 0 10px, #fff 10px 16px); pointer-events: none; z-index: 6; }
@@ -108,26 +122,24 @@ const STYLE = `
 .climb-builder .cb-item.broken::after { content: '⚠️'; position: absolute; right: -4px; top: -4px; font-size: 16px; }
 .climb-builder .cb-art { position: absolute; background-repeat: no-repeat; pointer-events: none; }
 .climb-builder .cb-tag { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font-size: 10px; color: #fff; background: rgba(29, 58, 43, 0.7); border-radius: 8px; padding: 0 5px; white-space: nowrap; pointer-events: none; }
-.climb-builder .cb-ground { position: absolute; left: 0; right: 0; bottom: 0; background: #7bab5a; border-top: 6px solid #4f8a45; }
-.climb-builder .cb-jump { position: absolute; right: 8px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 246, 230, 0.92); border: 3px solid #3f7a5a; font-size: 22px; padding: 0; z-index: 6; }
+/* ⋯ at the right, under the pieces' fold; a tap opens the others beside it (owner, 2026-12-12). */
+.climb-builder .cb-jumps { position: absolute; right: 8px; top: 6px; z-index: 6; display: flex; gap: 8px; }
+.climb-builder .cb-jump { width: 44px; height: 44px; min-height: 0; border-radius: 50%; background: rgba(255, 246, 230, 0.92); border: 3px solid #3f7a5a; font-size: 22px; padding: 0; z-index: 6; }
 .climb-builder .cb-pick { position: absolute; left: 0; right: 0; top: 0; z-index: 7; display: flex; gap: 8px; padding: 6px 8px; justify-content: center; background: rgba(253, 233, 174, 0.96); }
-.climb-builder .cb-pick button { flex: 1; background: #fff; }
+.climb-builder .cb-pick button { flex: 1; background: #fff; min-width: 0; padding: 4px 6px; font-size: 14px; }
+.climb-builder .cb-pick button.cb-jumphere { background: #2f7fd0; color: #fff; white-space: nowrap; flex: none; }
 .climb-builder .cb-pick button.cb-remove { background: #b4472f; color: #fff; }
-.climb-builder .cb-tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0 6px 6px; }
+/* One line, scrolled up and down (owner, 2026-12-12). */
+.climb-builder .cb-tools { flex: none; max-height: 62px; scroll-snap-type: y mandatory; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: max-content; gap: 4px; padding: 0 6px 6px; }
 .climb-builder .cb-tools button.danger-tool { background: #f6d9cc; }
 .climb-builder .cb-tools button.danger-tool.on { background: #fff7d6; }
-.climb-builder .cb-tools button { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; min-height: 56px; font-size: 12px; border: 3px solid transparent; }
+.climb-builder .cb-tools button { scroll-snap-align: start; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; min-height: 56px; font-size: 12px; border: 3px solid transparent; }
 .climb-builder .cb-tools button.on { border-color: #e9a82b; background: #fff7d6; }
 .climb-builder .cb-tools i { position: relative; display: block; width: 40px; height: 30px; font-style: normal; }
 .climb-builder .cb-info { display: flex; gap: 8px; padding: 0 8px; }
 .climb-builder .cb-info button { flex: 1; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .climb-builder .cb-info img { width: 24px; height: 24px; }
 .climb-builder .cb-help { flex: none; width: 48px; border-radius: 50%; background: #e9a82b; color: #fff; font-size: 22px; padding: 0; }
-.climb-builder .cb-stageline { position: absolute; left: 0; right: 0; border-top: 3px dashed #3f7a5a; pointer-events: none; }
-.climb-builder .cb-stageline span { position: absolute; left: 6px; bottom: 3px; padding: 2px 8px; border-radius: 10px; background: #3f7a5a; color: #fff; font-size: 12px; white-space: nowrap; }
-.climb-builder .cb-stageline.full span { background: #7a6a55; }
-.climb-builder .cb-no { position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(224, 68, 44, 0.16) 0 12px, rgba(224, 68, 44, 0.3) 12px 24px); }
-.climb-builder .cb-no.full { background: repeating-linear-gradient(45deg, rgba(122, 106, 85, 0.18) 0 12px, rgba(122, 106, 85, 0.34) 12px 24px); }
 .climb-builder .cb-sheet { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(16, 38, 27, 0.7); padding: 12px; }
 .climb-builder .cb-box { box-sizing: border-box; width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: #fff6e6; border: 5px solid #3f7a5a; text-align: center; touch-action: pan-y; }
 .climb-builder .cb-box h3 { margin: 0; font-size: 22px; color: #3f7a5a; }
@@ -142,7 +154,7 @@ const STYLE = `
 .climb-builder button.cb-go { background: #46a566; color: #fff; font-size: 22px; min-height: 58px; }
 .climb-builder .cb-small { font-size: 13px; color: #7a6a55; }
 .climb-builder .cb-small.bad { color: #b4472f; }
-.climb-builder .cb-table { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; align-items: center; }
+.climb-builder .cb-table { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; align-items: center; }
 `;
 
 // The images' own sizes, read once.
@@ -202,6 +214,8 @@ function held(button: HTMLButtonElement, step: () => void): void {
 
 // The toolbox stays folded or open from one visit to the next.
 let piecesFolded = false;
+// And keeps its place in the list.
+let piecesScroll = 0;
 
 export function openClimbBuilder(options: BuilderOptions): () => void {
   const copy = CUSTOM_CLIMBS.copy.builder;
@@ -221,6 +235,8 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   // The ruler's two: platforms, or trunks (measured from their bottom).
   let measured: Measured[] = [];
   let dragged = false;
+  // When a press last picked a piece.
+  let pickedAt = 0;
   let closed = false;
   let warning = '';
 
@@ -231,7 +247,10 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   }
   const root = el('div', 'climb-builder');
   const card = el('div', 'cb-card');
-  if (adsEnabled) card.style.paddingBottom = `calc(${ADS.bannerRoomPx}px + env(safe-area-inset-bottom, 0px))`;
+  // The banner above the menus (owner, 2026-12-12), away from the pieces and the climb.
+  const menus = el('div', 'cb-top');
+  if (adsEnabled) menus.style.paddingTop = `calc(${ADS.bannerRoomPx}px + env(safe-area-inset-top, 0px))`;
+  showBanner('top');
   const head = el('div', 'cb-head');
   const done = el('button', 'cb-done', copy.done);
   const tryIt = el('button', 'cb-try', copy.tryIt);
@@ -242,28 +261,39 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   head.append(done, tryIt, undo, help);
   const info = el('div', 'cb-info');
   const floorsButton = el('button');
-  const meter = el('button');
-  info.append(floorsButton, meter);
+  info.append(floorsButton);
   const hint = el('div', 'cb-hint');
   const view = el('div', 'cb-view');
-  const scroller = el('div', 'cb-scroll');
   const stage = el('div', 'cb-stage');
-  scroller.append(stage);
   const toTop = el('button', 'cb-jump', '⤒');
   toTop.setAttribute('aria-label', copy.toTop);
-  toTop.style.bottom = '64px';
   const toBottom = el('button', 'cb-jump', '⤓');
   toBottom.setAttribute('aria-label', copy.toBottom);
-  toBottom.style.bottom = '8px';
+  const reset = el('button', 'cb-jump', '↺');
+  reset.setAttribute('aria-label', copy.reset);
+  const more = el('button', 'cb-jump', '⋯');
+  more.setAttribute('aria-label', copy.more);
+  const jumps = el('div', 'cb-jumps');
+  let jumpsOpen = false;
+  const showJumps = () => {
+    for (const button of [toTop, toBottom, reset]) button.style.display = jumpsOpen ? '' : 'none';
+  };
+  jumps.append(toTop, toBottom, reset, more);
+  showJumps();
+  more.addEventListener('click', () => {
+    jumpsOpen = !jumpsOpen;
+    showJumps();
+  });
   const pickBar = el('div', 'cb-pick');
   // The ruler's two platforms can give their gap to the floors above.
   const apply = el('button', 'cb-apply', copy.apply);
   // The ruler says what to do next.
   const helpLine = el('div', 'cb-help-line');
-  view.append(scroller, toTop, toBottom, pickBar, apply, helpLine);
+  view.append(stage, jumps, pickBar, apply, helpLine);
   const fold = el('button', 'cb-fold');
   const toolBar = el('div', 'cb-tools');
-  card.append(head, info, hint, toolBar, fold, view);
+  menus.append(head, info, hint, toolBar, fold);
+  card.append(menus, view);
   root.append(card);
   document.body.append(root);
   // The game underneath must not get these touches.
@@ -278,12 +308,23 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   };
   const dangersHere = DANGER_KINDS.filter((kind) => dangerArt[kind]);
   let top = 0;
-  const scale = () => stage.clientWidth / WORLD_WIDTH;
+  const { scene } = options;
+  // Screen px per world px: the running game's.
+  const scale = () => (scene.cameras.main.zoom * scene.game.canvas.getBoundingClientRect().width) / scene.scale.width;
   const core = () => options.reachParams.trunkCorePerHeight ?? 0;
+  // A branch is set against the screen's edge or a log, nearest where it was put.
+  const snap = (next: Climb, index: number, x: number) => (world.platforms.sideAnchor ? snapBranch(next, index, x, world.platforms.sideAnchor, core()) : next);
+  const resized = (index: number, steps: number) => {
+    const p = climb.platforms[index];
+    return snap(resizePlatform(climb, index, steps), index, (p.left + p.right) / 2);
+  };
 
   const close = () => {
+    if (closed) return;
     closed = true;
+    showBanner();
     endTour?.();
+    unbind();
     root.remove();
   };
 
@@ -301,7 +342,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
   const tour = () => {
     if (!made || closed) return;
     endTour?.();
-    const targets = [floorsButton, view, toolBar, meter, tryIt, done];
+    const targets = [floorsButton, view, toolBar, tryIt, done];
     endTour = panelGuide(root, targets.map((target, i) => ({ target, text: CUSTOM_CLIMBS.guide.builder[i] })), HOME.guide, () => noteTour('builder'));
   };
 
@@ -327,18 +368,15 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     const problem = el('div', 'cb-small bad');
     const rows = options.stageNames.map((name, i) => {
       const floorsIn = number(floors[i] ?? 0);
-      const treatsIn = number(treats[i] ?? 0);
       const read = () => {
         floors[i] = Math.max(0, Math.min(CUSTOM_CLIMBS.maxFloors, Math.round(Number(floorsIn.value) || 0)));
-        treats[i] = Math.max(0, Math.min(CUSTOM_CLIMBS.treatRules.maxPerClimb, Math.round(Number(treatsIn.value) || 0)));
         show(false);
       };
       floorsIn.addEventListener('change', read);
-      treatsIn.addEventListener('change', read);
-      table.append(el('span', '', name), floorsIn, treatsIn);
-      return { floorsIn, treatsIn };
+      table.append(el('span', '', name), floorsIn);
+      return { floorsIn };
     });
-    table.prepend(el('span'), el('span', 'cb-small', CUSTOM_CLIMBS.copy.stageFloors), el('span', 'cb-small', CUSTOM_CLIMBS.copy.stageTreats));
+    table.prepend(el('span'), el('span', 'cb-small', CUSTOM_CLIMBS.copy.stageFloors));
     const presets = CUSTOM_CLIMBS.sizes.map((size) => {
       const button = el('button', 'cb-size');
       button.innerHTML = tower(CUSTOM_CLIMBS.sizes.indexOf(size) + 1);
@@ -352,7 +390,6 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       if (rewrite)
         rows.forEach((row, i) => {
           row.floorsIn.value = String(floors[i] ?? 0);
-          row.treatsIn.value = String(treats[i] ?? 0);
         });
       split.textContent = options.stageNames.map((name, i) => `${name} ${floors[i] ?? 0}`).join(' · ');
       presets.forEach((b, i) => b.classList.toggle('on-size', CUSTOM_CLIMBS.sizes[i].floors === total));
@@ -389,12 +426,24 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       tool = null;
       warning = '';
       sheet.remove();
-      // A new layout is seen from its start.
-      stage.style.height = '';
       render();
       if (!tourSeen('builder')) tour();
     };
     go.addEventListener('click', generate);
+    const empty = el('button', '', words.empty);
+    empty.addEventListener('click', () => {
+      climb = options.empty();
+      made = true;
+      changed = false;
+      history.length = 0;
+      picked = null;
+      tool = null;
+      warning = '';
+      sheet.remove();
+      render();
+      // The pet to the ground, on the new climb.
+      scene.restartTestPlay();
+    });
     const cancel = el('button', '', made ? words.keep : words.later);
     cancel.addEventListener('click', () => {
       sheet.remove();
@@ -402,9 +451,9 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       close();
       options.onDone();
     });
-    box.append(el('h3', '', words.title), stepper, sizesRow, split, advanced, table, el('div', 'cb-small', copy.treatRule(CUSTOM_CLIMBS.treatRules.maxPerClimb, CUSTOM_CLIMBS.treatRules.floorsApart)), problem);
+    box.append(el('h3', '', words.title), stepper, sizesRow, split, advanced, table, problem);
     if (made && (changed || options.edited)) box.append(el('div', 'cb-small bad', CUSTOM_CLIMBS.copy.loseEdits));
-    box.append(go, cancel);
+    box.append(go, empty, cancel);
     sheet.append(box);
     card.style.position = 'relative';
     card.append(sheet);
@@ -437,6 +486,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         const dy = e.clientY - start.clientY;
         if (Math.hypot(dx, dy) > CUSTOM_CLIMBS.builder.tapPx) moved = true;
         if (!moved || !drags) return;
+        node.classList.add('moving');
         node.style.transform = `translate(${dx}px, ${dy}px)`;
         // The distance follows the finger.
         if (ruling && (what.type === 'platform' || what.type === 'wall') && isMeasured(what.type, what.index)) {
@@ -459,6 +509,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
           return render();
         }
         picked = what;
+        pickedAt = performance.now();
         tool = null;
         if (moved) drop((e.clientX - start.clientX) / scale(), -(e.clientY - start.clientY) / scale());
         render();
@@ -467,11 +518,6 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       node.addEventListener('pointerup', end);
       node.addEventListener('pointercancel', end);
     });
-  };
-
-  const sayTreat = (why: 'max' | 'stage' | 'close') => {
-    const { maxPerClimb, floorsApart } = CUSTOM_CLIMBS.treatRules;
-    return why === 'max' ? copy.treatMax(maxPerClimb) : why === 'stage' ? copy.treatStage : copy.treatClose(floorsApart);
   };
 
   const measure = (what: Measured) => {
@@ -589,7 +635,20 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         redraw: () => fill(),
       });
       if (!shown) return sheet.remove();
-      box.replaceChildren(el('h3', '', shown.title), list, ...(shown.notes ?? []).map((note) => el('div', 'cb-small', note)), button(copy.propsClose, () => sheet.remove()));
+      // The copy is picked, the card closed, so it can be dragged into place.
+      const duplicate = () => {
+        const made = (type === 'platform' ? duplicatePlatform : type === 'wall' ? duplicateWall : duplicateDanger)(climb, index);
+        warning = made.index < 0 ? copy.noCopy : '';
+        if (made.index >= 0) {
+          change(made.climb);
+          picked = { type, index: made.index };
+        }
+        sheet.remove();
+        render();
+      };
+      // A falling line has its own rules for where it goes: no copy.
+      const copies = type === 'line' ? [] : [button(copy.duplicate, duplicate)];
+      box.replaceChildren(el('h3', '', shown.title), list, ...(shown.notes ?? []).map((note) => el('div', 'cb-small', note)), ...copies, button(copy.propsClose, () => sheet.remove()));
     };
     sheet.append(box);
     card.style.position = 'relative';
@@ -605,12 +664,12 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       const centre = (p.left + p.right) / 2;
       const move = (x: number, h: number) => {
         const moved = movePlatform(climb, index, x, h);
-        act(moved.climb, moved.index);
+        act(snap(moved.climb, moved.index, x), moved.index);
       };
 
       if (p.store || p.anchor) row(names.type, p.store ? copy.shop : copy.branch);
       else row(names.type, ...(['standard', 'mover', 'leaf'] as const).map((kind) => button(copy.tools[kind], () => act(setKind(climb, index, kind)), p.kind === kind)));
-      steps(names.width, p.right - p.left, () => act(resizePlatform(climb, index, -1)), () => act(resizePlatform(climb, index, 1)));
+      steps(names.width, p.right - p.left, () => act(resized(index, -1)), () => act(resized(index, 1)));
       steps(names.height, p.h, () => move(centre, p.h - CUSTOM_CLIMBS.builder.heightStep), () => move(centre, p.h + CUSTOM_CLIMBS.builder.heightStep));
       if (p.anchor) row(names.edge, ...(['left', 'right'] as const).map((side) => button(copy.edges[side], () => move(side === 'left' ? 0 : WORLD_WIDTH, p.h), p.anchor === side)));
       else steps(names.across, p.left, () => move(centre - CUSTOM_CLIMBS.builder.widthStep, p.h), () => move(centre + CUSTOM_CLIMBS.builder.widthStep, p.h), ['◀', '▶']);
@@ -647,10 +706,11 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       const height = w.topH - w.bottomH;
       const bury = Math.max(0, wallBury(w, core() * height));
       const set = (next: Parameters<typeof setTrunk>[2]) => act(setTrunk(climb, index, next, core()));
-      row(names.side, ...(['left', 'right'] as const).map((side) => button(copy.wallSides[side], () => set({ side }), wallSide(w) === side)));
+      row(names.side, ...(['left', 'right'] as const).map((side) => button(copy.wallSides[side], () => set({ side }), !w.anywhere && wallSide(w) === side)), button(names.free, () => !w.anywhere && set({ side: 'free' }), !!w.anywhere));
+      if (w.anywhere) steps(names.across, Math.round(w.faceX), () => set({ across: -CUSTOM_CLIMBS.builder.widthStep }), () => set({ across: CUSTOM_CLIMBS.builder.widthStep }), ['◀', '▶']);
       steps(names.height, height, () => set({ height: height - trunkStep }), () => set({ height: height + trunkStep }));
       steps(names.up, w.bottomH, () => set({ bottomH: w.bottomH - trunkStep }), () => set({ bottomH: w.bottomH + trunkStep }), ['▼', '▲']);
-      steps(names.bury, Math.round(bury * 100), () => set({ bury: bury - buryStep }), () => set({ bury: bury + buryStep }));
+      if (!w.anywhere) steps(names.bury, Math.round(bury * 100), () => set({ bury: bury - buryStep }), () => set({ bury: bury + buryStep }));
       return { title: copy.tools.wall };
     });
 
@@ -700,13 +760,10 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     if (!arts) return;
     const a = arts;
     const k = scale();
-    const fromBottom = stage.offsetHeight ? stage.offsetHeight - scroller.scrollTop : null;
     const highest = Math.max(0, ...climb.platforms.map((p) => p.h), ...climb.walls.map((w) => w.topH), ...(climb.fallLines ?? []).map((l) => l.h));
     top = highest + SKY;
     const nodes: HTMLElement[] = [];
-    const ground = el('div', 'cb-ground');
-    ground.style.height = `${GROUND * k}px`;
-    nodes.push(ground);
+    drawnScale = k;
 
     climb.walls.forEach((w, i) => {
       const [x0, y0, x1, y1] = art.wallbounce.bbox;
@@ -746,7 +803,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         surfaceY = s.walkableTop;
       }
       const px = width / (to - from);
-      const node = el('div', `cb-item${isPicked('platform', i) ? ' on' : ''}${isMeasured('platform', i) ? ' measured' : ''}`);
+      const node = el('div', `cb-item cb-plat${isPicked('platform', i) ? ' on' : ''}${isMeasured('platform', i) ? ' measured' : ''}`);
       const height = Math.max((y1 - surfaceY) * px, 30 / k);
       put(node, p.left, p.h, width, height);
       const picture = crop(drawing, (x1 - x0) * px * k);
@@ -757,19 +814,11 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       node.append(picture);
       const marks = [String(i + 1), p.store ? '🏪' : '', p.mover ? (p.mover.axis === 'x' ? '↔' : '↕') : '', p.behavior ? '⚠' : ''].filter(Boolean).join(' ');
       node.append(el('span', 'cb-tag', marks));
-      if (p.mushroom) {
-        const cap = mushroomWidth(options.reachParams, p, p.mushroom);
-        const [mx0, , mx1] = a.mushroom.box;
-        const bounce = crop(a.mushroom, cap * k);
-        bounce.style.left = `${(p.mushroom.at * width - cap / 2) * k}px`;
-        bounce.style.top = `${-((a.mushroom.box[3] - a.mushroom.box[1]) / (mx1 - mx0)) * cap * k}px`;
-        node.append(bounce);
-      }
       movable(node, { type: 'platform', index: i }, (dx, dh) => {
         // The measured two are followed to their new numbers.
         const held = measured.map((m) => (m.type === 'platform' ? climb.platforms[m.index] : null));
         const moved = movePlatform(climb, i, (p.left + p.right) / 2 + dx, p.h + dh);
-        change(moved.climb);
+        change(snap(moved.climb, moved.index, (p.left + p.right) / 2 + dx));
         measured = measured.map((m, n) => (m.type === 'platform' ? { type: m.type, index: held[n] === p ? moved.index : climb.platforms.indexOf(held[n]!) } : m));
         picked = { type: 'platform', index: moved.index };
       });
@@ -791,6 +840,22 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         change(next);
         render();
       });
+      nodes.push(node);
+    });
+
+    // A mushroom is picked by itself (to remove it) and slid along its platform.
+    climb.platforms.forEach((p, i) => {
+      if (!p.mushroom) return;
+      const width = p.right - p.left;
+      const cap = mushroomWidth(options.reachParams, p, p.mushroom);
+      const [mx0, my0, mx1, my1] = a.mushroom.box;
+      const height = ((my1 - my0) / (mx1 - mx0)) * cap;
+      const x = p.left + p.mushroom.at * width;
+      const node = el('div', `cb-item${isPicked('mushroom', i) ? ' on' : ''}`);
+      put(node, x - cap / 2, p.h + height, cap, height);
+      node.append(crop(a.mushroom, cap * k));
+      node.addEventListener('click', (e) => e.stopPropagation());
+      movable(node, { type: 'mushroom', index: i }, (dx) => change(toggleMushroom(toggleMushroom(climb, i, x), i, x + dx)));
       nodes.push(node);
     });
 
@@ -818,7 +883,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         const band = PLACEMENT.rules.pushers.halfBand * 2;
         const reach = pusherArmLength(drawing.box, band / 2);
         const left = d.side === 'left';
-        const node = el('div', `cb-item cb-pusher${isPicked('danger', i) ? ' on' : ''}`);
+        const node = el('div', `cb-item cb-danger cb-pusher${isPicked('danger', i) ? ' on' : ''}`);
         put(node, left ? 0 : WORLD_WIDTH - reach, d.h + spot.height / 2, reach, spot.height);
         const arm = crop(drawing, reach * k);
         arm.style.top = `${((spot.height - band) / 2) * k}px`;
@@ -836,7 +901,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       }
       const width = Math.max(spot.width, 44 / k);
       const height = (width * (y1 - y0)) / (x1 - x0);
-      const node = el('div', `cb-item${isPicked('danger', i) ? ' on' : ''}`);
+      const node = el('div', `cb-item cb-danger${isPicked('danger', i) ? ' on' : ''}`);
       put(node, spot.x - width / 2, spot.h + height / 2, width, height);
       const picture = crop(drawing, width * k);
       node.append(picture);
@@ -845,32 +910,8 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       nodes.push(node);
     });
 
-    const broken = new Set(treatBreaks(climb));
-    (climb.treats ?? []).forEach((t, i) => {
-      const node = el('div', `cb-item${isPicked('treat', i) ? ' on' : broken.has(i) ? ' broken' : ''}`);
-      const side = Math.max(44, 34 / k);
-      put(node, t.x - side / 2, t.h + side / 2, side, side);
-      if (options.treatIcon) node.style.cssText += `background-image:url("${options.treatIcon}");background-size:70%;background-position:center;`;
-      else node.textContent = '🐾';
-      node.addEventListener('click', (e) => e.stopPropagation());
-      movable(node, { type: 'treat', index: i }, (dx, dh) => {
-        const why = treatProblem(climb, t.h + dh, i);
-        if (why) return void (warning = sayTreat(why));
-        change(moveTreat(climb, i, t.x + dx, t.h + dh));
-      });
-      nodes.push(node);
-    });
     for (const node of nodes) if (node.classList.contains('cb-wall')) node.addEventListener('click', (e) => e.stopPropagation());
 
-    // The treat rules, to be seen: each stage's count, and where a treat can't go.
-    const gap = CUSTOM_CLIMBS.treatRules.floorsApart;
-    const heightOf = (floor: number) => (floor <= 0 ? 0 : floor > climb.platforms.length ? highest + SKY / 2 : climb.platforms[floor - 1].h);
-    const zone = (fromH: number, toH: number, className: string) => {
-      const node = el('div', className);
-      node.style.top = `${(top - toH) * k}px`;
-      node.style.height = `${(toH - fromH) * k}px`;
-      nodes.unshift(node);
-    };
     // The falling lines, across the whole width.
     (climb.fallLines ?? []).forEach((line, i) => {
       const half = 22;
@@ -883,18 +924,18 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     });
 
     // The picked piece's ⚙: above a platform or danger, and half way up a trunk (it is tall).
-    const mine = picked && picked.type !== 'treat' ? picked : null;
+    const mine = picked && picked.type !== 'mushroom' ? picked : null;
     const chosen = mine && nodes.find((node) => node.classList.contains('on'));
     if (mine && chosen) {
       const left = parseFloat(chosen.style.left);
       const right = left + parseFloat(chosen.style.width);
       const wallAt = mine.type === 'wall' ? parseFloat(chosen.style.top) + parseFloat(chosen.style.height) / 2 : parseFloat(chosen.style.top) - 52;
       // Beside the end that is inside the screen.
-      const x = right > stage.clientWidth - 30 ? Math.max(left, 0) - 28 : right - 16;
+      const x = right > stage.offsetWidth - 30 ? Math.max(left, 0) - 28 : right - 16;
       const cog = el('button', 'cb-cog', copy.propsButton);
       cog.setAttribute('aria-label', copy.propsLabel);
-      cog.style.left = `${Math.max(2, Math.min(x, stage.clientWidth - 46))}px`;
-      cog.style.top = `${Math.max(2, wallAt)}px`;
+      cog.style.left = `${Math.max(2, Math.min(x, stage.offsetWidth - 46))}px`;
+      cog.style.top = `${wallAt}px`;
       cog.addEventListener('click', (e) => {
         e.stopPropagation();
         (mine.type === 'platform' ? askPlatform : mine.type === 'wall' ? askTrunk : mine.type === 'line' ? askLine : askDanger)(mine.index);
@@ -902,28 +943,11 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       nodes.push(cog);
     }
 
-    const placing = tool === 'treat' || picked?.type === 'treat';
-    const stages = treatStages(climb);
-    stages.forEach((s, i) => {
-      const full = s.held >= s.limit;
-      if (placing && full) zone(heightOf(i ? s.from : 0), heightOf(s.to + 1), 'cb-no full');
-      const line = el('div', `cb-stageline${full ? ' full' : ''}`);
-      line.style.top = `${(top - (i ? heightOf(s.from) - 40 : 0)) * k}px`;
-      line.append(el('span', '', copy.stageLine(options.stageNames[i] ?? '', s.held, s.limit)));
-      nodes.push(line);
-    });
-    if (placing)
-      (climb.treats ?? []).forEach((t, i) => {
-        if (isPicked('treat', i)) return;
-        const floor = climb.platforms.filter((p) => p.h <= t.h).length;
-        zone(heightOf(floor - gap + 1), heightOf(floor + gap), 'cb-no');
-      });
-
-    stage.style.height = `${(top + GROUND) * k}px`;
+    stage.style.width = `${WORLD_WIDTH * k}px`;
+    stage.style.height = `${top * k}px`;
     stage.replaceChildren(...nodes);
+    follow();
     drawRuler();
-    // The ground stays where it was on screen; first time, the start is shown.
-    scroller.scrollTop = fromBottom === null ? stage.offsetHeight : stage.offsetHeight - fromBottom;
   }
 
   function drawBars(): void {
@@ -939,68 +963,76 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       buttons.push(button);
     };
     if (mine) {
+      if (mine.type === 'platform') press(copy.jumpHere, () => void scene.teleportTo(mine.index + 1), 'cb-jumphere');
       press(copy.remove, () => {
         if (mine.type === 'wall') change(removeWall(climb, mine.index));
-        else if (mine.type === 'treat') change(removeTreat(climb, mine.index));
         else if (mine.type === 'danger') change(removeDanger(climb, mine.index));
         else if (mine.type === 'line') change(removeFallLine(climb, mine.index));
+        else if (mine.type === 'mushroom') change(toggleMushroom(climb, mine.index, climb.platforms[mine.index].left));
         else {
           const next = removePlatform(climb, mine.index);
-          if (next === climb) return void (warning = copy.tooFew(CUSTOM_CLIMBS.minFloors));
           change(next);
         }
         picked = null;
       }, 'cb-remove');
       if (mine.type === 'platform') {
-        press(copy.smaller, () => change(resizePlatform(climb, mine.index, -1)));
-        press(copy.wider, () => change(resizePlatform(climb, mine.index, 1)));
+        press(copy.smaller, () => change(resized(mine.index, -1)));
+        press(copy.wider, () => change(resized(mine.index, 1)));
         if (climb.platforms[mine.index]?.mover) press(copy.turn, () => change(turnMover(climb, mine.index)));
       }
     }
     pickBar.replaceChildren(...buttons);
     pickBar.hidden = !buttons.length;
     pickBar.style.display = buttons.length ? '' : 'none';
+    // Under the picked piece's bar.
+    jumps.style.top = `${(buttons.length ? pickBar.offsetHeight : 0) + 6}px`;
     toolBar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
     undo.disabled = !history.length;
     toolBar.style.display = folded ? 'none' : '';
+    if (!folded) toolBar.scrollTop = piecesScroll;
     fold.textContent = folded ? copy.showPieces(tool ? copy.tools[tool] : '') : copy.hidePieces;
     fold.classList.toggle('on', folded && !!tool);
     apply.style.display = tool === 'ruler' && measured.length === 2 && measured.every((m) => m.type === 'platform') ? '' : 'none';
     helpLine.textContent = measured.length ? copy.measureHelpSecond : copy.measureHelp;
     helpLine.style.display = tool === 'ruler' && measured.length < 2 ? '' : 'none';
-    tryIt.disabled = !made;
+    // Too short to publish: nothing to try yet.
+    const short = Math.max(0, CUSTOM_CLIMBS.minFloors - climb.platforms.length);
+    tryIt.disabled = !made || short > 0;
     floorsButton.textContent = copy.floorsChip(climb.platforms.length);
-    meter.replaceChildren();
-    if (options.treatIcon) {
-      const icon = el('img');
-      icon.alt = '';
-      icon.src = options.treatIcon;
-      meter.append(icon);
-    }
-    meter.append(`${climb.treats?.length ?? 0} / ${CUSTOM_CLIMBS.treatRules.maxPerClimb}`);
-
     const cleared = made && options.clearedKey === layoutKey(climb);
-    const bad = treatBreaks(climb).length ? copy.hintTreats : '';
-    const placing = tool === 'treat' || mine?.type === 'treat';
-    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? copy.hintText : placing ? copy.hintTreat : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool === 'fallStart' ? copy.hintFallStart : tool === 'fallStop' ? copy.hintFallStop : tool ? copy.hintPlace : mine ? copy.hintPicked : bad || (cleared ? copy.hintCleared : copy.hint));
-    hint.className = `cb-hint${warning || (bad && !tool && !mine) ? ' bad' : cleared && !tool && !mine ? ' good' : ''}`;
+    hint.textContent = warning || (tool === 'ruler' ? (measured.length === 2 ? hint.textContent : '') : tool === 'text' ? copy.hintText : tool === 'mushroom' ? copy.hintBounce : tool === 'punisher' || tool === 'chaser' ? copy.hintByLedge : tool === 'pusher-blocker' ? copy.hintPusher : tool === 'fallStart' ? copy.hintFallStart : tool === 'fallStop' ? copy.hintFallStop : tool ? copy.hintPlace : mine ? copy.hintPicked : (short ? copy.hintShort(short) : cleared ? copy.hintCleared : copy.hint));
+    hint.className = `cb-hint${warning ? ' bad' : cleared && !tool && !mine ? ' good' : ''}`;
   }
+
+  // The level rebuilt around the pet after a change, the pet back on its platform if it moved.
+  let shown = climb;
+  const showInGame = () => {
+    if (climb === shown) return;
+    const standing = scene.standingFloor;
+    const before = shown.platforms[standing - 1];
+    shown = climb;
+    scene.reloadClimb(withWords(climb));
+    const now = climb.platforms[standing - 1];
+    if (standing > 0 && (!now || !before || now.h !== before.h || now.left !== before.left || now.right !== before.right)) scene.teleportTo(Math.min(standing, climb.platforms.length));
+  };
 
   function render(): void {
     if (closed) return;
+    showInGame();
     drawStage();
     drawBars();
   }
 
-  stage.addEventListener('click', (e) => {
+  const place = (x: number, h: number) => {
     warning = '';
-    const box = stage.getBoundingClientRect();
-    const x = (e.clientX - box.left) / scale();
-    const h = top - (e.clientY - box.top) / scale();
     if (tool === 'standard' || tool === 'mover' || tool === 'leaf') {
       const added = addPlatform(climb, tool, x, h);
       if (added.index < 0) warning = copy.tooMany(CUSTOM_CLIMBS.maxFloors);
       else change(added.climb);
+    } else if (tool === 'branch') {
+      const added = addBranch(climb, x, h);
+      if (added.index < 0) warning = copy.tooMany(CUSTOM_CLIMBS.maxFloors);
+      else change(snap(added.climb, added.index, x));
     } else if (tool === 'wall') change(addWall(climb, x, h, core()).climb);
     else if (tool === 'pusher-blocker') change(addPusher(climb, x, h));
     else if (isFallTool(tool)) {
@@ -1008,19 +1040,67 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       if (added.problem) warning = copy.lineProblems[added.problem];
       else change(added.climb);
     }
-    else if (tool === 'treat') {
-      const why = treatProblem(climb, h);
-      if (why) warning = sayTreat(why);
-      else change(addTreat(climb, x, h).climb);
-    }
     else if (tool !== 'mushroom' && !isDanger(tool)) picked = null;
     render();
-  });
+  };
+
+  // The handles stay over the game as its camera moves, and end above the controls.
+  let drawnScale = 0;
+  function follow(): void {
+    const canvas = scene.game.canvas.getBoundingClientRect();
+    const px = canvas.width / scene.scale.width;
+    const controls = scene.controlsTop;
+    view.style.marginBottom = controls === null ? '0px' : `${Math.max(0, canvas.height - controls * px + 44)}px`;
+    const box = view.getBoundingClientRect();
+    const cam = scene.cameras.main;
+    stage.style.left = `${canvas.left - box.left + (cam.x + (0 - cam.worldView.x) * cam.zoom) * px}px`;
+    stage.style.top = `${canvas.top - box.top + (cam.y + (scene.baseY - top - cam.worldView.y) * cam.zoom) * px}px`;
+    // The pause menu and the store take the screen.
+    root.style.visibility = scene.physics.world.isPaused ? 'hidden' : '';
+  }
+  const frame = () => {
+    if (drawnScale && Math.abs(scale() - drawnScale) > 0.001) drawStage();
+    else follow();
+  };
+  // A press on the sky: a tap places (or lets go), a swipe looks around until a control is used.
+  let swipe: { id: number; x: number; y: number; last: number; moved: boolean } | null = null;
+  const down = (pointer: Phaser.Input.Pointer) => {
+    if (scene.touchHit(pointer.x, pointer.y)) return scene.setLooking(false);
+    if (scene.physics.world.isPaused) return;
+    swipe = { id: pointer.id, x: pointer.x, y: pointer.y, last: pointer.y, moved: false };
+  };
+  const move = (pointer: Phaser.Input.Pointer) => {
+    if (!swipe || pointer.id !== swipe.id) return;
+    const px = scene.game.canvas.getBoundingClientRect().width / scene.scale.width;
+    if (Math.hypot(pointer.x - swipe.x, pointer.y - swipe.y) * px > CUSTOM_CLIMBS.builder.tapPx) swipe.moved = true;
+    if (!swipe.moved) return;
+    scene.setLooking(true);
+    scene.cameras.main.scrollY = Math.min(scene.cameras.main.scrollY - (pointer.y - swipe.last) / scene.cameras.main.zoom, scene.baseY - 300);
+    swipe.last = pointer.y;
+  };
+  const up = (pointer: Phaser.Input.Pointer) => {
+    if (!swipe || pointer.id !== swipe.id) return;
+    const { moved } = swipe;
+    swipe = null;
+    if (moved) return;
+    const at = scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    place(at.x, scene.baseY - at.y);
+  };
+  scene.input.on('pointerdown', down);
+  scene.input.on('pointermove', move);
+  scene.input.on('pointerup', up);
+  scene.events.on('postupdate', frame);
+  function unbind(): void {
+    scene.input.off('pointerdown', down);
+    scene.input.off('pointermove', move);
+    scene.input.off('pointerup', up);
+    scene.events.off('postupdate', frame);
+  }
   // A tap anywhere but a piece or a button lets the picked one go.
   card.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
     // A button the card's refill has already replaced is no longer in the page.
-    if (!picked || !target.isConnected || target.closest('button, .cb-item, .cb-pick, .cb-sheet')) return;
+    if (!picked || performance.now() - pickedAt < CUSTOM_CLIMBS.builder.clickAfterPickMs || !target.isConnected || target.closest('button, .cb-item, .cb-pick, .cb-sheet')) return;
     picked = null;
     warning = '';
     render();
@@ -1030,6 +1110,9 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     options.onDone();
   });
   help.addEventListener('click', tour);
+  toolBar.addEventListener('scroll', () => {
+    if (toolBar.clientHeight) piecesScroll = toolBar.scrollTop;
+  });
   fold.addEventListener('click', () => {
     folded = !folded;
     piecesFolded = folded;
@@ -1061,15 +1144,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     card.append(sheet);
   });
   floorsButton.addEventListener('click', askFloors);
-  meter.addEventListener('click', () => {
-    warning = copy.treatRule(CUSTOM_CLIMBS.treatRules.maxPerClimb, CUSTOM_CLIMBS.treatRules.floorsApart);
-    drawBars();
-  });
   tryIt.addEventListener('click', () => {
-    if (treatBreaks(climb).length) {
-      warning = copy.hintTreats;
-      return drawBars();
-    }
     close();
     options.onTry(climb);
   });
@@ -1082,8 +1157,11 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
     options.onChange(climb);
     render();
   });
-  toTop.addEventListener('click', () => scroller.scrollTo({ top: 0, behavior: 'smooth' }));
-  toBottom.addEventListener('click', () => scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' }));
+  // The pet to the top floor, or back to the first.
+  toTop.addEventListener('click', () => void scene.teleportTo(climb.platforms.length));
+  toBottom.addEventListener('click', () => void scene.teleportTo(1));
+  // The pet and the designer afresh from the ground; the climb keeps its changes.
+  reset.addEventListener('click', () => scene.restartTestPlay());
 
   void Promise.all([
     picture(art.standard.image),
@@ -1104,7 +1182,8 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       anchor: { ...anchor, box: (art.sideAnchor ?? art.standard).bbox },
     };
     dangersHere.forEach((kind, i) => (arts![kind] = { ...dangers[i], box: dangerArt[kind]!.box }));
-    for (const kind of [...PIECES, ...dangersHere, 'fallStart' as const, 'fallStop' as const, 'text' as const, 'ruler' as const]) {
+    const pieces = PIECES.filter((kind) => kind !== 'branch' || art.sideAnchor);
+    for (const kind of [...pieces, ...dangersHere, 'fallStart' as const, 'fallStop' as const, 'text' as const, 'ruler' as const]) {
       const button = el('button', isDanger(kind) ? 'danger-tool' : '');
       button.dataset.tool = kind;
       const icon = el('i');
@@ -1113,10 +1192,8 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
         icon.style.cssText = 'font-size:24px;line-height:30px;text-align:center;';
       } else if (isFallTool(kind)) {
         icon.className = `cb-line-icon ${FALL_TOOLS[kind]}`;
-      } else if (kind === 'treat') {
-        if (options.treatIcon) icon.style.cssText = `background:url("${options.treatIcon}") center/contain no-repeat;`;
       } else {
-        const drawing = arts[kind]!;
+        const drawing = arts[kind === 'branch' ? 'anchor' : kind]!;
         const [x0, y0, x1, y1] = drawing.box;
         const width = Math.min(40, (30 * (x1 - x0)) / (y1 - y0));
         const small = crop(drawing, width);
@@ -1135,7 +1212,7 @@ export function openClimbBuilder(options: BuilderOptions): () => void {
       toolBar.append(button);
     }
     render();
-    if (!made) askFloors();
+    if (!made || options.askFirst) askFloors();
     else if (!tourSeen('builder')) tour();
   });
 

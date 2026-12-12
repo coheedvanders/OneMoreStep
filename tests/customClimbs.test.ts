@@ -10,9 +10,9 @@ import type { ReachParams } from '../shared/src/levels/reach.ts';
 import { CLIMB_DRAFTS_KEY, ClimbDrafts, MAX_DRAFTS, parseDrafts, type ClimbDraft } from '../game/src/state/climbDrafts.ts';
 import { boardWorldId, climbAction, climbCode, climbState, isCustomBoard, mineList, readClimbCode, versionToPlay } from '../game/src/custom/myClimbs.ts';
 import type { CustomClimbModel } from '../shared/src/services/OperationService.ts';
-import { addPlatform, addTreat, addWall, layoutKey, movePlatform, removePlatform, removeTreat, removeWall, resizePlatform, toggleMushroom, turnMover, limitTreats, moveTreat, treatBreaks, treatFloor, treatProblem, treatStages, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, layoutKey as keyOf } from '../game/src/custom/editClimb.ts';
+import { addPlatform, addWall, moveWall, addBranch, snapBranch, duplicatePlatform, duplicateWall, layoutKey, movePlatform, removePlatform, removeWall, resizePlatform, toggleMushroom, turnMover, addDanger, addPusher, moveDanger, removeDanger, platformDistance, applyGap, platformWords, setWords, setKind, setBehavior, resizeTravel, canBehave, setTrunk, setDanger, addFallLine, moveFallLine, removeFallLine, layoutKey as keyOf } from '../game/src/custom/editClimb.ts';
 import { planLength, planProblems, type Climb } from '../shared/src/levels/climb.ts';
-import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../game/src/custom/makeClimb.ts';
+import { defaultRows, draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, emptyClimb, type MakeDeps } from '../game/src/custom/makeClimb.ts';
 
 const WORLD_FILE = 'game/content/worlds/the-sprout-trail/world.json';
 const TIERS = validateWorld(JSON.parse(readFileSync(new URL(`../${WORLD_FILE}`, import.meta.url), 'utf8')), WORLD_FILE).tiers;
@@ -31,6 +31,7 @@ const memory = () => {
 
 const draft = (over: Partial<ClimbDraft> = {}): ClimbDraft => ({ id: 'd1', world: 'the-sprout-trail', name: 'Mossy Leap', visibility: 'private', floors: [20, 20, 20, 20], treats: [4, 4, 4, 4], seed: 12345, regenerated: [], updatedAt: 1, ...over });
 
+import { challengeTreats } from '../game/src/custom/challengeTreats.ts';
 test('drafts: up to 3, newest first, replaced by id, and only valid ones read', () => {
   const s = memory();
   const drafts = new ClimbDrafts(s);
@@ -76,7 +77,7 @@ test('a draft makes the same climb every time, and the API would accept it', () 
   assert.deepEqual(uploadProblems(made, 'the-sprout-trail'), []);
   assert.deepEqual(makeCustomClimb(draft(), TIERS, DEPS).platforms, made.platforms, 'same seed, same layout');
   assert.notDeepEqual(makeCustomClimb(draft({ seed: 999 }), TIERS, DEPS).platforms, made.platforms, 'a new seed, a new layout');
-  assert.ok((made.treats ?? []).length > 0);
+  assert.deepEqual(made.treats, [], 'the game scatters them, per run');
   assert.deepEqual(uploadProblems(made, 'another-world'), ['world must be the base world']);
   assert.deepEqual(uploadProblems({ ...made, platforms: made.platforms.slice(0, 40) }, 'the-sprout-trail'), ['50 to 500 platforms']);
 });
@@ -178,10 +179,10 @@ test('the builder’s edits keep platforms numbered by height, with stages and d
   assert.deepEqual(removed.platforms, made.platforms);
   assert.equal(removePlatform(made, made.platforms.indexOf(target)).dangers!.length, 0, 'its danger goes with it');
   const least = { ...made, platforms: made.platforms.slice(0, 50) };
-  assert.equal(removePlatform(least, 0), least, 'never under 50 floors');
+  assert.equal(removePlatform(least, 0).platforms.length, least.platforms.length - 1, 'every one can go');
 });
 
-test('the builder: bounces, trunks, treats and mover turns', () => {
+test('the builder: bounces, trunks and mover turns', () => {
   const made = makeCustomClimb(draft(), TIERS, DEPS);
   const plain = addPlatform(made, 'standard', 360, 90).climb;
   const bounced = toggleMushroom(plain, 0, 360);
@@ -195,15 +196,11 @@ test('the builder: bounces, trunks, treats and mover turns', () => {
   const wall = addWall(made, 650, 1000, 0.35);
   assert.equal(wall.climb.walls.at(-1)!.faceDir, -1, 'on the right side, facing in');
   assert.equal(removeWall(wall.climb, wall.index).walls.length, made.walls.length);
-  const bare = { ...made, treats: [] };
-  const treat = addTreat(bare, -50, made.platforms[9].h);
-  assert.equal(treat.climb.treats![treat.index].x, 20);
-  assert.equal(removeTreat(treat.climb, treat.index).treats!.length, 0);
 });
 
 test('a hand-made layout is the draft’s own, and a clear holds only while the layout is unchanged', () => {
   const made = makeCustomClimb(draft(), TIERS, DEPS);
-  const edited = addTreat({ ...made, treats: [] }, 360, 500).climb;
+  const edited = addWall(made, 700, 500).climb;
   assert.deepEqual(makeCustomClimb(draft({ edited, name: 'New Name' }), TIERS, DEPS), { ...edited, name: 'New Name' });
   assert.equal(layoutKey(made), layoutKey({ ...made, name: 'Other' }));
   assert.notEqual(layoutKey(made), layoutKey(edited));
@@ -211,34 +208,6 @@ test('a hand-made layout is the draft’s own, and a clear holds only while the 
   drafts.save(draft({ done: { size: true } }));
   drafts.markCleared('d1', layoutKey(made));
   assert.deepEqual(drafts.get('d1')!.done, { size: true, cleared: layoutKey(made) });
-});
-
-test('treats against farming: 75 at most, shared among the stages, with floors between them', () => {
-  const rows = splitFloors(TIERS, 500);
-  assert.equal(totalFloors(rows.floors), 500);
-  assert.equal(totalFloors(splitFloors(TIERS, 9999).floors), 500);
-  assert.equal(totalFloors(splitFloors(TIERS, 3).floors), 50);
-  const big = makeCustomClimb(draft({ floors: rows.floors, treats: rows.floors }), TIERS, DEPS);
-  assert.ok(big.treats!.length <= 75 && big.treats!.length > 40, String(big.treats!.length));
-  assert.deepEqual(treatBreaks(big), []);
-  for (const stage of treatStages(big)) assert.ok(stage.held > 0 && stage.held <= stage.limit, `${stage.held}/${stage.limit}`);
-  assert.deepEqual(limitTreats(big).treats, big.treats, 'already within the rules');
-
-  const bare: Climb = { ...big, treats: [] };
-  const one = addTreat(bare, 360, big.platforms[9].h).climb;
-  assert.equal(treatFloor(one, one.treats![0].h), 10);
-  assert.equal(treatProblem(one, big.platforms[10].h), 'close');
-  assert.equal(addTreat(one, 100, big.platforms[10].h).climb, one);
-  assert.equal(treatProblem(one, big.platforms[12].h), null);
-  const two = addTreat(one, 100, big.platforms[12].h).climb;
-  assert.equal(moveTreat(two, 1, 100, big.platforms[9].h), two, 'a treat can’t be moved next to another');
-  let filled = bare;
-  const first = treatStages(bare)[0];
-  for (let f = 1; f <= first.to; f += 3) filled = addTreat(filled, 360, big.platforms[f - 1].h).climb;
-  assert.equal(treatStages(filled)[0].held, first.limit);
-  assert.equal(treatProblem(filled, big.platforms[first.to - 1].h), 'stage');
-  const squeezed = { ...bare, treats: [big.platforms[9], big.platforms[10]].map((p) => ({ x: 360, h: p.h })) };
-  assert.deepEqual(treatBreaks(squeezed), [1]);
 });
 
 test('the builder’s dangers: a cloud or bees by a ledge, a pusher in a wall', () => {
@@ -277,7 +246,6 @@ test('the ruler’s gap applied to the floors above: the same rise and sideways 
     assert.equal(p.right - p.left, made.platforms[i].right - made.platforms[i].left);
   }
   assert.deepEqual(uploadProblems(next, 'the-sprout-trail'), []);
-  assert.deepEqual(treatBreaks(next), []);
   assert.equal(applyGap(made, 3, 3), made);
   assert.equal(applyGap(made, 0, made.platforms.length - 1), made, 'nothing above the top');
 });
@@ -348,4 +316,64 @@ test('the falling lines keep their order, count as a change, and a start takes i
   const gone = removeFallLine(both, 0);
   assert.equal(gone.fallLines, undefined);
   assert.equal(keyOf(gone), keyOf(climb));
+});
+
+
+test('a trunk can stand free of the sides, stays free when moved, and goes back to a side', () => {
+  const core = 0.3;
+  const added = addWall({ version: 1, world: 'w', id: 'custom', name: '', seed: 0, plan: [], platforms: [], walls: [] }, 100, 600, core).climb;
+  const free = setTrunk(added, 0, { side: 'free' }, core);
+  assert.equal(free.walls[0].anywhere, true);
+  const moved = moveWall(free, 0, 400, free.walls[0].bottomH, core);
+  assert.equal(moved.walls[0].anywhere, true);
+  assert.equal(moved.walls[0].faceX, 400);
+  assert.equal(setTrunk(moved, 0, { side: 'right' }, core).walls[0].anywhere, undefined);
+});
+
+test('a branch is set against the screen edge or a log, whichever is nearer', () => {
+  const art = { bbox: [0, 0, 100, 50], surfaceX: [20, 80] };
+  const empty = { version: 1, world: 'w', id: 'custom', name: '', seed: 0, plan: [], platforms: [], walls: [] } as Climb;
+  const walled = { ...empty, walls: [{ faceX: 400, faceDir: 1 as const, bottomH: 0, topH: 900 }] };
+  const added = addBranch(walled, 500, 300);
+  const onLog = snapBranch(added.climb, added.index, 500, art, 0.3).platforms[0];
+  assert.equal(onLog.anchor, 'left');
+  assert.ok(onLog.left > 400 && onLog.left < 460);
+  const atEdge = snapBranch(added.climb, added.index, 700, art, 0.3).platforms[0];
+  assert.equal(atEdge.anchor, 'right');
+  assert.ok(atEdge.right > 660);
+});
+
+test('a climb emptied of every platform can be built up again', () => {
+  const tier = { name: 'a', from: 1, to: 1, ranges: [{ from: 1, to: 1, mode: 'auto' as const }] };
+  const one = { version: 1, world: 'w', id: 'custom', name: '', seed: 0, plan: [tier], platforms: [{ kind: 'standard' as const, left: 0, right: 160, h: 140 }], walls: [] } as unknown as Climb;
+  const none = removePlatform(one, 0);
+  assert.equal(none.platforms.length, 0);
+  const again = addPlatform(none, 'standard', 300, 200).climb;
+  assert.equal(again.platforms.length, 1);
+  assert.deepEqual(again.plan.map((t) => [t.from, t.to]), [[1, 1]]);
+});
+
+test('a duplicated platform or log sits above the one it copies', () => {
+  const tier = { name: 'a', from: 1, to: 1, ranges: [{ from: 1, to: 1, mode: 'auto' as const }] };
+  const one = { version: 1, world: 'w', id: 'custom', name: '', seed: 0, plan: [tier], platforms: [{ kind: 'standard' as const, left: 0, right: 160, h: 140, mushroom: { at: 0.5 } }], walls: [{ faceX: 100, faceDir: 1 as const, bottomH: 0, topH: 400 }] } as unknown as Climb;
+  const two = duplicatePlatform(one, 0);
+  assert.equal(two.index, 1);
+  assert.ok(two.climb.platforms[1].h > 140 && two.climb.platforms[1].mushroom);
+  assert.deepEqual(two.climb.plan.map((t) => [t.from, t.to]), [[1, 2]]);
+  assert.ok(duplicateWall(one, 0).climb.walls[1].bottomH > 400);
+});
+
+test('a challenge climb gets 30 to 75 treats at random spots, a new lot each run', () => {
+  const platforms = Array.from({ length: 60 }, (_, i) => ({ kind: 'standard' as const, left: 280, right: 440, h: 140 + i * 120 }));
+  const climb = { platforms, walls: [] };
+  const seeded = (n: number) => () => ((n = (n * 48271) % 2147483647) / 2147483647);
+  const counts = new Set<number>();
+  for (let run = 1; run <= 40; run++) {
+    const treats = challengeTreats(climb, seeded(run * 977), 48);
+    assert.ok(treats.length >= 30 && treats.length <= 75, String(treats.length));
+    assert.equal(new Set(treats.map((x) => `${x.x},${x.h}`)).size, treats.length, 'no two on one spot');
+    counts.add(treats.length);
+  }
+  assert.ok(counts.size > 10, 'the number differs between runs');
+  assert.equal(challengeTreats({ platforms: platforms.slice(0, 2), walls: [] }, seeded(5), 48).length, 6, 'no more than there is room for');
 });

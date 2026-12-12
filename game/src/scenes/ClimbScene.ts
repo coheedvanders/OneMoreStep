@@ -65,6 +65,7 @@ import { endlessChunk, generateClimbPlatforms, mulberry32, randomClimb } from '.
 import { PlatformGenerator } from '../../../shared/src/levels/placement';
 import { climbReach, placementReach, placementRules, reachParamsFromConfig } from '../levels/reachConfig';
 import { placeTreats } from '../../../shared/src/levels/treats';
+import { challengeTreats } from '../custom/challengeTreats';
 import { reportLoadErrors, showLoading } from '../loading';
 import { loadPetSources, preparePetVisuals } from '../pets/petAtlas';
 import { petName } from '../pets/petIds';
@@ -131,7 +132,9 @@ export interface ClimbSceneData {
   custom?: CustomPlay;
   // A custom climb's test-play from the maker: practice, back to the maker afterwards.
   // `layout` is set when it plays from the bottom: reaching the top then records the clear.
-  trial?: { draftId: string; layout?: string };
+  // `test` (owner, 2026-12-12): the builder's live run, with unlimited mana and double jumps and
+  // no falling out; `attach` lays the builder over it.
+  trial?: { draftId: string; layout?: string; test?: boolean };
   // The atlas climbed for someone who asked for help (owner, 2026-12-11): the run and its time
   // are this player's own; reaching the top pays them.
   help?: { seekerId: string; name: string };
@@ -369,6 +372,8 @@ export class ClimbScene extends Phaser.Scene {
     this.endlessGen = undefined;
     this.randomGen = undefined;
     this.climb = this.data_.climb ?? (this.data_.random ? this.randomRunClimb() : pickClimb(this.data_.mode ?? 'atlas'));
+    // A challenge climb (or its test) gets this run's own treats; none while building.
+    if (this.data_.custom || this.data_.trial) this.climb = { ...this.climb, treats: this.data_.trial?.test ? [] : challengeTreats(this.climb, Math.random, TREATS.placement.aboveSurface) };
     this.mode = this.data_.random ? 'endless' : climbTypeOf(this.climb);
     this.atlasFound = false;
     this.foundPanel = undefined;
@@ -627,7 +632,7 @@ export class ClimbScene extends Phaser.Scene {
       this.standingSeen = this.standing;
       this.standingMs = 0;
     } else this.standingMs += delta;
-    const noCollapse = !!(this.data_.playtest && this.data_.cheats?.noCollapse);
+    const noCollapse = !!this.cheats?.noCollapse;
     this.passFallLines(noCollapse);
     const collapse = noCollapse ? null : this.collapseWave.step(delta, this.standing, this.standingMs, (n) => this.stream.canCollapse(n, view.bottom), (n) => !!this.stream.platforms[n - 1]?.store);
     if (collapse !== null) this.stream.collapse(collapse, collapseShakeMs(collapse, COLLAPSE_WAVE), collapseGravity(collapse, COLLAPSE_WAVE));
@@ -646,7 +651,7 @@ export class ClimbScene extends Phaser.Scene {
       const newTier = this.run.state.stand(this.floorScore(this.standing), this.tierIndex(this.standing));
       if (newTier !== null) this.run.hud.showBanner(this.tiers[newTier].name);
       // The top of an atlas climb: the atlas is found (after the floor counts).
-      if (this.mode === 'atlas' && n !== null && n === this.climb.platforms.length && !this.atlasFound) this.findAtlas();
+      if (this.mode === 'atlas' && n !== null && n === this.climb.platforms.length && !this.atlasFound && !this.data_.trial?.test) this.findAtlas();
     }
     if (this.run.state.platform !== this.shownFloor) {
       this.shownFloor = this.run.state.platform;
@@ -675,7 +680,11 @@ export class ClimbScene extends Phaser.Scene {
     this.bestBadge.update(now, this.run.state.platform, setting('bestBadge'));
     this.drawBestLine();
     // Looking around a test-play (the view scrolled away), the pet can't fall out.
-    if (!this.looking && this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) this.endRun();
+    if (!this.looking && this.pet.body.top > this.cameraController.viewBottom + RUN.fallOutMargin) {
+      // The builder's run never ends on a fall: back onto the last platform stood on.
+      if (this.data_.trial?.test) this.teleportTo(Math.max(1, this.standing));
+      else this.endRun();
+    }
     // This frame's landing thump, for the render only.
     this.cameraController.endFrame(delta);
 
@@ -718,6 +727,11 @@ export class ClimbScene extends Phaser.Scene {
   // The platform the pet last stood on (the play editor's "back to pet").
   get standingFloor(): number {
     return this.standing;
+  }
+
+  // The top of the controls, game px (the builder's handles end above them).
+  get controlsTop(): number | null {
+    return this.touch.rectOf('jump')?.y ?? null;
   }
 
   // Whether a screen point is on a control button (the play editor leaves those to play).
@@ -852,6 +866,8 @@ export class ClimbScene extends Phaser.Scene {
     this.storm.cancel();
     this.stream.destroyAll();
     this.treats.destroyAll();
+    // The builder's edits: still no treats, whatever an older draft holds.
+    if (this.data_.trial?.test) climb = { ...climb, treats: [] };
     this.climb = climb;
     this.data_ = { ...this.data_, climb };
     // The hazard ranges may have changed (owner's edits): new schedules.
@@ -1166,7 +1182,7 @@ export class ClimbScene extends Phaser.Scene {
   // A double jump is ready, the pet is in the air for it, and none was used in this air
   // time yet (a test-play with unlimited double jumps may use several).
   private canDoubleJump(): boolean {
-    const several = !!(this.data_.playtest && this.data_.cheats?.doubleJumps);
+    const several = !!this.cheats?.doubleJumps;
     return this.charges.canUse(this.pet.airborneForAction) && (several || !this.doubleJumpedThisAir);
   }
 
@@ -1490,10 +1506,15 @@ export class ClimbScene extends Phaser.Scene {
     }
   }
 
+  private get cheats(): ClimbSceneData['cheats'] {
+    if (this.data_.trial?.test) return { ultimate: false, mana: true, doubleJumps: true, noCollapse: true };
+    return this.data_.playtest ? this.data_.cheats : undefined;
+  }
+
   // World Generator test-play helpers: keep mana full, double jumps at the cap, and the
   // ultimate ready whenever it is charging (its dizzy spell still follows each one).
   private applyCheats(): void {
-    const cheats = this.data_.playtest ? this.data_.cheats : undefined;
+    const cheats = this.cheats;
     if (!cheats) return;
     if (cheats.mana && this.mana.value < this.mana.max) {
       this.mana.restore(this.mana.max - this.mana.value);
@@ -1598,7 +1619,8 @@ export class ClimbScene extends Phaser.Scene {
     this.atlasSprite = null;
     const top = this.climb.platforms[this.climb.platforms.length - 1];
     const art = this.atlasArt;
-    if (this.mode !== 'atlas' || !art || !top) return;
+    // Not while building (owner, 2026-12-12): the last floor is the atlas in TRY IT and real runs.
+    if (this.mode !== 'atlas' || !art || !top || this.data_.trial?.test) return;
     const a = RUN.atlas;
     const y = BASE_Y - top.h - a.hoverPx;
     this.atlasSprite = this.add
@@ -1909,7 +1931,9 @@ export class ClimbScene extends Phaser.Scene {
 
   private customReturn(cleared: boolean): CustomReturn {
     // Left before the top: back into the builder, to change it or try again.
-    if (this.data_.trial) return { draftId: this.data_.trial.draftId, build: !cleared };
+    // A clear from the bottom earns the certificate (owner, 2026-12-12).
+    const trial = this.data_.trial;
+    if (trial) return { draftId: trial.draftId, build: !cleared, certificate: cleared && trial.layout ? { floors: this.climb.platforms.length, time: formatRunTime(this.runTimeMs) } : undefined };
     const custom = this.data_.custom;
     return cleared && custom ? { cleared, climbId: custom.climbId, name: custom.name, score: this.score(true) } : { cleared };
   }

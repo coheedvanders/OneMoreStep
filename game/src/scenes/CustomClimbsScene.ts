@@ -194,7 +194,7 @@ export class CustomClimbsScene extends Phaser.Scene {
     }
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
       this.ready = true;
-      if (data?.draftId) this.openMaker(data.draftId, data.build);
+      if (data?.draftId) this.openMaker(data.draftId, data.build, data);
       // Back from reaching a climb's top: its page, with the rating sheet (Phase 5).
       else if (data?.cleared && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel, true, data.score);
       else if (data?.open && data.climbId) this.openPage({ climbId: data.climbId, name: data.name } as CustomClimbModel);
@@ -351,7 +351,7 @@ export class CustomClimbsScene extends Phaser.Scene {
     }
   }
 
-  private openMaker(draftId?: string, build?: boolean): void {
+  private openMaker(draftId?: string, build?: boolean, back?: Pick<CustomReturn, 'certificate'>): void {
     if (!this.ready || this.panel) return;
     this.opened(
       new CustomPanel(this.world, draftId, {
@@ -377,7 +377,7 @@ export class CustomClimbsScene extends Phaser.Scene {
         onClosed: () => this.panelClosed(),
         onAskTreats: () => this.askTreats(() => this.openMaker(draftId)),
         onEarn: (mode) => this.earn(mode),
-      }, build),
+      }, build, back),
     );
   }
 
@@ -608,6 +608,10 @@ export class CustomClimbsScene extends Phaser.Scene {
     frame.lineStyle(9, borderColor ? Phaser.Display.Color.HexStringToColor(borderColor).color : CREAM, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
     // No play mark (owner, 2026-12-11): the whole card opens the climb.
     const card = this.add.container(0, 0, [art, name, text, floors, frame]);
+    if (climb.isOwner && climbState(climb) === 'pending') {
+      const badge = this.add.text(-w / 2 + 20, -h / 2 + 20, copy.publishBadge, { fontFamily: font, fontStyle: 'bold', fontSize: '28px', color: '#ffffff', backgroundColor: '#c0392b', padding: { x: 16, y: 10 } }).setOrigin(0, 0);
+      card.add(badge);
+    }
     card.setSize(w, h);
     this.list.add(card);
     return card;

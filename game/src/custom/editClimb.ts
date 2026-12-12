@@ -7,7 +7,8 @@ import { WORLD_WIDTH, type Climb, type ClimbPlatform, type ClimbWall, type TierP
 import { fallLineProblems, sortedLines, type FallLine, type FallLineKind } from '../../../shared/src/levels/fallLines.ts';
 import { isPusher, renumberDangers, type ClimbDanger, type DangerSide, type DangerTrigger, type PlatformDangerKind } from '../../../shared/src/levels/dangers.ts';
 import { DANGERS } from '../../../shared/src/config/dangerConfig.ts';
-import { anchoredFace, anchorWallAt, wallBury, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor.ts';
+import { anchoredFace, anchorWallAt, freeWallAt, wallBury, wallCentre, wallSide, type WallSide } from '../../../shared/src/levels/wallAnchor.ts';
+import { anchorSpan } from '../../../shared/src/levels/sideAnchor.ts';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import { phraseText } from './phrases.ts';
 
@@ -40,7 +41,8 @@ function resizePlan(plan: readonly TierPlan[], at: number, delta: number): TierP
   let next = 1;
   return plan.flatMap((tier, i) => {
     const count = tier.to - tier.from + 1 + (i === hit ? delta : 0);
-    if (count <= 0) return [];
+    // The last stage stays, empty (to = 0), so the climb can grow again.
+    if (count <= 0 && plan.length > 1) return [];
     const from = next;
     next += count;
     return [{ ...tier, from, to: next - 1, ranges: [{ from, to: next - 1, mode: 'auto' as const }] }];
@@ -104,8 +106,80 @@ export function addPlatform(climb: Climb, kind: NewPlatform, x: number, h: numbe
   return { climb: { ...climb, platforms, dangers, plan: resizePlan(climb.plan, index + 1, 1) }, index };
 }
 
+// A branch growing from the side nearer `x`.
+export function addBranch(climb: Climb, x: number, h: number): { climb: Climb; index: number } {
+  const added = addPlatform(climb, 'standard', x, h);
+  const made = added.climb.platforms[added.index];
+  if (!made) return added;
+  const width = made.right - made.left;
+  const at = x < WORLD_WIDTH / 2 ? { left: 0, right: width, anchor: 'left' as const } : { left: WORLD_WIDTH - width, right: WORLD_WIDTH, anchor: 'right' as const };
+  return { climb: replace(added.climb, added.index, { ...made, ...at }), index: added.index };
+}
+
+// A branch set flush against what it grows from: the screen's edge, or the face of a log at its
+// height (owner, 2026-12-12), whichever puts it nearest `x`. `art` is the world's side-anchor art,
+// `core` the trunk art's solid width per height.
+export function snapBranch(climb: Climb, index: number, x: number, art: { bbox: readonly number[]; surfaceX: readonly number[] }, core: number): Climb {
+  const old = climb.platforms[index];
+  if (!old?.anchor) return climb;
+  const width = old.right - old.left;
+  const from = (anchor: 'left' | 'right', face?: number) => {
+    const span = anchorSpan(anchor, width, art, WORLD_WIDTH, face);
+    return { anchor, left: Math.round(span.left), right: Math.round(span.right) };
+  };
+  const here = climb.walls.filter((w) => old.h >= w.bottomH && old.h <= w.topH && core > 0);
+  const logs = here.map((w) => from(w.faceDir === 1 ? 'left' : 'right', w.faceX));
+  // A log on a side takes the edge's place there: a branch from the edge would hide behind it.
+  const edges = (['left', 'right'] as const).filter((side) => !here.some((w) => !w.anywhere && wallSide(w) === side)).map((side) => from(side));
+  const off = (s: { left: number; right: number }) => Math.abs((s.left + s.right) / 2 - x);
+  const [best] = [...edges, ...logs].filter((s) => s.left >= 0 && s.right <= WORLD_WIDTH).sort((a, b) => off(a) - off(b));
+  if (!best) return climb;
+  const next = { ...old, ...best };
+  return { ...replace(climb, index, next), texts: carryWords(climb, [[old, next]]) };
+}
+
+// A copy of a platform just above it (owner, 2026-12-12), with what stands on it; -1 when full.
+export function duplicatePlatform(climb: Climb, index: number): { climb: Climb; index: number } {
+  const old = climb.platforms[index];
+  if (!old || climb.platforms.length >= CUSTOM_CLIMBS.maxFloors) return { climb, index: -1 };
+  const { gate: _gate, ...rest } = old;
+  const made: ClimbPlatform = { ...rest, h: old.h + CUSTOM_CLIMBS.builder.copyRise };
+  const at = placeFor(climb.platforms, made.h);
+  const platforms = [...climb.platforms.slice(0, at), made, ...climb.platforms.slice(at)];
+  const dangers = renumberDangers(climb.dangers ?? [], (n) => (n > at ? n + 1 : n));
+  return { climb: { ...climb, platforms, dangers, plan: resizePlan(climb.plan, at + 1, 1) }, index: at };
+}
+
+// A copy of a log stacked above it.
+export function duplicateWall(climb: Climb, index: number): { climb: Climb; index: number } {
+  const old = climb.walls[index];
+  if (!old) return { climb, index: -1 };
+  const rise = old.topH - old.bottomH + CUSTOM_CLIMBS.builder.copyGap;
+  const { generated: _generated, ...rest } = old;
+  return { climb: { ...climb, walls: [...climb.walls, { ...rest, bottomH: old.bottomH + rise, topH: old.topH + rise }] }, index: climb.walls.length };
+}
+
+// A copy of a danger: a pusher higher up its wall; a cloud or bees by the next platform that
+// takes one (-1 when none does).
+export function duplicateDanger(climb: Climb, index: number): { climb: Climb; index: number } {
+  const old = climb.dangers?.[index];
+  if (!old) return { climb, index: -1 };
+  const { generated: _generated, ...kept } = old;
+  const list = climb.dangers!;
+  if (isPusher(old)) return { climb: { ...climb, dangers: [...list, { ...kept, h: old.h + CUSTOM_CLIMBS.builder.copyRise } as ClimbDanger] }, index: list.length };
+  for (let i = old.platform; i < climb.platforms.length; i++) {
+    const next = addDanger(climb, old.kind, i);
+    if (next === climb) continue;
+    const at = next.dangers!.findIndex((d) => !list.includes(d));
+    const copy = { ...kept, platform: i + 1 } as ClimbDanger;
+    return { climb: { ...next, dangers: next.dangers!.map((d, n) => (n === at ? copy : d)) }, index: at };
+  }
+  return { climb, index: -1 };
+}
+
 export function removePlatform(climb: Climb, index: number): Climb {
-  if (!climb.platforms[index] || climb.platforms.length <= CUSTOM_CLIMBS.minFloors) return climb;
+  // Every one can go (owner, 2026-12-12); publishing is what needs the minimum.
+  if (!climb.platforms[index]) return climb;
   const platforms = climb.platforms.filter((_, i) => i !== index);
   const floor = index + 1;
   const dangers = renumberDangers(climb.dangers ?? [], (n) => (n === floor ? null : n > floor ? n - 1 : n));
@@ -212,22 +286,30 @@ export function moveWall(climb: Climb, index: number, x: number, bottom: number,
   const old = climb.walls[index];
   if (!old) return climb;
   const bottomH = Math.round(Math.max(0, bottom));
-  const { generated: _generated, anywhere: _anywhere, ...rest } = old;
-  const wall = anchorWallAt({ ...rest, bottomH, topH: bottomH + (old.topH - old.bottomH) }, x, core, CUSTOM_CLIMBS.builder.trunkBury);
+  const { generated: _generated, ...rest } = old;
+  const next = { ...rest, bottomH, topH: bottomH + (old.topH - old.bottomH) };
+  // A free trunk stays where it is dropped (`x` is its face); others go to the nearer side.
+  const half = (old.faceDir * core * (old.topH - old.bottomH)) / 2;
+  const wall = old.anywhere ? freeWallAt(next, x - half, core) : anchorWallAt(next, x, core, CUSTOM_CLIMBS.builder.trunkBury);
   return { ...climb, walls: climb.walls.map((w, i) => (i === index ? wall : w)) };
 }
 
 // A trunk's side, height off the ground, size, or how much of it sits in the wall. Its width
 // follows its size, so it is set against its wall again.
-export function setTrunk(climb: Climb, index: number, change: { side?: WallSide; bottomH?: number; height?: number; bury?: number }, core: number): Climb {
+export function setTrunk(climb: Climb, index: number, change: { side?: WallSide | 'free'; across?: number; bottomH?: number; height?: number; bury?: number }, core: number): Climb {
   const old = climb.walls[index];
   if (!old) return climb;
   const { trunkHeights, trunkBury } = CUSTOM_CLIMBS.builder;
   const height = Math.round(clamp(change.height ?? old.topH - old.bottomH, trunkHeights[0], trunkHeights[1]));
   const bottomH = Math.round(Math.max(0, change.bottomH ?? old.bottomH));
   const bury = clamp(change.bury ?? wallBury(old, core * (old.topH - old.bottomH)), trunkBury[0], trunkBury[1]);
-  const { generated: _generated, anywhere: _anywhere, ...rest } = old;
-  const wall: ClimbWall = { ...rest, ...anchoredFace(change.side ?? wallSide(old), core * height, bury), bottomH, topH: bottomH + height };
+  const { generated: _generated, anywhere, ...rest } = old;
+  const sized = { ...rest, bottomH, topH: bottomH + height };
+  // Free of the sides (owner, 2026-12-12): kept by its middle, moved `across` from there.
+  const free = change.side === 'free' || (!change.side && anywhere);
+  const wall: ClimbWall = free
+    ? freeWallAt(sized, wallCentre(old, core * (old.topH - old.bottomH)) + (change.across ?? 0), core)
+    : { ...sized, ...anchoredFace(change.side && change.side !== 'free' ? change.side : wallSide(old), core * height, bury) };
   return { ...climb, walls: climb.walls.map((w, i) => (i === index ? wall : w)) };
 }
 
@@ -391,104 +473,3 @@ export function removeDanger(climb: Climb, index: number): Climb {
   return { ...climb, dangers: (climb.dangers ?? []).filter((_, i) => i !== index) };
 }
 
-// ---- Treats, against farming ----
-
-export type TreatProblem = 'max' | 'stage' | 'close';
-
-// The floor a treat is on: the highest platform not above it (0 = the starting ground).
-export function treatFloor(climb: Pick<Climb, 'platforms'>, h: number): number {
-  return placeFor(climb.platforms, h);
-}
-
-// A stage's floors and the most treats it may hold: its share of the climb's, and no more than
-// fit with the gap between them.
-export function treatStages(climb: Pick<Climb, 'plan' | 'platforms' | 'treats'>): { from: number; to: number; limit: number; held: number }[] {
-  const { maxPerClimb, floorsApart } = CUSTOM_CLIMBS.treatRules;
-  const total = Math.max(1, climb.platforms.length);
-  const floors = (climb.treats ?? []).map((t) => treatFloor(climb, t.h));
-  return climb.plan.map((stage, i) => {
-    const count = stage.to - stage.from + 1;
-    const limit = Math.max(1, Math.min(Math.floor((maxPerClimb * count) / total), Math.ceil(count / floorsApart)));
-    // The starting ground belongs to the first stage.
-    const held = floors.filter((f) => f <= stage.to && (i === 0 || f >= stage.from)).length;
-    return { from: stage.from, to: stage.to, limit, held };
-  });
-}
-
-const stageIndex = (plan: readonly TierPlan[], floor: number) => {
-  const at = plan.findIndex((t) => floor <= t.to);
-  return at < 0 ? plan.length - 1 : at;
-};
-
-// Why a treat can't be at this height (leaving out treat `ignore`, the one being moved), or null.
-export function treatProblem(climb: Climb, h: number, ignore = -1): TreatProblem | null {
-  const treats = (climb.treats ?? []).filter((_, i) => i !== ignore);
-  if (treats.length >= CUSTOM_CLIMBS.treatRules.maxPerClimb) return 'max';
-  const floor = treatFloor(climb, h);
-  if (treats.some((t) => Math.abs(treatFloor(climb, t.h) - floor) < CUSTOM_CLIMBS.treatRules.floorsApart)) return 'close';
-  const stage = treatStages({ ...climb, treats })[stageIndex(climb.plan, floor)];
-  return stage && stage.held >= stage.limit ? 'stage' : null;
-}
-
-// The treats that break a rule, as their places in the list (a platform moved or removed can
-// leave two on neighbouring floors).
-export function treatBreaks(climb: Climb): number[] {
-  const { maxPerClimb, floorsApart } = CUSTOM_CLIMBS.treatRules;
-  const stages = treatStages(climb).map((s) => ({ ...s, held: 0 }));
-  const order = (climb.treats ?? []).map((t, i) => ({ i, floor: treatFloor(climb, t.h) })).sort((a, b) => a.floor - b.floor);
-  const broken: number[] = [];
-  let last = -Infinity;
-  let kept = 0;
-  for (const { i, floor } of order) {
-    const stage = stages[stageIndex(climb.plan, floor)];
-    if (kept >= maxPerClimb || floor - last < floorsApart || (stage && stage.held >= stage.limit)) {
-      broken.push(i);
-      continue;
-    }
-    last = floor;
-    kept++;
-    if (stage) stage.held++;
-  }
-  return broken;
-}
-
-// A generated layout's treats brought within the rules, those kept spread over each stage.
-export function limitTreats(climb: Climb): Climb {
-  const { floorsApart } = CUSTOM_CLIMBS.treatRules;
-  const treats = climb.treats ?? [];
-  const order = treats.map((t) => ({ t, floor: treatFloor(climb, t.h) })).sort((a, b) => a.floor - b.floor);
-  let last = -Infinity;
-  const apart = order.filter(({ floor }) => {
-    if (floor - last < floorsApart) return false;
-    last = floor;
-    return true;
-  });
-  const kept = new Set(
-    treatStages(climb).flatMap((stage, s) => {
-      const here = apart.filter(({ floor }) => stageIndex(climb.plan, floor) === s);
-      if (here.length <= stage.limit) return here.map((x) => x.t);
-      return Array.from({ length: stage.limit }, (_, i) => here[Math.floor(((i + 0.5) * here.length) / stage.limit)].t);
-    }),
-  );
-  return { ...climb, treats: treats.filter((t) => kept.has(t)) };
-}
-
-function treatAt(x: number, h: number) {
-  const margin = CUSTOM_CLIMBS.builder.treatMargin;
-  return { x: Math.round(clamp(x, margin, WORLD_WIDTH - margin)), h: Math.round(Math.max(margin, h)), hand: true };
-}
-
-export function addTreat(climb: Climb, x: number, h: number): { climb: Climb; index: number } {
-  if (treatProblem(climb, treatAt(x, h).h)) return { climb, index: -1 };
-  const treats = [...(climb.treats ?? []), treatAt(x, h)];
-  return { climb: { ...climb, treats }, index: treats.length - 1 };
-}
-
-export function moveTreat(climb: Climb, index: number, x: number, h: number): Climb {
-  if (treatProblem(climb, treatAt(x, h).h, index)) return climb;
-  return { ...climb, treats: (climb.treats ?? []).map((t, i) => (i === index ? treatAt(x, h) : t)) };
-}
-
-export function removeTreat(climb: Climb, index: number): Climb {
-  return { ...climb, treats: (climb.treats ?? []).filter((_, i) => i !== index) };
-}

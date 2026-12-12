@@ -5,7 +5,7 @@ import type { GuestProfileModel } from '../../../shared/src/services/GuestServic
 import type { WorldContent } from '../../../shared/src/content/schema';
 import type { Climb } from '../../../shared/src/levels/climb';
 import { adsEnabled } from '../ads/ads';
-import { draftProblems, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../custom/makeClimb';
+import { draftProblems, emptyClimb, makeCustomClimb, makerStages, regenerateFloors, splitFloors, tidyName, totalFloors, uploadProblems, type MakeDeps } from '../custom/makeClimb';
 import { climbReach, placementRules, reachParamsFromConfig } from '../levels/reachConfig';
 import type { ApiFailure } from '../online/apiCall';
 import { newUuid } from '../online/identity';
@@ -13,14 +13,15 @@ import { createClimb, getMyClimbs, getProfile } from '../online/online';
 import { climbState } from '../custom/myClimbs';
 import type { CustomClimbModel } from '../../../shared/src/services/OperationService';
 import { isTermsFailure, termsNeeded } from '../online/terms';
-import type { ClimbSceneData } from '../scenes/ClimbScene';
 import { ClimbDrafts, type ClimbDraft, type ClimbVisibility } from '../state/climbDrafts';
 import { treatBalance } from '../state/treatStore';
-import { layoutKey, limitTreats, treatBreaks } from '../custom/editClimb';
+import { layoutKey } from '../custom/editClimb';
 import { openClimbBuilder } from './ClimbBuilder';
 import { cardLookPicker } from './cardLook';
 import { assetUrl } from '../content/content';
 import { withWords } from '../custom/phrases';
+import { SCENE_KEYS } from '../config/sceneKeys';
+import type { ClimbScene, ClimbSceneData } from '../scenes/ClimbScene';
 import { el, failureText, OnlinePanel } from './OnlinePanel';
 import { askTerms } from './termsSheet';
 import { panelGuide, type PanelStep } from './panelGuide';
@@ -116,6 +117,7 @@ export class CustomPanel {
     private readonly hooks: CustomPanelHooks,
     // …straight into its builder (a test-play left before the top).
     build = false,
+    private readonly back?: { certificate?: { floors: number; time: string } },
   ) {
     this.deps = { rules: placementRules(world), reach: climbReach(), treats: TREATS.placement, reachParams: reachParamsFromConfig() };
     if (!document.getElementById('maker-style')) {
@@ -238,7 +240,10 @@ export class CustomPanel {
         ...climbs.map((c) => {
           const state = climbState(c);
           const line = state === 'live' ? `${copy.states.live.replace(/\.$/, '')} · ${copy.clears(c.clears ?? 0)}` : copy.states[state];
-          return row(c.name ?? '', line, copy.openMade, () => this.hooks.onOpenClimb(c));
+          const waiting = state === 'pending';
+          const box = row(c.name ?? '', line, waiting ? copy.publishButton : copy.openMade, () => this.hooks.onOpenClimb(c));
+          if (waiting) box.querySelector<HTMLElement>('.small')!.style.cssText = 'color:#c0392b;font-weight:700;';
+          return box;
         }),
       );
     });
@@ -319,6 +324,29 @@ export class CustomPanel {
     else this.showCreate();
   }
 
+  // What the way back from a test-play carries, used once.
+  private backUsed = false;
+  private takeBack() {
+    if (this.backUsed) return undefined;
+    this.backUsed = true;
+    return this.back;
+  }
+
+  // TRY IT cleared from the bottom (owner, 2026-12-12): the certificate that lets it be published.
+  private showCertificate(name: string, result: { floors: number; time: string }, publish: () => void): void {
+    const copy = CUSTOM_CLIMBS.copy;
+    const words = el('div', 'maker-good', copy.certificate(name, result.floors, result.time));
+    words.style.cssText = 'white-space:pre-line;text-align:center;font-size:22px;padding:18px;border:6px double #e9a82b;border-radius:18px;background:#fff6e6;';
+    const go = el('button', 'maker-big', copy.certificatePublish);
+    const later = el('button', 'plain', copy.certificateLater);
+    const close = this.panel.sheet('', [words, go, later]);
+    later.addEventListener('click', close);
+    go.addEventListener('click', () => {
+      close();
+      publish();
+    });
+  }
+
   // ---- MAKE A CLIMB: the editor ----
 
   private showEditor(start: ClimbDraft, build = false): void {
@@ -388,7 +416,7 @@ export class CustomPanel {
       const b = this.readNumber(to, 1, made.platforms.length);
       if (a >= b) return this.say(moreStatus, copy.regenerateRule, true);
       const seed = newSeed();
-      made = limitTreats(regenerateFloors(made, a, b, seed, this.world.tiers, this.deps));
+      made = regenerateFloors(made, a, b, seed, this.world.tiers, this.deps);
       draft.regenerated.push({ from: a, to: b, seed });
       if (draft.edited) draft.edited = made;
       save();
@@ -401,15 +429,27 @@ export class CustomPanel {
     // 5. BUILD: the builder, with TRY IT inside; reaching the top there finishes the step.
     // Under the options, practice from floor N (which never counts).
     const startAt = this.numberInput(0, 0, CUSTOM_CLIMBS.maxFloors);
+    const trial = (floor: number): ClimbSceneData => {
+      const layout = floor === 0 ? layoutKey(made!) : undefined;
+      return { mode: 'atlas', climb: withWords(made!), trial: { draftId: draft.id, layout }, startAt: Math.min(floor, made!.platforms.length - 1) };
+    };
     const play = (floor: number) => {
-      if (!made) return;
-      const layout = floor === 0 ? layoutKey(made) : undefined;
-      this.hooks.onPlay({ mode: 'atlas', climb: withWords(made), trial: { draftId: draft.id, layout }, startAt: Math.min(floor, made.platforms.length - 1) });
+      if (made) this.hooks.onPlay(trial(floor));
     };
     const cleared = () => !!made && done.cleared === layoutKey(made);
+    // The builder is the climb itself, running (owner, 2026-12-12: "the testing is live").
     const openBuilder = () => {
       this.endTour?.();
-      this.closeBuilder = openClimbBuilder({
+      let askFirst = !made;
+      if (!made) {
+        draft.seed = newSeed();
+        made = makeCustomClimb(draft, this.world.tiers, this.deps);
+        save();
+      }
+      const attach = (scene: ClimbScene) => {
+        const close = openClimbBuilder({
+        scene,
+        askFirst: askFirst && !draft.edited,
         world: this.world,
         climb: made,
         stageNames: makerStages(this.world.tiers).map((stage) => stage.name),
@@ -428,6 +468,15 @@ export class CustomPanel {
           refresh(false);
           return made;
         },
+        empty: () => {
+          draft.seed = newSeed();
+          draft.regenerated = [];
+          delete draft.edited;
+          made = emptyClimb(draft, this.world.tiers);
+          draft.edited = made;
+          save();
+          return made;
+        },
         reachParams: this.deps.reachParams,
         clearedKey: done.cleared,
         treatIcon: this.hooks.treatIcon,
@@ -436,9 +485,14 @@ export class CustomPanel {
           draft.edited = climb;
           save();
         },
-        onTry: () => play(0),
-        onDone: () => refresh(),
+        onTry: () => scene.scene.restart(trial(0)),
+        onDone: () => scene.scene.start(SCENE_KEYS.customClimbs, { draftId: draft.id }),
       });
+        // Once: not again after a reset.
+        askFirst = false;
+        scene.events.once('shutdown', close);
+      };
+      this.hooks.onPlay({ mode: 'atlas', climb: withWords(made), trial: { draftId: draft.id, test: true }, attach });
     };
     const builder = el('button', 'maker-big', `🔨 ${copy.build}`);
     builder.addEventListener('click', openBuilder);
@@ -501,7 +555,7 @@ export class CustomPanel {
       for (const b of [regenerate, testFrom]) b.disabled = !made;
       const topped = cleared();
       create.disabled = !topped;
-      const what = made ? copy.madeLine(made.platforms.length, made.treats?.length ?? 0) : '';
+      const what = made ? copy.madeLine(made.platforms.length) : '';
       buildNote.textContent = [what, topped ? copy.reachedTop : copy.buildNote].filter(Boolean).join(' · ');
       buildNote.className = topped ? 'maker-good' : 'small';
       const chosen = done.who || !!made;
@@ -534,7 +588,9 @@ export class CustomPanel {
       else this.panel.body.scrollTop = 0;
     };
     toActive();
-    if (build) return openBuilder();
+    if (build) return void setTimeout(openBuilder, 0);
+    const certificate = this.takeBack()?.certificate;
+    if (certificate) return this.showCertificate(draft.name.trim() || copy.untitled, certificate, () => create.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     this.offerTour('editor', steps.map((target, i) => ({ target, text: CUSTOM_CLIMBS.guide.editor[i] })), toActive);
   }
 
@@ -543,7 +599,6 @@ export class CustomPanel {
     if (!made) return this.say(status, copy.notGenerated, true);
     // Only a climb that has been reached the top of, as it is now.
     if (draft.done?.cleared !== layoutKey(made)) return this.say(status, copy.buildNote, true);
-    if (treatBreaks(made).length) return this.say(status, copy.builder.hintTreats, true);
     const problems = [...draftProblems(draft, true), ...uploadProblems(made, this.world.id).map(() => copy.errors.CLIMB_INVALID)];
     if (problems.length) return this.say(status, [...new Set(problems)].join(' '), true);
     const name = tidyName(draft.name)!;

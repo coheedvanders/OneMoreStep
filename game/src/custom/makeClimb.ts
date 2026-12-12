@@ -10,13 +10,12 @@ import type { WorldTier } from '../../../shared/src/content/schema.ts';
 import { plannedTiers, planFromFloors, type Climb, type TierPlan } from '../../../shared/src/levels/climb.ts';
 import { isPusher, renumberDangers } from '../../../shared/src/levels/dangers.ts';
 import { fallLineProblems } from '../../../shared/src/levels/fallLines.ts';
-import { generateClimbPlatforms, generateRange, mulberry32 } from '../../../shared/src/levels/generator.ts';
+import { generateClimbPlatforms, generateRange } from '../../../shared/src/levels/generator.ts';
 import type { PlacementReach, PlacementRules } from '../../../shared/src/levels/placement.ts';
 import type { ReachParams } from '../../../shared/src/levels/reach.ts';
 import { stageAt } from '../../../shared/src/levels/stageAllow.ts';
-import { generateClimbTreats, placeTreats, type TreatPlacement } from '../../../shared/src/levels/treats.ts';
+import { type TreatPlacement } from '../../../shared/src/levels/treats.ts';
 import type { ClimbDraft } from '../state/climbDrafts.ts';
-import { limitTreats } from './editClimb.ts';
 
 export interface MakeDeps {
   rules: PlacementRules;
@@ -75,6 +74,14 @@ export function draftPlan(draft: Pick<ClimbDraft, 'floors' | 'treats'>, tiers: r
   return planFromFloors(tiers, draft.floors, draft.treats);
 }
 
+// A climb to build from scratch (owner, 2026-12-12: "no pre generated"): nothing at all, in the
+// first stage. It takes the minimum floors to publish.
+export function emptyClimb(draft: ClimbDraft, tiers: readonly WorldTier[]): Climb {
+  const [first] = draftPlan(draft, tiers);
+  const plan: TierPlan[] = [{ ...first, from: 1, to: 0, ranges: [{ from: 1, to: 0, mode: 'auto' }] }];
+  return { version: 1, world: draft.world, id: 'custom', type: 'atlas', name: tidyName(draft.name) ?? CUSTOM_CLIMBS.copy.untitled, seed: draft.seed, plan, platforms: [], walls: [], dangers: [], treats: [] };
+}
+
 // The draft's climb: the whole layout from its seed, then its regenerated stretches in order.
 export function makeCustomClimb(draft: ClimbDraft, tiers: readonly WorldTier[], deps: MakeDeps): Climb {
   // Changed by hand in the builder: that layout is the draft's.
@@ -94,10 +101,11 @@ export function makeCustomClimb(draft: ClimbDraft, tiers: readonly WorldTier[], 
     platforms: made.platforms,
     walls: made.walls,
     dangers: made.dangers,
-    treats: generateClimbTreats(plan, made.platforms, draft.seed, deps.treats, deps.reachParams),
+    // None stored: a challenge's treats are scattered afresh each run (challengeTreats).
+    treats: [],
   };
   for (const stretch of draft.regenerated) climb = regenerateFloors(climb, stretch.from, stretch.to, stretch.seed, tiers, deps);
-  return limitTreats(climb);
+  return climb;
 }
 
 // Floors from..to laid out afresh (the World Builder's Range generate, inside the climb only):
@@ -117,7 +125,7 @@ export function regenerateFloors(climb: Climb, fromFloor: number, toFloor: numbe
   const platforms = [...pl.slice(0, from - 1), ...made.platforms, ...pl.slice(to).map((p) => ({ ...p, h: p.h + delta }))];
   const shift = <T extends { h: number }>(o: T): T => (o.h > oldTopH ? { ...o, h: o.h + delta } : o);
   const walls = [...keptWalls.map((w) => (w.bottomH > oldTopH ? { ...w, bottomH: w.bottomH + delta, topH: w.topH + delta } : w)), ...made.walls];
-  const treats = [...(climb.treats ?? []).filter((t) => !inBand(t.h)).map(shift), ...placeTreats(platforms, from - 1, to, deps.treats, mulberry32(seed >>> 0), deps.reachParams)];
+  const treats = (climb.treats ?? []).filter((t) => !inBand(t.h)).map(shift);
   const guards = (h: number) => h - deps.rules.pushers.centreAbove;
   const grown = made.platforms.length - (to - from + 1);
   const dangers = (climb.dangers ?? [])

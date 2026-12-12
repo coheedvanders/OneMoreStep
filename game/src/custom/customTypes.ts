@@ -16,6 +16,8 @@ export interface CustomReturn {
   draftId?: string;
   // …in its builder (a test-play left before the top).
   build?: boolean;
+  // TRY IT was cleared from the bottom: its certificate.
+  certificate?: { floors: number; time: string };
   // A custom climb reached its top.
   cleared?: boolean;
   // Which one (played for real), so the screen opens its page to rate it (Phase 5).
