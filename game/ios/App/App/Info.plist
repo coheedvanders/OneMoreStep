@@ -78,7 +78,7 @@
 	</array>
 	<!-- TEMPORARY: Google's sample app ID while ads are in test mode; the owner's iOS AdMob app ID replaces it with `testing` off. -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-4416480215780062~5696427536</string>
 	<!-- Google and select buyers' identifiers (50), from developers.google.com/admob/ios/3p-skadnetworks, page dated 2026-01-30. Re-read that page before each release and add any new ones. -->
 	<key>SKAdNetworkItems</key>
 	<array>

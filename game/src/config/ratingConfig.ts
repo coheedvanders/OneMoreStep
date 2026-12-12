@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 const playUrl = 'https://play.google.com/store/apps/details?id=com.onemorestepatlas.game';
 // TEMPORARY: the App Store ID (digits) from App Store Connect once the app record exists. Until then
 // the iOS app links to the Dex site, never to Google Play.
-const APP_STORE_ID = '';
+const APP_STORE_ID = '6846210267';
 const iosUrl = APP_STORE_ID ? `https://apps.apple.com/app/id${APP_STORE_ID}` : 'https://onemorestep-adventurereader.pages.dev/';
 const storeUrl = Capacitor.getPlatform() === 'ios' ? iosUrl : playUrl;
 

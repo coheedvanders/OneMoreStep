@@ -15,8 +15,8 @@ const OWNER_IDS = {
   dailyGift: 'ca-app-pub-4416480215780062/5671563764',
 };
 // iOS has its own AdMob app and ad units (owner, 2026-12-12: ads on): Google's public iOS test units
-// while `testing`. Going live on iOS also needs the iOS app ID (ca-app-pub-...~...) in Info.plist's
-// GADApplicationIdentifier, which still holds Google's sample app ID: change both together.
+// while `testing`. Info.plist's GADApplicationIdentifier now holds the owner's iOS app ID; going live on
+// iOS is TESTING.ios false (the §13b checks first).
 const IOS_TEST_IDS = {
   banner: 'ca-app-pub-3940256099942544/2934735716',
   video: 'ca-app-pub-3940256099942544/4411468910',
@@ -28,7 +28,9 @@ const IOS_OWNER_IDS = {
   dailyGift: 'ca-app-pub-4416480215780062/8713086075',
 };
 const ios = Capacitor.getPlatform() === 'ios';
-const testing = true;
+// One switch per platform (2026-12-12), so iOS can go live without Android. Both stay true (test ads only).
+const TESTING = { android: true, ios: true };
+const testing = ios ? TESTING.ios : TESTING.android;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
 // VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library
 // uses the owner's units only on that device and Google's test ads on any other. Never in a release.
