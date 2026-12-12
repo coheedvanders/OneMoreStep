@@ -85,7 +85,7 @@ Read from `game/package.json`, `game/src/`, `game/android/` (2026-12-12).
 | `CFBundleURLTypes` | scheme `onemorestep` | treat, climb and help links |
 | `ITSAppUsesNonExemptEncryption` | `false` | The game only uses HTTPS from the OS (exempt); answers the export-compliance question once |
 | `UISupportedInterfaceOrientations` | portrait | The game is portrait only |
-| `GADApplicationIdentifier` | the iOS AdMob app ID (Google's test app ID while testing) | Required or the AdMob SDK crashes at start; only if ads ship (D3) |
+| `GADApplicationIdentifier` | the iOS AdMob app ID (the owner's, set 2026-12-12; test ads still show while `TESTING.ios` is true) | Required or the AdMob SDK crashes at start; only if ads ship (D3) |
 | `SKAdNetworkItems` | the list from the AdMob plugin and Google's page | Ad attribution; only if ads ship |
 | **Not added:** `NSUserTrackingUsageDescription` | none | No tracking: see §5 |
 | **Not added:** camera, photos, microphone, location | none | The game never asks; a stray usage string is a review question |
@@ -284,6 +284,10 @@ Made here after the owner's go (D2–D5, D9 decided; `cap add ios` works on Wind
 - AdMob (owner, 2026-12-12): the iOS app ("One More Step - Atlas", not linked to a store yet) and its three units exist: banner, rewarded (daily gift) and interstitial (run-end video). The three unit IDs are in `game/src/config/adConfig.ts` (`IOS_OWNER_IDS`, owner's instruction, like Android's), unused while `testing` is true: the game stays on Google's iOS test units until the owner goes live (the §13b checks). Going live then needs the iOS **app ID** (`ca-app-pub-...~...`, not yet given) in `Info.plist`'s `GADApplicationIdentifier` (still Google's sample), and `testing` false, together. [OWNER] / [CODE]
 - Checked 2026-12-12 in the browser pane (web build, not an iOS web view): the title, home and menu screens at iPhone 13 mini size (375 x 812) and iPad portrait (820 x 1180) fit, with no letterbox or cut-off controls. The game reads the notch and home-bar insets itself (`game/src/ui/safeArea.ts`); they are 0 in a desktop browser, so the notch layout is still unverified.
 - Done since: platform-specific AdMob test IDs, `deviceType` and store link in the code (`npm test` 450 pass, `npm run build` passes); `tools/ios.mjs` (`check-project`: 14 text checks, run here and shown to fail when Info.plist is broken; `check-ipa`: reads the exported `.ipa` on macOS, unverified); the `testflight` job. Still to do: the App Store ID.
+
+- **First TestFlight build (2026-12-12):** signed with the owner's Apple Distribution certificate and App Store profile (manual signing, secrets in the `ios-release` environment) and uploaded. Apple's warning 90725: builds from **April 2027 need the iOS 27 SDK (Xcode 27)**. To do before then: move the `testflight` job to an Xcode 27 runner image once one exists.
+- **Texture memory (fixed 2026-12-12):** the first build restarted to the splash when a climb started (the web view is killed for memory, no crash report) and ran laggy on an iPhone 13 mini. The fix loads smaller copies of the 43 biggest art sheets (decoded 693 to 285 MB), made by `tools/ios_assets.py shrink` in the `simulator` and `testflight` jobs; the owner confirmed on the phone that the restart is gone. Android loads them too. Details and the temporary shares: `TECH_STACK.md`, "Texture memory on iPhone". Not measured: memory on the phone. The IPA still carries the unused full-size originals.
+- **Ads and store link (2026-12-12):** `Info.plist` now holds the owner's iOS AdMob app ID, and `APP_STORE_ID` 6846210267 is set. `adConfig.ts` has one test switch per platform (`TESTING.ios`, `TESTING.android`), both true: iOS shows Google's test ads until `TESTING.ios` is set false, after the §13b checks and linking the AdMob app to its App Store page.
 
 ## 12. Not in this plan
 
