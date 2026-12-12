@@ -183,14 +183,23 @@ export class WorldSelectScene extends Phaser.Scene {
       }
       if (data?.helpEnded === 'time') this.notice(HELP.copy.timeoutTitle, HELP.copy.timeoutWords(HELP.runMinutes));
       if (data?.helpEnded === 'lost') this.notice(HELP.copy.lostTitle, HELP.copy.lostWords);
+      this.helpKnown = false;
       this.settleHelp();
-      this.time.addEvent({ delay: HELP.pollMs, loop: true, callback: () => this.checkMyHelp() });
+      // Asked again only while there is a request, or until the first answer (server cost).
+      this.time.addEvent({
+        delay: HELP.pollMs,
+        loop: true,
+        callback: () => {
+          if (!this.helpKnown || this.myRequest) this.checkMyHelp();
+        },
+      });
       if (data?.askRating && allows('ratingCard')) this.time.delayedCall(RATING.askDelayMs, askForRatingOnce);
     });
   }
 
   // The player's own request for help, as last heard from the server.
   private myRequest: HelpRequestModel | null = null;
+  private helpKnown = false;
 
   private world(): WorldContent {
     const worlds = worldsWithAccess();
@@ -550,6 +559,8 @@ export class WorldSelectScene extends Phaser.Scene {
       if (!this.scene.isActive()) return;
       this.build();
       showBanner();
+      // The panel may have made or closed a request: ask until the server answers.
+      this.helpKnown = false;
       this.checkMyHelp();
     });
   }
@@ -590,6 +601,7 @@ export class WorldSelectScene extends Phaser.Scene {
     if (!onlineEnabled() || this.onlinePanel || this.warping) return;
     void myHelp().then((result) => {
       if (!result.ok || !this.scene.isActive() || this.warping) return;
+      this.helpKnown = true;
       const request = result.value?.request ?? null;
       const copy = HELP.copy;
       const name = request?.helperName ?? copy.someone;

@@ -13,7 +13,7 @@ export const HELP = {
   runMinutes: HELP_MINUTES,
   // Where a shared request's link goes (the Dex site, which opens the app).
   link: { linkBase: 'https://onemorestep-adventurereader.pages.dev/help/', appScheme: 'onemorestep' },
-  // How often the home screen asks how the player's own request stands.
+  // How often the home screen asks how the player's own request stands, while there is one.
   pollMs: 30_000,
   button: { width: 600, height: 96, gap: 12, titleSize: 34, noteSize: 22 },
   copy: {

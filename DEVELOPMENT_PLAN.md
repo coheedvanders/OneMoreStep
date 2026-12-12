@@ -544,12 +544,22 @@ Owner's request (2026-12-12): Google's consent prompt where it applies; a declin
 - [x] Signed bundle, code 4 (1.0), every release check PASS (2026-12-12, owner typed the key password; not uploaded)
 - [x] Scope settled (owner, 2026-12-12): limited mode only for decliners in the EU, UK and Switzerland, atlas climb and treats, no request to any service, Android only; the any-region "no ads" option is not wanted
 
+## Milestone 9z46 — Server cost and spikes (2026-12-12)
+
+Owner's request (2026-12-12): ads should cover the server cost, and the servers should cope if the game spreads. The game's part; the API's and the infrastructure's are in their own repositories.
+
+- [x] API calls in the apps sent natively, so they have no CORS preflight: `online/nativeFetch.ts`, `tests/nativeFetch.test.ts` (`npm test` 465 pass, build passes)
+- [ ] Native requests seen working on a phone (register, a run, the leaderboard, a rate limit), Android and iOS
+- [x] The home screen asks how the player's help request stands only while there is one, or until the first answer (built, typechecked)
+- [ ] The help request's states seen in the running game after that change (asked, taken, done, run out)
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| Server cost and spikes (2026-12-12): native API requests in the apps, no help poll without a request; in the API and infrastructure, a capped help list, a higher sign-up limit, throttling, alarms, more reserved concurrency in prod and capped queue triggers | Confirmed (owner: "do it all"); built, not tried on a phone or AWS. The figures: mine (temporary) |
 | Play counts the automatic guest as an account (2026-12-12): deletion requests by email through the privacy policy, still no deletion web page of its own (`docs/PLAY_DATA_SAFETY.md`) | Confirmed (owner); policy published (MigsLab_Web `6013e8d`, seen live) |
 | Ads consent and the limited play mode (2026-12-12): Google's consent prompt where it applies; a decline plays the offline atlas mode only (World 1's atlas, choosing a pet), no call to the server; changeable later from More, Ad choices; Android only (iOS none). Only for decliners in those regions: no any-region "no ads" option | **Confirmed** (owner, 2026-12-12); built (9z45), not run against Google's form. **Open:** regulators, under 13, Data safety and policy wording. Temporary defaults: wording, Ad choices place, treat balance panel closed, Rate, 6 s wait, limited with no answer |
 | First production release (2026-12-12): version name stays 1.0; the "Initial launch" note also covers Challenge, help, the recovery code and sending treats (and, from version 4, the ads choice). `versionCode` 4 (3 was the closed-testing build; Play already holds it) | Confirmed (owner); implemented (wording mine, temporary) |

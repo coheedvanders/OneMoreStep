@@ -4,11 +4,12 @@ import { LeaderboardClient, RunClient, SubmitRunDTO, type LeaderboardModel, type
 import type { CardLook } from '../state/cardColors';
 import { CUSTOM_CLIMBS } from '../config/customClimbConfig.ts';
 import { isCustomBoard } from '../custom/myClimbs.ts';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { randomProfilePicture } from '../../../shared/src/content/schema.ts';
 import { ONLINE } from '../config/apiConfig.ts';
 import { GAME } from '../content/content.ts';
 import { callApi, type ApiResult } from './apiCall.ts';
+import { nativeFetch } from './nativeFetch.ts';
 import { loadGuest, loadOrCreateDeviceId, saveGuest } from './guestStore.ts';
 import { countryFromLocales, newUuid } from './identity.ts';
 import { OnlineSync, type SyncApi } from './onlineSync.ts';
@@ -34,7 +35,12 @@ const deviceTypeNow = (): string => {
 };
 
 // The one door to the network. The limited play mode refuses here, under every other check (owner, 2026-12-12).
-const send = guardedFetch((url: RequestInfo, init?: RequestInit) => fetch(url, init));
+// The apps send natively (no preflight, ./nativeFetch.ts); a browser build keeps fetch.
+const send = guardedFetch(
+  Capacitor.isNativePlatform()
+    ? nativeFetch((options) => CapacitorHttp.request(options), ONLINE.requestTimeoutMs)
+    : (url: RequestInfo, init?: RequestInit) => fetch(url, init),
+);
 const users = <T>(use: (client: UserClient) => Promise<T>) => callApi((http) => new UserClient(guestUrl, http), send, use);
 const runs = <T>(use: (client: RunClient) => Promise<T>) => callApi((http) => new RunClient(operationUrl, http), send, use);
 const boards = <T>(use: (client: LeaderboardClient) => Promise<T>) => callApi((http) => new LeaderboardClient(operationUrl, http), send, use);

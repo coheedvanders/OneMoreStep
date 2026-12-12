@@ -16,6 +16,9 @@ export const ONLINE = {
   // Failed requests wait baseMs, doubling up to maxMs, plus up to `jitter` of that wait;
   // sends are at least sendGapMs apart.
   retry: { baseMs: 30_000, maxMs: 900_000, jitter: 0.25, sendGapMs: 1_000 },
+  // How long a native request waits to connect, and then to be answered (temporary; the API's
+  // own limit is 29 s).
+  requestTimeoutMs: 35_000,
   pageSize: { leaderboard: 50, history: 20 },
   // The API shows each board's top 500 only (owner, 2026-11-04).
   boardTop: 500,
