@@ -43,9 +43,19 @@ function javaHome() {
 }
 
 // The game, into the Android project. Each build does this, so a bundle can't pick up another build's API.
+// The phone loads smaller copies of the big art sheets (game/ios-art/, git-ignored; the folder name is
+// from the iOS build that made them first). Made here for the build, then removed so a web or iOS build
+// started later never picks up this build's copies. Needs Python with Pillow (tools/requirements.txt).
+const SMALL_ART = join(ROOT, 'game/ios-art');
 function prepare(gameScript) {
-  run('npm', ['run', gameScript, '-w', 'game']);
-  run('npx', ['cap', 'sync', 'android'], join(ROOT, 'game'));
+  rmSync(SMALL_ART, { recursive: true, force: true });
+  try {
+    run(windows ? 'python' : 'python3', ['tools/ios_assets.py', 'shrink']);
+    run('npm', ['run', gameScript, '-w', 'game']);
+    run('npx', ['cap', 'sync', 'android'], join(ROOT, 'game'));
+  } finally {
+    rmSync(SMALL_ART, { recursive: true, force: true });
+  }
   copyIcons();
   // Git-ignored: tells Gradle which SDK to use.
   writeFileSync(join(ANDROID, 'local.properties'), `sdk.dir=${sdkDir().replaceAll(':', '\\:')}\n`);

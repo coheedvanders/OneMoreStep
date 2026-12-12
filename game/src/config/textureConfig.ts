@@ -8,12 +8,14 @@ import { Capacitor } from '@capacitor/core';
 // in that tool's SHRINK_RULES: backgrounds 0.75, platforms 0.5, splash and home 0.6, pet, effect,
 // ambient and aura sheets 0.65; TEMPORARY, not owner-approved). The texture keeps its original size
 // (ui/shrinkTexture.ts), so every frame box and scale in the content stays in original pixels.
-// Android and the web are unchanged. A runtime shrink of the full-size image was tried first and
+// Android does the same (tools/android.mjs makes the copies for each build); the web is unchanged.
+// A runtime shrink of the full-size image was tried first and
 // made the reloads worse on the phone (it decodes the full image first), so it was removed.
 
-// On for iOS only. For checks in a browser, open the dev server with ?shrink in the address (needs
+// On for the iOS and Android apps. For checks in a browser, open the dev server with ?shrink in the address (needs
 // game/ios-art/ made by the tool above).
 export function textureShrinkOn(): boolean {
-  if (Capacitor.getPlatform() === 'ios') return true;
+  const platform = Capacitor.getPlatform();
+  if (platform === 'ios' || platform === 'android') return true;
   return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('shrink');
 }
