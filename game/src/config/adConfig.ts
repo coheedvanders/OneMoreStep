@@ -28,8 +28,8 @@ const IOS_OWNER_IDS = {
   dailyGift: 'ca-app-pub-4416480215780062/8713086075',
 };
 const ios = Capacitor.getPlatform() === 'ios';
-// One switch per platform (2026-12-12), so iOS can go live without Android. Both stay true (test ads only).
-const TESTING = { android: true, ios: true };
+// One switch per platform (2026-12-12), so iOS can go live without Android. Android stays true (test ads only); iOS is live (owner, 2026-12-22).
+const TESTING = { android: true, ios: false };
 const testing = ios ? TESTING.ios : TESTING.android;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
 // VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library

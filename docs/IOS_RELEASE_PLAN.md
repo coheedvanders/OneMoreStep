@@ -293,3 +293,5 @@ Made here after the owner's go (D2–D5, D9 decided; `cap add ios` works on Wind
 
 - No Android file, asset, bundle or ad setting is touched by this document. The Android first production release stays with its own session.
 - The Dex site (`OneMoreStep_AdventureReader`, App Store buttons), the API CORS list and the Terraform change are other repos: they appear here as work to schedule, not as work done.
+
+- **iOS real ads (2026-12-22, next update):** no consent step on iOS (owner: Android only); no ATT (no advertising ID, child-directed requests, privacy manifest says no tracking). `tools/ios.mjs` requires the owner's iOS app ID, `TESTING.ios` false and the owner's iOS units, so it fails until iOS goes live. **Owner:** update the App Privacy answers in App Store Connect for ads; tell me when to flip `TESTING.ios`; optionally turn Video off on the iOS interstitial unit. Nothing flipped yet.

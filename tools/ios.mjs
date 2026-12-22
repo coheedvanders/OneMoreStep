@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_ID = 'com.onemorestepatlas.game';
 const IOS = join(ROOT, 'game/ios/App');
-// Google's public iOS test banner unit. The owner's own unit IDs are in the bundle too (adConfig.ts keeps both sets), so the test one being there only shows the test set exists; adConfig's `testing` flag is what picks it.
-const TEST_AD_BANNER = 'ca-app-pub-3940256099942544/2934735716';
+// The owner's iOS AdMob app and banner unit (game/src/config/adConfig.ts keeps the test set in the bundle too, so the checks read the `testing` flag itself).
+const REAL_AD_APP_ID = 'ca-app-pub-4416480215780062~5696427536';
+const REAL_AD_BANNER = 'ca-app-pub-4416480215780062/2257030926';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
@@ -60,7 +61,8 @@ function checkProject() {
   check('Encryption declared exempt', /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(plist));
   check('URL scheme onemorestep', /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>onemorestep<\/string>/.test(plist));
   check('Portrait only', !/Landscape|PortraitUpsideDown/.test(plist) && /<key>UIRequiresFullScreen<\/key>\s*<true\/>/.test(plist));
-  check('AdMob app ID present', /<key>GADApplicationIdentifier<\/key>\s*<string>ca-app-pub-\d+~\d+<\/string>/.test(plist));
+  check('AdMob app ID is the owner\'s iOS app', new RegExp(`<key>GADApplicationIdentifier</key>\\s*<string>${REAL_AD_APP_ID}</string>`).test(plist));
+  check('Real ads on: TESTING.ios is false in adConfig.ts', /TESTING\s*=\s*\{[^}]*ios:\s*false/.test(read(join(ROOT, 'game/src/config/adConfig.ts'))));
   check('SKAdNetwork list present', /<key>SKAdNetworkItems<\/key>/.test(plist) && /cstr6suwn9\.skadnetwork/.test(plist));
 
   const icons = join(IOS, 'App/Assets.xcassets/AppIcon.appiconset/AppIcon~ios-marketing.png');
@@ -135,7 +137,7 @@ function checkIpa(ipa) {
     }
     const hooks = ['__game', '__climb', '__online', '__playground'].filter((hook) => game.includes(hook));
     check('Dev tools compiled out', hooks.length === 0, hooks.join(', '));
-    check('Google\'s iOS test ad units are in the game', game.includes(TEST_AD_BANNER));
+    check('The owner\'s iOS ad units are in the game', game.includes(REAL_AD_BANNER));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
