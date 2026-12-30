@@ -372,8 +372,7 @@ export class WorldSelectScene extends Phaser.Scene {
       g.fillStyle(0xe8684a, 1).fillRoundedRect(-30, -30, 60, 42, 6).fillStyle(0xc94f35, 1).fillRoundedRect(-34, -36, 68, 14, 5);
       g.fillStyle(GOLD, 1).fillRect(-6, -36, 12, 48).fillCircle(-10, -42, 8).fillCircle(10, -42, 8);
       const words = this.giftGot ? HOME.gift.got.replace('{n}', String(this.giftGot)) : HOME.gift.reward.replace('{n}', String(ADS.dailyGift.treats));
-      const caption = this.add.text(0, 34, words, { fontFamily: OPENING.text.fontFamily, fontStyle: 'bold', fontSize: '24px', color: INK }).setOrigin(0.5);
-      const gift = this.add.container(x, y, [this.circle(r), g, caption]);
+      const gift = this.add.container(x, y, [this.circle(r), g, ...this.tag(words, r - 6)]);
       this.press(gift, t.size, t.size, () => void this.takeGift());
       this.root.add(gift);
       x -= t.size + t.gap;

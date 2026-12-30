@@ -5,7 +5,8 @@ import { Capacitor } from '@capacitor/core';
 // then `testing` false and the owner's app ID in game/android's strings.xml, together.
 const TEST_IDS = {
   banner: 'ca-app-pub-3940256099942544/6300978111',
-  video: 'ca-app-pub-3940256099942544/8691691433',
+  // The plain interstitial unit, not the video one: Play's Families rules want an ad closable within 5 s.
+  video: 'ca-app-pub-3940256099942544/1033173712',
   dailyGift: 'ca-app-pub-3940256099942544/5224354917',
 };
 // The owner's AdMob ad units (app ID ca-app-pub-4416480215780062~5778093719).

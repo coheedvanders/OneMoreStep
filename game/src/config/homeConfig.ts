@@ -24,7 +24,7 @@ export const HOME = {
   // The same room above PLAY as between it and the banner.
   gap: { tall: 74, short: 46 },
   share: { reward: '+{n}', got: '+{n} treats!', pulseScale: 0.025, pulseMs: 1500 },
-  gift: { reward: '▶ +{n}', got: '+{n}!', gotMs: 1600 },
+  gift: { reward: 'AD ▶ +{n}', got: '+{n}!', gotMs: 1600 },
   toast: { ms: 1700, fontSize: 30 },
   // Rate the game (owner, 2026-12-11): now and then a star right of the pet, on this share of
   // the visits to the screen, until it has been used once.
