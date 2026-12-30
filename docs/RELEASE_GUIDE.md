@@ -18,7 +18,7 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | Prod servers | Recreated by Setup Prod (owner, 2026-12-12), its smoke test 71/71; the new addresses are in `game/.env.release` and `admin/src/config.ts` |
 | New version, 3 (1.0) | Published on closed testing (2026-12-12). The owner installed it from Play and tested profile, leaderboard, challenge, treats, help and test ads against prod: all work (reported, not seen from here). Next: production access. Use this version, not 2, for production: 2 points at the removed servers |
 | Version 4 (1.0): the ads consent step and the limited offline mode | Code, tests and browser checks done in the worktree `OneMoreStep_consent` (2026-12-12; **not committed or merged**); not seen against Google's real consent form. Signed bundle built 2026-12-12 (code 4, name 1.0), every check PASS, not uploaded. It is the first public release and replaces 3 for production. The EU, UK and Switzerland stay unticked in Play Console until the consent message below is set up and tried |
-| Real ads | After publishing (version 5, branch `v4-real-ads`) |
+| Real ads | Version 6 (1.0.1) bundle built and checked (2026-12-31); not uploaded yet |
 
 ## Commands
 
@@ -96,7 +96,7 @@ Every line must say `PASS`. If any says `FAIL`, don't upload.
 | Version numbers | Must match `build.gradle` |
 | Not debuggable | Release builds must not be |
 | No advertising ID or ad services permissions | The Play form says the app doesn't use the advertising ID |
-| Test ad app ID and test ad units | Remove these two checks when going live with real ads |
+| Owner's AdMob app ID and ad units, `TESTING.android` false | Real ads (from version 6) |
 | Prod API URLs, and no others | So players never reach dev |
 | Dev tools compiled out | Dev hooks must not ship |
 | Signed, not with the debug key | Must show `CN=Miguel Ramos` and the fingerprint below |
@@ -207,14 +207,14 @@ The closed test's join link is `https://play.google.com/apps/testing/com.onemore
 2. **Feedback:** it arrives at the email on the Testers tab and under **Ratings and reviews > Testing feedback**. Crashes appear under **Android vitals**. In-game reports go to the admin app.
 3. **Data safety form:** draft answers in `docs/PLAY_DATA_SAFETY.md`. **Production access:** apply from the **Dashboard**. Google asks about your testing, so keep notes on what testers reported and what you changed.
 4. **Publish:** upload to **Production**, or promote the tested release.
-5. **Real ads, after publishing, in one new upload:**
+5. **Real ads (version 6, 2026-12-31; code done):**
    - Link the app in AdMob (Apps > the app > Add store). Searching `com.onemorestepatlas.game` found nothing while the app was only in closed testing (owner, 2026-12-12), so wait until it is public. `app-ads.txt` is already at `https://migslab.com/app-ads.txt` (2026-12-11); the Play listing's website must be `migslab.com`.
    - In `game/src/config/adConfig.ts`, set `testing` to false.
    - In `game/android/app/src/main/res/values/strings.xml`, use your own AdMob app ID.
    - Update the test-ad checks in `tools/android.mjs`.
    - Version 4's consent step stays: real ads need the AdMob consent message above before the EU, UK and Switzerland are ticked.
 
-Until then, everyone sees Google's test ads and nothing is earned. Never tap your own real ads, because Google can suspend the account.
+Before uploading it, turn **Video** off on the run-end ad unit in AdMob (Play's Families rules). From version 6 everyone sees real ads, a debug build without a test device ID included. Never tap your own real ads, because Google can suspend the account.
 
 ## Problems we hit
 

@@ -22,9 +22,9 @@ const UPLOAD_KEY = process.env.ONE_MORE_STEP_KEYSTORE || join(homedir(), '.onemo
 const JDK_21_WINDOWS = 'C:/Program Files/Java/jdk-21.0.12.1';
 // This PC's SDK, with API 36. It comes before ANDROID_HOME, which may name an older one.
 const SDK_WINDOWS = 'C:/Android';
-// Ads stay test ads for now (game/src/config/adConfig.ts): the checks hold the bundle to that.
-const TEST_AD_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
-const TEST_AD_BANNER = 'ca-app-pub-3940256099942544/6300978111';
+// The owner's Android AdMob app and banner unit (game/src/config/adConfig.ts keeps the test set in the bundle too, so the checks read the `testing` flag itself).
+const REAL_AD_APP_ID = 'ca-app-pub-4416480215780062~5778093719';
+const REAL_AD_BANNER = 'ca-app-pub-4416480215780062/2592480990';
 
 const windows = process.platform === 'win32';
 const sdkDir = () => (windows && existsSync(SDK_WINDOWS) ? SDK_WINDOWS : process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || join(homedir(), 'AppData/Local/Android/Sdk'));
@@ -150,7 +150,8 @@ function checkBundle(aab) {
   check('No advertising ID or ad services permissions', permissions.length > 0 && banned.length === 0, permissions.join(', '));
 
   const adAppId = bundletool('dump', 'resources', `--bundle=${aab}`, '--resource=string/admob_app_id', '--values');
-  check("Google's test ad app ID", adAppId.includes(TEST_AD_APP_ID));
+  check("AdMob app ID is the owner's Android app", adAppId.includes(REAL_AD_APP_ID));
+  check('Real ads on: TESTING.android is false in adConfig.ts', /TESTING\s*=\s*\{[^}]*android:\s*false/.test(readFileSync(join(ROOT, 'game/src/config/adConfig.ts'), 'utf8')));
 
   const unpacked = mkdtempSync(join(tmpdir(), 'one-more-step-bundle-'));
   try {
@@ -162,7 +163,7 @@ function checkBundle(aab) {
     check('No other API URLs in the game', stray.length === 0, stray.join(', '));
     const hooks = ['__game', '__climb', '__online', '__playground'].filter((hook) => game.includes(hook));
     check('Dev tools compiled out', hooks.length === 0, hooks.join(', '));
-    check("Google's test ad units", game.includes(TEST_AD_BANNER));
+    check("The owner's Android ad units are in the game", game.includes(REAL_AD_BANNER));
   } finally {
     rmSync(unpacked, { recursive: true, force: true });
   }
@@ -180,7 +181,7 @@ function checkBundle(aab) {
   for (const { name, ok, detail } of results) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`);
   const failed = results.filter((r) => !r.ok).length;
   if (failed) throw new Error(`${failed} bundle check(s) failed. Don't upload this bundle.`);
-  console.log('All bundle checks passed. Ads are still test ads.');
+  console.log('All bundle checks passed. Ads are real ads.');
 }
 
 function adb(...args) {

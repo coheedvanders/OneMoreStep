@@ -491,11 +491,11 @@ Built: asset audit, core scene/input/movement/standard platforms, camera and the
 
 Approved since the first draft: more worlds; treats; pet skills; the earned double jump; mana; store platforms; ultimates; atlas/endless climbs; dangers.
 
-## 13b. Ads (**Confirmed** placements, owner, 2026-11-03; implemented with test ads only)
+## 13b. Ads (**Confirmed** placements, owner, 2026-11-03; implemented; real ads on iOS since 2026-12-22, on Android from version 6)
 
 Rule: an ad never buys an advantage in a ranked run, nothing plays during a climb, and a video never comes between a tap and what it asked for.
 
-- **Only in the Android app:** browsers and the World Builder show none. Temporary: AdMob with Google's public test IDs, so only test ads show and nothing is earned. A debug build can instead use the owner's ad units in test mode on one registered phone (owner, 2026-12-11; `docs/RELEASE_GUIDE.md`).
+- **Only in the apps:** browsers and the World Builder show none. AdMob, with the owner's ad units (**Confirmed**, owner: iOS 2026-12-22, Android 2026-12-31; Android version 5 and earlier show test ads). A debug build can instead use the owner's ad units in test mode on one registered phone (owner, 2026-12-11; `docs/RELEASE_GUIDE.md`).
 - **Daily treat gift** (opt-in video, a button at the top of world selection, shown once its video has loaded): +10 treats (temporary), once a local day, so watching more can't buy more. Paid only for a video watched to its end. The button is labelled **AD** (Google Play rejected version 4 for unlabelled ads or offers, 2026-12-21).
 - **World selection banner** (owner): at the screen's bottom, with PLAY and the tiles above it; the gap under PLAY keeps a tap off the ad (owner, 2026-12-11). It stays up below the leaderboard and Profile; while typing in Profile it goes, as it would sit right above the keyboard.
 - **Climbing banner** (owner, 2026-12-11; implemented): at the screen's top while climbing, with the counters and pause moved down below it, so it is far from the controls and never at the bottom during a run. It stays up when the run ends, as game over's.

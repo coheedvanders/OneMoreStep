@@ -1,8 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 // The ads (owner's plan, 2026-11-03; GAME_DESIGN §13b).
-// TEMPORARY: `testing` true, so only Google's test ads show and nothing is earned. Never tap the
-// owner's real ads: Google can suspend the account. Going live means the Open checks in §13b,
-// then `testing` false and the owner's app ID in game/android's strings.xml, together.
+// Real ads on both apps (owner: iOS 2026-12-22, Android 2026-12-31). Never tap the
+// owner's real ads: Google can suspend the account. On Android, `testing` false goes with the
+// owner's app ID in game/android's strings.xml.
 const TEST_IDS = {
   banner: 'ca-app-pub-3940256099942544/6300978111',
   // The plain interstitial unit, not the video one: Play's Families rules want an ad closable within 5 s.
@@ -29,8 +29,8 @@ const IOS_OWNER_IDS = {
   dailyGift: 'ca-app-pub-4416480215780062/8713086075',
 };
 const ios = Capacitor.getPlatform() === 'ios';
-// One switch per platform (2026-12-12), so iOS can go live without Android. Android stays true (test ads only); iOS is live (owner, 2026-12-22).
-const TESTING = { android: true, ios: false };
+// One switch per platform (2026-12-12).
+const TESTING = { android: false, ios: false };
 const testing = ios ? TESTING.ios : TESTING.android;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
 // VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library
