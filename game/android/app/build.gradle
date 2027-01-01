@@ -7,8 +7,8 @@ android {
         applicationId "com.onemorestepatlas.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 6
-        versionName "1.0.1"
+        versionCode 7
+        versionName "1.0.2"
         // The owner's AdMob app ID (res/values/strings.xml).
         manifestPlaceholders = [admobAppId: "@string/admob_app_id"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

@@ -553,6 +553,13 @@ Owner's request (2026-12-12): ads should cover the server cost, and the servers 
 - [x] The home screen asks how the player's help request stands only while there is one, or until the first answer (built, typechecked)
 - [ ] The help request's states seen in the running game after that change (asked, taken, done, run out)
 
+## Milestone — Age screen and more run-end ads (2027-01-01)
+
+- [x] Neutral age screen before any ad; child-directed requests only under 13 (`npm test`, build)
+- [x] Run-end limits: 2 minutes, 2 runs, 5-minute new player, 12 a day (`npm test`, build)
+- [x] Seen on the Android phone, debug build: the screen shows; an adult answer requests ads without the child flag, a child answer with it (answers set by script)
+- [ ] Privacy policy and store declarations updated (owner)
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.

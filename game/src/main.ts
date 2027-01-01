@@ -14,6 +14,7 @@ import { startTreatLinks } from './online/treatInbox';
 import { prepareSaves } from './state/nativeSaves';
 import { setupAudio } from './audio/gameAudio';
 import { startPlayMode } from './ads/consent';
+import { askAgeOnce } from './ui/ageScreen';
 
 // The climbs' text fonts (owner, 2026-10-26) start loading at once, so texts draw in them.
 void loadTextFonts();
@@ -49,6 +50,8 @@ function start(): void {
 
 // The packaged app's saves come back first: the guest and every store read them.
 void prepareSaves().then(async () => {
+  // The age screen first, once (owner, 2027-01-01): no ad is asked for before it is answered.
+  await askAgeOnce();
   // Google's consent step first (owner, 2026-12-12): where it is needed, the first start shows its
   // form, and the answer decides the full game with ads or the limited offline atlas mode. It
   // starts the ads and, in the full game, the online sync; the SDK's request is time-limited.

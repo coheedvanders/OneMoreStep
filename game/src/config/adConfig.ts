@@ -31,11 +31,12 @@ const IOS_OWNER_IDS = {
 const ios = Capacitor.getPlatform() === 'ios';
 // One switch per platform (2026-12-12).
 const TESTING = { android: false, ios: false };
-const testing = ios ? TESTING.ios : TESTING.android;
 // A phone check of the owner's ad units while testing (owner, 2026-12-11): a debug build made with
 // VITE_AD_TEST_DEVICE set to that phone's test device ID (docs/RELEASE_GUIDE.md). The ad library
 // uses the owner's units only on that device and Google's test ads on any other. Never in a release.
 const testDevice = import.meta.env.MODE === 'release' ? '' : ((import.meta.env.VITE_AD_TEST_DEVICE as string | undefined) ?? '');
+// A test device turns testing back on in that debug build: the ad library only registers the device then.
+const testing = testDevice !== '' || (ios ? TESTING.ios : TESTING.android);
 
 // A check of the consent form in a debug build (docs/RELEASE_GUIDE.md): VITE_CONSENT_DEBUG=EEA makes
 // this phone count as in the EEA, for the device named in VITE_AD_TEST_DEVICE. Never in a release.
@@ -45,11 +46,13 @@ const consentDebug = import.meta.env.MODE === 'release' ? '' : ((import.meta.env
 export const ADS = {
   testing,
   testDevices: testDevice ? [testDevice] : [],
-  // Ad requests are child-directed: the audience is all ages, including under 13 (owner, 2026-11-04).
-  childDirected: true,
+  // The audience is all ages, including under 13 (owner, 2026-11-04). Ad requests are child-directed
+  // unless the age screen's answer is 13 or over (owner, 2027-01-01; state/ageBand.ts). The highest
+  // content rating stays General for everyone, as the app is rated for everyone.
+  ageScreen: { title: 'What year were you born?', year: 'Year', go: 'Continue', oldest: 100 },
   ids: ios ? (testing ? IOS_TEST_IDS : IOS_OWNER_IDS) : testing && !testDevice ? TEST_IDS : OWNER_IDS,
   // The occasional video as a run ends.
-  video: { minGapMs: 5 * 60 * 1000, minRuns: 3, newPlayerMs: 30 * 60 * 1000, maxPerDay: 4 },
+  video: { minGapMs: 2 * 60 * 1000, minRuns: 2, newPlayerMs: 5 * 60 * 1000, maxPerDay: 12 },
   dailyGift: { treats: 10 },
   // Google's consent step (owner, 2026-12-12): how long a start waits for the SDK's answer before
   // playing with the last one (temporary), and the debug region (debug builds only).

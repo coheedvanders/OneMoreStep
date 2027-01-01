@@ -6,6 +6,7 @@ import { ADS_KEY, dayOf, giftAvailable, NO_ADS_YET, parseAdRecord, runEndVideoDu
 import { addTreats } from '../state/treatStore';
 import { treatStats } from '../state/treatStats';
 import { walletGift } from '../online/online';
+import { isChildPlayer } from '../state/ageBand';
 
 // Every ad the game shows (rules: state/adRules.ts). Only in the packaged app: a browser and the
 // World Builder show none. Ads never hold up play: a video that isn't loaded yet is simply
@@ -79,7 +80,7 @@ async function startAds(): Promise<void> {
   starting = true;
   await (async () => {
     try {
-      await AdMob.initialize({ initializeForTesting: ADS.testing, testingDevices: ADS.testDevices, tagForChildDirectedTreatment: ADS.childDirected, maxAdContentRating: MaxAdContentRating.General });
+      await AdMob.initialize({ initializeForTesting: ADS.testing, testingDevices: ADS.testDevices, tagForChildDirectedTreatment: isChildPlayer(), maxAdContentRating: MaxAdContentRating.General });
       const end = () => endFullScreen?.();
       await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, end);
       await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, end);

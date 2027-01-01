@@ -58,7 +58,7 @@ export function runEndVideoDue(record: AdRecord, now: number, today: string, rul
   return videoAllowed(record, now, today, rules);
 }
 
-// What every video needs (owner, 2026-11-03): not a first session, not a player under 30 minutes
+// What every video needs (owner, 2026-11-03): not a first session, not a player younger than `newPlayerMs`
 // old, under the day's limit, and enough time since the last one. A time "in the future" (the
 // device's clock moved back) doesn't hold ads off for good.
 function videoAllowed(record: AdRecord, now: number, today: string, rules: VideoRules): boolean {
