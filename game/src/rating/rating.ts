@@ -7,7 +7,12 @@ import { TREATS } from '../config/treatConfig';
 import { walletShare } from '../online/online';
 import { markShareRewarded, shareRewardDue } from '../state/shareStore';
 import { addTreats } from '../state/treatStore';
+import { worldContent } from '../content/content';
+import { getSelectedWorld } from '../state/worldSelectionStore';
+import { shareCardFile } from '../ui/shareImage';
+import { gameCard, scoreCard, treatCard, type ShareCard } from './shareCard';
 import { scoreMessage, shareMessage, type Score } from './shareMessage';
+import { sendShare, type SharePayload } from './shareSheet';
 
 // Google Play's rating card and Android's share sheet (owner, 2026-11-12; GAME_DESIGN §2
 // "Rating and sharing"). Only in the packaged app. Google decides whether the rating card
@@ -27,17 +32,44 @@ export function askForRatingOnce(): void {
 // can share, so it can be checked there.
 export const shareEnabled = ratingEnabled || import.meta.env.DEV;
 
+// Drawing the picture takes a moment; a second share meanwhile does nothing.
+let sharing = false;
+
+// Nothing on the screen takes a tap until the sheet is asked for, so it can't open over a
+// screen the player has since left for another (a new run after game over). Returns the release.
+function holdTaps(): () => void {
+  const cover = document.createElement('div');
+  cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;touch-action:none;';
+  document.body.append(cover);
+  return () => cover.remove();
+}
+
+// The share sheet with the words and the card's picture. True when an app was picked; a
+// closed sheet, or one that can't open, is false.
+async function openSheet(text: string, dialogTitle: string, card: ShareCard): Promise<boolean> {
+  if (!shareEnabled || sharing) return false;
+  sharing = true;
+  const release = holdTaps();
+  const send = (payload: SharePayload) => {
+    release();
+    return Share.share(payload);
+  };
+  try {
+    const { activityType } = await sendShare(send, text, dialogTitle, () => shareCardFile(card));
+    return !ratingEnabled || !!activityType;
+  } catch {
+    return false;
+  } finally {
+    release();
+    sharing = false;
+  }
+}
+
 // Opens the share sheet. Resolves with the treats the share earned: the daily reward (owner,
 // 2026-12-11) when an app was picked and today's isn't taken, otherwise 0. Android only says
-// which app was picked, not whether anything was posted. A closed sheet rejects: nothing.
-async function share(text: string, dialogTitle: string): Promise<number> {
-  if (!shareEnabled) return 0;
-  try {
-    const { activityType } = await Share.share({ text, dialogTitle });
-    if (ratingEnabled && !activityType) return 0;
-  } catch {
-    return 0;
-  }
+// which app was picked, not whether anything was posted. A closed sheet: nothing.
+async function share(text: string, dialogTitle: string, card: ShareCard): Promise<number> {
+  if (!(await openSheet(text, dialogTitle, card))) return 0;
   const now = new Date();
   if (!shareRewardDue(now)) return 0;
   markShareRewarded(now);
@@ -48,28 +80,23 @@ async function share(text: string, dialogTitle: string): Promise<number> {
 
 export function shareGame(best: number | null): Promise<number> {
   const { share: copy, storeUrl } = RATING;
-  return share(shareMessage(best, copy, storeUrl), copy.dialogTitle);
+  const card = gameCard(RATING.card.copy, best, worldContent(getSelectedWorld()).name);
+  return share(shareMessage(best, copy, storeUrl), copy.dialogTitle, card);
 }
 
 // A climb's link or its words (owner, 2026-12-11). No treats: only the game's own share and a
 // treat request pay the daily reward. True when an app was picked.
-export async function shareClimbText(text: string, dialogTitle: string): Promise<boolean> {
-  if (!shareEnabled) return false;
-  try {
-    const { activityType } = await Share.share({ text, dialogTitle });
-    return !ratingEnabled || !!activityType;
-  } catch {
-    return false;
-  }
+export function shareClimbText(text: string, dialogTitle: string, card: ShareCard): Promise<boolean> {
+  return openSheet(text, dialogTitle, card);
 }
 
 // A finished climb's score, with the climb's own link when it has one. No treats.
 export function shareScore(score: Score, url: string = RATING.storeUrl): Promise<boolean> {
-  return shareClimbText(scoreMessage(score, RATING.score, url), RATING.score.dialogTitle);
+  return shareClimbText(scoreMessage(score, RATING.score, url), RATING.score.dialogTitle, scoreCard(RATING.card.copy, score));
 }
 
 // A request for treats: the link to this player's page, which also invites others to the game.
 export function shareTreatRequest(url: string, code: string): Promise<number> {
   const { text, dialogTitle } = TREATS.askShare;
-  return share(text.replace('{url}', url).replace('{code}', code), dialogTitle);
+  return share(text.replace('{url}', url).replace('{code}', code), dialogTitle, treatCard(RATING.card.copy));
 }

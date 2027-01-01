@@ -13,7 +13,9 @@ import { failureWords } from './CustomPanel';
 import { avatar, el, OnlinePanel } from './OnlinePanel';
 import { treatShortButtons, type TreatShortHooks } from './treatShort';
 import { climbShareUrl } from '../online/climbLink';
+import { RATING } from '../config/ratingConfig';
 import { shareClimbText, shareEnabled } from '../rating/rating';
+import { climbCard } from '../rating/shareCard';
 import type { Score } from '../rating/shareMessage';
 import { scoreButton } from './scoreButton';
 import { drawQr } from './qr';
@@ -321,7 +323,7 @@ export class ClimbPage {
     const bonus = !c.isOwner && this.entries !== null && !this.entries.shared;
     // Sharing someone else's climb adds free entries, once a day (owner, 2026-12-11).
     const send = async () => {
-      if (!(await shareClimbText(words, copy.shareTitle)) || !bonus) return;
+      if (!(await shareClimbText(words, copy.shareTitle, climbCard(RATING.card.copy, c.name ?? ''))) || !bonus) return;
       const entries = await claimClimbShare();
       if (!entries || this.panel.isClosed) return;
       this.takeEntries(entries);

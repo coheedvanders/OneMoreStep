@@ -88,7 +88,8 @@ Read from `game/package.json`, `game/src/`, `game/android/` (2026-12-12).
 | `GADApplicationIdentifier` | the iOS AdMob app ID (the owner's, set 2026-12-12; test ads still show while `TESTING.ios` is true) | Required or the AdMob SDK crashes at start; only if ads ship (D3) |
 | `SKAdNetworkItems` | the list from the AdMob plugin and Google's page | Ad attribution; only if ads ship |
 | **Not added:** `NSUserTrackingUsageDescription` | none | No tracking: see §5 |
-| **Not added:** camera, photos, microphone, location | none | The game never asks; a stray usage string is a review question |
+| `NSPhotoLibraryAddUsageDescription` | saving the shared picture | Save Image in the share sheet; iOS ends an app without it. Adding only |
+| **Not added:** camera, reading photos, microphone, location | none | The game never asks; a stray usage string is a review question |
 
 ### 4.3 Privacy manifest `PrivacyInfo.xcprivacy`
 

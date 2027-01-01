@@ -57,7 +57,9 @@ function checkProject() {
   check('Privacy manifest is in the project\'s resources', /PrivacyInfo\.xcprivacy in Resources/.test(pbx) && existsSync(join(IOS, 'App/PrivacyInfo.xcprivacy')));
   check('Privacy manifest: no tracking, no tracking domains', /<key>NSPrivacyTracking<\/key>\s*<false\/>/.test(privacy) && /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/.test(privacy));
   check('No tracking permission text (no ATT)', !plist.includes('NSUserTrackingUsageDescription'));
-  check('No camera, photo, microphone or location text', !/NS(Camera|PhotoLibrary|Microphone|LocationWhenInUse|LocationAlways)\w*UsageDescription/.test(plist));
+  check('No camera, photo reading, microphone or location text', !/NS(Camera|PhotoLibrary(?!Add)|Microphone|LocationWhenInUse|LocationAlways)\w*UsageDescription/.test(plist));
+  // The share sheet's Save Image on the shared picture: iOS ends an app that lacks it.
+  check('Photo adding text present (Save Image when sharing)', plist.includes('NSPhotoLibraryAddUsageDescription'));
   check('Encryption declared exempt', /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/.test(plist));
   check('URL scheme onemorestep', /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>onemorestep<\/string>/.test(plist));
   check('Portrait only', !/Landscape|PortraitUpsideDown/.test(plist) && /<key>UIRequiresFullScreen<\/key>\s*<true\/>/.test(plist));

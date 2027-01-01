@@ -571,12 +571,20 @@ Owner's request (2026-12-12): ads should cover the server cost, and the servers 
 - [x] Aura poses fade into each other (owner, 2027-01-02: "looks laggy"): seen at max in the dev server.
 - [ ] Not seen: a phone, the wall bounce in the game (checked in the prototype), the atlas-found card, the challenge screens, memory measured on a device.
 
+## Milestone — A picture with every share (2027-01-02)
+
+- [x] A drawn score card goes with every share's words and link; words alone where a picture can't go (`npm test` 481, build; the cards seen in a browser)
+- [x] Android phone, debug build: the home share's sheet shows the picture with the words; closed, no reward
+- [ ] On the phone: score, climb, help and treat shares; the reward after picking an app; how the chosen apps receive it
+- [ ] iOS: build and try on a device
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
 
 | Decision | Status |
 |---|---|
+| A picture with every share (2027-01-02): a drawn score card from the game's art, never a username, code or pass | Confirmed (owner); implemented, not released |
 | Server cost and spikes (2026-12-12): native API requests in the apps, no help poll without a request; in the API and infrastructure, a capped help list, a higher sign-up limit, throttling, alarms, more reserved concurrency in prod and capped queue triggers | Confirmed (owner: "do it all"); built, not tried on a phone or AWS. The figures: mine (temporary) |
 | Play counts the automatic guest as an account (2026-12-12): deletion requests by email through the privacy policy, still no deletion web page of its own (`docs/PLAY_DATA_SAFETY.md`) | Confirmed (owner); policy published (MigsLab_Web `6013e8d`, seen live) |
 | Ads consent and the limited play mode (2026-12-12): Google's consent prompt where it applies; a decline plays the offline atlas mode only (World 1's atlas, choosing a pet), no call to the server; changeable later from More, Ad choices; Android only (iOS none). Only for decliners in those regions: no any-region "no ads" option | **Confirmed** (owner, 2026-12-12); built (9z45), not run against Google's form. **Open:** regulators, under 13, Data safety and policy wording. Temporary defaults: wording, Ad choices place, treat balance panel closed, Rate, 6 s wait, limited with no answer |
