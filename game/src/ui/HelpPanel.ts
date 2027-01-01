@@ -5,7 +5,9 @@ import type { HelpRequestModel } from '../../../shared/src/services/OperationSer
 import type { ApiFailure } from '../online/apiCall';
 import { treatBalance } from '../state/treatStore';
 import { helpShareUrl } from '../online/climbLink';
+import { RATING } from '../config/ratingConfig';
 import { shareClimbText, shareEnabled } from '../rating/rating';
+import { helpCard } from '../rating/shareCard';
 import type { Score } from '../rating/shareMessage';
 import { scoreButton } from './scoreButton';
 import { avatar, el, failureText, OnlinePanel } from './OnlinePanel';
@@ -27,7 +29,7 @@ const words = (failure: ApiFailure): string => {
 function shareButton(world: string, worldName: string, code: string | null): HTMLElement[] {
   if (!shareEnabled) return [];
   const share = el('button', '', copy.share);
-  share.addEventListener('click', () => void shareClimbText(copy.shareText(worldName, helpShareUrl(HELP.link.linkBase, world, code), code), copy.shareTitle));
+  share.addEventListener('click', () => void shareClimbText(copy.shareText(worldName, helpShareUrl(HELP.link.linkBase, world, code), code), copy.shareTitle, helpCard(RATING.card.copy, worldName)));
   return [share];
 }
 

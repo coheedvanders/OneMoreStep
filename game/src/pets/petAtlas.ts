@@ -170,6 +170,12 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   };
 }
 
+// One frame on its own canvas, cleaned of its neighbours (the shared picture, ui/shareImage.ts).
+export function petPortrait(source: HTMLImageElement, pet: PetId, sheet: PetSheetName, frame: number): HTMLCanvasElement {
+  const { frames } = petSheets(pet)[sheet];
+  return cutFrame(source, 1, frames[frame - 1], overlapsNeighbour(frames, frame - 1)).canvas;
+}
+
 // Does this frame's padded cut rectangle reach into another frame's box?
 function overlapsNeighbour(frames: readonly Rect[], index: number): boolean {
   const [x0, y0, x1, y1] = frames[index];

@@ -29,4 +29,32 @@ export const RATING = {
     endless: '🧗 FLOOR {floors} in ⏱ {time}! That’s my climb on {where} in ONE MORE STEP. Can you go higher? {url}',
     dialogTitle: 'Share your score',
   },
+  // The picture that goes with a message (ui/shareImage.ts). TEMPORARY wording and layout.
+  card: {
+    copy: {
+      top: 'I REACHED THE TOP!',
+      endless: 'MY CLIMB',
+      best: 'MY BEST CLIMB',
+      challenge: 'CAN YOU CLIMB IT?',
+      help: 'HELP ME CLIMB!',
+      treat: 'SEND ME A TREAT!',
+      floor: 'FLOOR',
+      floors: 'FLOORS',
+    },
+    fileName: 'one-more-step.jpg',
+    quality: 0.9,
+    width: 1080,
+    height: 1350,
+    logo: { width: 500, y: 30 },
+    panel: { y: 730, width: 940, height: 580, radius: 48, pad: 30, border: 12, fill: '#fff6e6', stroke: '#3f7a5a' },
+    // The pet's largest size; `overlap` is how far its feet sit below the card's top edge.
+    pet: { width: 420, height: 250, overlap: 14 },
+    lines: {
+      title: { size: 72, color: '#3f7a5a' },
+      floors: { size: 190, color: '#d9920f' },
+      word: { size: 48, color: '#7a6a55' },
+      time: { size: 56, color: '#3f7a5a' },
+      where: { size: 52, color: '#7a6a55' },
+    },
+  },
 };

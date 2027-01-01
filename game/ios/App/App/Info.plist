@@ -24,6 +24,9 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Save Image in the share sheet, for the picture sent with a share: adding only. iOS ends an app without this. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves the ONE MORE STEP picture to your photos when you choose Save Image.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
