@@ -556,7 +556,7 @@ Owner's request (2026-12-12): ads should cover the server cost, and the servers 
 ## Milestone — Age screen and more run-end ads (2027-01-01)
 
 - [x] Neutral age screen before any ad; child-directed requests only under 13 (`npm test`, build)
-- [x] Run-end limits: 2 minutes, 2 runs, 5-minute new player, 12 a day (`npm test`, build)
+- [x] Run-end limits: every run, 30 seconds apart, 1-minute new player, no daily limit (owner, 2027-01-01; `npm test`, build)
 - [x] Seen on the Android phone, debug build: the screen shows; an adult answer requests ads without the child flag, a child answer with it (answers set by script)
 - [ ] Privacy policy and store declarations updated (owner)
 

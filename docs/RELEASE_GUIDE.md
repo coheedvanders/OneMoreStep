@@ -19,7 +19,7 @@ How the Android game is bundled and sent to Google Play, and what was done for t
 | New version, 3 (1.0) | Published on closed testing (2026-12-12). The owner installed it from Play and tested profile, leaderboard, challenge, treats, help and test ads against prod: all work (reported, not seen from here). Next: production access. Use this version, not 2, for production: 2 points at the removed servers |
 | Version 4 (1.0): the ads consent step and the limited offline mode | Code, tests and browser checks done in the worktree `OneMoreStep_consent` (2026-12-12; **not committed or merged**); not seen against Google's real consent form. Signed bundle built 2026-12-12 (code 4, name 1.0), every check PASS, not uploaded. It is the first public release and replaces 3 for production. The EU, UK and Switzerland stay unticked in Play Console until the consent message below is set up and tried |
 | Real ads | Version 6 (1.0.1) bundle built and checked (2026-12-31); not uploaded yet |
-| Version 7 (1.0.2): age screen, more run-end ads | Built 2027-01-01; not uploaded yet. Update the privacy policy and the store answers first |
+| Version 8 (1.0.2): age screen, an ad after every run | Built 2027-01-01 (replaces 7); not uploaded yet. Update the privacy policy and the store answers first |
 
 ## Commands
 

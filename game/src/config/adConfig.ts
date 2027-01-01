@@ -52,7 +52,7 @@ export const ADS = {
   ageScreen: { title: 'What year were you born?', year: 'Year', go: 'Continue', oldest: 100 },
   ids: ios ? (testing ? IOS_TEST_IDS : IOS_OWNER_IDS) : testing && !testDevice ? TEST_IDS : OWNER_IDS,
   // The occasional video as a run ends.
-  video: { minGapMs: 2 * 60 * 1000, minRuns: 2, newPlayerMs: 5 * 60 * 1000, maxPerDay: 12 },
+  video: { minGapMs: 30 * 1000, minRuns: 1, newPlayerMs: 60 * 1000, maxPerDay: Infinity },
   dailyGift: { treats: 10 },
   // Google's consent step (owner, 2026-12-12): how long a start waits for the SDK's answer before
   // playing with the last one (temporary), and the debug region (debug builds only).
