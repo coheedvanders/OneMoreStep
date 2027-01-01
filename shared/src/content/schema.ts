@@ -139,6 +139,7 @@ export interface RocketArt {
 }
 
 export interface PetContent {
+  parts?: PetParts; // from parts.json beside pet.json, set by the loader
   version: 1;
   id: string;
   name: string;
@@ -419,6 +420,102 @@ export function pictureChoices(pictures: Record<string, ProfilePicture>, current
 // Every asset path a content file refers to (for loading and for the tests).
 export function gameAssetPaths(g: GameContent): string[] {
   return [g.opening.splash.image, g.opening.home.image, g.opening.home.logo.image, g.opening.petSelect.background, g.items.treat.image, g.items.manaFlask.image, g.items.doubleJump.image, ...Object.values(g.profilePictures).map((p) => p.image), ...(g.aura ? AURA_STAGES.map((s) => g.aura![s].image) : []), ...Object.values(g.sounds ?? {}), ...Object.values(g.music ?? {})];
+}
+
+// A pet drawn from moving parts of its art instead of frames (owner, 2027-01-02):
+// content/pets/<id>/parts.json. Positions are "reference pixels", the standing frame
+// at refPxPerSourcePx times its source size; `parts` are boxes in the packed image.
+export interface PartPoint {
+  x: number;
+  y: number;
+}
+
+export interface PetPart {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  left: number; // where its top-left sits, reference pixels
+  top: number;
+}
+
+export interface PetParts {
+  version: 1;
+  image: string; // under art-3d/, not assets/: derived art
+  pxPerRefPx: number; // packed pixels per reference pixel
+  framed?: string[]; // animation states still drawn from the pet's own frames
+  refPxPerSourcePx: number;
+  side: {
+    order: string[]; // back to front
+    pivot: PartPoint; // the sprite's feet
+    standingHeight: number;
+    farLeg: PartPoint;
+    joints: Record<'body' | 'head' | 'ear' | 'tail' | 'front' | 'hind', PartPoint> & { earFar?: PartPoint }; // earFar: a second ear is drawn
+    soles: Record<'front' | 'hind', PartPoint[]>;
+    earSwing?: number; // how the ears follow the poses, made for hanging ears (1)
+    gait?: 'trot' | 'hop';
+    sit?: Record<string, number>; // this pet's changes to the sit
+  };
+  front?: {
+    order: string[];
+    pivot: PartPoint;
+    joints: Record<'body' | 'head' | 'ear' | 'earFar' | 'tail', PartPoint>;
+    earSwing?: number;
+    headMove?: number; // 1 for a head on a neck; less for one resting on the body
+  };
+  parts: Record<string, PetPart>;
+}
+
+// The part names each view draws; head_happy has its mouth open, head_blink its eyes closed.
+export const SIDE_PARTS = ['leg_front_far', 'leg_hind_far', 'tail', 'body', 'leg_front', 'leg_hind', 'head', 'head_happy', 'ear'] as const;
+export const FRONT_PARTS = ['front_tail', 'front_body', 'front_ear_far', 'front_head', 'front_head_blink', 'front_ear'] as const;
+
+export function validatePetParts(raw: unknown, file: string): PetParts {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const r = raw as Record<string, unknown>;
+  if (r.version !== 1) p.add('version', 'should be 1');
+  str(p, r, 'image', '');
+  num(p, r, 'pxPerRefPx', '', 0.001, 10);
+  num(p, r, 'refPxPerSourcePx', '', 0.1, 32);
+  const parts = isObj(r.parts) ? r.parts : {};
+  for (const [name, part] of Object.entries(parts)) {
+    if (!isObj(part)) p.add(`parts.${name}`, 'should be an object');
+    else for (const k of ['x', 'y', 'w', 'h', 'left', 'top']) num(p, part, k, `parts.${name}`);
+  }
+  const points = (o: unknown, names: readonly string[], path: string) => {
+    for (const name of names) {
+      const at = isObj(o) ? o[name] : undefined;
+      if (!isObj(at)) p.add(`${path}.${name}`, 'should be a point');
+      else for (const k of ['x', 'y']) num(p, at, k, `${path}.${name}`);
+    }
+  };
+  const view = (v: unknown, path: string, known: readonly string[], joints: readonly string[]) => {
+    if (!isObj(v)) {
+      p.add(path, 'should be an object');
+      return;
+    }
+    points(v, ['pivot'], path);
+    points(v.joints, joints, `${path}.joints`);
+    const order = Array.isArray(v.order) ? v.order : [];
+    for (const name of known) if (!order.includes(name) || !isObj(parts[name])) p.add(`${path}.order`, `should draw "${name}", with its box in parts`);
+  };
+  view(r.side, 'side', SIDE_PARTS, ['body', 'head', 'ear', 'tail', 'front', 'hind']);
+  if (isObj(r.side)) {
+    num(p, r.side, 'standingHeight', 'side', 1);
+    points(r.side, ['farLeg'], 'side');
+    for (const end of ['front', 'hind']) {
+      const soles = isObj(r.side.soles) ? r.side.soles[end] : undefined;
+      if (!Array.isArray(soles) || !soles.length) p.add(`side.soles.${end}`, 'should list points');
+    }
+  }
+  if (r.framed !== undefined && !(Array.isArray(r.framed) && r.framed.every((s) => (PET_STATES as readonly unknown[]).includes(s)))) p.add('framed', `should list states from ${PET_STATES.join(', ')}`);
+  if (r.front !== undefined) view(r.front, 'front', FRONT_PARTS, ['body', 'head', 'ear', 'earFar', 'tail']);
+  p.throwIfAny();
+  return raw as PetParts;
 }
 
 export function petAssetPaths(p: PetContent): string[] {
@@ -837,6 +934,44 @@ export interface NpcContent {
   order: number;
   sizeScale: number; // visual only, on top of the pet-like standing height
   sheet: { image: string; frames: Rect[] };
+  parts?: NpcParts; // its parts.json, when it is drawn from a head and a body
+}
+
+// content/npcs/<id>/parts.json (art-3d/cut_npcs.py): positions in the sheet's pixels.
+export interface NpcParts {
+  version: 1;
+  image: string; // under art-3d/
+  pxPerRefPx: number;
+  height: number; // of the sheet's largest frame
+  pivot: PartPoint; // between the feet
+  neck: PartPoint;
+  parts: Record<string, PetPart>;
+}
+
+export const NPC_PARTS = ['body_rest', 'body_wave_a', 'body_wave_b', 'head_rest', 'head_talk_a', 'head_talk_b'] as const;
+
+export function validateNpcParts(raw: unknown, file: string): NpcParts {
+  const p = new Problems(file);
+  if (!isObj(raw)) {
+    p.add('(root)', 'should be an object');
+    p.throwIfAny();
+  }
+  const n = raw as Record<string, unknown>;
+  if (n.version !== 1) p.add('version', 'should be 1');
+  str(p, n, 'image', '');
+  num(p, n, 'pxPerRefPx', '', 0.01, 10);
+  num(p, n, 'height', '', 1);
+  for (const key of ['pivot', 'neck']) {
+    const at = n[key];
+    if (!isObj(at) || typeof at.x !== 'number' || typeof at.y !== 'number') p.add(key, 'should be a point');
+  }
+  const parts = isObj(n.parts) ? n.parts : {};
+  for (const name of NPC_PARTS) {
+    const part = parts[name];
+    if (!isObj(part) || ['x', 'y', 'w', 'h', 'left', 'top'].some((k) => typeof part[k] !== 'number')) p.add(`parts.${name}`, 'should be a part');
+  }
+  p.throwIfAny();
+  return raw as NpcParts;
 }
 
 export const npcSheetPath = (id: string) => `npc/${id}/${id}-standing.png`;

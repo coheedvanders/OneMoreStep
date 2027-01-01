@@ -8,7 +8,8 @@ import { bakeFrames } from '../ui/bakeFrames';
 
 // The combo aura (owner, 2026-10-23; presentation only): a glow behind the pet that
 // grows with the floor combo, in three stages (min, mid, max: content/game.json
-// `aura`, art in assets/aura, each a six-pose loop). It follows the pet's body centre,
+// `aura`, art in assets/aura, each a six-pose loop). Each pose fades into the next
+// (owner, 2027-01-02: stepping through them looked laggy). It follows the pet's body centre,
 // the same size for every pet (they share the body), sized so the ring's hole is about
 // the body's height. A stage change crossfades (the new one grows in), the shown stage
 // breathes gently, reaching max swells once, and the end of a combo fades it out.
@@ -17,7 +18,6 @@ import { bakeFrames } from '../ui/bakeFrames';
 // (left out of game.json, or a file failed to load) there is simply no aura.
 
 const KEY = (stage: AuraStageId) => `aura:${stage}`;
-const ANIM = (stage: AuraStageId) => `aura:${stage}-loop`;
 
 // Queue the aura sheets for loading (skipped once baked, or without aura content).
 export function loadAuraArt(scene: Phaser.Scene): void {
@@ -27,7 +27,8 @@ export function loadAuraArt(scene: Phaser.Scene): void {
 }
 
 export class ComboAura {
-  private readonly sprites: Record<AuraStageId, Phaser.GameObjects.Sprite>;
+  // The pose being shown and the one coming in, per stage.
+  private readonly sprites: Record<AuraStageId, Phaser.GameObjects.Image[]>;
   private readonly weight: Record<AuraStageId, number> = { min: 0, mid: 0, max: 0 };
   private readonly baseScale: number;
   private stage: ComboStage = 'none';
@@ -48,12 +49,7 @@ export class ComboAura {
         const source = textureKey(sheet.image);
         if (!scene.textures.exists(KEY(stage)) && !scene.textures.exists(source)) return null;
         const cellH = Math.max(...sheet.frames.map((r) => r[3] - r[1]));
-        // A fresh bake replaces any animation left pointing at an older texture.
-        if (!scene.textures.exists(KEY(stage))) scene.anims.remove(ANIM(stage));
-        const baked = bakeFrames(scene, source, sheet.frames, KEY(stage), cellH * bakeScale, true, cfg.edgeFade);
-        if (!scene.anims.exists(ANIM(stage))) {
-          scene.anims.create({ key: ANIM(stage), frames: baked.frames.map((frame) => ({ key: baked.key, frame })), frameRate: sheet.fps, repeat: -1 });
-        }
+        bakeFrames(scene, source, sheet.frames, KEY(stage), cellH * bakeScale, true, cfg.edgeFade);
       }
     } catch (error) {
       console.warn('Combo aura art could not be prepared; playing without it.', error);
@@ -65,7 +61,7 @@ export class ComboAura {
   private constructor(scene: Phaser.Scene, baseScale: number) {
     this.baseScale = baseScale;
     const make = (stage: AuraStageId) =>
-      scene.add.sprite(0, 0, KEY(stage), '0').setDepth(COMBO_FEEDBACK.aura.depth).setVisible(false).setAlpha(0);
+      [0, 1].map(() => scene.add.image(0, 0, KEY(stage), '0').setDepth(COMBO_FEEDBACK.aura.depth).setVisible(false).setAlpha(0));
     this.sprites = { min: make('min'), mid: make('mid'), max: make('max') };
   }
 
@@ -90,18 +86,26 @@ export class ComboAura {
       const ms = stage === 'none' ? cfg.fadeOutMs : cfg.transitionMs;
       const step = dtMs / Math.max(1, ms);
       const w = (this.weight[s] = target > this.weight[s] ? Math.min(1, this.weight[s] + step) : Math.max(0, this.weight[s] - step));
-      const sprite = this.sprites[s];
+      const pair = this.sprites[s];
       if (w <= 0) {
-        if (sprite.visible) sprite.setVisible(false).stop();
+        for (const image of pair) image.setVisible(false);
         continue;
       }
-      if (!sprite.visible) sprite.setVisible(true).play(ANIM(s));
+      const sheet = GAME.aura![s];
+      const at = (now * sheet.fps) / 1000;
+      const blend = at % 1;
       const look = cfg.stages[s];
       const grow = cfg.enterScale + (1 - cfg.enterScale) * (1 - (1 - w) * (1 - w)); // ease out
-      sprite
-        .setPosition(x, y)
-        .setAlpha(look.alpha * w)
-        .setScale(this.baseScale * look.scale * grow * pulse * (s === 'max' ? burst : 1));
+      pair.forEach((image, next) => {
+        // Weighted so the two together stay about as solid as one.
+        const share = next ? 1 - (1 - blend) * (1 - blend) : 1 - blend * blend;
+        image
+          .setVisible(true)
+          .setFrame(String((Math.floor(at) + next) % sheet.frames.length))
+          .setPosition(x, y)
+          .setAlpha(look.alpha * w * share)
+          .setScale(this.baseScale * look.scale * grow * pulse * (s === 'max' ? burst : 1));
+      });
     }
   }
 }

@@ -7,10 +7,13 @@ import { LineBag, NpcPlanner, type NpcSpot } from '../../../shared/src/levels/np
 import { setting } from '../state/settingsStore';
 import { bakeFrames, type BakedFrames } from '../ui/bakeFrames';
 import { SpeechBubble } from '../ui/SpeechBubble';
+import { NpcActor } from './NpcActor';
 
 // The world's NPCs on the climb (owner, 2026-11-03; GAME_DESIGN §8): placed at random each run on
 // plain platforms, with no collision; each says one line 1.5 s after coming into view, and the
-// pet answers. Their `-standing` sheet is the talking animation, its first pose the rest. The pet
+// pet answers. Each is drawn from a head and a body cut from its `-standing` sheet (parts.json,
+// NpcActor); one without parts plays the sheet itself while talking, its first pose the rest.
+// The pet
 // also talks by itself: a story line now and then, and by chance a line of its own on a reward,
 // momentum, its skill, its ultimate and just after. One bubble at a time. Visual only: nothing here touches physics, the run or its scores.
 
@@ -18,7 +21,8 @@ export type DialogueCase = 'atlasNotYetFound' | 'atlasFound' | 'endless';
 
 interface LiveNpc {
   spot: NpcSpot;
-  sprite: Phaser.GameObjects.Sprite;
+  actor: NpcActor | null;
+  sprite: Phaser.GameObjects.Sprite | null; // without parts
   visibleMs: number;
   spoke: boolean;
 }
@@ -33,12 +37,30 @@ export interface NpcHost {
 
 const bakedKey = (id: string) => `npc-${id}`;
 const talkKey = (id: string) => `npc-${id}-talk`;
+const partsKey = (id: string) => `npc-${id}-parts`;
 // The menu's Show NPC switch (owner, 2026-11-03) leaves them out of the run.
 const worldNpcs = (world: WorldContent) => (setting('showNpcs') ? (world.npcs ?? []).filter((id) => npcContent(id)) : []);
 
 // Queue the sheets not baked yet (call in preload).
 export function loadNpcArt(scene: Phaser.Scene, world: WorldContent): void {
-  for (const id of worldNpcs(world)) if (!scene.textures.exists(bakedKey(id))) loadImage(scene, npcContent(id)!.sheet.image);
+  for (const id of worldNpcs(world)) {
+    const npc = npcContent(id)!;
+    if (npc.parts) {
+      if (!scene.textures.exists(partsKey(id))) loadImage(scene, npc.parts.image);
+    } else if (!scene.textures.exists(bakedKey(id))) loadImage(scene, npc.sheet.image);
+  }
+}
+
+// Name the parts' frames in their image (call in create).
+function prepareParts(scene: Phaser.Scene, id: string): void {
+  const parts = npcContent(id)!.parts!;
+  const source = textureKey(parts.image);
+  if (!scene.textures.exists(partsKey(id))) {
+    scene.textures.addImage(partsKey(id), scene.textures.get(source).getSourceImage() as HTMLImageElement);
+    scene.textures.remove(source);
+  }
+  const texture = scene.textures.get(partsKey(id));
+  for (const [name, p] of Object.entries(parts.parts)) if (!texture.has(name)) texture.add(name, 0, p.x, p.y, p.w, p.h);
 }
 
 // Bake each sheet small and free it (call in create).
@@ -75,7 +97,10 @@ export class NpcField {
     startAt: number,
   ) {
     const ids = worldNpcs(world);
-    for (const id of ids) this.art.set(id, prepareArt(scene, id));
+    for (const id of ids) {
+      if (npcContent(id)!.parts) prepareParts(scene, id);
+      else this.art.set(id, prepareArt(scene, id));
+    }
     this.planner = new NpcPlanner(ids, NPCS.placement, Math.random, startAt);
     this.randomInMs = this.nextRandomMs();
     this.sincePetSpoke = NPCS.petTalk.minGapMs;
@@ -100,10 +125,11 @@ export class NpcField {
       const surface = this.host.surface(npc.spot.n);
       if (!surface) {
         if (this.talking === npc) this.endTalk();
-        npc.sprite.destroy();
+        (npc.actor ?? npc.sprite)!.destroy();
         return false;
       }
-      npc.sprite.setPosition(surface.left + (surface.right - surface.left) * npc.spot.along, surface.top);
+      (npc.actor ?? npc.sprite)!.setPosition(surface.left + (surface.right - surface.left) * npc.spot.along, surface.top);
+      npc.actor?.update(deltaMs / 1000);
       const visible = surface.top > view.top && surface.top < view.bottom;
       npc.visibleMs = visible ? npc.visibleMs + deltaMs : 0;
       if (visible && !npc.spoke && npc.visibleMs >= NPCS.speakAfterVisibleMs && !this.bubble && !this.reply) this.speak(npc);
@@ -156,11 +182,17 @@ export class NpcField {
   }
 
   private spawn(spot: NpcSpot): void {
-    const baked = this.art.get(spot.id);
-    if (!baked) return;
-    const sprite = this.scene.add.sprite(0, 0, baked.key, baked.frames[0]).setOrigin(0.5, 1).setDepth(NPCS.depth);
-    sprite.setScale((NPCS.standingHeightPx * npcContent(spot.id)!.sizeScale) / baked.height);
-    this.live.push({ spot, sprite, visibleMs: 0, spoke: false });
+    const npc = npcContent(spot.id)!;
+    const height = NPCS.standingHeightPx * npc.sizeScale;
+    let actor: NpcActor | null = null;
+    let sprite: Phaser.GameObjects.Sprite | null = null;
+    if (npc.parts) actor = new NpcActor(this.scene, partsKey(spot.id), npc.parts, height, NPCS.depth);
+    else {
+      const baked = this.art.get(spot.id);
+      if (!baked) return;
+      sprite = this.scene.add.sprite(0, 0, baked.key, baked.frames[0]).setOrigin(0.5, 1).setDepth(NPCS.depth).setScale(height / baked.height);
+    }
+    this.live.push({ spot, actor, sprite, visibleMs: 0, spoke: false });
   }
 
   private lineFor(speaker: string): string | null {
@@ -181,8 +213,11 @@ export class NpcField {
     const line = this.lineFor(npc.spot.id);
     if (!line) return;
     this.talking = npc;
-    npc.sprite.play(talkKey(npc.spot.id));
-    this.bubble = new SpeechBubble(this.scene, line, () => ({ x: npc.sprite.x, y: npc.sprite.y - npc.sprite.displayHeight }));
+    npc.actor?.setTalking(true);
+    npc.sprite?.play(talkKey(npc.spot.id));
+    const at = (npc.actor ?? npc.sprite)!;
+    const height = npc.actor?.height ?? npc.sprite!.displayHeight;
+    this.bubble = new SpeechBubble(this.scene, line, () => ({ x: at.x, y: at.y - height }));
     const answer = this.lineFor(this.petId);
     this.reply = answer ? { line: answer, inMs: NPCS.petReplyDelayMs } : null;
   }
@@ -205,7 +240,8 @@ export class NpcField {
   private endTalk(): void {
     const npc = this.talking;
     this.talking = null;
-    if (!npc?.sprite.active) return;
+    npc?.actor?.setTalking(false);
+    if (!npc?.sprite?.active) return;
     npc.sprite.stop();
     npc.sprite.setFrame(this.art.get(npc.spot.id)!.frames[0]);
   }

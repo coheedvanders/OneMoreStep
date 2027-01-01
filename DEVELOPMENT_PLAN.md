@@ -560,6 +560,17 @@ Owner's request (2026-12-12): ads should cover the server cost, and the servers 
 - [x] Seen on the Android phone, debug build: the screen shows; an adult answer requests ads without the child flag, a child answer with it (answers set by script)
 - [ ] Privacy policy and store declarations updated (owner)
 
+## Milestone — Pets and NPCs drawn from moving parts (2027-01-02; merged into `dev`)
+
+- [x] Parts in content (`parts.json`, checked by `tests/petParts.test.ts`); Choco's old frames no longer loaded, except the painted momentum flip (the spun cut-out looked bad to the owner). `npm test` 477 pass, `npm run build`.
+- [x] Idle stands, then after 5 s sits with the tongue out (owner, 2027-01-02): checked in stills and in the dev room; the painted flip and wall grab seen in the dev room too. `npm test` 479 pass.
+- [x] Livelier jump (owner, 2027-01-02: "dull"): squash and stretch, new airborne poses; seen in stills, and measured in a dev-room jump. `npm test` 480 pass.
+- [x] Browser, dev server: world selection, pet selection, a run (walk, jump, turn, 60 fps), pause, game over, dev rooms; no errors from the code.
+- [x] Boba from parts too (owner, 2027-01-02): stills of run, sit, jump and menu; menu and a run seen in the dev server. `npm test` 483 pass.
+- [x] NPCs from a head and a body (`tests/npcParts.test.ts`): all four seen in the game, silent and talking.
+- [x] Aura poses fade into each other (owner, 2027-01-02: "looks laggy"): seen at max in the dev server.
+- [ ] Not seen: a phone, the wall bounce in the game (checked in the prototype), the atlas-found card, the challenge screens, memory measured on a device.
+
 ## Open Decisions Log
 
 Current decisions only, newest first; superseded rows and their history are in the archive. Status: **Confirmed**, **Recommended**, **Open**, **Implemented**. "Mine (temporary)" marks values I chose that the owner hasn't approved.
@@ -692,3 +703,4 @@ Current decisions only, newest first; superseded rows and their history are in t
 - 2026-12-11: the builder's cog on trunks and dangers too, with editable properties; the pusher drawn at its size in a run: Implemented (tried in the browser at phone width, 445 tests).
 - 2026-12-11: SHARE with the score when a climb is finished (replaces "no share on game over or the found card"); the Challenge screen no longer repeats a cleared climb's page on the next visit: Implemented.
 - 2026-12-11: Falling start / stop lines in the climb builder; a cleared trial opens on the Share it step, with a note that the climb must be finishable: Implemented.
+- 2027-01-02: Choco drawn from moving parts of the owner's art, not frames, replacing a scripted 3D model the owner rejected: Implemented (amounts and timings temporary). Boba and the NPCs followed the same day: Implemented.

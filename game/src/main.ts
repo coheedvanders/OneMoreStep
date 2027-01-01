@@ -8,6 +8,7 @@ import { CustomClimbsScene } from './scenes/CustomClimbsScene';
 import { ClimbScene } from './scenes/ClimbScene';
 import { PlaygroundScene } from './scenes/PlaygroundScene';
 import { SplashScene } from './scenes/SplashScene';
+import { drawPetParts } from './pets/petParts';
 import { loadTextFonts } from './ui/textFonts';
 import { startOnline } from './online/online';
 import { startTreatLinks } from './online/treatInbox';
@@ -42,6 +43,7 @@ function start(): void {
     scene: scenes,
   });
   setupAudio(game);
+  drawPetParts(game);
   // The page's own "Loading…" (index.html) gives way to the game's screens.
   game.events.once(Phaser.Core.Events.READY, () => document.getElementById('boot-loading')?.remove());
   // Dev-server-only hook for automated checks in the browser (never in builds).

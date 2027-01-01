@@ -4,9 +4,14 @@ import { PET_BODY, PET_SIZE } from '../config/petConfig';
 import { loadImage, petContent, textureKey } from '../content/content';
 import { sourceScale } from '../ui/shrinkTexture';
 import { allFrameRefs, extraFrameRefs, frameName, petAnimations, type FrameRef } from './petAnimations';
+import type { PetAnimState as PetState } from '../entities/petAnimState';
 import type { PetId } from './petIds';
 import { petSheets, type PetSheetName, type Rect } from './petSheets';
 
+// A pet with parts (content/pets/<id>/parts.json) is drawn from those instead
+// (petParts.ts): its sheets are never loaded, and its atlas is empty frames of the
+// same sizes, which keep the animations, sprite sizes and origins.
+//
 // Builds one downscaled atlas per pet from its source sheets, at runtime, without
 // touching assets/:
 // 1. Cut each used frame from its explicit source rectangle.
@@ -64,8 +69,18 @@ export function hasPetVisual(scene: Phaser.Scene, pet: PetId): boolean {
 export function loadPetSources(scene: Phaser.Scene, pets: readonly PetId[]): void {
   for (const pet of pets) {
     if (hasPetVisual(scene, pet)) continue;
-    for (const sheet of Object.values(petSheets(pet))) loadImage(scene, sheet.image, true);
+    const parts = petContent(pet).parts;
+    if (parts) loadImage(scene, parts.image);
+    // With parts, only the sheets of the states still drawn from frames.
+    const framed = parts && new Set((parts.framed ?? []).map((state) => petContent(pet).animations[state as PetState].sheet));
+    for (const [name, sheet] of Object.entries(petSheets(pet))) if (!framed || framed.has(name as PetSheetName)) loadImage(scene, sheet.image, true);
   }
+}
+
+// On-screen game pixels per source pixel of the pet's art.
+export function petDisplayScale(pet: PetId): number {
+  const idle = petSheets(pet)[petContent(pet).animations.idle.sheet].frames;
+  return (PET_SIZE.standingHeightOfViewport * LOGICAL_HEIGHT * petContent(pet).sizeScale) / median(idle.map((r) => r[3] - r[1]));
 }
 
 // Build each pet's atlas (once per game; atlases live in the shared texture
@@ -93,7 +108,7 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   // Standing height = median height of the idle animation's sheet frames; drives
   // the pet's on-screen size.
   const standingHeight = median(sheets[petContent(pet).animations.idle.sheet].frames.map((r) => r[3] - r[1]));
-  const displayScale = (PET_SIZE.standingHeightOfViewport * LOGICAL_HEIGHT * petContent(pet).sizeScale) / standingHeight;
+  const displayScale = petDisplayScale(pet);
 
   // Foot anchor of each frame, in source pixels.
   const groundLine = (sheet: PetSheetName) => Math.max(...sheets[sheet].frames.map((r) => r[3]));
@@ -123,6 +138,11 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   up += CUT_PADDING;
   down += CUT_PADDING;
 
+  // A pet drawn from parts only needs pictures for the states it still draws from frames.
+  const parts = petContent(pet).parts;
+  const framed = new Set((parts?.framed ?? []).map((state) => petContent(pet).animations[state as PetState].sheet));
+  const drawn = parts ? refs.filter((r) => framed.has(r.sheet)) : refs;
+
   // Pick the atlas scale and grid, shrinking until it fits the size cap.
   let atlasScale = Math.min(1, displayScale * PET_SIZE.atlasOversample);
   let cellW = 0;
@@ -132,20 +152,30 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   for (;;) {
     cellW = Math.ceil(2 * halfW * atlasScale);
     cellH = Math.ceil((up + down) * atlasScale);
-    cols = Math.max(1, Math.min(refs.length, Math.floor(PET_SIZE.maxAtlasSize / cellW)));
-    rows = Math.ceil(refs.length / cols);
+    cols = Math.max(1, Math.min(drawn.length, Math.floor(PET_SIZE.maxAtlasSize / cellW)));
+    rows = Math.ceil(drawn.length / cols);
     if (rows * cellH <= PET_SIZE.maxAtlasSize) break;
     atlasScale *= 0.9;
   }
 
+  const visual = {
+    textureKey: key,
+    originX: 0.5,
+    originY: (up * atlasScale) / cellH,
+    spriteScale: displayScale / atlasScale,
+  };
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  const atlas = scene.textures.createCanvas(key, cols * cellW, rows * cellH);
+  // With parts there is one spare clear row of a pixel, for the frames without a picture.
+  const atlas = scene.textures.createCanvas(key, drawn.length ? cols * cellW : 1, rows * cellH + (parts ? 1 : 0));
   if (!atlas) throw new Error(`Could not create canvas texture ${key}`);
   const ctx = atlas.getContext();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  refs.forEach((ref, i) => {
+  // Each of those frames is the clear pixel, reporting the full cell size.
+  for (const ref of refs) if (!drawn.includes(ref)) atlas.add(frameName(ref), 0, 0, rows * cellH, 1, 1)!.setTrim(cellW, cellH, 0, 0, 1, 1);
+
+  drawn.forEach((ref, i) => {
     const sourceTexture = scene.textures.get(petSourceKey(pet, ref.sheet));
     const source = sourceTexture.getSourceImage() as HTMLImageElement;
     const k = sourceScale(sourceTexture); // 1 unless the sheet was shrunk
@@ -162,12 +192,7 @@ function buildAtlas(scene: Phaser.Scene, pet: PetId, refs: readonly FrameRef[], 
   });
   atlas.refresh();
 
-  return {
-    textureKey: key,
-    originX: 0.5,
-    originY: (up * atlasScale) / cellH,
-    spriteScale: displayScale / atlasScale,
-  };
+  return visual;
 }
 
 // Does this frame's padded cut rectangle reach into another frame's box?

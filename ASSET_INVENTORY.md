@@ -83,6 +83,10 @@ Pet notes:
 - **Relative size:** Boba frames are ~390 × 540–650 px. Choco frames are ~410–450 × 320–350 px. At equal scale Boba is about 1.7× taller than Choco.
 - **boba-walk overlap:** frame 4 [1404–1850) and frame 5 [1831–2285) overlap by 19 columns, and **1,809 visible pixels** sit inside both rectangles. Frames 5 and 6 share 1 column (12 px). A rectangle cut from bounding boxes would show a sliver of the neighbouring frame. No transparent column separates frames 4/5/6, so strip slicing finds only 4 frames.
 
+### Parts cut from Choco's art (derived, 2027-01-02)
+
+`art-3d/choco/parts.png` (1024 × 309, 247 KiB on disk, 1.21 MiB decoded), cut by `art-3d/cut_layers.py` from frame 1 of `choco-idle.png` (side view, box [59,609,489,955]) and of `choco-selection.png` (front view, box [72,624,508,1000]); hidden areas are filled in by the script, the front view has a painted closed-eyes head, and the side view an open-mouthed head: its own chin turned down 21° about the mouth's corner, with the mouth's inside and a hanging tongue painted by the script (a mouth borrowed from the celebration sheet was drawn from another angle and did not match). Joints and soles, in pixels of those boxes at 4×: `game/content/pets/choco/parts.json`. Nothing under `assets/` changed.
+
 ## Platforms
 
 All platform files: PNG, RGBA, 2752 × 1536, alpha used, no stray pixels.
@@ -260,6 +264,11 @@ Added 2026-10-26 for the atlas and endless climbs, the chaser bees, the side anc
 ## App icon (2026-11-02)
 
 `assets/app-icon/`: the owner's Icon Kitchen export (51 files, 5.2 MB): `android/res/mipmap-*` (layered icon with monochrome, copied into the Android project at build time), `android/play_store_512.png`, `ios/`, `web/`. Not in the game's bundle.
+
+### Parts cut from Boba's and the NPCs' art (derived, 2027-01-02)
+
+- `art-3d/boba/parts.png` (1024 × 292, 193 KiB, 1.14 MiB decoded), cut by `art-3d/cut_boba.py` from frame 1 of `boba-idle.png` (box [113,453,503,1034], at 2.5×) and of `boba-selection.png` (box [88,456,484,1112]); hidden areas filled and closed eyes painted by the script.
+- `art-3d/<npc>/parts.png` (1024 × about 275, 1.07 MiB decoded each), cut by `art-3d/cut_npcs.py` from poses 1–4 of each `-standing` sheet: heads from poses 1–3, bodies from 1, 3 and 4; the neck under a head is filled by the script, and bits of a neighbouring pose inside a box are dropped. Their sheets baked at 340 px were 0.8–1.3 MiB, so this is no memory saving for the NPCs.
 
 ## NPCs (2026-11-03)
 

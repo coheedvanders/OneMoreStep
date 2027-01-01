@@ -9,9 +9,11 @@ import {
   npcProblems,
   validateDialogue,
   validateNpc,
+  validateNpcParts,
   validatePetDialogue,
   validateGame,
   validatePet,
+  validatePetParts,
   validateWorld,
   worldAssetPaths,
   type DialogueContent,
@@ -29,6 +31,8 @@ import { sortWorlds } from '../../../shared/src/content/worldOrder';
 // path no file matches fails at startup with the file and field that named it.
 
 const ASSET_URLS = import.meta.glob<string>(['../../../assets/**/*.{png,jpg,JPG,jpeg,webp}', '!../../../assets/app-icon/**', '!../../../assets/admin-icon/**', '!../../../assets/store-registration/**', '!../../../assets/store-screenshots/**'], { eager: true, query: '?url', import: 'default' });
+// Derived art (art-3d/, made by its scripts): the pets' packed parts.
+const DERIVED_URLS = import.meta.glob<string>('../../../art-3d/*/parts.png', { eager: true, query: '?url', import: 'default' });
 const AUDIO_URLS = import.meta.glob<string>('../../../assets/**/*.{mp3,ogg}', { eager: true, query: '?url', import: 'default' });
 // Climbs load in levels/climbLibrary.ts; the custom climb phrase list (tests/phrases.test.ts) isn't game content yet, and
 // the reaction list loads in custom/reactions.ts (tests/reactions.test.ts).
@@ -50,6 +54,8 @@ for (const [key, url] of Object.entries(SMALL_URLS)) {
 
 const urlByPath = new Map<string, string>();
 for (const [key, url] of Object.entries({ ...ASSET_URLS, ...AUDIO_URLS })) urlByPath.set(key.slice(ASSET_PREFIX.length), url);
+// Keyed with their folder, so they can't be mistaken for a file under assets/.
+for (const [key, url] of Object.entries(DERIVED_URLS)) urlByPath.set(key.slice('../../../'.length), url);
 
 function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: PetContent[]; npcs: NpcContent[]; dialogues: Map<string, DialogueContent>; petDialogues: Map<string, PetDialogueContent> } {
   let game: GameContent | null = null;
@@ -59,6 +65,8 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
   const dialogues = new Map<string, DialogueContent>();
   const petDialogues = new Map<string, PetDialogueContent>();
   const problems: string[] = [];
+  const parts = new Map<string, PetContent['parts']>();
+  const npcParts = new Map<string, NpcContent['parts']>();
   for (const [key, raw] of Object.entries(CONTENT_FILES)) {
     const file = `content/${key.slice(CONTENT_PREFIX.length)}`;
     try {
@@ -94,6 +102,22 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
         dialogues.set(d.world, d);
         continue;
       }
+      const petParts = /^content\/pets\/([^/]+)\/parts\.json$/.exec(file);
+      if (petParts) {
+        const d = { ...validatePetParts(raw, file) };
+        d.image = `art-3d/${d.image}`;
+        if (!urlByPath.has(d.image)) problems.push(`${file}: no such file "${d.image}"`);
+        parts.set(petParts[1], d);
+        continue;
+      }
+      const npcCut = /^content\/npcs\/([^/]+)\/parts\.json$/.exec(file);
+      if (npcCut) {
+        const d = { ...validateNpcParts(raw, file) };
+        d.image = `art-3d/${d.image}`;
+        if (!urlByPath.has(d.image)) problems.push(`${file}: no such file "${d.image}"`);
+        npcParts.set(npcCut[1], d);
+        continue;
+      }
       const pet = /^content\/pets\/([^/]+)\/pet\.json$/.exec(file);
       if (pet) {
         const p = validatePet(raw, file);
@@ -106,6 +130,8 @@ function load(): { game: GameContent; worlds: Map<string, WorldContent>; pets: P
       problems.push(e instanceof Error ? e.message : String(e));
     }
   }
+  for (const p of pets) p.parts = parts.get(p.id);
+  for (const n of npcs) n.parts = npcParts.get(n.id);
   if (!game) problems.push('content/game.json is missing');
   if (game) problems.push(...crossCheck(game, [...worlds.values()], pets));
   // Every asset path must name a real file under assets/.
